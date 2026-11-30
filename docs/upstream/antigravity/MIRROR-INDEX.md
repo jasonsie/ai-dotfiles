@@ -5,7 +5,7 @@ Antigravity CLI and IDE docs: agent settings, rules, skills, MCP, artifacts, bro
 
 Consult through the `upstream-docs` skill (`find`, `outline`, `show`): read a section, not a file.
 
-Pages: 117
+Pages: 123
 
 - [agent-settings.md](agent-settings.md): Learn about Agent settings.
 - [artifact-review.md](artifact-review.md): Learn about Artifact review.
@@ -84,6 +84,12 @@ Pages: 117
 - [implementation-plan.md](implementation-plan.md): Learn about Plan.
 - [install.md](install.md): Learn about Authenticate.
 - [jupyter-notebooks.md](jupyter-notebooks.md): Learn about Jupyter notebooks.
+- [learn.md](learn.md): Learn about Learn overview.
+- [learn/build-3d-browser-world.md](learn/build-3d-browser-world.md): Learn about Build a playable 3D browser world.
+- [learn/context-and-tokens.md](learn/context-and-tokens.md): Learn about Context windows and tokens.
+- [learn/how-agents-work.md](learn/how-agents-work.md): Learn about How AI agents work.
+- [learn/prompting.md](learn/prompting.md): Learn about Prompting and instructions.
+- [learn/verification-and-guardrails.md](learn/verification-and-guardrails.md): Learn about Verification and guardrails.
 - [marketplace.md](marketplace.md): Learn about Marketplace.
 - [mcp-apps.md](mcp-apps.md): Learn about MCP Apps.
 - [mcp.md](mcp.md): Learn about MCP.
