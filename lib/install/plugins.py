@@ -20,9 +20,10 @@ install, for every CLI and the shell; a name the step did not create is refused.
 plugin loses its links and checkout on a full run; --uninstall leaves them and lists them.
 
 Every outside command goes through one runner, `shell`, which tests replace. Each CLI's
-class answers the same five questions: what it has installed ({key: (marker, handle)}),
-the key a plugin has there, the marker that means "at its pin", the command (or step) that
-installs or moves one, and the command that removes one.
+plugin manager, which its adapter in lib/adapters supplies, answers the same five questions:
+what it has installed ({key: (marker, handle)}), the key a plugin has there, the marker that
+means "at its pin", the command (or step) that installs or moves one, and the command (or
+a tuple of commands, run in order) that removes one.
 """
 import json
 from pathlib import Path
@@ -93,7 +94,7 @@ def plugins():
         for cli in targets:
             if cli not in listed:
                 raise ValueError(f'{where}: target {cli!r} is not in config/ai-clis.json')
-            if cli not in CLIS:
+            if CLIS.get(cli) is None:
                 raise ValueError(f'{where}: no plugins support for {cli} yet')
     return data['plugins']
 
@@ -157,14 +158,14 @@ def plan(home, selected, listed, owned, sources, which, runner):
         notes += [f'Left in place: {cli} plugin {name} ({cli} is switched off)'
                   for name in sorted(owned) if cli in owned[name]]
     for cli in on:
-        if cli not in CLIS:
+        manager = CLIS.get(cli)
+        if manager is None:
             continue
         if not any(cli in e['targets'] for e in listed.values()) and not any(cli in o for o in owned.values()):
             continue
         if not which(cli):
             notes.append(f'plugins: skip {cli} (not on PATH)')
             continue
-        manager = CLIS[cli]
         present = manager.installed(home, runner)
         for name, entry in listed.items():
             if cli not in entry['targets']:
@@ -368,9 +369,9 @@ def verify(home, listed, actions, runner):
     """Read each CLI back after the step installed or moved plugins in it; stop when one is not
     at its pin, since a CLI can report success and keep the old version."""
     acted = {}
-    for command, name, cli, record in actions:
-        if command and record and cli != 'bin':
-            acted.setdefault(cli, []).append(name)
+    for command, name, owner, record in actions:  # the owner is a CLI, or 'bin' for the PATH commands
+        if command and record and owner != 'bin':
+            acted.setdefault(owner, []).append(name)
     off = []
     for cli, names in acted.items():
         manager = CLIS[cli]
@@ -426,10 +427,10 @@ def run(home, target, write, uninstall, runner=shell, which=shutil.which):
     def content(done):
         after = recorded(owned, [a for a in done if a[2] != 'bin'])
         bins = dict(old.get('bin', {}))
-        for _, name, cli, record in done:
-            if cli == 'bin' and record is None:
+        for _, name, owner, record in done:
+            if owner == 'bin' and record is None:
                 bins.pop(name, None)
-            elif cli == 'bin':
+            elif owner == 'bin':
                 bins[name] = record
         data = {'version': 1, 'plugins': after,
                 'sources': {name: listed[name]['source'] if name in listed else sources[name] for name in after}}
