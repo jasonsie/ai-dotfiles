@@ -423,11 +423,11 @@ class PluginsStepTest(unittest.TestCase):
                 self.fake.save([])
 
     def test_dropping_pi_from_the_targets_removes_it_from_pi_only(self):
-        class Codex(plugins.Pi):  # a second CLI that already has the plugin at its pin
+        class Codex(type(plugins.CLIS['pi'])):  # a second CLI that already has the plugin at its pin
             def installed(self, home, runner):
                 return {'jasonsie/web-clipper': ('web-clipper--v2.2.0', 'codex-source')}
 
-        with patch.dict(plugins.CLIS, {'codex': Codex()}):
+        with patch.dict(plugins.CLIS, {'codex': Codex(plugins.TOOLS)}):
             self.listed({'web-clipper': {**WEB_CLIPPER, 'targets': ['pi', 'codex']}})
             self.step()
             self.fake.calls.clear()

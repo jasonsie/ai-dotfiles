@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 # The lines of an apply_patch patch that name a file; the second group is the name.
 PATCH_HEADER = re.compile(r'^(\*\*\* (?:Add|Update|Delete) File: |\*\*\* Move to: )(.+)$', re.M)
@@ -21,6 +21,12 @@ class Extension(NamedTuple):
     name: str                   # the link's name in that folder
     target: str                 # the file it links, in this repo
     retired: tuple[str, ...] = ()  # names the installer linked there before; removed when found
+
+
+class PluginTools(NamedTuple):
+    """What a plugin manager takes from the install step that runs it, since lib/adapters imports nothing from lib/install."""
+    tag: Callable   # (name, entry) -> the release tag of a listed plugin at its pin
+    path: Callable  # (home, cli, kind) -> where the CLI reads that kind of file, under home
 
 
 class Adapter:
@@ -49,6 +55,12 @@ class Adapter:
     hook_entry_prefix = ''                 # 'named': an entry's name is this and the kind
     retired_hook_entries: tuple[str, ...] = ()  # 'named': entries of ours from before the door, taken out when found
     hooks_approval = None                  # what to tell the person after its hook file changed, when it asks to approve
+
+    def plugin_manager(self, tools):
+        """Its plugin manager (lib/install/plugins.py asks it five things: what is installed, a plugin's key and
+        pin, the command that installs or moves one, the command that removes one), or None when the step
+        cannot serve this CLI. `tools` is a PluginTools."""
+        return None
 
     def check_settings(self, data, keys):
         """Refuse managed `keys` that, merged into the settings `data`, this CLI would not honour."""

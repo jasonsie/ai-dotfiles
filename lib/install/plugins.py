@@ -36,6 +36,8 @@ import tomllib
 import installer
 
 WORKSPACE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(WORKSPACE / 'lib'))
+import adapters  # noqa: E402  (what differs between the CLIs; each one's plugin manager)
 PLUGINS = WORKSPACE / 'config/plugins.json'
 RECEIPT = installer.STATE + '/plugins.json'
 KEYS = ('source', 'version', 'targets')
@@ -124,67 +126,6 @@ class Commands:
     def run(self, runner):
         for command in self.commands:
             command.run(runner)
-
-
-class Pi:
-    """Pi's packages: install and move with `pi install git:github.com/<repo>@<tag>`, which
-    replaces the entry and moves the checkout; remove with `pi remove`; read the installed
-    ones from the packages in Pi's settings, keyed by repo, the tag as their marker."""
-
-    GIT = re.compile(r'git:github\.com/([^@]+?)(?:\.git)?(?:@(.+))?')
-
-    def installed(self, home, runner):
-        """{owner/repo (lowercase): (ref or None, the source as Pi has it)}."""
-        path = installer.path(home, 'pi', 'settings')
-        data = json.loads(path.read_text() or '{}') if path.is_file() else {}
-        found = {}
-        for package in data.get('packages', []):
-            source = package if isinstance(package, str) else package.get('source', '')
-            match = self.GIT.fullmatch(source)
-            if match:
-                found[match[1].lower()] = (match[2], source)
-        return found
-
-    def key(self, name, repo):
-        return repo.lower()
-
-    def pin(self, name, entry):
-        return tag(name, entry)
-
-    def install(self, home, name, entry, current):
-        return ['pi', 'install', f'git:github.com/{entry["source"]}@{tag(name, entry)}']
-
-    def remove(self, source):
-        return ['pi', 'remove', source]
-
-
-class Antigravity:
-    """Antigravity's plugins: install and move with `agy plugin install <repo URL>/tree/<tag>`
-    (a `#<tag>` suffix is ignored and installs the latest), which replaces the installed copy
-    and keeps a plugin the user disabled disabled; remove with `agy plugin uninstall <name>`;
-    read the installed ones with `agy plugin list --json`, keyed by name, the version as their
-    marker. A plugin's name there is its manifest name, which the list uses as its key."""
-
-    def installed(self, home, runner):
-        """{name: (version or None, name)}."""
-        code, out, err = runner(['agy', 'plugin', 'list', '--json'])
-        if code != 0:
-            raise ValueError(f'agy plugin list --json failed: {(err or out).strip()}')
-        listing = json.loads(out or '[]')
-        return {p['name']: (p.get('version'), p['name']) for p in listing
-                if isinstance(p, dict) and isinstance(p.get('name'), str)}
-
-    def key(self, name, repo):
-        return name
-
-    def pin(self, name, entry):
-        return entry['version']
-
-    def install(self, home, name, entry, current):
-        return ['agy', 'plugin', 'install', f'https://github.com/{entry["source"]}/tree/{tag(name, entry)}']
-
-    def remove(self, name):
-        return ['agy', 'plugin', 'uninstall', name]
 
 
 def with_ref(text, marketplace, ref):
@@ -454,7 +395,9 @@ class ClaudeInstall:
                 print(f'Claude: {result.get("message", "the update stopped short of the pin")}')
 
 
-CLIS = {'pi': Pi(), 'agy': Antigravity(), 'codex': Codex(), 'claude': Claude()}  # the CLIs this step serves
+TOOLS = adapters.PluginTools(tag, installer.path)
+CLIS = {'codex': Codex(), 'claude': Claude(),
+        **{cli: manager for cli in adapters.CLIS if (manager := adapters.get(cli).plugin_manager(TOOLS))}}
 
 
 def released(name, entry, runner):

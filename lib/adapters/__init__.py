@@ -10,7 +10,7 @@ edited (their format, the `mcp add` command, a file that would shadow ours, the 
 file). Python 3.11+, stdlib only.
 """
 from .agy import Antigravity
-from .base import Adapter
+from .base import Adapter, PluginTools
 from .claude import Claude
 from .codex import Codex
 from .pi import Pi
