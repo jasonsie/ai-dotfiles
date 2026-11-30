@@ -2,4 +2,4 @@ interface:
   display_name: "Which Skill"
   short_description: "Find the right skill or flow"
 policy:
-  allow_implicit_invocation: false
+  allow_implicit_invocation: true
