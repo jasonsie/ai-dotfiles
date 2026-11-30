@@ -50,18 +50,16 @@ WORKSPACE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(WORKSPACE / 'lib'))
 import features as declared  # noqa: E402  (each feature's feature.json; it puts scripts/ on the path)
 import agent_hooks  # noqa: E402  (the CLIs' hook formats)
+import adapters  # noqa: E402  (what differs between the CLIs)
 
 TOOL_EVENTS = ('PreToolUse', 'PostToolUse')  # Antigravity: these take matcher groups, the rest bare handlers
 DOOR = '~/.local/bin/ai-dotfiles'  # where skills.py links scripts/ai-dotfiles
 MARK = f'{DOOR} hook '  # how an entry of ours is known
 PYTHON = installer.STATE + '/python3'  # the Python the door starts; scripts/ai-dotfiles reads this path
-AGY_NAME = 'ai-dotfiles-hook-'  # + kind: Antigravity's named entries
 # Retired, wherever found: each feature's own entries from before the door (November 2026), and the
 # daily-log Stop nudge (PostToolUse + Stop in every CLI), replaced by the daily pass that month.
 RETIRED_MARKS = ('skills/daily-log/scripts/daily_log.py', 'skills/worktree-guard/scripts/worktree_guard.py',
                  'skills/small-commits/scripts/small_commits.py', 'skills/herdr-title/scripts/herdr_title.py')
-RETIRED_AGY = ('ai-dotfiles-daily-log-tool', 'ai-dotfiles-daily-log-stop', 'ai-dotfiles-worktree-guard-pre',
-               'ai-dotfiles-small-commits-pre')
 RETIRED_STATE = ('.local/state/ai-dotfiles/daily-log',)
 OURS = (MARK, *RETIRED_MARKS)
 
@@ -146,7 +144,7 @@ def merge_events(data, cli, wanted):
         hooks[event] = kept
 
 
-def agy_handlers(entry):
+def named_handlers(entry):
     """Every handler in a named entry, under any event, whether in a matcher group or bare."""
     found = []
     for value in entry.values():
@@ -157,21 +155,21 @@ def agy_handlers(entry):
     return found
 
 
-def check_agy_entry(data, name, marks=(MARK,)):
+def check_named_entry(data, name, marks=(MARK,)):
     current = data.get(name)
     if current is not None:
-        handlers = agy_handlers(current) if isinstance(current, dict) else []
+        handlers = named_handlers(current) if isinstance(current, dict) else []
         if not handlers or not all(is_ours(h, marks) for h in handlers):
             raise ValueError(f'Not created by this script; refusing to replace hook entry {name!r}')
 
 
-def merge_agy(data, wanted):
-    """Antigravity: named top-level entries, one event each; keys that are not lists (its
-    `enabled` switch) are kept."""
+def merge_named(data, cli, wanted):
+    """Named top-level entries, one event each (the adapter's `hook_shape`; Antigravity's): the entry
+    is named by the adapter's prefix and the kind; keys that are not lists (its `enabled` switch) are kept."""
     for event, kind, matcher, timeout in wanted:
-        name = AGY_NAME + kind
-        check_agy_entry(data, name)
-        door = handler('agy', kind, timeout)
+        name = adapters.get(cli).hook_entry_prefix + kind
+        check_named_entry(data, name)
+        door = handler(cli, kind, timeout)
         kept = {key: value for key, value in (data.get(name) or {}).items() if not isinstance(value, list)}
         data[name] = {**kept, event: [group([door], matcher)] if event in TOOL_EVENTS else [door]}
 
@@ -181,22 +179,23 @@ def drop_emptied(data, hooks, changed):
         del data['hooks']
 
 
-def retire(data, cli, wanted=()):
-    """Take out what is ours and not `wanted`, wherever it stands: in a Claude Code or Codex file,
-    retired hooks in every event and the door's in each event not wanted; in Antigravity's, the
-    door's named entries for kinds not wanted and the retired names (left alone when a hand-made
-    entry took the name)."""
-    if cli == 'agy':
-        keep = {AGY_NAME + kind for _, kind, _, _ in wanted}
-        for name in [name for name in data if name.startswith(AGY_NAME) and name not in keep]:
-            check_agy_entry(data, name)
+def retire_named(data, cli, wanted):
+    """In a file of named entries: the door's entries for kinds not wanted and the retired names (left
+    alone when a hand-made entry took the name)."""
+    adapter = adapters.get(cli)
+    keep = {adapter.hook_entry_prefix + kind for _, kind, _, _ in wanted}
+    for name in [name for name in data if name.startswith(adapter.hook_entry_prefix) and name not in keep]:
+        check_named_entry(data, name)
+        del data[name]
+    for name in adapter.retired_hook_entries:
+        entry = data.get(name)
+        handlers = named_handlers(entry) if isinstance(entry, dict) else []
+        if handlers and all(is_ours(h, RETIRED_MARKS) for h in handlers):
             del data[name]
-        for name in RETIRED_AGY:
-            entry = data.get(name)
-            handlers = agy_handlers(entry) if isinstance(entry, dict) else []
-            if handlers and all(is_ours(h, RETIRED_MARKS) for h in handlers):
-                del data[name]
-        return
+
+
+def retire_events(data, cli, wanted):
+    """In an events map: retired hooks in every event and the door's in each event not wanted."""
     hooks = data.get('hooks')
     if hooks is None:
         return
@@ -219,6 +218,16 @@ def retire(data, cli, wanted=()):
     drop_emptied(data, hooks, changed)
 
 
+# The merge and the retire of each shape of hook file, by the adapter's `hook_shape`.
+MERGE = {'events': merge_events, 'named': merge_named}
+RETIRE = {'events': retire_events, 'named': retire_named}
+
+
+def retire(data, cli, wanted=()):
+    """Take out what is ours and not `wanted`, wherever it stands in the CLI's hook file."""
+    RETIRE[adapters.get(cli).hook_shape](data, cli, wanted)
+
+
 def retired_state(home):
     return [home / folder for folder in RETIRED_STATE if (home / folder).is_dir()]
 
@@ -239,10 +248,7 @@ def plan_file(home, cli, chosen, uninstall=False):
         if not isinstance(original, dict):
             raise ValueError(f'{path}: expected a JSON object')
         data = copy.deepcopy(original)
-        if cli == 'agy':
-            merge_agy(data, wanted)
-        else:
-            merge_events(data, cli, wanted)
+        MERGE[adapters.get(cli).hook_shape](data, cli, wanted)
         retire(data, cli, wanted)
         return old if data == original else (json.dumps(data, indent=2, ensure_ascii=False) + '\n').encode()
 
@@ -273,8 +279,10 @@ def install(home, add, remove=(), apply=False, chosen=None, python: bool | None 
     installer.show(changes, apply)
     if apply and changes:
         print(f'Backup: {installer.apply(home, changes, backup="settings")}')
-        if 'codex' in add and any(path == installer.path(home, 'codex', 'hooks') for path, _, _ in changes):
-            print('Codex: approve the new hooks once with /hooks; Codex runs no unreviewed hook.')
+        for cli in add:
+            if adapters.get(cli).hooks_approval and any(
+                    path == installer.path(home, cli, 'hooks') for path, _, _ in changes):
+                print(adapters.get(cli).hooks_approval)
     folders = retired_state(home)
     for folder in folders:
         print(f'Remove folder: {folder}' if apply else f'Would remove folder: {folder}')

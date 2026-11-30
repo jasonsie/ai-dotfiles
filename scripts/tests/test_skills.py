@@ -13,6 +13,9 @@ from support import CLIS, load, registry, where
 import installer
 
 skills = load('install/skills.py')
+import adapters  # noqa: E402  (on the path once skills.py is loaded)
+
+PI_EXTENSION = adapters.get('pi').extension
 ROOTS = sorted({where(cli, 'skills') for cli in CLIS})
 
 MAX_SKILL_BYTES = 20_000
@@ -244,7 +247,7 @@ class InstallSkillsTest(unittest.TestCase):
         (self.repo / 'skills/notes').mkdir()  # no SKILL.md, so not a skill
         self.command = self.home / skills.BIN / 'ai-dotfiles'
         self.daily_log = self.home / skills.BIN / 'daily-log'
-        self.extension = self.home / where('pi', 'extensions') / skills.PI_EXTENSION
+        self.extension = self.home / where('pi', 'extensions') / PI_EXTENSION.name
 
     def tearDown(self):
         self.temp.cleanup()
@@ -286,7 +289,7 @@ class InstallSkillsTest(unittest.TestCase):
         self.assertFalse(self.daily_log.exists())
 
     def test_the_repo_has_what_the_links_point_at(self):
-        for target in (*skills.COMMANDS.values(), skills.PI_EXTENSION_TARGET):
+        for target in (*skills.COMMANDS.values(), PI_EXTENSION.target):
             self.assertTrue((skills.WORKSPACE / target).is_file(), target)
 
     def test_from_a_linked_worktree_skills_are_read_there_and_linked_into_the_main_checkout(self):
@@ -299,7 +302,7 @@ class InstallSkillsTest(unittest.TestCase):
         links = self.links()
         self.assertIn(str(live / 'skills/gamma'), links.values())
         self.assertEqual(links[f'{skills.BIN}/ai-dotfiles'], str(live / 'scripts/ai-dotfiles'))
-        self.assertEqual(links[str(self.extension.relative_to(self.home))], str(live / skills.PI_EXTENSION_TARGET))
+        self.assertEqual(links[str(self.extension.relative_to(self.home))], str(live / PI_EXTENSION.target))
         self.assertEqual([t for t in links.values() if not t.startswith(f'{live}/')], [])
         with redirect_stdout(io.StringIO()):
             self.assertEqual(skills.install(self.home, CLIS, self.repo, False, False, '', live=live), 0)
