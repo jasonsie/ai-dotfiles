@@ -154,6 +154,7 @@ class Codex(Adapter):
     timeouts = {'pre': 60, 'end': 3, 'interrupt': 3}  # it runs SessionEnd and Interrupt hooks 3 s at most
     settings_format = 'toml'  # config.toml holds its settings and its MCP servers
     mcp_key = 'mcp_servers'
+    config_dir_variable = 'CODEX_HOME'
     instructions_override = 'AGENTS.override.md'
     hooks_approval = 'Codex: approve the new hooks once with /hooks; Codex runs no unreviewed hook.'
 

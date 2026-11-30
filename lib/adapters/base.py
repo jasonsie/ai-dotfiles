@@ -50,6 +50,7 @@ class Adapter:
     settings_format = 'json'               # its settings and MCP files: 'json' or 'toml'
     mcp_key = 'mcpServers'                 # the key of those files that holds the MCP servers
     mcp_lists = True                       # `<cli> mcp list` names its servers (else its file is read)
+    config_dir_variable = None             # the environment variable that moves its folder (check() warns when the registry ignores it)
     instructions_override = None           # a file next to its instructions that it reads first and would shadow ours
     extension: Extension | None = None     # the extension file it loads from a folder, where it has no hook file
     hook_shape = 'events'                  # its hook file: 'events' (event -> matcher groups) or 'named' (named entries)

@@ -147,6 +147,7 @@ class Claude(Adapter):
              'read': frozenset(('Read', 'Glob', 'Grep')), 'ask': frozenset(('AskUserQuestion', 'ExitPlanMode'))}
     path_keys = ('file_path', 'notebook_path')
     enters_worktree = True  # EnterWorktree
+    config_dir_variable = 'CLAUDE_CONFIG_DIR'
     session_store = '.claude/projects'  # <store>/<cwd-slug>/<session-id>.jsonl
     leaves_notes = True
     # Lines that look like turns but are not: injected, a subagent's, a summary, an API error.

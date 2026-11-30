@@ -53,6 +53,7 @@ class Pi(Adapter):
     kinds = ('pre', 'stop', 'end', 'prompt', 'start')  # the events its extension (scripts/agent_hooks.ts) sends
     timeouts = {'pre': 60, 'end': 60}
     continuation_unflagged = True
+    config_dir_variable = 'PI_CODING_AGENT_DIR'
     instructions_override = 'AGENTS.override.md'
     extension = Extension('ai-dotfiles-hooks.ts', 'scripts/agent_hooks.ts', retired=('ai-dotfiles-daily-log.ts',))
 
