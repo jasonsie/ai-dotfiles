@@ -29,6 +29,8 @@ import sys
 import installer
 
 WORKSPACE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(WORKSPACE / 'lib'))
+import adapters  # noqa: E402  (what differs between the CLIs)
 RECEIPT = installer.STATE + '/skills.json'
 BIN = '.local/bin'
 COMMANDS = {  # name in BIN -> its target in this repo
@@ -36,9 +38,6 @@ COMMANDS = {  # name in BIN -> its target in this repo
     'daily-log': 'skills/daily-log/scripts/daily_log.py',
 }
 COMMAND_RECEIPT = installer.STATE + '/command.json'  # left by install-command.py, which this replaced
-PI_EXTENSION = 'ai-dotfiles-hooks.ts'
-PI_EXTENSION_TARGET = 'scripts/agent_hooks.ts'
-PI_RETIRED = ('ai-dotfiles-daily-log.ts',)  # extensions this script linked before; removed when found
 CLOUD = 'config/cloud.json'  # local_only: the skills a cloud session's VM leaves out, each with why
 SKILL_FOLDERS = ('skills', 'features')  # where the repo's skills are: a feature's own sit in its folder
 
@@ -105,11 +104,14 @@ def plan(home, selected, workspace, owned, uninstall=False, live=None, cloud=Fal
     commands = {str(home / BIN / name): str(live / target) for name, target in COMMANDS.items()
                 if name not in local}
     others = set(commands) if owns_commands(selected, uninstall) else set()
-    extensions = installer.path(home, 'pi', 'extensions') if 'pi' in selected else None
-    extension = str(extensions / PI_EXTENSION) if extensions else None
-    if extension:
-        others.add(extension)
-        others.update(str(extensions / name) for name in PI_RETIRED)
+    extension_links = {}  # {link: (CLI, the file it links in this repo)} for each selected CLI that loads an extension
+    for cli in selected:
+        extension = adapters.get(cli).extension
+        folder = installer.path(home, cli, 'extensions') if extension else None
+        if folder:
+            extension_links[str(folder / extension.name)] = (cli, extension.target)
+            others.add(str(folder / extension.name))
+            others.update(str(folder / name) for name in extension.retired)
     chosen = lambda path: Path(path).parent in managed_roots or path in others  # noqa: E731
     desired = {}
     if link_roots:
@@ -118,8 +120,9 @@ def plan(home, selected, workspace, owned, uninstall=False, live=None, cloud=Fal
                    for root in sorted(link_roots) for name, folder in found.items() if name not in local}
     if not uninstall:
         desired.update(commands)
-        if extension and entries['pi']['on'] and Path(extension).parent.parent.is_dir():
-            desired[extension] = str(live / PI_EXTENSION_TARGET)
+        for link, (cli, target) in extension_links.items():
+            if entries[cli]['on'] and Path(link).parent.parent.is_dir():
+                desired[link] = str(live / target)
     changes = []
     for path, target in desired.items():
         current = installer.state(Path(path))
