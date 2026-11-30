@@ -1,7 +1,6 @@
 """Codex CLI: it edits through apply_patch, whose patch arrives in the command field, and reads through its shell."""
 import json
 import re
-import tomllib
 
 from .base import PATCH_HEADER, Adapter
 from .rows import args, items, obj, text, when
@@ -27,6 +26,7 @@ def with_ref(text, marketplace, ref):
     else:
         lines[at] = line
     result = ''.join(lines)
+    import tomllib  # here, not at the top: hook code imports this module, and the system Python 3.9 has no tomllib
     before, after = tomllib.loads(text), tomllib.loads(result)
     pinned = after['marketplaces'][marketplace].pop('ref', None)
     before['marketplaces'][marketplace].pop('ref', None)
@@ -53,6 +53,7 @@ class CodexPlugins:
     def marketplaces(self, home):
         """{owner/repo (lowercase): (marketplace, ref or None)} of Codex's GitHub marketplaces."""
         path = self.tools.path(home, 'codex', 'settings')
+        import tomllib  # see with_ref
         data = tomllib.loads(path.read_text()) if path.is_file() else {}
         found = {}
         for marketplace, conf in (data.get('marketplaces') or {}).items():
