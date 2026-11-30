@@ -228,6 +228,10 @@ class InstallSideTest(unittest.TestCase):
                          {'claude': 'CLAUDE_CONFIG_DIR', 'codex': 'CODEX_HOME', 'agy': None,
                           'pi': 'PI_CODING_AGENT_DIR'})
 
+    def test_only_claude_code_runs_in_a_cloud_session(self):
+        self.assertEqual({cli: adapters.get(cli).serves_cloud_sessions for cli in adapters.CLIS},
+                         {'claude': True, 'codex': False, 'agy': False, 'pi': False})
+
     def test_pi_refuses_a_default_model_its_enabled_models_would_hide(self):
         pi = adapters.get('pi')
         keys = {'defaultProvider': 'p', 'defaultModel': 'm'}

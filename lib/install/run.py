@@ -20,6 +20,9 @@ import installer
 import steps
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'lib'))
+import adapters  # noqa: E402  (what differs between the CLIs)
+CLOUD_TARGET = next(cli for cli in adapters.CLIS if adapters.get(cli).serves_cloud_sessions)  # a cloud session runs one CLI
 ENTRY = {'install': 'install.sh', 'uninstall': 'uninstall.sh'}  # in scripts/; the header of each is its usage
 SWITCHES = {  # the flags without a value that each command takes, and the Options field each sets
     'install': {'--dry-run': 'dry_run', '--cloud': 'cloud', '--replace-instructions': 'replace_instructions',
@@ -61,7 +64,7 @@ def parse(command, argv):
             raise UnknownArgument(arg)
     cloud = 'cloud' in flags
     options = steps.Options(
-        home=given['home'], target='claude' if cloud else given['target'], apply='dry_run' not in flags,
+        home=given['home'], target=CLOUD_TARGET if cloud else given['target'], apply='dry_run' not in flags,
         uninstall=command == 'uninstall', cloud=cloud, live=installer.live_root(ROOT),
         replace_instructions='replace_instructions' in flags)
     return options, 'instructions_only' in flags, False
