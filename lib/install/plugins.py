@@ -94,7 +94,7 @@ def plugins():
         for cli in targets:
             if cli not in listed:
                 raise ValueError(f'{where}: target {cli!r} is not in config/ai-clis.json')
-            if CLIS.get(cli) is None:
+            if cli not in CLIS:
                 raise ValueError(f'{where}: no plugins support for {cli} yet')
     return data['plugins']
 
