@@ -2,6 +2,7 @@
 
   get(cli)    the adapter of a CLI id (config/ai-clis.json); an unknown id gets one that knows nothing
   CLIS        the ids that have one
+  PluginTools what the plugins step hands a plugin manager (the release tag, a CLI's file path, a file edit)
 
 A feature does not name a CLI: scripts/tests/test_cli_rule.py fails when one does. The Event a feature receives
 (scripts/agent_hooks.py) gives it the command, its folder and the files a call names; what else a CLI

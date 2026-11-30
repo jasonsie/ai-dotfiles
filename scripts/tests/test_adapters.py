@@ -228,6 +228,14 @@ class InstallSideTest(unittest.TestCase):
                          {'claude': 'CLAUDE_CONFIG_DIR', 'codex': 'CODEX_HOME', 'agy': None,
                           'pi': 'PI_CODING_AGENT_DIR'})
 
+    def test_each_cli_has_a_plugin_manager_and_an_unknown_one_has_none(self):
+        tools = adapters.PluginTools(tag=lambda name, entry: '', path=lambda home, cli, kind: None,
+                                     rewrite=lambda home, path, transform: None)
+        self.assertEqual({cli: type(adapters.get(cli).plugin_manager(tools)).__name__ for cli in adapters.CLIS},
+                         {'claude': 'ClaudePlugins', 'codex': 'CodexPlugins', 'agy': 'AntigravityPlugins',
+                          'pi': 'PiPlugins'})
+        self.assertIsNone(adapters.get('nova').plugin_manager(tools))
+
     def test_only_claude_code_runs_in_a_cloud_session(self):
         self.assertEqual({cli: adapters.get(cli).serves_cloud_sessions for cli in adapters.CLIS},
                          {'claude': True, 'codex': False, 'agy': False, 'pi': False})
