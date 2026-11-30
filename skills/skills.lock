@@ -313,7 +313,7 @@
       ],
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "license": "MIT",
-      "local_edits": "rewritten as which-skill: routes every skill this repo installs (local names, an onboard on-ramp, a repository-setup group); grilling asks one question at a time; PHASE-BOUNDARIES.md made CLI-neutral, with each CLI's commands from its docs; a unit test keeps the routes in step with skills/; the token count dropped from PHASE-BOUNDARIES.md"
+      "local_edits": "rewritten as which-skill: routes every skill this repo installs (local names, an onboard on-ramp, a repository-setup group); grilling asks one question at a time; PHASE-BOUNDARIES.md made CLI-neutral, with each CLI's commands from its docs; a unit test keeps the routes in step with skills/; the token count dropped from PHASE-BOUNDARIES.md; agents may load it (both CLIs' locks off), led by a situation-to-skill table, the skills only the person starts marked (you type), and a look-alikes section for built-ins and plugins"
     }
   }
 }

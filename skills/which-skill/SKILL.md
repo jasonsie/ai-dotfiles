@@ -1,7 +1,6 @@
 ---
 name: which-skill
-description: Ask which skill or flow fits your situation. A router over the skills this repository installs.
-disable-model-invocation: true
+description: Pick the skill or flow for a task, the next step of one, or between two look-alike skills; marks the skills only the person can start. Use when unsure which skill fits, what comes next, or between phases of work.
 ---
 
 # Which skill
@@ -9,6 +8,48 @@ disable-model-invocation: true
 You don't remember every skill, so ask. Before stating what a skill does or recommending
 that a step be skipped, read that skill's `SKILL.md`: the summaries here are for
 orientation only.
+
+A skill marked *(you type)* is one you cannot load: only the person starts it. When it
+fits, ask them to start it (`/<name>`) and say why in one line; don't do its job
+yourself instead.
+
+## Find it by situation
+
+| Situation | Skill |
+|---|---|
+| An idea or plan to sharpen, a repository under you | `grill-with-docs` *(you type)* |
+| The same, no repository, or the user says "grill me" | `grilling` |
+| A question needs a runnable answer (state model, logic, a UI to see) | `prototype` |
+| The work moves to another CLI, folder or person | `handoff` *(you type)* |
+| A sharpened idea to turn into a spec on the tracker | `to-spec` *(you type)* |
+| A spec to split into tickets | `to-tickets` *(you type)* |
+| One ticket or a small build, in this session | `implement` *(you type)* |
+| A whole spec on one integration branch | `implement-spec` *(you type)* |
+| Build or fix test-first | `tdd` |
+| Review a branch against standards and the spec | `spec-review` |
+| Write or update a PR body | `pr` |
+| Look back over a session, improve the environment | `retro` *(you type)* |
+| A repository you haven't worked in | `onboard` |
+| Incoming issues to turn into briefs | `triage` *(you type)* |
+| Something broken, throwing, failing or slow | `diagnosing-bugs` |
+| Too big for one session; open decisions to map | `wayfinder` *(you type)* |
+| Survey the code for deeper modules | `improve-codebase-architecture` *(you type)* |
+| A topic to research from primary sources | `research` |
+| The answer is in someone else's head | `to-questionnaire` *(you type)* |
+| Steps only a human can take | `wizard` |
+| The person didn't follow the last message | `wait-what` *(you type)* |
+| Learn a concept over several sessions; one question about one source | `teach` *(you type)*, `tutor` *(you type)* |
+| A document for people (spec, update, plan, memo, release notes) | `house-style` |
+| A style rule, or how a CLI is configured | `upstream-docs` |
+| Add a source to the docs mirror | `collect-docs` *(you type)* |
+| First run of the engineering skills in a repository | `setup-agent-skills` *(you type)* |
+| Turn a repo's worktree flow on or off | `worktree-flow` *(you type)* |
+| A guard message, or naming work in a flow-on repo | `worktree-guard` |
+| Ready to commit, or a commit was blocked | `small-commits` |
+| Your work in a `worktree new` worktree is done and committed | `ship-pr` |
+| The person reviewed it and said "approve", "land it" or "ship it" | `approve` |
+
+The sections below give the order of the flows and each skill's place in them.
 
 A **flow** is a path through the skills. Most work travels one **main flow**; four
 **on-ramps** merge onto it. Everything else is standalone, repository setup, or a
@@ -131,6 +172,25 @@ has the reasoning and each CLI's commands.
   account), **`archive-tag`** (`archive/<name>` at the tip before a branch goes; also
   worktree-guard's), **`merge-pr`** (merge commit), **`prune-branch`** (branch deleted
   locally and on origin; run in a linked worktree, the worktree too).
+
+## Look-alikes
+
+Another skill or command may sit beside one of these; which to take. When the other one
+isn't there, the line still names the one to use.
+
+- `spec-review` checks the branch against the repo's standards and its spec; a CLI's own
+  `code-review` hunts correctness bugs, and its `simplify` applies quality cleanups. A
+  review for the person runs `spec-review`.
+- `grilling` (and `grill-with-docs`) over a host's `anthropic-skills:grill-me`: one
+  question per message, each with a recommended answer, decisions recorded.
+- `research` over a host's `anthropic-skills:deep-research` when the findings should land
+  as one cited Markdown file in the repo.
+- `onboard` over a CLI's `init`: a full onboarding report and, only when missing, an
+  `AGENTS.md`; this setup keeps instructions in `AGENTS.md`.
+- A CLI's own `ship` is the person's to type. Your finish in a worktree is `ship-pr`; the
+  person's "ship it" means `approve`.
+- Plugins this setup installs: `zkfy:query` consults the person's CS knowledge vault before
+  a design or debugging call; `web-clipper:web-clipper` clips a URL into that vault.
 
 ## Repository setup
 
