@@ -27,6 +27,7 @@ class PluginTools(NamedTuple):
     """What a plugin manager takes from the install step that runs it, since lib/adapters imports nothing from lib/install."""
     tag: Callable   # (name, entry) -> the release tag of a listed plugin at its pin
     path: Callable  # (home, cli, kind) -> where the CLI reads that kind of file, under home
+    rewrite: Callable  # (home, path, transform) -> edit that file (transform: old bytes -> new bytes), backed up, printed
 
 
 class Adapter:
