@@ -2412,7 +2412,17 @@ sales](https://chatgpt.com/contact-sales?utm_internal_source=openai_developers_c
         0.5 credits
         30 credits
 
-        GPT-Rosalind-Research
+        GPT-6 Rosalind Research *
+        250 credits
+        25 credits
+        1,250 credits
+
+        GPT-5.5 Rosalind Research
+        125 credits
+        12.5 credits
+        625 credits
+
+        GPT-5.5 Rosalind Discovery
         125 credits
         12.5 credits
         625 credits
@@ -2440,6 +2450,8 @@ sales](https://chatgpt.com/contact-sales?utm_internal_source=openai_developers_c
           Cyber](https://learn.chatgpt.com/docs/cyber-safety#trusted-access-for-cyber) approval.
           Daybreak Blue uses GPT-5.6 Sol credit rates. Daybreak Red requires
           separate approval and provisioning.
+
+\* GPT‑6 Rosalind Research promotional pricing is available at least through December 31, 2026.
 
 _GPT-5.6 Sol’s promotional pricing is available at least through November 21, 2026._
 
@@ -2471,7 +2483,11 @@ invitation.
 
 #### How much does Sites cost?
 
-Sites is available in public beta on eligible plans. Availability depends on your region and workspace settings. Hosting is free through December 31, 2026. See [Sites usage and cost](https://learn.chatgpt.com/docs/sites/usage-and-cost) for plan allowances, hosting rates, and a monthly cost estimate.
+Sites is available in public beta on eligible plans. Availability depends on your region and workspace settings.
+
+We plan to show your Sites hosting usage in the app starting January 1, 2027. Hosting is free through January 31, 2027. We plan to start charging Plus, Pro, and Business customers for hosting usage above their monthly allowance on February 1, 2027. Enterprise billing follows your organization’s agreement.
+
+See [Sites usage and cost](https://learn.chatgpt.com/docs/sites/usage-and-cost) for plan allowances, hosting rates, and a monthly cost estimate.
 
 #### How much does Voice cost?
 
@@ -4532,7 +4548,7 @@ You reach the same dot in ChatGPT, Slack, or a call. Changing where you talk to 
 
 Tell your dot where to send different kinds of updates. For example, ask it to keep routine progress in ChatGPT and bring decisions to you in Slack. Explain which changes need your attention, such as a deadline at risk.
 
-Open your dot's profile and select **Add** to connect an available contact method. Texting is rolling out in beta to ChatGPT Pro users in the U.S. See how to [set up texting](https://learn.chatgpt.com/docs/dots/channels#texting) with iMessage or RCS on Android. See [Message your dot](https://learn.chatgpt.com/docs/dots/channels) for other ways to reach it.
+Open your dot's profile and select **Add** to connect an available contact method. Texting is rolling out in beta to ChatGPT Pro users in the U.S., Canada, and Mexico. See how to [set up texting](https://learn.chatgpt.com/docs/dots/channels#texting) with iMessage or RCS on Android. See [Message your dot](https://learn.chatgpt.com/docs/dots/channels) for other ways to reach it.
 
 In Slack, you can DM your dot or mention it in a channel you’ve added it to. By default, it responds to you; you can instruct it to engage with others. Existing permissions and safeguards still apply to what it shares and does. Tell it which channels and events to watch for. Adding it to a channel alone doesn’t start monitoring. See [Message your dot in Slack](https://learn.chatgpt.com/docs/dots/channels#slack) for setup instructions.
 
@@ -4643,13 +4659,15 @@ Give your dot access to the relevant sources and tell it what to keep track of. 
 
 **For workspace admins:** See [Set up dots for work](https://learn.chatgpt.com/docs/enterprise/dots-admin-guide) for workspace setup, permissions, and security and governance guidance.
 
-Access depends on your plan, region, and workspace settings. Dots are rolling out gradually to eligible Pro and Business Premium accounts.
+Access depends on your plan, region, and workspace settings. Dots are rolling out gradually to select Plus users and Business Premium accounts.
 
-- **Pro 100, Pro 200, and Pro 500:** For users aged 18 and older outside the European Economic Area, United Kingdom, and Switzerland.
+- **Pro 100, Pro 200, and Pro 500:** Available to users aged 18 and older outside the European Economic Area, United Kingdom, and Switzerland.
+- **Plus:** Rolling out to select users aged 18 and older outside the European Economic Area, United Kingdom, and Switzerland.
 - **Business Premium:** Available in supported ChatGPT regions, subject to workspace eligibility.
+- **Business Standard:** Dots are available to eligible ChatGPT Business Standard members in supported regions. Each member can create one personal dot in their Business workspace. Usage limits apply.
 - **Enterprise, Edu, and Healthcare:** Generally available in eligible workspaces. For current workspace eligibility and regional availability, see [Getting started with your dot](https://help.openai.com/en/articles/20001530-getting-started-with-your-dot) and [Data residency and inference residency for ChatGPT](https://help.openai.com/en/articles/9903489-data-residency-and-inference-residency-for-chatgpt). During the admin preview, your admin can enable access for your role. Starting November 18, 2026, access is on by default unless your workspace opts out.
 
-For Pro and Business Premium, conversations with your dot don’t count toward your ChatGPT usage limits. Tasks your dot starts or manages in Work or Codex count toward those products’ usage limits as usual. Your plan includes an allowance for deeper work, with extended limits for the first month after launch. For Enterprise pricing and delegated task charges, see [Enterprise preview and billing](https://learn.chatgpt.com/docs/enterprise/dots-admin-guide#enterprise-preview-and-billing).
+For Pro and Business Premium, conversations with your dot don’t count toward your ChatGPT usage limits. Tasks your dot starts or manages in Work or Codex count toward those products’ usage limits as usual. Your plan includes an allowance for deeper work. For Enterprise pricing and delegated task charges, see [Enterprise preview and billing](https://learn.chatgpt.com/docs/enterprise/dots-admin-guide#enterprise-preview-and-billing).
 
 You can create your dot in the ChatGPT mobile app, desktop app, or a desktop browser. Use the latest version of the mobile app for mobile setup. Mobile web is not supported.
 
@@ -4734,7 +4752,7 @@ The action opens ChatGPT and requires authentication. If you switch accounts and
 
 #### Texting
 
-Reach your dot through iMessage or RCS on Android. Texting supports one-to-one conversations. It’s rolling out in beta to ChatGPT Pro users in the U.S.
+Reach your dot through iMessage or RCS on Android. Texting supports one-to-one conversations. It’s rolling out in beta to ChatGPT Pro users in the U.S., Canada, and Mexico.
 
 Your dot can use relevant context from your conversations in ChatGPT and other connected channels, along with the plugins you’ve connected.
 
@@ -13997,6 +14015,7 @@ Set `model` to one available to your signed-in account or workspace. See
 | `apps..omit_tools_from`                                       | `array`                                                                                                                                                       |         | Omit this app's tools from the `direct`, `deferred`, or `code_mode` surfaces. App and MCP server omissions apply together.                                                                                                                                                                                                                                                                                                                                                                  |
 | `apps..open_world_enabled`                                    | `boolean`                                                                                                                                                     |         | Allow or block tools in this app that advertise `open_world_hint = true`.                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `apps..tools..approval_mode`                                  | `auto \| prompt \| writes \| approve`                                                                                                                         |         | Per-tool approval behavior override for a single app tool.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `apps..tools..approvals_reviewer`                             | `user \| auto_review`                                                                                                                                         |         | Choose who reviews approval prompts for this tool. Overrides the app's reviewer, subject to managed requirements.                                                                                                                                                                                                                                                                                                                                                                           |
 | `apps..tools..enabled`                                        | `boolean`                                                                                                                                                     |         | Per-tool enabled override for an app tool (for example `repos/list`).                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `auto_review.policy`                                          | `string`                                                                                                                                                      |         | Markdown text that replaces the default Auto-review policy. Managed `guardian_policy_config` takes precedence. Blank values are ignored.                                                                                                                                                                                                                                                                                                                                                    |
 | `background_terminal_max_timeout`                             | `number`                                                                                                                                                      |         | Maximum poll window in milliseconds for empty `write_stdin` polls (background terminal polling). Default: `300000` (5 minutes). Replaces the older `background_terminal_timeout` key.                                                                                                                                                                                                                                                                                                       |
@@ -14034,6 +14053,7 @@ Set `model` to one available to your signed-in account or workspace. See
 | `features.gateway_setup_wizard`                               | `boolean`                                                                                                                                                     |         | Offer custom gateway setup during CLI sign-in when the user can choose a provider. Defaults to `false`. See [Connect to a gateway](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway#configure-the-provider).                                                                                                                                                                                                                                                                                          |
 | `features.goals`                                              | `boolean`                                                                                                                                                     |         | Enable persisted goals and automatic continuation (stable; on by default).                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `features.hooks`                                              | `boolean`                                                                                                                                                     |         | Enable lifecycle hooks loaded from `hooks.json` or inline `[hooks]` config. `features.codex_hooks` is a deprecated alias.                                                                                                                                                                                                                                                                                                                                                                   |
+| `features.mcp_lazy_stdio_startup`                             | `boolean`                                                                                                                                                     |         | Start eligible stdio MCP servers on the first tool call when their tool list is cached. Defaults to `true`. Set to `false` to start them when the thread starts.                                                                                                                                                                                                                                                                                                                            |
 | `features.memories`                                           | `boolean`                                                                                                                                                     |         | Enable [Memories](https://learn.chatgpt.com/docs/customization/memories) (off by default).                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `features.multi_agent`                                        | `boolean`                                                                                                                                                     |         | Enable multi-agent collaboration tools (`spawn_agent`, `send_input`, `resume_agent`, `wait_agent`, and `close_agent`) (stable; on by default).                                                                                                                                                                                                                                                                                                                                              |
 | `features.network_proxy`                                      | `boolean \| table`                                                                                                                                            |         | Start the network proxy for sandboxed commands (experimental; off by default). Required to enforce permission-profile domain rules unless enabled administrator-managed `network_proxy` requirements start the proxy. Use a table when setting feature-level policy options such as `domains`. Does not filter web search, apps, MCP, or other hosted tools.                                                                                                                                |
@@ -14113,7 +14133,7 @@ Set `model` to one available to your signed-in account or workspace. See
 | `mcp_servers..omit_tools_from`                                | `array`                                                                                                                                                       |         | Omit this server’s tools from selected model-facing surfaces. Choose `direct` (initial tools), `deferred` (tool search), or `code_mode` (Code Mode scripts). Use `disabled_tools` to block a tool. An empty list clears inherited omissions.                                                                                                                                                                                                                                                |
 | `mcp_servers..required`                                       | `boolean`                                                                                                                                                     |         | Require this enabled server to be ready at startup. With `startup_readiness = "catalog"`, a valid cached catalog can satisfy that requirement.                                                                                                                                                                                                                                                                                                                                              |
 | `mcp_servers..scopes`                                         | `array`                                                                                                                                                       |         | OAuth scopes to request at login. If omitted, Codex uses the initial authentication challenge's scopes, falling back to the protected resource's metadata.                                                                                                                                                                                                                                                                                                                                  |
-| `mcp_servers..startup_readiness`                              | `connection \| catalog`                                                                                                                                       |         | Use a live connection to establish startup readiness (`connection`, the default), or let a valid cached tool catalog satisfy startup while the connection opens (`catalog`). Calling a tool still requires a live connection.                                                                                                                                                                                                                                                               |
+| `mcp_servers..startup_readiness`                              | `connection \| catalog`                                                                                                                                       |         | Use a live connection to establish startup readiness (`connection`, the default) or accept a valid cached tool catalog (`catalog`). Tool calls still require a live connection.                                                                                                                                                                                                                                                                                                             |
 | `mcp_servers..startup_timeout_ms`                             | `number`                                                                                                                                                      |         | Alias for `startup_timeout_sec` in milliseconds.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `mcp_servers..startup_timeout_sec`                            | `number`                                                                                                                                                      |         | Override the default 10s startup timeout for an MCP server.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `mcp_servers..supports_parallel_tool_calls`                   | `boolean`                                                                                                                                                     |         | Mark every tool on this server as safe to run in parallel. Enable only when the server can handle concurrent calls to all its tools. Defaults to `false`.                                                                                                                                                                                                                                                                                                                                   |
@@ -14197,6 +14217,8 @@ Set `model` to one available to your signed-in account or workspace. See
 | `otel.exporter..tls.ca-certificate`                           | `string`                                                                                                                                                      |         | CA certificate path for OTEL exporter TLS.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `otel.exporter..tls.client-certificate`                       | `string`                                                                                                                                                      |         | Client certificate path for OTEL exporter TLS.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `otel.exporter..tls.client-private-key`                       | `string`                                                                                                                                                      |         | Client private key path for OTEL exporter TLS.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `otel.headers_helper`                                         | `string`                                                                                                                                                      |         | Command that returns OTLP/HTTP headers as JSON. Project settings and managed exporters can't use this user setting.                                                                                                                                                                                                                                                                                                                                                                         |
+| `otel.headers_helper_refresh_interval_ms`                     | `integer (positive)`                                                                                                                                          |         | Header helper refresh interval in milliseconds. Defaults to 1740000 (29 minutes).                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `otel.log_agent_responses`                                    | `boolean`                                                                                                                                                     |         | Export final response text from the main agent and spawned subagents to the configured OTLP log exporter. Defaults to `false`. Response text can contain sensitive data and is capped at 64 KiB per response.                                                                                                                                                                                                                                                                               |
 | `otel.log_guardian_assessments`                               | `boolean`                                                                                                                                                     |         | Export completed automatic approval reviews to the configured OTLP log exporter. Defaults to `false`. Review rationales can contain sensitive data and are capped at 64 KiB each.                                                                                                                                                                                                                                                                                                           |
 | `otel.log_sse_deltas`                                         | `boolean`                                                                                                                                                     |         | Log successful server-sent events whose names end in `.delta`. Defaults to `true`. Set to `false` to skip those log entries. Codex still records errors, completion events, and metrics.                                                                                                                                                                                                                                                                                                    |
@@ -14327,10 +14349,6 @@ Some managed requirements enforce an exact configuration value instead of an
 allowlist. Users can't override an enforced path, update preference, login-shell
 policy, or feedback setting.
 
-Managed permission-profile allowlists require Codex 0.138.0 or later. Codex
-0.137.0 and earlier ignore `allowed_permission_profiles` and managed
-`default_permissions`.
-
 Use `allowed_sandbox_modes` with `sandbox_mode`. For permission-profile
 deployments, use `allowed_permission_profiles` with managed
 `default_permissions`.
@@ -14356,225 +14374,227 @@ the same policy source, but normal feature, approval, and other policy checks
 still apply. Where managed requirements and `config.toml` both apply, a `deny`
 from either one wins.
 
-| Key                                                          | Type / Values                               | Default | Details                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------------------------------------------ | ------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `additional_developer_instructions`                          | `string`                                    |         | Managed developer instructions added as a separate developer message. Codex rejects instructions that exceed a limit of 10,000 estimated tokens, including context markers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `allow_appshots`                                             | `boolean`                                   |         | Set to `false` to disable Appshots for managed users. If omitted, Appshots remain unconstrained by requirements and follow normal product availability.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `allow_browser_and_computer_use`                             | `boolean`                                   |         | Set to `false` to block both agent-driven Browser Use and native-app Computer Use. Setting it to `true` or omitting it does not enable either feature; the remaining feature, policy, and approval checks still apply.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `allow_login_shell`                                          | `boolean`                                   |         | Enforce whether shell tools can start a login shell.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `allow_managed_hooks_only`                                   | `boolean`                                   |         | When `true`, Codex skips user, project, session, and plugin hooks while still allowing managed hooks from `requirements.toml` and other managed config layers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `allow_remote_control`                                       | `boolean`                                   |         | Set to `false` to disable device remote control for managed users. If omitted, device remote control remains unconstrained by requirements and follows normal product availability.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `allowed_approval_policies`                                  | `array`                                     |         | Allowed approval policies, such as `on-request`, `never`, and `granular`. Include `untrusted` to permit the stricter policy derived from an untrusted project; it cannot be selected directly with `approval_policy`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `allowed_approvals_reviewers`                                | `array`                                     |         | Allowed values for `approvals_reviewer`, such as `user` and `auto_review`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `allowed_chatgpt_workspaces`                                 | `array`                                     |         | Restrict ChatGPT login, including Codex access tokens, to the listed workspace IDs. An empty list disables ChatGPT login; API authentication remains available when permitted. Set through the local system requirements file or macOS MDM; cloud-managed values are ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `allowed_login_methods`                                      | `array`                                     |         | Allow `chatgpt`, `api`, or both. If omitted, this setting doesn't restrict login methods. If set, the list must contain at least one method. `api` permits API authentication, including Amazon Bedrock. Set through the local system requirements file or macOS MDM. Cloud-managed values are ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `allowed_permission_profiles`                                | `table`                                     |         | Complete list of allowed permission profiles. Profiles set to `true` are allowed. Profiles that are omitted or set to `false` are denied, including profiles added in future versions. When requirements sources are combined, entries are matched by profile name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `allowed_permission_profiles.`                               | `boolean`                                   |         | Allow or deny a built-in or custom permission profile defined in a loaded config or requirements source. A later, higher-precedence requirements source can use `false` to turn off a profile allowed by an earlier, lower-precedence source.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `allowed_sandbox_modes`                                      | `array`                                     |         | Allowed values for `sandbox_mode`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `allowed_web_search_modes`                                   | `array`                                     |         | Allowed values for `web_search` (`disabled`, `cached`, `indexed`, `live`). `disabled` is always allowed; an empty list effectively allows only `disabled`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `application`                                                | `table`                                     |         | Managed desktop application requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `application.network`                                        | `table`                                     |         | Destination restrictions for desktop app network requests, separate from command networking and browser origin rules. This doesn't impose destination restrictions on native modules or spawned processes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `application.network.domains`                                | `table`                                     |         | Exact domain rules for desktop app requests. Enabled policies allow HTTPS and WSS requests only to explicitly allowed domains; subdomains aren't implicitly allowed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `application.network.domains.`                               | `allow \| deny`                             |         | Allow or deny an exact domain. Use domain names without URL schemes, ports, or wildcards.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `application.network.enabled`                                | `boolean`                                   |         | Defaults to true when the table is present. When true, external desktop app requests require an explicitly allowed domain. An empty domain map allows no external destinations. An absent application network policy or false value doesn't restrict destinations through this policy.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `application.storage`                                        | `table`                                     |         | Pin storage locations for newly created work on desktop builds that support managed storage. Each path independently overrides the local preference. Storage settings do not restrict filesystem access.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `application.storage.default_project_parent`                 | `string (absolute path)`                    |         | Parent directory for new local projects created with Start from scratch.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `application.storage.projectless_workspace_root`             | `string (absolute path)`                    |         | Root directory for new chats created without a project.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `apps`                                                       | `table`                                     |         | Managed app requirements keyed by app identifier. Requirements can disable an app or constrain approval behavior for individual tools.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `apps..enabled`                                              | `boolean`                                   |         | Set to `false` to disable an app. A disabled requirement remains restrictive when multiple requirements sources are merged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `apps..tools..approval_mode`                                 | `auto \| prompt \| writes \| approve`       |         | Set the managed approval mode for one app tool.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `auto_review`                                                | `table`                                     |         | Managed automatic-review requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `auto_review.ignore_rules`                                   | `array`                                     |         | Full model slugs for which Codex ignores `allow` prefix rules in command execution policy. Match the slug exactly, including its provider namespace when present; unlike `required_on_models`, this does not accept a namespace-free alias. Deny and network rules still apply.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `auto_review.required_on_models`                             | `array`                                     |         | Model slugs that must use automatic review. Slugs must be non-empty, omit provider namespaces, and have no surrounding whitespace. Lists from multiple requirements sources are combined.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `browser_use`                                                | `table`                                     |         | Managed requirements for agent-driven Browser Use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `browser_use.allow_global_persistent_approval`               | `boolean`                                   |         | Set to `false` to prevent Browser Use from creating or honoring `Always allow` approvals that cover every site, such as allowing downloads from any site. Existing saved approvals are ignored, not deleted. Setting it to `true` or omitting it does not create an approval.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `browser_use.allow_history_access`                           | `boolean`                                   |         | Set to `false` to prevent Browser Use from reading browser history. Setting it to `true` or omitting it leaves normal history settings and availability checks in place.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `browser_use.allow_webmcp`                                   | `boolean`                                   |         | Allow site tools (WebMCP) through workspace policy on eligible managed plans. Both `true` and an unset value allow access through this policy. Setting `false` turns off this path. Users can still have access through their account rollout. Browser settings and site permissions apply.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `browser_use.default_origin_policy`                          | `table`                                     |         | Fallback for each Browser Use setting when no matching entry under `browser_use.origins` defines it. A matching origin rule replaces the fallback for that source. Codex then applies the stricter result from managed requirements and user configuration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `browser_use.default_origin_policy.access`                   | `allow \| deny`                             |         | Use `deny` to block Browser Use on origins that use the fallback. A denied origin also blocks uploads, downloads, full browser debugging access, and automatic review there. `allow` only lets normal approval and policy checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `browser_use.default_origin_policy.access_approval_lifetime` | `turn \| thread`                            |         | Set how long a non-persistent site-access approval lasts: `turn` limits it to the current turn, and `thread` keeps it for the rest of the current thread. `persistent_approval` separately controls whether `Always allow` is available. The product default is `thread`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `browser_use.default_origin_policy.auto_review`              | `allow \| deny`                             |         | Use `deny` to skip automatic review on origins that use the fallback and ask the user for approval instead. `allow` leaves automatic review available when other settings allow it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `browser_use.default_origin_policy.downloads`                | `allow \| deny`                             |         | Use `deny` to block Browser Use downloads on origins that use the fallback. `allow` only lets normal approval and policy checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `browser_use.default_origin_policy.full_cdp_access`          | `allow \| deny`                             |         | Use `deny` to block full Chrome DevTools Protocol (CDP) access on origins that use the fallback. `allow` only lets normal opt-in and approval checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `browser_use.default_origin_policy.persistent_approval`      | `boolean`                                   |         | Set to `false` to prevent Browser Use from saving or honoring an `Always allow` approval on origins that use the fallback. Approvals for the current turn or thread can still apply. `true` makes `Always allow` available when otherwise permitted but does not create an approval.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `browser_use.default_origin_policy.uploads`                  | `allow \| deny`                             |         | Use `deny` to block Browser Use uploads on origins that use the fallback. `allow` only lets normal approval and policy checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `browser_use.disable_auto_review`                            | `boolean`                                   |         | Set to `true` to skip automatic review for Browser Use and ask the user for approval instead. Setting it to `false` or omitting it leaves automatic review available when other settings allow it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `browser_use.extension`                                      | `table`                                     |         | Managed settings for Browser Use in supported Chromium browser extensions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `browser_use.extension.request_headers`                      | `array`                                     |         | Add up to 16 HTTP headers to requests from agent-controlled tabs in supported Chromium extensions. Use an empty list to send no managed headers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `browser_use.extension.request_headers[].name`               | `string`                                    |         | Header name. Reserved names, including `Authorization` and `Cookie`, are prohibited. Names and values support `{{session_id}}` as their only substitution.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `browser_use.extension.request_headers[].value`              | `string`                                    |         | Header value to send with matching browser requests.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `browser_use.origins`                                        | `map`                                       |         | Origin-specific Browser Use policies. Keys use `://[:]` with `http` or `https`. Use an exact host, `*.example.com` for subdomains only, or `**.example.com` for the base domain and its subdomains. Other `*` wildcards can span dots, so `region*.example.com` also matches `region.api.example.com`; a host of `*` matches every host for that scheme. Schemes and nondefault ports are significant; explicit default ports are normalized away. Paths, queries, embedded usernames or passwords, and wildcard schemes or ports are invalid. Quote the pattern in TOML, for example `[browser_use.origins."https://**.example.com"]`.                                                                                                                                                                                                                                                                                                               |
-| `browser_use.origins.`                                       | `table`                                     |         | Policy for origins matching this pattern. If several patterns match, Codex uses the most restrictive value for each capability: `deny` over `allow`, `false` over `true`, and `turn` over `thread`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `browser_use.origins..access`                                | `allow \| deny`                             |         | Use `deny` to block Browser Use on matching origins. Denial also blocks uploads, downloads, full browser debugging access, and automatic review there. `allow` only lets normal approval and policy checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `browser_use.origins..access_approval_lifetime`              | `turn \| thread`                            |         | Set how long a non-persistent site-access approval for matching origins lasts: `turn` limits it to the current turn, and `thread` keeps it for the rest of the current thread. `persistent_approval` separately controls whether `Always allow` is available.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `browser_use.origins..auto_review`                           | `allow \| deny`                             |         | Use `deny` to skip automatic review on matching origins and ask the user for approval instead. `allow` leaves automatic review available when other settings allow it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `browser_use.origins..downloads`                             | `allow \| deny`                             |         | Use `deny` to block Browser Use downloads on matching origins. `allow` only lets normal approval and policy checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `browser_use.origins..full_cdp_access`                       | `allow \| deny`                             |         | Use `deny` to block full Chrome DevTools Protocol (CDP) access on matching origins. `allow` only lets normal opt-in and approval checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `browser_use.origins..persistent_approval`                   | `boolean`                                   |         | Set to `false` to prevent Browser Use from saving or honoring an `Always allow` approval on matching origins. Approvals for the current turn or thread can still apply. `true` makes `Always allow` available when otherwise permitted but does not create an approval.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `browser_use.origins..uploads`                               | `allow \| deny`                             |         | Use `deny` to block Browser Use uploads on matching origins. `allow` only lets normal approval and policy checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `chatgpt_base_url`                                           | `string`                                    |         | Enforce the ChatGPT service base URL before authentication and cloud-policy retrieval. This doesn't configure every Codex network destination. Set through the local system requirements file or macOS MDM; cloud-managed values are ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `check_for_update_on_startup`                                | `boolean`                                   |         | Enforce whether Codex checks for updates when it starts.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `cli_auth_credentials_store`                                 | `file \| keyring \| auto \| ephemeral`      |         | Enforce the CLI credential store before authentication loads. `file` uses `CODEX_HOME/auth.json`; `keyring` requires the OS credential store; `auto` falls back to a file if the credential store is unavailable; `ephemeral` keeps credentials in memory for the current process. Set through the local system requirements file or macOS MDM; cloud-managed values are ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `computer_use`                                               | `table`                                     |         | Managed requirements for agent-driven work in native desktop apps. Managed app rules and `config.toml` app rules are both enforced; an app must be allowed by each policy source.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `computer_use.allow_locked_computer_use`                     | `boolean`                                   |         | Set to `false` to prevent users from enabling Locked Use on a managed macOS device. This requirement removes the enablement controls; it does not turn off Locked Use if it is already enabled. If omitted, normal product availability applies.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `computer_use.allow_persistent_approval`                     | `boolean`                                   |         | Set to `false` to remove the option to save app approvals across sessions. Approvals for the current session remain available. Setting it to `true` or omitting it does not approve an app.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `computer_use.default_app_access`                            | `allow \| deny`                             |         | Fallback access for native apps that do not match a platform-specific rule. `deny` blocks access. `allow` only lets normal approval and policy checks continue. The product default is `allow`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `computer_use.macos`                                         | `table`                                     |         | Computer Use app rules for macOS.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `computer_use.macos.bundle_ids`                              | `map`                                       |         | Map exact macOS bundle identifiers to `allow` or `deny`. A matching rule replaces `computer_use.default_app_access` within the same policy source. A deny from either managed requirements or user configuration still blocks access.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `computer_use.macos.bundle_ids.`                             | `allow \| deny`                             |         | Use `deny` to block the exact bundle identifier. `allow` overrides only this policy source's default and still requires any other policy source and the normal approval flow to allow the app.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `computer_use.windows`                                       | `table`                                     |         | Computer Use app rules for packaged and unpackaged Windows apps.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `computer_use.windows.aumids`                                | `map`                                       |         | Map exact, registered Application User Model IDs (AUMIDs) for signed packaged apps to `allow` or `deny`. A matching rule replaces `computer_use.default_app_access` within the same policy source.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `computer_use.windows.aumids.`                               | `allow \| deny`                             |         | Use `deny` to block the exact packaged-app identity. `allow` overrides only this policy source's default and still requires any other policy source and the normal approval flow to allow the app.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `computer_use.windows.exes`                                  | `array`                                     |         | Rules for signed, unpackaged Windows executables. Rules match the executable's verified publisher and signed version information, not its path or current file name. A matching deny takes precedence over matching allows. Unsigned executables use `computer_use.default_app_access`; executables whose signed identity cannot be verified unambiguously are blocked.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `computer_use.windows.exes[].access`                         | `allow \| deny`                             |         | Required access decision for matching executables. `deny` blocks access. `allow` overrides only this policy source's default and still requires any other policy source and the normal approval flow to allow the app.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `computer_use.windows.exes[].binary_name`                    | `string`                                    |         | Optional `OriginalFilename` from the executable's signed version information. Matching is case-insensitive. If a matching publisher and product rule requires this value but the executable does not provide it, Computer Use blocks the executable.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `computer_use.windows.exes[].product_name`                   | `string`                                    |         | Required exact `ProductName` from the executable's signed version information.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `computer_use.windows.exes[].publisher_name`                 | `string`                                    |         | Required exact publisher name from the executable's trusted signing certificate, formatted as a Windows X.500 distinguished name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `config_server`                                              | `table`                                     |         | Enroll Codex with a configuration server. Set this in local administrator-controlled requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `config_server`                                              | `table`                                     |         | Enroll Codex with a configuration server through local managed requirements. Codex retrieves its policy bundle from this server. A cloud policy cannot configure its own server.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `config_server.base_url`                                     | `string (HTTPS URL)`                        |         | Base URL of the configuration server enrolled by the administrator. Codex appends /codex/config/bundle to this URL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `config_server.base_url`                                     | `string`                                    |         | Required HTTPS base URL. Codex appends `/codex/config/bundle`. Omit credentials, query parameters, and fragments from the base URL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `config_server.oauth`                                        | `table`                                     |         | Optional company sign-in settings. Omit this table to fetch the bundle without credentials.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `config_server.oauth`                                        | `table`                                     |         | OAuth settings for configuration server sign-in. Requires `authorization_url`, `token_url`, and a nonempty `client_id`. Optional fields are `device_authorization_url`, `resource`, `scopes` (defaults to an empty list), and `redirect_port` (nonzero). All endpoint URLs must use HTTPS.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `config_server.oauth.authorization_url`                      | `string (HTTPS URL)`                        |         | Authorization endpoint for company browser sign-in. Required when OAuth is configured.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `config_server.oauth.client_id`                              | `string`                                    |         | Public OAuth client ID registered for Codex. Required when OAuth is configured.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `config_server.oauth.redirect_port`                          | `number`                                    |         | Optional port for the browser callback on 127.0.0.1. By default, Codex chooses an available port.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `config_server.oauth.resource`                               | `string`                                    |         | Optional OAuth resource identifier required by the identity provider.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `config_server.oauth.scopes`                                 | `array`                                     |         | Optional OAuth permissions to request from the identity provider.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `config_server.oauth.token_url`                              | `string (HTTPS URL)`                        |         | Token endpoint for company sign-in and refresh. Required when OAuth is configured.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `default_permissions`                                        | `string`                                    |         | Managed default permission profile. The profile must be allowed by `allowed_permission_profiles`. Set this explicitly for predictable behavior; if omitted, Codex defaults to `:workspace` only when both `:workspace` and `:read-only` are explicitly allowed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `enforce_residency`                                          | `string`                                    |         | Require Codex service traffic to use a supported data residency. Currently accepts `us`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `features`                                                   | `table`                                     |         | Pinned feature values. Use canonical names from `config.toml` for runtime features; documented app-only requirement keys are also supported here.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `features.`                                                  | `boolean`                                   |         | Require a documented runtime or app feature to stay enabled or disabled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `features.api_key_cyber_access_programs`                     | `boolean`                                   |         | Allow Codex to send an explicitly selected cyber access program with requests to the built-in OpenAI provider when using API key authentication. The account and model must already have access to the program.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `features.apps`                                              | `boolean`                                   |         | Pin Apps integration availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `features.browser_annotation_api`                            | `boolean`                                   |         | Set to `false` to block website-provided annotation customizations in the built-in browser. Users can still annotate pages themselves. Set to `true` to allow customizations when the app and account support them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `features.browser_use`                                       | `boolean`                                   |         | Set to `false` in `requirements.toml` to disable agent-driven Browser Use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `features.browser_use_external`                              | `boolean`                                   |         | Set to `false` in `requirements.toml` to prevent Codex from operating supported browsers through the ChatGPT browser extension, including existing tabs and signed-in sessions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `features.browser_use_full_cdp_access`                       | `boolean`                                   |         | Set to `false` in `requirements.toml` to disable full Chrome DevTools Protocol access in the local runtime, including Browser Developer mode, and prevent the ChatGPT desktop app from enabling the corresponding setting. If omitted, normal product availability applies.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `features.computer_use`                                      | `boolean`                                   |         | Set to `false` in `requirements.toml` to disable Computer Use, Record & Replay, and related install or enablement flows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `features.fast_mode`                                         | `boolean`                                   |         | Allow or block Fast mode for managed users. Older app servers also use this setting to control Ultrafast mode.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `features.guardian_approval`                                 | `boolean`                                   |         | Pin Guardian approval availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `features.in_app_browser`                                    | `boolean`                                   |         | Set to `false` in `requirements.toml` to disable the built-in browser pane that users open and control directly.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `features.in_app_chat`                                       | `boolean`                                   |         | Set to `false` to hide ChatGPT and ChatGPT Work conversation screens and related cloud automation UI in the ChatGPT desktop app. This setting does not block ChatGPT Voice or stop existing cloud tasks. Setting it to `true` does not bypass account, workspace-permission, or rollout checks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `features.in_app_dictation`                                  | `boolean`                                   |         | Set to `false` to disable in-app dictation in the desktop app. Setting it to `true` does not bypass other availability checks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `features.in_app_local_automation`                           | `boolean`                                   |         | Set to `false` to disable local scheduled tasks in the desktop app. Setting it to `true` does not bypass other availability checks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `features.in_app_updates`                                    | `boolean`                                   |         | Set to `false` in `requirements.toml` to disable in-app updates. Updates remain enabled by default when this requirement is omitted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `features.in_app_voice`                                      | `boolean`                                   |         | Set to `false` to disable real-time Codex voice in the desktop app. Use `features.in_app_dictation` to manage dictation separately.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `features.memories`                                          | `boolean`                                   |         | Pin Memories availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `features.multi_agent`                                       | `boolean`                                   |         | Pin multi-agent availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `features.plugin_sharing`                                    | `boolean`                                   |         | Set to `false` in cloud-managed `requirements.toml` to disable workspace sharing for locally built plugins.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `features.plugins`                                           | `boolean`                                   |         | Pin plugin availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `features.realtime_conversation`                             | `boolean`                                   |         | Set to `false` to disable the experimental `/voice` command in the Codex CLI. Do not rely on this setting to block [ChatGPT Voice](https://learn.chatgpt.com/docs/features/voice) in the desktop app or app-server voice sessions. Setting it to `true` does not bypass client or rollout checks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `features.remote_plugin`                                     | `boolean`                                   |         | Pin remote plugin catalog availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `features.standalone_web_search`                             | `boolean`                                   |         | Experimental. Set to `true` to keep the desktop app's native web search configuration when hosted search through MCP would otherwise be available.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `features.ultrafast_mode`                                    | `boolean`                                   |         | Allow or block Ultrafast mode for managed users. On app servers that support independent speed settings, this applies even when Fast mode is disabled. Availability depends on the model and account.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `features.workspace_dependencies`                            | `boolean`                                   |         | Pin bundled workspace-dependency runtime availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `feedback`                                                   | `table`                                     |         | Managed feedback settings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `feedback.enabled`                                           | `boolean`                                   |         | Enforce whether users can submit feedback across Codex clients.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `guardian_policy_config`                                     | `string`                                    |         | Managed Markdown text that replaces the default Auto-review policy. This takes precedence over local `[auto_review].policy`. Blank values are ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `hooks`                                                      | `table`                                     |         | Admin-enforced managed lifecycle hooks. Requires a managed hook directory and uses the same event schema as inline `[hooks]` in `config.toml`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `hooks.`                                                     | `array`                                     |         | Matcher groups for a hook event such as `PreModelRequest`, `PostModelRequest`, `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PreCompact`, `PostCompact`, `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, or `Stop`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `hooks.[].hooks`                                             | `array`                                     |         | Hook handlers for a matcher group. Command and MCP tool hooks are supported while prompt and agent hook handlers are parsed but skipped.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `hooks.[].hooks[].additionalContextLimit`                    | `integer`                                   |         | Approximate per-handler token threshold for saving oversized `additionalContext` to disk and showing the model a shorter preview. Defaults to `2500`; `0` passes the full context directly to the model. See [Large hook output](https://learn.chatgpt.com/docs/hooks#large-hook-output).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `hooks.[].hooks[].async`                                     | `boolean`                                   |         | Run a command hook in the background without delaying the triggering operation. Defaults to `false`; `SessionEnd` always runs synchronously. See [Run hooks in the background](https://learn.chatgpt.com/docs/hooks#run-hooks-in-the-background).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `hooks.[].hooks[].commandWindows`                            | `string`                                    |         | Windows-only command override for command hooks. The TOML alias `command_windows` is also accepted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `hooks.managed_dir`                                          | `string (absolute path)`                    |         | Directory containing managed hook scripts on macOS and Linux. Codex validates that it is absolute and exists before loading managed hooks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `hooks.windows_managed_dir`                                  | `string (absolute path)`                    |         | Directory containing managed hook scripts on Windows. Codex validates that it is absolute and exists before loading managed hooks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `in_app_browser`                                             | `table`                                     |         | Requirements for the built-in browser pane. These settings do not control agent-driven Browser Use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `in_app_browser.allow_external_browser_settings_import`      | `boolean`                                   |         | Set to `false` to prevent users from importing settings or browsing data from an external browser into the built-in browser. Setting it to `true` or omitting it leaves the import available when other product checks allow it. This is a managed-only setting with no `config.toml` override.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `log_dir`                                                    | `string (path)`                             |         | Enforce the directory where Codex writes local log files.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `marketplaces`                                               | `table`                                     |         | Admin requirements for plugin marketplace sources. Rules take effect when `restrict_to_allowed_sources` is `true`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `marketplaces.allowed_sources`                               | `table`                                     |         | Allowed marketplace sources keyed by administrator-chosen rule name. Distinct names accumulate across requirements layers; fields under the same name use normal layer precedence.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `marketplaces.allowed_sources.`                              | `table`                                     |         | One allowed source rule. The final `source` value after requirements merge determines which sibling fields Codex interprets.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `marketplaces.allowed_sources..host_pattern`                 | `string`                                    |         | Regular expression required when `source = "host_pattern"`. Codex matches it against the lowercase hostname parsed from an HTTPS, SSH, or SCP-style Git source. Use `^` and `$` to require a whole-host match.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `marketplaces.allowed_sources..path`                         | `string (absolute path)`                    |         | Local marketplace directory required when `source = "local"`. Codex requires an absolute path and compares paths after normalization.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `marketplaces.allowed_sources..ref`                          | `string`                                    |         | Optional exact Git ref for a `git` rule. When omitted, the rule allows any ref for the matching repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `marketplaces.allowed_sources..source`                       | `git \| host_pattern \| local`              |         | Marketplace source matcher type. Use `git` for one repository, `host_pattern` for Git hosts matched by regular expression, or `local` for one directory.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `marketplaces.allowed_sources..url`                          | `string`                                    |         | Git repository URL required when `source = "git"`. Codex normalizes the configured and allowed URLs before requiring an exact repository match.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `marketplaces.restrict_to_allowed_sources`                   | `boolean`                                   |         | When `true`, require configured marketplace sources to match `allowed_sources` for marketplace add, plugin install, refresh, and runtime loading. OpenAI-curated Git catalogs, including the API-key catalog, must also match the allowlist. Bundled and remotely installed workspace plugins are separate from this curated Git source policy.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `mcp_servers`                                                | `table`                                     |         | Allowlist of MCP servers that may be enabled. Both the server name (``) and its identity must match for the MCP server to be enabled. Any configured MCP server not in the allowlist (or with a mismatched identity) is disabled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `mcp_servers..identity`                                      | `table`                                     |         | Identity rule for a single MCP server. Set either `command` (stdio) or `url` (streamable HTTP).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `mcp_servers..identity.command`                              | `string \| table`                           |         | Allow an MCP stdio server by exact command string, or use a matcher table to require an exact executable and ordered argument matchers. The string form doesn't inspect arguments, `cwd`, `env`, or `env_vars`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `mcp_servers..identity.command.args`                         | `array`                                     |         | Ordered argument matchers for a stdio server. The configured argument list must have the same length, and every position must match. Command matchers don't inspect `cwd`, `env`, or `env_vars`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `mcp_servers..identity.command.args[].expression`            | `string`                                    |         | Regular expression used by a `regex` argument matcher. The expression must be valid and match the complete argument value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `mcp_servers..identity.command.args[].match`                 | `exact \| prefix \| regex`                  |         | Match operation for this argument position.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `mcp_servers..identity.command.args[].value`                 | `string`                                    |         | Value used by an `exact` or `prefix` argument matcher.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `mcp_servers..identity.command.executable`                   | `string`                                    |         | Executable that the stdio server's configured `command` must match exactly.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `mcp_servers..identity.url`                                  | `string \| table`                           |         | Allow an MCP streamable HTTP server by exact URL string, or use an `exact`, `prefix`, or `regex` value matcher table.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `mcp_servers..identity.url.expression`                       | `string`                                    |         | Regular expression used by a `regex` URL matcher. The expression must be valid and match the complete URL value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `mcp_servers..identity.url.match`                            | `exact \| prefix \| regex`                  |         | Match operation for the configured MCP server URL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `mcp_servers..identity.url.value`                            | `string`                                    |         | Value used by an `exact` or `prefix` URL matcher.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `model_catalog_json`                                         | `string (path)`                             |         | Enforce the JSON model catalog Codex uses at startup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `model_provider`                                             | `string`                                    |         | Enforce the model provider ID, overriding local and session configuration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `model_providers`                                            | `map`                                       |         | Managed model provider definitions. Each entry replaces the complete configured provider with the same ID; fields aren't merged with the user's definition. Providers with other IDs remain available.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `model_providers.`                                           | `table`                                     |         | Complete managed provider definition. Uses the same provider fields as `config.toml`, including `name`, `base_url`, authentication, and transport settings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `models`                                                     | `table`                                     |         | Contains the `[models.new_thread]` table.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `models.new_thread`                                          | `table`                                     |         | Optional defaults to apply when a new local thread starts. They take priority over user and project defaults, but can be superseded by explicit overrides.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `models.new_thread.model`                                    | `string`                                    |         | Default model for new threads. An explicit override of either the model or reasoning effort causes both fields to be ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `models.new_thread.model_reasoning_effort`                   | `string`                                    |         | Default reasoning effort for new threads. An explicit override of either the model or reasoning effort causes both fields to be ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `models.new_thread.service_tier`                             | `string`                                    |         | Default service tier for new threads. An explicit service-tier override causes this field to be ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `network_proxy`                                              | `table`                                     |         | Administrator-managed network requirements for sandboxed local commands. Codex 0.166.0 accepts `[network_proxy]` and its alias `[experimental_network]`. Use one name per requirements layer. Keep the alias in published policies until every client and policy validator supports the new name. When enabled, these requirements can start the command network proxy without `features.network_proxy`. Browser tools separately check managed network denies and exclusive allowlists. These requirements do not route browser traffic through the proxy or control web search, apps, MCP servers, native-app traffic, or other capability-specific traffic. On supported managed Codex Cloud paths, these requirements constrain command networking alongside separate Cloud environment internet settings. Approved full sandbox escalation can bypass the command proxy where policy permits it. Work Cloud does not inherit these requirements. |
-| `network_proxy.allow_local_binding`                          | `boolean`                                   |         | Permit broader local/private-network access for sandboxed networking. On the supported Codex Cloud proxy path, an explicit false can prevent upstream-proxy access even if a domain is allowed. It defaults to true only if no applicable requirement, selected network profile, or proxy feature setting provides a value. Inherited false remains explicit. A supported higher-priority Cloud override can change it without broadening Global for Local or adding domain Allow entries. Verify executor support. Do not apply this Cloud default to Local.                                                                                                                                                                                                                                                                                                                                                                                         |
-| `network_proxy.allow_upstream_proxy`                         | `boolean`                                   |         | Allow sandboxed networking to chain through an upstream proxy from the environment.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `network_proxy.allowed_domains`                              | `array`                                     |         | Administrator allow rules for sandboxed-command networking while the managed network proxy is enabled. These rules do not apply to web search, apps, or MCP servers. Do not combine this with `network_proxy.domains`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `network_proxy.dangerously_allow_all_unix_sockets`           | `boolean`                                   |         | Permit arbitrary Unix socket destinations instead of allowlist-only access. Use only in tightly controlled environments.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `network_proxy.dangerously_allow_non_loopback_proxy`         | `boolean`                                   |         | Permit non-loopback listener addresses for `[network_proxy]` requirements. Enabling it can expose listeners beyond localhost.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `network_proxy.denied_domains`                               | `array`                                     |         | List-shaped administrator deny rules for sandboxed networking. Do not combine this with `network_proxy.domains`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `network_proxy.domains`                                      | `map`                                       |         | Map-shaped administrator domain policy for sandboxed networking. Supports exact hosts, `*.example.com` for subdomains only, `**.example.com` for apex plus subdomains, and global `*` allow rules. Prefer scoped rules because `*` broadly opens public outbound access. Environment rules can replace the same Global domain key within a policy. Higher-priority values replace the same key, while other inherited keys remain. After composition, a different matching `deny`, including an inherited wildcard, still blocks a request. Empty environment maps do not clear Global rules. Verify executor support. Do not combine this with `network_proxy.allowed_domains` or `network_proxy.denied_domains`.                                                                                                                                                                                                                                    |
-| `network_proxy.domains.`                                     | `allow \| deny`                             |         | Allow or deny sandboxed network access for the matching domain pattern. A deny rule wins when several patterns match.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `network_proxy.enabled`                                      | `boolean`                                   |         | Enable sandboxed networking requirements. This does not grant network access when the active sandbox keeps command networking off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `network_proxy.http_port`                                    | `integer`                                   |         | Loopback HTTP listener port to use for `[network_proxy]` requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `network_proxy.managed_allowed_domains_only`                 | `boolean`                                   |         | When networking requirements are enabled and this is true, ordinary user configuration and per-domain approvals cannot expand the managed proxy allowlist. With no effective configured or inherited Allow entries, ordinary managed commands have no allowed destinations. A deny-only policy does not allow the rest of the internet. This does not cover every tool or approved full sandbox escalation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `network_proxy.review_domains`                               | `array`                                     |         | Route matching hosts through network approval even if an allow rule matches. An explicit deny takes precedence. Approved requests still undergo DNS and private-address checks. Defaults to an empty list.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `network_proxy.socks_port`                                   | `integer`                                   |         | Loopback SOCKS5 listener port to use for `[network_proxy]` requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `network_proxy.unix_sockets`                                 | `map`                                       |         | Administrator-managed Unix socket allowlist for sandboxed networking on macOS. Paths must be absolute.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `network_proxy.unix_sockets.`                                | `allow \| deny`                             |         | On macOS, `allow` adds an absolute Unix socket path to the allowlist; `deny` leaves it out. A `deny` entry cannot block a socket when allow-all Unix sockets is enabled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `otel`                                                       | `table`                                     |         | Enforce the specified OpenTelemetry settings. Each exporter replaces the entire corresponding exporter definition. Span attributes and tracestate fields override only matching entries.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `otel.environment`                                           | `string`                                    |         | Enforce the environment label on telemetry.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `otel.exporter`                                              | `none \| otlp-http \| otlp-grpc`            |         | Enforce the log exporter, including its endpoint, headers, and TLS settings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `otel.log_agent_responses`                                   | `boolean`                                   |         | Control whether OTLP logs include final response text from the main agent and spawned subagents.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `otel.log_guardian_assessments`                              | `boolean`                                   |         | Control whether OTLP logs include completed automatic approval assessments and their rationales.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `otel.log_sse_deltas`                                        | `boolean`                                   |         | Control whether logs include successful server-sent events whose names end in `.delta`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `otel.log_user_prompt`                                       | `boolean`                                   |         | Control whether exported logs include user prompt text.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `otel.metrics_exporter`                                      | `none \| statsig \| otlp-http \| otlp-grpc` |         | Enforce the metrics exporter. The Statsig exporter follows `analytics.enabled`. Explicit OTLP metrics exporters run independently of that setting.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `otel.span_attributes`                                       | `map`                                       |         | Enforce individual string attributes on exported spans. Higher-priority requirements win for the same attribute.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `otel.tool_result`                                           | `table`                                     |         | Enforce the tool-result log settings as a unit. An empty table enforces the default byte limit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `otel.tool_result.max_bytes`                                 | `integer (nonnegative)`                     |         | Maximum UTF-8 bytes of tool-result text before the truncation notice in logs. Defaults to `2048` when the managed table is present.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `otel.trace_exporter`                                        | `none \| otlp-http \| otlp-grpc`            |         | Enforce the trace exporter, including its endpoint, headers, and TLS settings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `otel.tracestate`                                            | `map>`                                      |         | Enforce individual fields within W3C tracestate members. Higher-priority requirements win for the same member and field.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `permissions`                                                | `table`                                     |         | Admin-defined permission profiles keyed by profile name. Uses the same profile fields as `config.toml`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `permissions.`                                               | `table`                                     |         | Admin-defined permission profile. The name can't start with `:`, use the reserved name `filesystem`, or duplicate a profile from a loaded config. Uses the same profile fields as `config.toml`; see the Permissions guide for the complete profile schema.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `permissions.filesystem.deny_read`                           | `array`                                     |         | Admin-enforced filesystem read denials. Entries can be paths or glob patterns, and users cannot weaken them with local config.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `plugins`                                                    | `table`                                     |         | Plugin-specific MCP server allowlists keyed by plugin identifier. When this table is present, plugin-bundled servers without a matching plugin and server entry are disabled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `plugins..mcp_servers`                                       | `table`                                     |         | Allowlist for MCP servers bundled with one plugin. Plugin server requirements use the same exact identity and matcher forms as top-level `mcp_servers` requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `plugins..mcp_servers..identity`                             | `table`                                     |         | Identity rule for one plugin-bundled MCP server. Set either `command` (stdio) or `url` (streamable HTTP).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `plugins..mcp_servers..identity.command`                     | `string \| table`                           |         | Allow a plugin's stdio MCP server by exact command string, or use a matcher table to require an exact executable and ordered argument matchers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `plugins..mcp_servers..identity.command.args`                | `array`                                     |         | Ordered argument matchers for a plugin-bundled stdio server. The configured argument list must have the same length, and every position must match.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `plugins..mcp_servers..identity.command.args[].expression`   | `string`                                    |         | Regular expression used by a `regex` argument matcher. The expression must match the complete argument value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `plugins..mcp_servers..identity.command.args[].match`        | `exact \| prefix \| regex`                  |         | Match operation for this argument position.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `plugins..mcp_servers..identity.command.args[].value`        | `string`                                    |         | Value used by an `exact` or `prefix` argument matcher.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `plugins..mcp_servers..identity.command.executable`          | `string`                                    |         | Executable that the plugin-bundled stdio server's configured command must match exactly.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `plugins..mcp_servers..identity.url`                         | `string \| table`                           |         | Allow a plugin's streamable HTTP MCP server by exact URL string, or use an `exact`, `prefix`, or `regex` value matcher table.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `plugins..mcp_servers..identity.url.expression`              | `string`                                    |         | Regular expression used by a `regex` URL matcher. The expression must match the complete URL value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `plugins..mcp_servers..identity.url.match`                   | `exact \| prefix \| regex`                  |         | Match operation for the plugin-bundled MCP server URL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `plugins..mcp_servers..identity.url.value`                   | `string`                                    |         | Value used by an `exact` or `prefix` URL matcher.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `remote_sandbox_config`                                      | `array`                                     |         | Host-specific sandbox requirements. The first entry whose `hostname_patterns` match the resolved host name overrides top-level `allowed_sandbox_modes` for that requirements source. Host-specific entries currently override sandbox modes only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `remote_sandbox_config[].allowed_sandbox_modes`              | `array`                                     |         | Allowed sandbox modes to apply when this host-specific entry matches.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `remote_sandbox_config[].hostname_patterns`                  | `array`                                     |         | Case-insensitive host name patterns. Supports `*` for any sequence of characters and `?` for one character.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `rules`                                                      | `table`                                     |         | Admin-enforced command rules merged with `.rules` files. Requirements rules must be restrictive.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `rules.prefix_rules`                                         | `array`                                     |         | List of enforced prefix rules. Each rule must include `pattern` and `decision`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `rules.prefix_rules[].decision`                              | `prompt \| forbidden`                       |         | Required. Requirements rules can only prompt or forbid (not allow).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `rules.prefix_rules[].justification`                         | `string`                                    |         | Optional non-empty rationale surfaced in approval prompts or rejection messages.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `rules.prefix_rules[].pattern`                               | `array`                                     |         | Command prefix expressed as pattern tokens. Each token sets either `token` or `any_of`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `rules.prefix_rules[].pattern[].any_of`                      | `array`                                     |         | A list of allowed alternative tokens at this position.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `rules.prefix_rules[].pattern[].token`                       | `string`                                    |         | A single literal token at this position.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `sqlite_home`                                                | `string (path)`                             |         | Enforce the directory where Codex stores SQLite-backed runtime state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `unsafe_enforce_sqlite_journal_mode`                         | `boolean`                                   |         | On Linux, set to `true` to migrate existing SQLite databases on NFS from WAL to DELETE journaling before opening them for writes. Defaults to `false`. The mount must support POSIX locks across hosts. Keep every other SQLite client that uses the databases stopped on every host until migration succeeds. Replacements preserve file mode bits but belong to the user running the migration and do not copy the original owner, group, or extended ACLs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `windows`                                                    | `table`                                     |         | Native Windows sandbox requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `windows.allow_mxc`                                          | `boolean`                                   |         | Set to `false` to prohibit both explicit MXC selection and automatic selection through `features.prefer_mxc`. Omitting this requirement or setting it to `true` permits MXC but doesn't enable it or require it. Legacy implementation restrictions still apply to fallback.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `windows.allowed_sandbox_implementations`                    | `array`                                     |         | Allowed legacy native Windows sandbox implementations (`elevated` and `unelevated`). The list must not be empty. When both are allowed and no mode is selected, Codex prefers `elevated`. This list does not restrict the `mxc` sandbox when it is available.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `windows.require_mxc`                                        | `boolean`                                   |         | On Windows, set to `true` to reject any effective sandbox implementation other than MXC. Select MXC separately. If Codex cannot use it, configuration fails instead of falling back to a legacy sandbox.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Key                                                          | Type / Values                               | Default | Details                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------------------------ | ------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `additional_developer_instructions`                          | `string`                                    |         | Managed developer instructions added as a separate developer message. Codex rejects instructions that exceed a limit of 10,000 estimated tokens, including context markers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `allow_appshots`                                             | `boolean`                                   |         | Set to `false` to disable Appshots for managed users. If omitted, Appshots remain unconstrained by requirements and follow normal product availability.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `allow_browser_and_computer_use`                             | `boolean`                                   |         | Set to `false` to block both agent-driven Browser Use and native-app Computer Use. Setting it to `true` or omitting it does not enable either feature; the remaining feature, policy, and approval checks still apply.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `allow_login_shell`                                          | `boolean`                                   |         | Enforce whether shell tools can start a login shell.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `allow_managed_hooks_only`                                   | `boolean`                                   |         | When `true`, Codex skips user, project, session, and plugin hooks while still allowing managed hooks from `requirements.toml` and other managed config layers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `allow_remote_control`                                       | `boolean`                                   |         | Set to `false` to disable device remote control for managed users. If omitted, device remote control remains unconstrained by requirements and follows normal product availability.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `allowed_approval_policies`                                  | `array`                                     |         | Allowed approval policies, such as `on-request`, `never`, and `granular`. Include `untrusted` to permit the stricter policy derived from an untrusted project; it cannot be selected directly with `approval_policy`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `allowed_approvals_reviewers`                                | `array`                                     |         | Allowed values for `approvals_reviewer`, such as `user` and `auto_review`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `allowed_chatgpt_workspaces`                                 | `array`                                     |         | Restrict ChatGPT login, including Codex access tokens, to the listed workspace IDs. An empty list disables ChatGPT login; API authentication remains available when permitted. Set through the local system requirements file or macOS MDM; cloud-managed values are ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `allowed_login_methods`                                      | `array`                                     |         | Allow `chatgpt`, `api`, or both. If omitted, this setting doesn't restrict login methods. If set, the list must contain at least one method. `api` permits API authentication, including Amazon Bedrock. Set through the local system requirements file or macOS MDM. Cloud-managed values are ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `allowed_permission_profiles`                                | `table`                                     |         | Complete list of allowed permission profiles. Profiles set to `true` are allowed. Profiles that are omitted or set to `false` are denied, including profiles added in future versions. When requirements sources are combined, entries are matched by profile name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `allowed_permission_profiles.`                               | `boolean`                                   |         | Allow or deny a built-in or custom permission profile defined in a loaded config or requirements source. A later, higher-precedence requirements source can use `false` to turn off a profile allowed by an earlier, lower-precedence source.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `allowed_sandbox_modes`                                      | `array`                                     |         | Allowed values for `sandbox_mode`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `allowed_web_search_modes`                                   | `array`                                     |         | Allowed values for `web_search` (`disabled`, `cached`, `indexed`, `live`). `disabled` is always allowed; an empty list effectively allows only `disabled`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `application`                                                | `table`                                     |         | Managed desktop application requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `application.network`                                        | `table`                                     |         | Destination restrictions for desktop app network requests, separate from command networking and browser origin rules. This doesn't impose destination restrictions on native modules or spawned processes.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `application.network.domains`                                | `table`                                     |         | Exact domain rules for desktop app requests. Enabled policies allow HTTPS and WSS requests only to explicitly allowed domains; subdomains aren't implicitly allowed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `application.network.domains.`                               | `allow \| deny`                             |         | Allow or deny an exact domain. Use domain names without URL schemes, ports, or wildcards.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `application.network.enabled`                                | `boolean`                                   |         | Defaults to true when the table is present. When true, external desktop app requests require an explicitly allowed domain. An empty domain map allows no external destinations. An absent application network policy or false value doesn't restrict destinations through this policy.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `application.storage`                                        | `table`                                     |         | Pin storage locations for newly created work on desktop builds that support managed storage. Each path independently overrides the local preference. Storage settings do not restrict filesystem access.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `application.storage.default_project_parent`                 | `string (absolute path)`                    |         | Parent directory for new local projects created with Start from scratch.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `application.storage.projectless_workspace_root`             | `string (absolute path)`                    |         | Root directory for new chats created without a project.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `apps`                                                       | `table`                                     |         | Managed app requirements keyed by app identifier. Requirements can disable an app or constrain approval behavior for individual tools.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `apps..enabled`                                              | `boolean`                                   |         | Set to `false` to disable an app. A disabled requirement remains restrictive when multiple requirements sources are merged.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `apps..tools..approval_mode`                                 | `auto \| prompt \| writes \| approve`       |         | Set the managed approval mode for one app tool.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `auto_review`                                                | `table`                                     |         | Managed automatic-review requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `auto_review.ignore_rules`                                   | `array`                                     |         | Full model slugs for which Codex ignores `allow` prefix rules in command execution policy. Match the slug exactly, including its provider namespace when present; unlike `required_on_models`, this does not accept a namespace-free alias. Deny and network rules still apply.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `auto_review.required_on_models`                             | `array`                                     |         | Model slugs that must use automatic review. Slugs must be non-empty, omit provider namespaces, and have no surrounding whitespace. Lists from multiple requirements sources are combined.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `browser_use`                                                | `table`                                     |         | Managed requirements for agent-driven Browser Use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `browser_use.allow_global_persistent_approval`               | `boolean`                                   |         | Set to `false` to prevent Browser Use from creating or honoring `Always allow` approvals that cover every site, such as allowing downloads from any site. Existing saved approvals are ignored, not deleted. Setting it to `true` or omitting it does not create an approval.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `browser_use.allow_history_access`                           | `boolean`                                   |         | Set to `false` to prevent Browser Use from reading browser history. Setting it to `true` or omitting it leaves normal history settings and availability checks in place.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `browser_use.allow_webmcp`                                   | `boolean`                                   |         | Allow site tools (WebMCP) through workspace policy on eligible managed plans. Both `true` and an unset value allow access through this policy. Setting `false` turns off this path. Users can still have access through their account rollout. Browser settings and site permissions apply.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `browser_use.default_origin_policy`                          | `table`                                     |         | Fallback for each Browser Use setting when no matching entry under `browser_use.origins` defines it. A matching origin rule replaces the fallback for that source. Codex then applies the stricter result from managed requirements and user configuration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `browser_use.default_origin_policy.access`                   | `allow \| deny`                             |         | Use `deny` to block Browser Use on origins that use the fallback. A denied origin also blocks uploads, downloads, full browser debugging access, and automatic review there. `allow` only lets normal approval and policy checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `browser_use.default_origin_policy.access_approval_lifetime` | `turn \| thread`                            |         | Set how long a non-persistent site-access approval lasts: `turn` limits it to the current turn, and `thread` keeps it for the rest of the current thread. `persistent_approval` separately controls whether `Always allow` is available. The product default is `thread`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `browser_use.default_origin_policy.auto_review`              | `allow \| deny`                             |         | Use `deny` to skip automatic review on origins that use the fallback and ask the user for approval instead. `allow` leaves automatic review available when other settings allow it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `browser_use.default_origin_policy.downloads`                | `allow \| deny`                             |         | Use `deny` to block Browser Use downloads on origins that use the fallback. `allow` only lets normal approval and policy checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `browser_use.default_origin_policy.full_cdp_access`          | `allow \| deny`                             |         | Use `deny` to block full Chrome DevTools Protocol (CDP) access on origins that use the fallback. `allow` only lets normal opt-in and approval checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `browser_use.default_origin_policy.persistent_approval`      | `boolean`                                   |         | Set to `false` to prevent Browser Use from saving or honoring an `Always allow` approval on origins that use the fallback. Approvals for the current turn or thread can still apply. `true` makes `Always allow` available when otherwise permitted but does not create an approval.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `browser_use.default_origin_policy.uploads`                  | `allow \| deny`                             |         | Use `deny` to block Browser Use uploads on origins that use the fallback. `allow` only lets normal approval and policy checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `browser_use.disable_auto_review`                            | `boolean`                                   |         | Set to `true` to skip automatic review for Browser Use and ask the user for approval instead. Setting it to `false` or omitting it leaves automatic review available when other settings allow it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `browser_use.extension`                                      | `table`                                     |         | Managed settings for Browser Use in supported Chromium browser extensions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `browser_use.extension.request_headers`                      | `array`                                     |         | Add up to 16 HTTP headers to requests from agent-controlled tabs in supported Chromium extensions. Use an empty list to send no managed headers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `browser_use.extension.request_headers[].name`               | `string`                                    |         | Header name. Reserved names, including `Authorization` and `Cookie`, are prohibited. Names and values support `{{session_id}}` as their only substitution.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `browser_use.extension.request_headers[].value`              | `string`                                    |         | Header value to send with matching browser requests.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `browser_use.origins`                                        | `map`                                       |         | Origin-specific Browser Use policies. Keys use `://[:]` with `http` or `https`. Use an exact host, `*.example.com` for subdomains only, or `**.example.com` for the base domain and its subdomains. Other `*` wildcards can span dots, so `region*.example.com` also matches `region.api.example.com`; a host of `*` matches every host for that scheme. Schemes and nondefault ports are significant; explicit default ports are normalized away. Paths, queries, embedded usernames or passwords, and wildcard schemes or ports are invalid. Quote the pattern in TOML, for example `[browser_use.origins."https://**.example.com"]`.                                                                                                                                                                                                   |
+| `browser_use.origins.`                                       | `table`                                     |         | Policy for origins matching this pattern. If several patterns match, Codex uses the most restrictive value for each capability: `deny` over `allow`, `false` over `true`, and `turn` over `thread`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `browser_use.origins..access`                                | `allow \| deny`                             |         | Use `deny` to block Browser Use on matching origins. Denial also blocks uploads, downloads, full browser debugging access, and automatic review there. `allow` only lets normal approval and policy checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `browser_use.origins..access_approval_lifetime`              | `turn \| thread`                            |         | Set how long a non-persistent site-access approval for matching origins lasts: `turn` limits it to the current turn, and `thread` keeps it for the rest of the current thread. `persistent_approval` separately controls whether `Always allow` is available.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `browser_use.origins..auto_review`                           | `allow \| deny`                             |         | Use `deny` to skip automatic review on matching origins and ask the user for approval instead. `allow` leaves automatic review available when other settings allow it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `browser_use.origins..downloads`                             | `allow \| deny`                             |         | Use `deny` to block Browser Use downloads on matching origins. `allow` only lets normal approval and policy checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `browser_use.origins..full_cdp_access`                       | `allow \| deny`                             |         | Use `deny` to block full Chrome DevTools Protocol (CDP) access on matching origins. `allow` only lets normal opt-in and approval checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `browser_use.origins..persistent_approval`                   | `boolean`                                   |         | Set to `false` to prevent Browser Use from saving or honoring an `Always allow` approval on matching origins. Approvals for the current turn or thread can still apply. `true` makes `Always allow` available when otherwise permitted but does not create an approval.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `browser_use.origins..uploads`                               | `allow \| deny`                             |         | Use `deny` to block Browser Use uploads on matching origins. `allow` only lets normal approval and policy checks continue.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `chatgpt_base_url`                                           | `string`                                    |         | Enforce the ChatGPT service base URL before authentication and cloud-policy retrieval. This doesn't configure every Codex network destination. Set through the local system requirements file or macOS MDM; cloud-managed values are ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `check_for_update_on_startup`                                | `boolean`                                   |         | Enforce whether Codex checks for updates when it starts.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `cli_auth_credentials_store`                                 | `file \| keyring \| auto \| ephemeral`      |         | Enforce the CLI credential store before authentication loads. `file` uses `CODEX_HOME/auth.json`; `keyring` requires the OS credential store; `auto` falls back to a file if the credential store is unavailable; `ephemeral` keeps credentials in memory for the current process. Set through the local system requirements file or macOS MDM; cloud-managed values are ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `computer_use`                                               | `table`                                     |         | Managed requirements for agent-driven work in native desktop apps. Managed app rules and `config.toml` app rules are both enforced; an app must be allowed by each policy source.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `computer_use.allow_locked_computer_use`                     | `boolean`                                   |         | Set to `false` to prevent users from enabling Locked Use on a managed macOS device. This requirement removes the enablement controls; it does not turn off Locked Use if it is already enabled. If omitted, normal product availability applies.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `computer_use.allow_persistent_approval`                     | `boolean`                                   |         | Set to `false` to remove the option to save app approvals across sessions. Approvals for the current session remain available. Setting it to `true` or omitting it does not approve an app.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `computer_use.default_app_access`                            | `allow \| deny`                             |         | Fallback access for native apps that do not match a platform-specific rule. `deny` blocks access. `allow` only lets normal approval and policy checks continue. The product default is `allow`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `computer_use.macos`                                         | `table`                                     |         | Computer Use app rules for macOS.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `computer_use.macos.bundle_ids`                              | `map`                                       |         | Map exact macOS bundle identifiers to `allow` or `deny`. A matching rule replaces `computer_use.default_app_access` within the same policy source. A deny from either managed requirements or user configuration still blocks access.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `computer_use.macos.bundle_ids.`                             | `allow \| deny`                             |         | Use `deny` to block the exact bundle identifier. `allow` overrides only this policy source's default and still requires any other policy source and the normal approval flow to allow the app.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `computer_use.windows`                                       | `table`                                     |         | Computer Use app rules for packaged and unpackaged Windows apps.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `computer_use.windows.aumids`                                | `map`                                       |         | Map exact, registered Application User Model IDs (AUMIDs) for signed packaged apps to `allow` or `deny`. A matching rule replaces `computer_use.default_app_access` within the same policy source.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `computer_use.windows.aumids.`                               | `allow \| deny`                             |         | Use `deny` to block the exact packaged-app identity. `allow` overrides only this policy source's default and still requires any other policy source and the normal approval flow to allow the app.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `computer_use.windows.exes`                                  | `array`                                     |         | Rules for signed, unpackaged Windows executables. Rules match the executable's verified publisher and signed version information, not its path or current file name. A matching deny takes precedence over matching allows. Unsigned executables use `computer_use.default_app_access`; executables whose signed identity cannot be verified unambiguously are blocked.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `computer_use.windows.exes[].access`                         | `allow \| deny`                             |         | Required access decision for matching executables. `deny` blocks access. `allow` overrides only this policy source's default and still requires any other policy source and the normal approval flow to allow the app.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `computer_use.windows.exes[].binary_name`                    | `string`                                    |         | Optional `OriginalFilename` from the executable's signed version information. Matching is case-insensitive. If a matching publisher and product rule requires this value but the executable does not provide it, Computer Use blocks the executable.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `computer_use.windows.exes[].product_name`                   | `string`                                    |         | Required exact `ProductName` from the executable's signed version information.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `computer_use.windows.exes[].publisher_name`                 | `string`                                    |         | Required exact publisher name from the executable's trusted signing certificate, formatted as a Windows X.500 distinguished name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `config_server`                                              | `table`                                     |         | Enroll Codex with a configuration server. Set this in local administrator-controlled requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `config_server`                                              | `table`                                     |         | Enroll Codex with a configuration server through local managed requirements. Codex retrieves its policy bundle from this server. A cloud policy cannot configure its own server.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `config_server.base_url`                                     | `string (HTTPS URL)`                        |         | Base URL of the configuration server enrolled by the administrator. Codex appends /codex/config/bundle to this URL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `config_server.base_url`                                     | `string`                                    |         | Required HTTPS base URL. Codex appends `/codex/config/bundle`. Omit credentials, query parameters, and fragments from the base URL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `config_server.oauth`                                        | `table`                                     |         | Optional company sign-in settings. Omit this table to fetch the bundle without credentials.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `config_server.oauth`                                        | `table`                                     |         | OAuth settings for configuration server sign-in. Requires `authorization_url`, `token_url`, and a nonempty `client_id`. Optional fields are `device_authorization_url`, `resource`, `scopes` (defaults to an empty list), and `redirect_port` (nonzero). All endpoint URLs must use HTTPS.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `config_server.oauth.authorization_url`                      | `string (HTTPS URL)`                        |         | Authorization endpoint for company browser sign-in. Required when OAuth is configured.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `config_server.oauth.client_id`                              | `string`                                    |         | Public OAuth client ID registered for Codex. Required when OAuth is configured.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `config_server.oauth.redirect_port`                          | `number`                                    |         | Optional port for the browser callback on 127.0.0.1. By default, Codex chooses an available port.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `config_server.oauth.resource`                               | `string`                                    |         | Optional OAuth resource identifier required by the identity provider.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `config_server.oauth.scopes`                                 | `array`                                     |         | Optional OAuth permissions to request from the identity provider.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `config_server.oauth.token_url`                              | `string (HTTPS URL)`                        |         | Token endpoint for company sign-in and refresh. Required when OAuth is configured.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `default_permissions`                                        | `string`                                    |         | Managed default permission profile. The profile must be allowed by `allowed_permission_profiles`. Set this explicitly for predictable behavior; if omitted, Codex defaults to `:workspace` only when both `:workspace` and `:read-only` are explicitly allowed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `enforce_residency`                                          | `string`                                    |         | Require Codex service traffic to use a supported data residency. Currently accepts `us`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `features`                                                   | `table`                                     |         | Pinned feature values. Use canonical names from `config.toml` for runtime features; documented app-only requirement keys are also supported here.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `features.`                                                  | `boolean`                                   |         | Require a documented runtime or app feature to stay enabled or disabled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `features.api_key_cyber_access_programs`                     | `boolean`                                   |         | Allow Codex to send an explicitly selected cyber access program with requests to the built-in OpenAI provider when using API key authentication. The account and model must already have access to the program.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `features.apps`                                              | `boolean`                                   |         | Pin Apps integration availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `features.browser_annotation_api`                            | `boolean`                                   |         | Set to `false` to block website-provided annotation customizations in the built-in browser. Users can still annotate pages themselves. Set to `true` to allow customizations when the app and account support them.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `features.browser_use`                                       | `boolean`                                   |         | Set to `false` in `requirements.toml` to disable agent-driven Browser Use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `features.browser_use_external`                              | `boolean`                                   |         | Set to `false` in `requirements.toml` to prevent Codex from operating supported browsers through the ChatGPT browser extension, including existing tabs and signed-in sessions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `features.browser_use_full_cdp_access`                       | `boolean`                                   |         | Set to `false` in `requirements.toml` to disable full Chrome DevTools Protocol access in the local runtime, including Browser Developer mode, and prevent the ChatGPT desktop app from enabling the corresponding setting. If omitted, normal product availability applies.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `features.computer_use`                                      | `boolean`                                   |         | Set to `false` in `requirements.toml` to disable Computer Use, Record & Replay, and related install or enablement flows.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `features.fast_mode`                                         | `boolean`                                   |         | Allow or block Fast mode for managed users. Older app servers also use this setting to control Ultrafast mode.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `features.guardian_approval`                                 | `boolean`                                   |         | Pin Guardian approval availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `features.in_app_browser`                                    | `boolean`                                   |         | Set to `false` in `requirements.toml` to disable the built-in browser pane that users open and control directly.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `features.in_app_chat`                                       | `boolean`                                   |         | Set to `false` to hide ChatGPT and ChatGPT Work conversation screens and related cloud automation UI in the ChatGPT desktop app. This setting does not block ChatGPT Voice or stop existing cloud tasks. Setting it to `true` does not bypass account, workspace-permission, or rollout checks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `features.in_app_dictation`                                  | `boolean`                                   |         | Set to `false` to disable in-app dictation in the desktop app. Setting it to `true` does not bypass other availability checks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `features.in_app_local_automation`                           | `boolean`                                   |         | Set to `false` to disable local scheduled tasks in the desktop app. Setting it to `true` does not bypass other availability checks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `features.in_app_updates`                                    | `boolean`                                   |         | Set to `false` in `requirements.toml` to disable in-app updates. Updates remain enabled by default when this requirement is omitted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `features.in_app_voice`                                      | `boolean`                                   |         | Set to `false` to disable real-time Codex voice in the desktop app. Use `features.in_app_dictation` to manage dictation separately.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `features.memories`                                          | `boolean`                                   |         | Pin Memories availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `features.multi_agent`                                       | `boolean`                                   |         | Pin multi-agent availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `features.plugin_sharing`                                    | `boolean`                                   |         | Set to `false` in cloud-managed `requirements.toml` to disable workspace sharing for locally built plugins.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `features.plugins`                                           | `boolean`                                   |         | Pin plugin availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `features.realtime_conversation`                             | `boolean`                                   |         | Set to `false` to disable the experimental `/voice` command in the Codex CLI. Do not rely on this setting to block [ChatGPT Voice](https://learn.chatgpt.com/docs/features/voice) in the desktop app or app-server voice sessions. Setting it to `true` does not bypass client or rollout checks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `features.remote_plugin`                                     | `boolean`                                   |         | Pin remote plugin catalog availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `features.standalone_web_search`                             | `boolean`                                   |         | Experimental. Set to `true` to keep the desktop app's native web search configuration when hosted search through MCP would otherwise be available.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `features.ultrafast_mode`                                    | `boolean`                                   |         | Allow or block Ultrafast mode for managed users. On app servers that support independent speed settings, this applies even when Fast mode is disabled. Availability depends on the model and account.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `features.workspace_dependencies`                            | `boolean`                                   |         | Pin bundled workspace-dependency runtime availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `feedback`                                                   | `table`                                     |         | Managed feedback settings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `feedback.enabled`                                           | `boolean`                                   |         | Enforce whether users can submit feedback across Codex clients.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `guardian_policy_config`                                     | `string`                                    |         | Managed Markdown text that replaces the default Auto-review policy. This takes precedence over local `[auto_review].policy`. Blank values are ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `hooks`                                                      | `table`                                     |         | Admin-enforced managed lifecycle hooks. Requires a managed hook directory and uses the same event schema as inline `[hooks]` in `config.toml`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `hooks.`                                                     | `array`                                     |         | Matcher groups for a hook event such as `PreModelRequest`, `PostModelRequest`, `PreToolUse`, `PermissionRequest`, `PostToolUse`, `PreCompact`, `PostCompact`, `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, or `Stop`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `hooks.[].hooks`                                             | `array`                                     |         | Hook handlers for a matcher group. Command and MCP tool hooks are supported while prompt and agent hook handlers are parsed but skipped.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `hooks.[].hooks[].additionalContextLimit`                    | `integer`                                   |         | Approximate per-handler token threshold for saving oversized `additionalContext` to disk and showing the model a shorter preview. Defaults to `2500`; `0` passes the full context directly to the model. See [Large hook output](https://learn.chatgpt.com/docs/hooks#large-hook-output).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `hooks.[].hooks[].async`                                     | `boolean`                                   |         | Run a command hook in the background without delaying the triggering operation. Defaults to `false`; `SessionEnd` always runs synchronously. See [Run hooks in the background](https://learn.chatgpt.com/docs/hooks#run-hooks-in-the-background).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `hooks.[].hooks[].commandWindows`                            | `string`                                    |         | Windows-only command override for command hooks. The TOML alias `command_windows` is also accepted.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `hooks.managed_dir`                                          | `string (absolute path)`                    |         | Directory containing managed hook scripts on macOS and Linux. Codex validates that it is absolute and exists before loading managed hooks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `hooks.windows_managed_dir`                                  | `string (absolute path)`                    |         | Directory containing managed hook scripts on Windows. Codex validates that it is absolute and exists before loading managed hooks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `in_app_browser`                                             | `table`                                     |         | Requirements for the built-in browser pane. These settings do not control agent-driven Browser Use.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `in_app_browser.allow_external_browser_settings_import`      | `boolean`                                   |         | Set to `false` to prevent users from importing settings or browsing data from an external browser into the built-in browser. Setting it to `true` or omitting it leaves the import available when other product checks allow it. This is a managed-only setting with no `config.toml` override.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `log_dir`                                                    | `string (path)`                             |         | Enforce the directory where Codex writes local log files.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `marketplaces`                                               | `table`                                     |         | Admin requirements for plugin marketplace sources. Rules take effect when `restrict_to_allowed_sources` is `true`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `marketplaces.allowed_sources`                               | `table`                                     |         | Allowed marketplace sources keyed by administrator-chosen rule name. Distinct names accumulate across requirements layers; fields under the same name use normal layer precedence.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `marketplaces.allowed_sources.`                              | `table`                                     |         | One allowed source rule. The final `source` value after requirements merge determines which sibling fields Codex interprets.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `marketplaces.allowed_sources..host_pattern`                 | `string`                                    |         | Regular expression required when `source = "host_pattern"`. Codex matches it against the lowercase hostname parsed from an HTTPS, SSH, or SCP-style Git source. Use `^` and `$` to require a whole-host match.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `marketplaces.allowed_sources..path`                         | `string (absolute path)`                    |         | Local marketplace directory required when `source = "local"`. Codex requires an absolute path and compares paths after normalization.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `marketplaces.allowed_sources..ref`                          | `string`                                    |         | Optional exact Git ref for a `git` rule. When omitted, the rule allows any ref for the matching repository.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `marketplaces.allowed_sources..source`                       | `git \| host_pattern \| local`              |         | Marketplace source matcher type. Use `git` for one repository, `host_pattern` for Git hosts matched by regular expression, or `local` for one directory.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `marketplaces.allowed_sources..url`                          | `string`                                    |         | Git repository URL required when `source = "git"`. Codex normalizes the configured and allowed URLs before requiring an exact repository match.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `marketplaces.restrict_to_allowed_sources`                   | `boolean`                                   |         | When `true`, require configured marketplace sources to match `allowed_sources` for marketplace add, plugin install, refresh, and runtime loading. OpenAI-curated Git catalogs, including the API-key catalog, must also match the allowlist. Bundled and remotely installed workspace plugins are separate from this curated Git source policy.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `mcp_servers`                                                | `table`                                     |         | Allowlist of MCP servers that may be enabled. Both the server name (``) and its identity must match for the MCP server to be enabled. Any configured MCP server not in the allowlist (or with a mismatched identity) is disabled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `mcp_servers..identity`                                      | `table`                                     |         | Identity rule for a single MCP server. Set either `command` (stdio) or `url` (streamable HTTP).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `mcp_servers..identity.command`                              | `string \| table`                           |         | Allow an MCP stdio server by exact command string, or use a matcher table to require an exact executable and ordered argument matchers. The string form doesn't inspect arguments, `cwd`, `env`, or `env_vars`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `mcp_servers..identity.command.args`                         | `array`                                     |         | Ordered argument matchers for a stdio server. The configured argument list must have the same length, and every position must match. Command matchers don't inspect `cwd`, `env`, or `env_vars`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `mcp_servers..identity.command.args[].expression`            | `string`                                    |         | Regular expression used by a `regex` argument matcher. The expression must be valid and match the complete argument value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `mcp_servers..identity.command.args[].match`                 | `exact \| prefix \| regex`                  |         | Match operation for this argument position.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `mcp_servers..identity.command.args[].value`                 | `string`                                    |         | Value used by an `exact` or `prefix` argument matcher.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `mcp_servers..identity.command.executable`                   | `string`                                    |         | Executable that the stdio server's configured `command` must match exactly.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `mcp_servers..identity.url`                                  | `string \| table`                           |         | Allow an MCP streamable HTTP server by exact URL string, or use an `exact`, `prefix`, or `regex` value matcher table.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `mcp_servers..identity.url.expression`                       | `string`                                    |         | Regular expression used by a `regex` URL matcher. The expression must be valid and match the complete URL value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `mcp_servers..identity.url.match`                            | `exact \| prefix \| regex`                  |         | Match operation for the configured MCP server URL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `mcp_servers..identity.url.value`                            | `string`                                    |         | Value used by an `exact` or `prefix` URL matcher.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `model_catalog_json`                                         | `string (path)`                             |         | Enforce the JSON model catalog Codex uses at startup.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `model_provider`                                             | `string`                                    |         | Enforce the model provider ID, overriding local and session configuration.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `model_providers`                                            | `map`                                       |         | Managed model provider definitions. Each entry replaces the complete configured provider with the same ID; fields aren't merged with the user's definition. Providers with other IDs remain available.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `model_providers.`                                           | `table`                                     |         | Complete managed provider definition. Uses the same provider fields as `config.toml`, including `name`, `base_url`, authentication, and transport settings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `models`                                                     | `table`                                     |         | Contains the `[models.new_thread]` table.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `models.new_thread`                                          | `table`                                     |         | Optional defaults to apply when a new local thread starts. They take priority over user and project defaults, but can be superseded by explicit overrides.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `models.new_thread.model`                                    | `string`                                    |         | Default model for new threads. An explicit override of either the model or reasoning effort causes both fields to be ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `models.new_thread.model_reasoning_effort`                   | `string`                                    |         | Default reasoning effort for new threads. An explicit override of either the model or reasoning effort causes both fields to be ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `models.new_thread.service_tier`                             | `string`                                    |         | Default service tier for new threads. An explicit service-tier override causes this field to be ignored.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `network_proxy`                                              | `table`                                     |         | Administrator-managed network requirements for sandboxed local commands. Codex accepts `[network_proxy]` and its alias `[experimental_network]`. Use one name per requirements layer. When enabled, these requirements can start the command network proxy without `features.network_proxy`. Browser tools separately check managed network denies and exclusive allowlists. These requirements do not route browser traffic through the proxy or control web search, apps, MCP servers, native-app traffic, or other capability-specific traffic. On supported managed Codex Cloud paths, these requirements constrain command networking alongside separate Cloud environment internet settings. Approved full sandbox escalation can bypass the command proxy where policy permits it. Work Cloud does not inherit these requirements. |
+| `network_proxy.allow_local_binding`                          | `boolean`                                   |         | Permit broader local/private-network access for sandboxed networking. On the supported Codex Cloud proxy path, an explicit false can prevent upstream-proxy access even if a domain is allowed. It defaults to true only if no applicable requirement, selected network profile, or proxy feature setting provides a value. Inherited false remains explicit. A supported higher-priority Cloud override can change it without broadening Global for Local or adding domain Allow entries. Verify executor support. Do not apply this Cloud default to Local.                                                                                                                                                                                                                                                                             |
+| `network_proxy.allow_upstream_proxy`                         | `boolean`                                   |         | Allow sandboxed networking to chain through an upstream proxy from the environment.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `network_proxy.allowed_domains`                              | `array`                                     |         | Administrator allow rules for sandboxed-command networking while the managed network proxy is enabled. These rules do not apply to web search, apps, or MCP servers. Do not combine this with `network_proxy.domains`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `network_proxy.dangerously_allow_all_unix_sockets`           | `boolean`                                   |         | Permit arbitrary Unix socket destinations instead of allowlist-only access. Use only in tightly controlled environments.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `network_proxy.dangerously_allow_non_loopback_proxy`         | `boolean`                                   |         | Permit non-loopback listener addresses for `[network_proxy]` requirements. Enabling it can expose listeners beyond localhost.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `network_proxy.denied_domains`                               | `array`                                     |         | List-shaped administrator deny rules for sandboxed networking. Do not combine this with `network_proxy.domains`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `network_proxy.domains`                                      | `map`                                       |         | Map-shaped administrator domain policy for sandboxed networking. Supports exact hosts, `*.example.com` for subdomains only, `**.example.com` for apex plus subdomains, and global `*` allow rules. Prefer scoped rules because `*` broadly opens public outbound access. Environment rules can replace the same Global domain key within a policy. Higher-priority values replace the same key, while other inherited keys remain. After composition, a different matching `deny`, including an inherited wildcard, still blocks a request. Empty environment maps do not clear Global rules. Verify executor support. Do not combine this with `network_proxy.allowed_domains` or `network_proxy.denied_domains`.                                                                                                                        |
+| `network_proxy.domains.`                                     | `allow \| deny`                             |         | Allow or deny sandboxed network access for the matching domain pattern. A deny rule wins when several patterns match.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `network_proxy.enabled`                                      | `boolean`                                   |         | Enable sandboxed networking requirements. This does not grant network access when the active sandbox keeps command networking off.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `network_proxy.http_port`                                    | `integer`                                   |         | Loopback HTTP listener port to use for `[network_proxy]` requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `network_proxy.managed_allowed_domains_only`                 | `boolean`                                   |         | When networking requirements are enabled and this is true, ordinary user configuration and per-domain approvals cannot expand the managed proxy allowlist. With no effective configured or inherited Allow entries, ordinary managed commands have no allowed destinations. A deny-only policy does not allow the rest of the internet. This does not cover every tool or approved full sandbox escalation.                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `network_proxy.review_domains`                               | `array`                                     |         | Route matching hosts through network approval even if an allow rule matches. An explicit deny takes precedence. Approved requests still undergo DNS and private-address checks. Defaults to an empty list.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `network_proxy.socks_port`                                   | `integer`                                   |         | Loopback SOCKS5 listener port to use for `[network_proxy]` requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `network_proxy.unix_sockets`                                 | `map`                                       |         | Administrator-managed Unix socket allowlist for sandboxed networking on macOS. Paths must be absolute.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `network_proxy.unix_sockets.`                                | `allow \| deny`                             |         | On macOS, `allow` adds an absolute Unix socket path to the allowlist; `deny` leaves it out. A `deny` entry cannot block a socket when allow-all Unix sockets is enabled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `otel`                                                       | `table`                                     |         | Enforce the specified OpenTelemetry settings. Each exporter replaces the entire corresponding exporter definition. Span attributes and tracestate fields override only matching entries.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `otel.environment`                                           | `string`                                    |         | Enforce the environment label on telemetry.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `otel.exporter`                                              | `none \| otlp-http \| otlp-grpc`            |         | Enforce the log exporter, including its endpoint, headers, and TLS settings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `otel.headers_helper`                                        | `string`                                    |         | Absolute path to an OTLP/HTTP header helper in system requirements or MDM. Configure its exporters in the same requirements layer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `otel.headers_helper_refresh_interval_ms`                    | `integer (positive)`                        |         | Managed header helper refresh interval in milliseconds. Defaults to 1740000 (29 minutes).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `otel.log_agent_responses`                                   | `boolean`                                   |         | Control whether OTLP logs include final response text from the main agent and spawned subagents.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `otel.log_guardian_assessments`                              | `boolean`                                   |         | Control whether OTLP logs include completed automatic approval assessments and their rationales.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `otel.log_sse_deltas`                                        | `boolean`                                   |         | Control whether logs include successful server-sent events whose names end in `.delta`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `otel.log_user_prompt`                                       | `boolean`                                   |         | Control whether exported logs include user prompt text.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `otel.metrics_exporter`                                      | `none \| statsig \| otlp-http \| otlp-grpc` |         | Enforce the metrics exporter. The Statsig exporter follows `analytics.enabled`. Explicit OTLP metrics exporters run independently of that setting.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `otel.span_attributes`                                       | `map`                                       |         | Enforce individual string attributes on exported spans. Higher-priority requirements win for the same attribute.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `otel.tool_result`                                           | `table`                                     |         | Enforce the tool-result log settings as a unit. An empty table enforces the default byte limit.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `otel.tool_result.max_bytes`                                 | `integer (nonnegative)`                     |         | Maximum UTF-8 bytes of tool-result text before the truncation notice in logs. Defaults to `2048` when the managed table is present.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `otel.trace_exporter`                                        | `none \| otlp-http \| otlp-grpc`            |         | Enforce the trace exporter, including its endpoint, headers, and TLS settings.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `otel.tracestate`                                            | `map>`                                      |         | Enforce individual fields within W3C tracestate members. Higher-priority requirements win for the same member and field.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `permissions`                                                | `table`                                     |         | Admin-defined permission profiles keyed by profile name. Uses the same profile fields as `config.toml`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `permissions.`                                               | `table`                                     |         | Admin-defined permission profile. The name can't start with `:`, use the reserved name `filesystem`, or duplicate a profile from a loaded config. Uses the same profile fields as `config.toml`; see the Permissions guide for the complete profile schema.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `permissions.filesystem.deny_read`                           | `array`                                     |         | Admin-enforced filesystem read denials. Entries can be paths or glob patterns, and users cannot weaken them with local config.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `plugins`                                                    | `table`                                     |         | Plugin-specific MCP server allowlists keyed by plugin identifier. When this table is present, plugin-bundled servers without a matching plugin and server entry are disabled.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `plugins..mcp_servers`                                       | `table`                                     |         | Allowlist for MCP servers bundled with one plugin. Plugin server requirements use the same exact identity and matcher forms as top-level `mcp_servers` requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `plugins..mcp_servers..identity`                             | `table`                                     |         | Identity rule for one plugin-bundled MCP server. Set either `command` (stdio) or `url` (streamable HTTP).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `plugins..mcp_servers..identity.command`                     | `string \| table`                           |         | Allow a plugin's stdio MCP server by exact command string, or use a matcher table to require an exact executable and ordered argument matchers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `plugins..mcp_servers..identity.command.args`                | `array`                                     |         | Ordered argument matchers for a plugin-bundled stdio server. The configured argument list must have the same length, and every position must match.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `plugins..mcp_servers..identity.command.args[].expression`   | `string`                                    |         | Regular expression used by a `regex` argument matcher. The expression must match the complete argument value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `plugins..mcp_servers..identity.command.args[].match`        | `exact \| prefix \| regex`                  |         | Match operation for this argument position.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `plugins..mcp_servers..identity.command.args[].value`        | `string`                                    |         | Value used by an `exact` or `prefix` argument matcher.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `plugins..mcp_servers..identity.command.executable`          | `string`                                    |         | Executable that the plugin-bundled stdio server's configured command must match exactly.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `plugins..mcp_servers..identity.url`                         | `string \| table`                           |         | Allow a plugin's streamable HTTP MCP server by exact URL string, or use an `exact`, `prefix`, or `regex` value matcher table.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `plugins..mcp_servers..identity.url.expression`              | `string`                                    |         | Regular expression used by a `regex` URL matcher. The expression must match the complete URL value.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `plugins..mcp_servers..identity.url.match`                   | `exact \| prefix \| regex`                  |         | Match operation for the plugin-bundled MCP server URL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `plugins..mcp_servers..identity.url.value`                   | `string`                                    |         | Value used by an `exact` or `prefix` URL matcher.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `remote_sandbox_config`                                      | `array`                                     |         | Host-specific sandbox requirements. The first entry whose `hostname_patterns` match the resolved host name overrides top-level `allowed_sandbox_modes` for that requirements source. Host-specific entries currently override sandbox modes only.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `remote_sandbox_config[].allowed_sandbox_modes`              | `array`                                     |         | Allowed sandbox modes to apply when this host-specific entry matches.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `remote_sandbox_config[].hostname_patterns`                  | `array`                                     |         | Case-insensitive host name patterns. Supports `*` for any sequence of characters and `?` for one character.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `rules`                                                      | `table`                                     |         | Admin-enforced command rules merged with `.rules` files. Requirements rules must be restrictive.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `rules.prefix_rules`                                         | `array`                                     |         | List of enforced prefix rules. Each rule must include `pattern` and `decision`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `rules.prefix_rules[].decision`                              | `prompt \| forbidden`                       |         | Required. Requirements rules can only prompt or forbid (not allow).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `rules.prefix_rules[].justification`                         | `string`                                    |         | Optional non-empty rationale surfaced in approval prompts or rejection messages.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `rules.prefix_rules[].pattern`                               | `array`                                     |         | Command prefix expressed as pattern tokens. Each token sets either `token` or `any_of`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `rules.prefix_rules[].pattern[].any_of`                      | `array`                                     |         | A list of allowed alternative tokens at this position.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `rules.prefix_rules[].pattern[].token`                       | `string`                                    |         | A single literal token at this position.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `sqlite_home`                                                | `string (path)`                             |         | Enforce the directory where Codex stores SQLite-backed runtime state.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `unsafe_enforce_sqlite_journal_mode`                         | `boolean`                                   |         | On Linux, set to `true` to migrate existing SQLite databases on NFS from WAL to DELETE journaling before opening them for writes. Defaults to `false`. The mount must support POSIX locks across hosts. Keep every other SQLite client that uses the databases stopped on every host until migration succeeds. Replacements preserve file mode bits but belong to the user running the migration and do not copy the original owner, group, or extended ACLs.                                                                                                                                                                                                                                                                                                                                                                             |
+| `windows`                                                    | `table`                                     |         | Native Windows sandbox requirements.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `windows.allow_mxc`                                          | `boolean`                                   |         | Set to `false` to prohibit both explicit MXC selection and automatic selection through `features.prefer_mxc`. Omitting this requirement or setting it to `true` permits MXC but doesn't enable it or require it. Legacy implementation restrictions still apply to fallback.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `windows.allowed_sandbox_implementations`                    | `array`                                     |         | Allowed legacy native Windows sandbox implementations (`elevated` and `unelevated`). The list must not be empty. When both are allowed and no mode is selected, Codex prefers `elevated`. This list does not restrict the `mxc` sandbox when it is available.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `windows.require_mxc`                                        | `boolean`                                   |         | On Windows, set to `true` to reject any effective sandbox implementation other than MXC. Select MXC separately. If Codex cannot use it, configuration fails instead of falling back to a legacy sandbox.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ### Environment variables
 
@@ -15153,6 +15173,30 @@ exporter = { otlp-grpc = {
 
 If `exporter = "none"` Codex records events but sends nothing. Exporters batch asynchronously and flush on shutdown. Event metadata includes service name, CLI version, env tag, conversation id, model, sandbox/approval settings, and per-event fields (see [Config Reference](https://learn.chatgpt.com/docs/config-file/config-reference)).
 
+#### Refresh collector credentials
+
+To refresh OTLP/HTTP collector credentials, configure a helper command in
+`~/.codex/config.toml`.
+
+```toml
+[otel]
+exporter = { otlp-http = { endpoint = "https://otel.example.com/v1/logs", protocol = "binary" } }
+headers_helper = "/opt/company/bin/otel-auth"
+```
+
+The helper must print a JSON object of string header names and values to standard
+output, such as `{"Authorization":"Bearer example-token"}`.
+
+Codex runs the helper at startup and every 29 minutes. To change the refresh
+interval, set `headers_helper_refresh_interval_ms` to a positive number of
+milliseconds. Helper headers override matching static headers. If a refresh fails or the helper returns invalid headers, affected exports
+pause until the helper succeeds.
+
+The helper supports OTLP/HTTP logs, traces, and metrics. It can't be set in
+project configuration or modify managed exporters. See
+[Managed collector credentials](https://learn.chatgpt.com/docs/enterprise/managed-configuration#managed-collector-credentials)
+for system and MDM deployment.
+
 #### What gets emitted
 
 Codex emits structured log events for runs and tool usage. Representative event types include:
@@ -15446,6 +15490,203 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+```
+
+```go
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+)
+
+type notificationEvent struct {
+	Type                 string   `json:"type"`
+	LastAssistantMessage *string  `json:"last-assistant-message"`
+	InputMessages        []string `json:"input-messages"`
+	ThreadID             string   `json:"thread-id"`
+}
+
+func run(arguments []string) error {
+	if len(arguments) != 1 {
+		return errors.New("Pass the Codex notification JSON as one argument")
+	}
+	var notification *notificationEvent
+	if err := json.Unmarshal([]byte(arguments[0]), &notification); err != nil {
+		return fmt.Errorf("parse Codex notification: %w", err)
+	}
+	if notification == nil {
+		return errors.New("Codex notification must be a JSON object")
+	}
+	if notification.Type != "agent-turn-complete" {
+		return nil
+	}
+	command := notificationCommand(notification)
+	command.Stdin = os.Stdin
+	command.Stdout = os.Stdout
+	command.Stderr = os.Stderr
+	return command.Run()
+}
+
+// notificationCommand builds an argument vector without invoking a shell.
+func notificationCommand(notification *notificationEvent) *exec.Cmd {
+	lastMessage := "Turn Complete!"
+	if notification.LastAssistantMessage != nil {
+		lastMessage = *notification.LastAssistantMessage
+	}
+	return exec.Command(
+		"terminal-notifier",
+		"-title", "Codex: "+lastMessage,
+		"-message", strings.Join(notification.InputMessages, " "),
+		"-group", "codex-"+notification.ThreadID,
+		"-activate", "com.googlecode.iterm2",
+	)
+}
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		var exitError *exec.ExitError
+		if errors.As(err, &exitError) && exitError.ExitCode() >= 0 {
+			os.Exit(exitError.ExitCode())
+		}
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+```
+
+```java
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.StringJoiner;
+
+if (args.length != 1) {
+  throw new IllegalArgumentException("Pass the Codex notification JSON as one argument");
+}
+JsonNode notification =
+    new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readTree(args[0]);
+if (notification == null || !notification.isObject()) {
+  throw new IllegalArgumentException("Codex notification must be a JSON object");
+}
+if (notification.path("type").asText("").equals("agent-turn-complete")) {
+  StringJoiner message = new StringJoiner(" ");
+  JsonNode inputs = notification.path("input-messages");
+  if (!inputs.isMissingNode() && !inputs.isNull()) {
+    if (!inputs.isArray()) {
+      throw new IllegalArgumentException("input-messages must be an array");
+    }
+    for (JsonNode input : inputs) {
+      if (!input.isTextual() && !input.isNull()) {
+        throw new IllegalArgumentException("input-messages must contain strings or null");
+      }
+      message.add(input.asText(""));
+    }
+  }
+  Process process =
+      new ProcessBuilder(
+              "terminal-notifier",
+              "-title",
+              "Codex: " + notification.path("last-assistant-message").asText("Turn Complete!"),
+              "-message",
+              message.toString(),
+              "-group",
+              "codex-" + notification.path("thread-id").asText(""),
+              "-activate",
+              "com.googlecode.iterm2")
+          .inheritIO()
+          .start();
+  System.exit(process.waitFor());
+}
+```
+
+```csharp
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Text.Json;
+using System.Threading.Tasks;
+
+string[] arguments = Environment.GetCommandLineArgs();
+if (arguments.Length < 2)
+{
+    throw new ArgumentException("Pass the Codex notification JSON as one argument");
+}
+
+using JsonDocument document = JsonDocument.Parse(arguments[^1]);
+JsonElement notification = document.RootElement;
+if (notification.TryGetProperty("type", out JsonElement type)
+    && type.GetString() == "agent-turn-complete")
+{
+    string lastMessage = notification.TryGetProperty("last-assistant-message", out JsonElement last)
+        ? last.GetString() ?? "Turn Complete!"
+        : "Turn Complete!";
+    string message = notification.TryGetProperty("input-messages", out JsonElement inputs)
+        && inputs.ValueKind != JsonValueKind.Null
+        ? string.Join(" ", inputs.EnumerateArray().Select(item => item.GetString() ?? ""))
+        : "";
+    string threadId = notification.TryGetProperty("thread-id", out JsonElement thread)
+        ? thread.GetString() ?? ""
+        : "";
+
+    ProcessStartInfo startInfo = new("terminal-notifier")
+    {
+        UseShellExecute = false,
+    };
+    foreach (string argument in new[]
+    {
+        "-title", $"Codex: {lastMessage}",
+        "-message", message,
+        "-group", $"codex-{threadId}",
+        "-activate", "com.googlecode.iterm2",
+    })
+    {
+        startInfo.ArgumentList.Add(argument);
+    }
+
+    using Process process = Process.Start(startInfo)
+        ?? throw new InvalidOperationException("Could not start terminal-notifier");
+    await process.WaitForExitAsync();
+    if (process.ExitCode != 0)
+    {
+        Environment.Exit(process.ExitCode);
+    }
+}
+```
+
+```ruby
+require "json"
+
+raise ArgumentError, "Pass the Codex notification JSON as one argument" unless ARGV.length == 1
+
+notification = JSON.parse(ARGV.fetch(0))
+raise ArgumentError, "Codex notification must be a JSON object" unless notification.is_a?(Hash)
+
+if notification["type"] == "agent-turn-complete"
+  inputs = notification["input-messages"]
+  inputs = [] if inputs.nil?
+  raise ArgumentError, "input-messages must be an array of strings or null" unless inputs.is_a?(Array)
+
+  unless inputs.all? { |input| input.nil? || input.is_a?(String) }
+    raise ArgumentError, "input-messages must be an array of strings or null"
+  end
+
+  pid = Process.spawn(
+    "terminal-notifier",
+    "-title", "Codex: #{notification["last-assistant-message"] || "Turn Complete!"}",
+    "-message", inputs.join(" "),
+    "-group", "codex-#{notification["thread-id"] || ""}",
+    "-activate", "com.googlecode.iterm2"
+  )
+  _, status = Process.wait2(pid)
+  raise "Notification child status unavailable" unless status
+
+  exit(status.exitstatus || 128 + status.termsig)
+end
 ```
 
 The script receives a single JSON argument. Common fields include:
@@ -17240,6 +17481,8 @@ prefer_mxc = true
 
 # skill_mcp_dependency_install = true
 
+# mcp_lazy_stdio_startup = true # start eligible stdio servers on first use when their tool list is cached
+
 # prevent_idle_sleep = false
 
 # Code mode namespaces. This feature is under development and off by default.
@@ -17358,7 +17601,7 @@ prefer_mxc = true
 
 # disabled_tools = ["slow-tool"] # optional deny-list (applied after allow-list)
 
-# startup_readiness = "catalog" # use a valid cached tool catalog while connecting
+# startup_readiness = "catalog" # a cached tool list can satisfy the startup check for a required server
 
 # tool_input_schema_max_bytes = 8000 # default 5000 UTF-8 bytes
 
@@ -17617,6 +17860,12 @@ prefer_mxc = true
 # enabled = false
 
 # approval_mode = "approve"
+
+# [apps.calendar.tools."events/create"]
+
+# approval_mode = "prompt"
+
+# approvals_reviewer = "user" # ask the user to review this tool's approval prompts
 
 # Optional tool suggestion allowlist for connectors or plugins Codex can offer to install.
 
@@ -18704,18 +18953,40 @@ before sharing sensitive information or allowing ChatGPT to act.
 
 #### Inspect a web app in Codex Cloud
 
-When a [Codex Cloud](https://learn.chatgpt.com/docs/cloud) task has browser access, Codex can use a
-browser inside the cloud task to inspect your web app, reproduce a bug, or
-verify a fix. Give Codex the command to start the app in the task, the port,
-and the behavior you want it to check.
+#### Use the cloud browser or computer
 
-For example, ask Codex to open your app's settings page, change and save a
-preference, and reload the page to check whether the change persists. Ask it
-to report what happened and include a screenshot if it helps show the result.
+In a [Codex Cloud](https://learn.chatgpt.com/docs/cloud) task with Browser Use access, ask Codex to
+open a URL, interact with the page, and check the result in the cloud browser.
+If Computer Use is available to the task, you can ask Codex to interact with
+apps on the cloud computer. Both tools run in the cloud. You don't need to
+install Playwright to use either one.
 
-Install the app's dependencies when you [prepare the Cloud environment](https://learn.chatgpt.com/docs/environments/cloud-environments).
-If the page needs an external service, check the environment's network settings
+For example, ask Codex to start your app on port 3000, open
+`http://localhost:3000`, turn on email reminders, and reload the page to
+check that the setting persists. Here, `localhost` refers to the task's
+cloud computer.
+
+If **Desktop** appears in the task's side panel, open it to watch Codex
+work. Select **Take over** to use the mouse and keyboard yourself, then
+**Return control** when you're done. To open just the app in your own
+browser, use a [private HTTP preview](https://learn.chatgpt.com/docs/environments/cloud-environments#preview-an-app-or-connect-over-ssh).
+
+In Enterprise workspaces, Browser Use and Computer Use in Codex Cloud inherit the applicable Global Agent Security requirements. Admins can customize supported execution requirements for Codex Cloud in the policy's `requirements.toml` under **Admin Console** > **Agent Security** > **Codex Cloud** without changing the Global baseline. See [Where Agent Security settings apply](https://learn.chatgpt.com/docs/enterprise/agent-security#where-settings-apply).
+
+#### Run Playwright tests
+
+For repeatable browser tests, you can also ask Codex to run Playwright in
+headless mode. These tests run without opening an interactive browser window
+and don't use Browser Use or Computer Use.
+
+If you choose Playwright, install it in the cloud environment along with its
+browser binaries, system dependencies, and your app's dependencies. If the script needs an external
+service, [check the environment's network settings](https://learn.chatgpt.com/docs/environments/cloud-environments#connect-to-services)
 or use local test data.
+
+Give Codex the command to start the app, the port it listens on, and the test
+command or behavior to verify. For example, ask Codex to run a Playwright test
+that changes a setting, reloads the page, and checks that the change persists.
 
 #### Use the desktop browser
 
@@ -19655,7 +19926,7 @@ environments for these workflows.
 #### Start a task in Codex Cloud
 
 On the web or in the [desktop app](https://learn.chatgpt.com/docs/app), choose **Work in** > **Cloud**.
-On mobile, open **Codex**. If the default environment appears in the picker,
+On mobile, open **Codex**. If **Default environment** appears in the picker,
 select it and describe your task.
 
 - **Without a project**, you can start without a repository. For example, ask
@@ -19675,6 +19946,19 @@ on the web or in the desktop app.
 To use a setup you've already prepared or one shared with you, select the
 published environment instead. In Enterprise workspaces, use a published
 environment you have access to. Admins can [review workspace access](https://learn.chatgpt.com/docs/enterprise/admin-setup#step-5-configure-codex-cloud).
+
+#### Reuse settings from a running task
+
+If **Edit** appears next to **Cloud** under **Environment** in the desktop
+app, you can configure the task without leaving the chat.
+
+1. Select **Edit** and review the repositories, scripts, and access settings.
+2. Select **Apply to this chat** to use your changes in the current task.
+3. To reuse the settings from **Default environment**, select **Save for future
+   chats**, enter a name, and select **Save environment**.
+
+Choose the named environment when you start another task. Reopen the original
+chat to continue working with that task's files.
 
 #### Create and publish an environment
 
@@ -19713,6 +19997,14 @@ Codex can record the tested setup in two fields:
 
 - **Install script:** commands to install dependencies and prepare development assets.
 - **Start skill:** instructions to start services and check that they're ready.
+
+When [Browser Use or Computer Use](https://learn.chatgpt.com/docs/browser#use-the-cloud-browser-or-computer)
+is available, ask Codex to interact with websites or apps on the cloud computer.
+Neither tool requires you to install Playwright.
+
+For repeatable browser tests, you can also [run Playwright tests](https://learn.chatgpt.com/docs/browser#run-playwright-tests).
+If you choose Playwright, install it along with its browser binaries, system
+dependencies, and your app's dependencies.
 
 #### Reuse and update saved state
 
@@ -19987,6 +20279,26 @@ on the web or in the desktop app.
 Reopen the same task to continue its work across devices. Each new task starts in its own workspace. Tasks in Codex Cloud can keep working while
 your computer is asleep.
 
+#### Preview an app or connect over SSH
+
+The controls you see depend on your app version, workspace, and environment.
+To [watch Codex interact with an app](https://learn.chatgpt.com/docs/browser#use-the-cloud-browser-or-computer),
+open **Desktop**. To try the app in your own browser, use **HTTP Previews**
+if available:
+
+1. Ask Codex to start the server and tell you which port it uses.
+2. If the port isn't listed, edit the task's environment. Under **HTTP
+   Previews**, add the port, press Enter, select **Apply**, then select
+   **Apply to this chat**.
+3. Open the port under **HTTP Previews** in the task. Only you can access
+   the private HTTPS link. Remove the port to block new requests to the link.
+
+To connect from a local terminal or editor when **SSH access** is enabled,
+select **Set up SSH** next to **SSH** in the desktop app. Choose a profile
+name and select **Create and copy command**. Codex adds a profile to your
+local SSH configuration. Run the copied command in your terminal or select
+the profile in your editor. Turning off SSH access may leave existing connections active.
+
 #### Start tasks from Slack or Microsoft Teams
 
 In an Enterprise workspace with Cloud delegation enabled, ask `@ChatGPT` in
@@ -20026,11 +20338,11 @@ OpenAI account team for available configurations and pricing.
 
 #### Current limitations
 
-The following capabilities aren't currently supported in cloud environments
-and are on our roadmap:
+[Browser Use and Computer Use](https://learn.chatgpt.com/docs/browser#use-the-cloud-browser-or-computer)
+aren't available in every cloud task. Access to the **Desktop** viewer can
+also vary by app version and workspace.
 
-- Computer use
-- Self-hosted GitHub Enterprise Server
+Cloud environments don't support self-hosted GitHub Enterprise Server.
 
 Skills stored in your repository are available in cloud tasks. Personal skills
 from your local computer aren't synced to cloud environments.
@@ -24519,7 +24831,7 @@ For availability and usage limits, see [Creating and managing ChatGPT sites](htt
 
 Source: [Usage and cost](https://learn.chatgpt.com/docs/sites/usage-and-cost.md)
 
-Hosting is free through **December 31, 2026**. Starting **January 1, 2027**, Plus, Pro, and Business customers pay for hosting usage above their monthly allowance. Enterprise billing follows your organization’s agreement.
+We plan to show your Sites hosting usage in the app starting **January 1, 2027**. Hosting is free through **January 31, 2027**. We plan to start charging Plus, Pro, and Business customers for hosting usage above their monthly allowance on **February 1, 2027**. Enterprise billing follows your organization’s agreement.
 
 You can create as many sites as you want. Building and editing them count toward your plan’s [Codex usage](https://learn.chatgpt.com/docs/pricing). Hosting covers the traffic your sites receive and the storage they use.
 
@@ -24538,27 +24850,35 @@ If your Enterprise agreement uses a dollar commitment, Codex tokens and Sites ho
 
 #### Hosting usage rates
 
-Use these approximate credit rates to estimate hosting costs starting January 1, 2027.
+Use these approximate credit rates to estimate hosting costs.
 
-| What you use                                             | Billing unit             | Approx. credits |
-| -------------------------------------------------------- | ------------------------ | --------------- |
-| Site without storage                                     | 1 Site per month         | 0               |
-| Site with storage, including an empty database           | 1 Site per month         | 25              |
-| Traffic                                                  | 100,000 requests         | 16              |
-| Database storage (saved records, such as form responses) | 1 GiB stored for a month | 150             |
-| File storage (uploaded files, such as images or PDFs)    | 1 GiB stored for a month | 3.75            |
-| Custom domain (domain registration costs extra)          | 1 domain per month       | 25              |
-| Tunnel to a private system (Enterprise only)             | 1 tunnel per month       | 125             |
+| What you use                                                       | Billing unit             | Approx. credits |
+| ------------------------------------------------------------------ | ------------------------ | --------------- |
+| Site without storage                                               | 1 Site per month         | 0               |
+| Site with storage, including an empty database                     | 1 Site per month         | 25              |
+| Traffic                                                            | 100,000 requests         | 15              |
+| Database storage (saved records, such as form responses)           | 1 GiB stored for a month | 150             |
+| File storage (uploaded files, such as images or PDFs)              | 1 GiB stored for a month | 3.75            |
+| Custom domain (domain registration costs extra)                    | 1 domain per month       | 25              |
+| Site–tunnel connection to a private system (Enterprise plans only) | 1 connection for 30 days | 125             |
 
 A request loads a page, image, or other resource. One page visit typically generates 30–50 requests, depending on the site.
 
 A site with an empty database uses about 25 credits per month before traffic. If it stores 1 GiB of records for the full month, the base fee and database storage together use about 175 credits. One GiB is about 1.07 GB.
 
+#### Private connections on Enterprise
+
+A Site–tunnel connection costs approximately 125 credits for 30 days, prorated daily. Each Site–tunnel pair counts once per UTC day, even if the Site is unpublished or sends no traffic. A tunnel with no Sites attached during the day counts as zero connections.
+
+- Three Sites that share one tunnel count as three connections, even if they attach at different times that day.
+- One Site attached to two tunnels counts as two connections, including when it switches from one tunnel to the other.
+- Disconnecting and reconnecting the same Site to the same tunnel on the same UTC day counts as one connection.
+
 #### Estimate your monthly cost
 
 Choose an example site or enter your monthly requests, database storage, and file storage. Select your plan to see how much of your hosting allowance the site would use.
 
-Estimates assume a full month of storage. Select **This Site has a database** to include its base fee even when saved records are zero. For custom domains and private connections, add the charges listed under [Hosting usage rates](#hosting-usage-rates).
+Estimates assume a full month of storage. Select **This Site has a database** to include its base fee even when saved records are zero. For custom domains and Enterprise Site–tunnel connections, add the charges listed under [Hosting usage rates](#hosting-usage-rates).
 
 ### Visualizations
 
@@ -25454,6 +25774,138 @@ server.registerTool(
 export default server;
 ```
 
+```python
+# From src/content/platform/python-examples, after installing TypeScript dependencies
+# ../typescript-examples/node_modules/.bin/esbuild \
+#   ../typescript-examples/apps-sdk-chatgpt-ui/dice-widget.ts \
+#   --bundle --format=esm --outfile=dice-widget.js
+import re
+from pathlib import Path
+from secrets import randbelow
+from typing import Any
+
+import uvicorn
+from mcp import types
+from mcp.server.lowlevel import Server
+from mcp.server.lowlevel.helper_types import ReadResourceContents
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import AnyUrl
+from starlette.applications import Starlette
+from starlette.routing import Route
+
+server = Server("Decoupled dice", version="1.0.0")
+RESOURCE_URI = "ui://widget/dice.html"
+MIME_TYPE = "text/html;profile=mcp-app"
+
+
+def component_html() -> str:
+    script = Path("dice-widget.js").read_text(encoding="utf-8")
+    script = re.sub(r"</script", lambda _: r"<\/script", script, flags=re.IGNORECASE)
+    return (
+        '<!doctype html><html lang="en"><meta charset="utf-8">'
+        '<title>Dice</title><body><div id="root"></div>'
+        '<script type="module">' + script + "</script></body></html>"
+    )
+
+
+@server.list_resources()
+async def list_resources() -> list[types.Resource]:
+    return [types.Resource(uri=AnyUrl(RESOURCE_URI), name="widget", mimeType=MIME_TYPE)]
+
+
+@server.read_resource()
+async def read_resource(uri: AnyUrl) -> list[ReadResourceContents]:
+    if str(uri) != RESOURCE_URI:
+        raise ValueError("Unknown component resource")
+    return [ReadResourceContents(content=component_html(), mime_type=MIME_TYPE)]
+
+
+@server.list_tools()
+async def list_tools() -> list[types.Tool]:
+    sides = {"type": "integer", "minimum": 2, "maximum": 2147483647}
+    return [
+        types.Tool(
+            name="roll_dice",
+            description="Roll a die without opening a widget.",
+            inputSchema={
+                "type": "object",
+                "properties": {"sides": sides},
+                "required": ["sides"],
+            },
+        ),
+        types.Tool(
+            name="render_dice_widget",
+            description="Show a previously rolled die.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "sides": sides,
+                    "value": {"type": "integer", "minimum": 1},
+                },
+                "required": ["sides", "value"],
+            },
+            _meta={"ui": {"resourceUri": RESOURCE_URI}},
+        ),
+    ]
+
+
+@server.call_tool()
+async def call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
+    if name not in {"roll_dice", "render_dice_widget"}:
+        raise ValueError("Unknown tool")
+    sides = arguments.get("sides")
+    if type(sides) is not int or not 2 <= sides <= 2147483647:
+        raise ValueError("sides must be an integer between 2 and 2147483647")
+    if name == "roll_dice":
+        value = randbelow(sides) + 1
+    else:
+        value = arguments.get("value")
+        if type(value) is not int or not 1 <= value <= sides:
+            raise ValueError("value must be an integer between 1 and sides")
+    return types.CallToolResult(
+        content=[], structuredContent={"sides": sides, "value": value}
+    )
+
+
+# For an HTTPS tunnel, stop this server and append your tunnel's exact
+# hostname to allowed_hosts below, for example "your-tunnel.ngrok.app".
+# Use only the hostname, without https://, a path, or a wildcard. Keep the
+# loopback entries for local testing. Update the hostname if the tunnel changes.
+# Restart from src/content/platform/python-examples with:
+# python apps-sdk-chatgpt-ui/decoupled.py
+# Connect ChatGPT to the tunnel's HTTPS URL with /mcp appended.
+# Keep allowed_origins restricted to trusted browser origins. ChatGPT's server
+# connection does not require adding the tunnel URL to allowed_origins.
+# Keep DNS-rebinding protection enabled; other hostnames must stay rejected.
+sessions = StreamableHTTPSessionManager(
+    server,
+    json_response=True,
+    stateless=True,
+    security_settings=TransportSecuritySettings(
+        allowed_hosts=["127.0.0.1:*", "localhost:*"],
+        allowed_origins=["http://localhost:6274", "http://127.0.0.1:6274"],
+    ),
+)
+
+
+class McpEndpoint:
+    async def __call__(self, scope, receive, send):
+        await sessions.handle_request(scope, receive, send)
+
+
+app = Starlette(
+    lifespan=lambda app: sessions.run(),
+    routes=[Route("/mcp", McpEndpoint(), methods=["GET", "POST", "DELETE"])],
+)
+
+
+if __name__ == "__main__":
+    # Fail before transport startup if the required built browser asset is missing.
+    component_html()
+    uvicorn.run(app, host="127.0.0.1", port=3000)
+```
+
 ```go
 package main
 
@@ -25500,6 +25952,320 @@ func main() {
 		log.Fatal(err)
 	}
 }
+```
+
+```java
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures;
+import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
+import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransport;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+
+// UI asset build from src/content/platform/java-examples:
+// ../typescript-examples/node_modules/.bin/esbuild \
+//   ../typescript-examples/apps-sdk-chatgpt-ui/dice-widget.ts \
+//   --bundle --format=esm --outfile=dice-widget.js
+public final class AppsSdkDecoupledDice {
+  public static void main(String[] args) throws Exception {
+    var mapper = new JacksonMcpJsonMapper(JsonMapper.builder().build());
+    // Build the existing TypeScript component first; run from the asset directory.
+    String script = Files.readString(Path.of("dice-widget.js"));
+    script =
+        script.replaceAll("(?i)</script", java.util.regex.Matcher.quoteReplacement("<\\/script"));
+    String html =
+        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
+            + "<title>Dice</title><body><div id=\"root\"></div><script type=\"module\">"
+            + script
+            + "</script></body></html>";
+    var transport =
+        HttpServletStatelessServerTransport.builder()
+            .jsonMapper(mapper)
+            .messageEndpoint("/mcp")
+            .securityValidator(
+                DefaultServerTransportSecurityValidator.builder()
+                    .allowedHosts(List.of("localhost:*", "127.0.0.1:*"))
+                    .allowedOrigins(List.of("http://localhost:6274", "http://127.0.0.1:6274"))
+                    .build())
+            .build();
+    var resource =
+        McpSchema.Resource.builder()
+            .name("widget")
+            .uri("ui://widget/dice.html")
+            .mimeType("text/html;profile=mcp-app")
+            .build();
+    var builder =
+        McpServer.sync(transport)
+            .serverInfo("Decoupled dice", "1.0.0")
+            .capabilities(
+                McpSchema.ServerCapabilities.builder().tools(false).resources(false, false).build())
+            .resources(
+                new McpStatelessServerFeatures.SyncResourceSpecification(
+                    resource,
+                    (exchange, request) ->
+                        new McpSchema.ReadResourceResult(
+                            List.of(
+                                new McpSchema.TextResourceContents(
+                                    resource.uri(), resource.mimeType(), html)))));
+    String rollSchema =
+"""
+{
+  "type": "object",
+  "properties": {
+    "sides": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 2147483647
+    }
+  },
+  "required": [
+    "sides"
+  ]
+}
+""";
+    String renderSchema =
+"""
+{
+  "type": "object",
+  "properties": {
+    "sides": {
+      "type": "integer",
+      "minimum": 2,
+      "maximum": 2147483647
+    },
+    "value": {
+      "type": "integer",
+      "minimum": 1
+    }
+  },
+  "required": [
+    "sides",
+    "value"
+  ]
+}
+""";
+    builder.toolCall(
+        McpSchema.Tool.builder()
+            .name("roll_dice")
+            .description("Roll a die without opening a widget.")
+            .inputSchema(mapper, rollSchema)
+            .build(),
+        (exchange, request) -> diceResult(request.arguments(), false));
+    builder.toolCall(
+        McpSchema.Tool.builder()
+            .name("render_dice_widget")
+            .description("Show a previously rolled die.")
+            .inputSchema(mapper, renderSchema)
+            .meta(Map.of("ui", Map.of("resourceUri", resource.uri())))
+            .build(),
+        (exchange, request) -> diceResult(request.arguments(), true));
+    var server = builder.build();
+    var httpServer = new org.eclipse.jetty.server.Server();
+    var connector = new org.eclipse.jetty.server.ServerConnector(httpServer);
+    connector.setHost("127.0.0.1");
+    connector.setPort(3000);
+    httpServer.addConnector(connector);
+    var context = new org.eclipse.jetty.ee10.servlet.ServletContextHandler();
+    context.setContextPath("/");
+    context.addServlet(new org.eclipse.jetty.ee10.servlet.ServletHolder(transport), "/mcp");
+    httpServer.setHandler(context);
+    try {
+      httpServer.start();
+      httpServer.join();
+    } finally {
+      try {
+        server.closeGracefully().block();
+      } finally {
+        httpServer.stop();
+      }
+    }
+  }
+
+  private static int positiveInteger(Object value) {
+    if (!(value instanceof Number number)) return -1;
+    double numeric = number.doubleValue();
+    if (!Double.isFinite(numeric)
+        || numeric != Math.rint(numeric)
+        || numeric < 1
+        || numeric > Integer.MAX_VALUE) return -1;
+    return (int) numeric;
+  }
+
+  private static McpSchema.CallToolResult diceResult(
+      Map<String, Object> arguments, boolean render) {
+    int sides = positiveInteger(arguments.get("sides"));
+    if (sides < 2)
+      return McpSchema.CallToolResult.builder()
+          .isError(true)
+          .addTextContent("sides must be an integer between 2 and 2147483647")
+          .build();
+    int value =
+        render
+            ? positiveInteger(arguments.get("value"))
+            : ThreadLocalRandom.current().nextInt(sides) + 1;
+    if (value < 1 || value > sides)
+      return McpSchema.CallToolResult.builder()
+          .isError(true)
+          .addTextContent("value must be an integer between 1 and sides")
+          .build();
+    return McpSchema.CallToolResult.builder()
+        .content(List.of())
+        .structuredContent(Map.of("sides", sides, "value", value))
+        .isError(false)
+        .build();
+  }
+}
+```
+
+```csharp
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+// From ../typescript-examples, run npm ci, then
+// npx --no-install esbuild apps-sdk-chatgpt-ui/dice-widget.ts --bundle --format=esm \
+//   --outfile=../dotnet-examples/dice-widget.js
+// Run this program from the dotnet-examples directory.
+string script = await File.ReadAllTextAsync("dice-widget.js");
+script = Regex.Replace(script, "</script", _ => "<\\/script", RegexOptions.IgnoreCase);
+string html = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
+    + "<title>Dice</title><body><div id=\"root\"></div><script type=\"module\">"
+    + script + "</script></body></html>";
+const string resourceUri = "ui://widget/dice.html";
+const string mimeType = "text/html;profile=mcp-app";
+WebApplicationBuilder builder = WebApplication.CreateBuilder();
+builder.WebHost.UseUrls("http://127.0.0.1:3000");
+builder.Logging.ClearProviders();
+builder.Services.AddMcpServer(options =>
+{
+    options.ServerInfo = new Implementation { Name = "Decoupled dice", Version = "1.0.0" };
+})
+.WithHttpTransport(options => options.Stateless = true)
+.WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult
+{
+    Tools =
+    [
+        new Tool
+        {
+            Name = "roll_dice",
+            Description = "Roll a die without opening a widget.",
+            InputSchema = JsonSerializer.Deserialize<JsonElement>("""
+                {"type":"object","properties":{"sides":{"type":"integer","minimum":2,"maximum":2147483647}},"required":["sides"]}
+                """),
+        },
+        new Tool
+        {
+            Name = "render_dice_widget",
+            Description = "Show a previously rolled die.",
+            InputSchema = JsonSerializer.Deserialize<JsonElement>("""
+                {"type":"object","properties":{"sides":{"type":"integer","minimum":2,"maximum":2147483647},"value":{"type":"integer","minimum":1}},"required":["sides","value"]}
+                """),
+            Meta = new JsonObject { ["ui"] = new JsonObject { ["resourceUri"] = resourceUri } },
+        },
+    ],
+}))
+.WithCallToolHandler((request, _) =>
+{
+    var parameters = request.Params ?? throw new ArgumentException("Missing tool parameters");
+    if (parameters.Name is not ("roll_dice" or "render_dice_widget"))
+    {
+        throw new ArgumentException("Unknown tool");
+    }
+    var arguments = parameters.Arguments;
+    if (arguments is null || !arguments.TryGetValue("sides", out var sidesJson)
+        || sidesJson.ValueKind != JsonValueKind.Number || !sidesJson.TryGetInt32(out int sides) || sides < 2)
+    {
+        return ValueTask.FromResult(Error("sides must be an integer between 2 and 2147483647"));
+    }
+    int value;
+    if (parameters.Name == "roll_dice")
+    {
+        value = Random.Shared.Next(sides) + 1;
+    }
+    else if (!arguments.TryGetValue("value", out var valueJson)
+        || valueJson.ValueKind != JsonValueKind.Number || !valueJson.TryGetInt32(out value) || value < 1 || value > sides)
+    {
+        return ValueTask.FromResult(Error("value must be an integer between 1 and sides"));
+    }
+    return ValueTask.FromResult(new CallToolResult
+    {
+        Content = [],
+        StructuredContent = JsonSerializer.SerializeToElement(new { sides, value }),
+    });
+})
+.WithListResourcesHandler((_, _) => ValueTask.FromResult(new ListResourcesResult
+{
+    Resources = [new Resource { Uri = resourceUri, Name = "widget", MimeType = mimeType }],
+}))
+.WithReadResourceHandler((request, _) =>
+{
+    if (request.Params?.Uri != resourceUri) throw new ArgumentException("Unknown component resource");
+    return ValueTask.FromResult(new ReadResourceResult
+    {
+        Contents = [new TextResourceContents
+        {
+            Uri = resourceUri,
+            MimeType = mimeType,
+            Text = html,
+        }],
+    });
+});
+WebApplication app = builder.Build();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Host.Host is not ("localhost" or "127.0.0.1"))
+    {
+        context.Response.StatusCode = StatusCodes.Status421MisdirectedRequest;
+        return;
+    }
+    var origin = context.Request.Headers.Origin;
+    if (origin.Count > 0 && (origin.Count != 1 || origin[0] is not
+        ("http://localhost:6274" or "http://127.0.0.1:6274")))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    context.Response.Headers.Vary = "Origin";
+    if (origin.Count == 1)
+    {
+        context.Response.Headers.AccessControlAllowOrigin = origin[0];
+        context.Response.Headers.AccessControlExposeHeaders = "Mcp-Session-Id";
+    }
+    if (HttpMethods.IsOptions(context.Request.Method))
+    {
+        context.Response.Headers.AccessControlAllowMethods = "GET, POST, DELETE, OPTIONS";
+        context.Response.Headers.AccessControlAllowHeaders =
+            "Content-Type, Mcp-Session-Id, Mcp-Protocol-Version";
+        context.Response.StatusCode = StatusCodes.Status204NoContent;
+        return;
+    }
+    await next(context);
+});
+app.MapMcp("/mcp");
+
+await using (app)
+{
+    await app.RunAsync();
+}
+
+static CallToolResult Error(string message) => new()
+{
+    IsError = true,
+    Content = [new TextContentBlock { Text = message }],
+};
 ```
 
 ```ruby
@@ -25958,6 +26724,130 @@ registerAppResource(
 );
 ```
 
+```python
+# From src/content/platform/python-examples, after installing TypeScript dependencies
+# ../typescript-examples/node_modules/.bin/esbuild \
+#   ../typescript-examples/apps-sdk-chatgpt-ui/keep-temporary-ui-state-in-the-ui.tsx \
+#   --bundle --format=esm --outfile=web/dist/component.js
+import re
+from pathlib import Path
+from typing import Any
+
+import uvicorn
+from mcp import types
+from mcp.server.lowlevel import Server
+from mcp.server.lowlevel.helper_types import ReadResourceContents
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import AnyUrl
+from starlette.applications import Starlette
+from starlette.routing import Route
+
+server = Server("docs-example", version="1.0.0")
+RESOURCE_URI = "ui://project-board/v1.html"
+MIME_TYPE = "text/html;profile=mcp-app"
+
+
+def component_html() -> str:
+    script = Path("web/dist/component.js").read_text(encoding="utf-8")
+    script = re.sub(r"</script", lambda _: r"<\/script", script, flags=re.IGNORECASE)
+    return (
+        '<!doctype html><html lang="en"><meta charset="utf-8">'
+        '<title>Project board</title><body><div id="root"></div>'
+        '<script type="module">' + script + "</script></body></html>"
+    )
+
+
+@server.list_resources()
+async def list_resources() -> list[types.Resource]:
+    return [types.Resource(uri=AnyUrl(RESOURCE_URI), name="widget", mimeType=MIME_TYPE)]
+
+
+@server.read_resource()
+async def read_resource(uri: AnyUrl) -> list[ReadResourceContents]:
+    if str(uri) != RESOURCE_URI:
+        raise ValueError("Unknown component resource")
+    return [
+        ReadResourceContents(
+            content=component_html(),
+            mime_type=MIME_TYPE,
+            meta={
+                "ui": {
+                    "prefersBorder": True,
+                    "domain": "https://example.com",
+                    "csp": {
+                        "connectDomains": ["https://api.example.com"],
+                        "resourceDomains": ["https://static.example.com"],
+                    },
+                }
+            },
+        )
+    ]
+
+
+@server.list_tools()
+async def list_tools() -> list[types.Tool]:
+    return [
+        types.Tool(
+            name="open_project_board",
+            title="Open project board",
+            inputSchema={"type": "object", "properties": {}},
+            _meta={"ui": {"resourceUri": RESOURCE_URI}},
+        )
+    ]
+
+
+@server.call_tool()
+async def call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
+    if name != "open_project_board":
+        raise ValueError("Unknown tool")
+    return types.CallToolResult(
+        content=[
+            types.TextContent(
+                type="text", text="Review the tasks in the project board."
+            )
+        ]
+    )
+
+
+# For an HTTPS tunnel, stop this server and append your tunnel's exact
+# hostname to allowed_hosts below, for example "your-tunnel.ngrok.app".
+# Use only the hostname, without https://, a path, or a wildcard. Keep the
+# loopback entries for local testing. Update the hostname if the tunnel changes.
+# Restart from src/content/platform/python-examples with:
+# python apps-sdk-chatgpt-ui/embed-the-component-in-the-server-response.py
+# Connect ChatGPT to the tunnel's HTTPS URL with /mcp appended.
+# Keep allowed_origins restricted to trusted browser origins. ChatGPT's server
+# connection does not require adding the tunnel URL to allowed_origins.
+# Keep DNS-rebinding protection enabled; other hostnames must stay rejected.
+sessions = StreamableHTTPSessionManager(
+    server,
+    json_response=True,
+    stateless=True,
+    security_settings=TransportSecuritySettings(
+        allowed_hosts=["127.0.0.1:*", "localhost:*"],
+        allowed_origins=["http://localhost:6274", "http://127.0.0.1:6274"],
+    ),
+)
+
+
+class McpEndpoint:
+    async def __call__(self, scope, receive, send):
+        await sessions.handle_request(scope, receive, send)
+
+
+app = Starlette(
+    lifespan=lambda app: sessions.run(),
+    routes=[Route("/mcp", McpEndpoint(), methods=["GET", "POST", "DELETE"])],
+)
+
+
+if __name__ == "__main__":
+    # Fail before transport startup if the required built browser asset is missing.
+    component_html()
+    uvicorn.run(app, host="127.0.0.1", port=3000)
+```
+
 ```go
 package main
 
@@ -25988,6 +26878,239 @@ func main() {
 	if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 		log.Fatal(err)
 	}
+}
+```
+
+```java
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures;
+import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
+import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransport;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+// UI asset build from src/content/platform/java-examples:
+// ../typescript-examples/node_modules/.bin/esbuild \
+//   ../typescript-examples/apps-sdk-chatgpt-ui/keep-temporary-ui-state-in-the-ui.tsx \
+//   --bundle --format=esm --outfile=web/dist/component.js
+public final class AppsSdkProjectBoard {
+  public static void main(String[] args) throws Exception {
+    var mapper = new JacksonMcpJsonMapper(JsonMapper.builder().build());
+    // Build the existing TypeScript component first; run from the asset directory.
+    String script = Files.readString(Path.of("web/dist/component.js"));
+    script =
+        script.replaceAll("(?i)</script", java.util.regex.Matcher.quoteReplacement("<\\/script"));
+    String html =
+        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
+            + "<title>Project board</title><body><div id=\"root\"></div><script type=\"module\">"
+            + script
+            + "</script></body></html>";
+    var transport =
+        HttpServletStatelessServerTransport.builder()
+            .jsonMapper(mapper)
+            .messageEndpoint("/mcp")
+            .securityValidator(
+                DefaultServerTransportSecurityValidator.builder()
+                    .allowedHosts(List.of("localhost:*", "127.0.0.1:*"))
+                    .allowedOrigins(List.of("http://localhost:6274", "http://127.0.0.1:6274"))
+                    .build())
+            .build();
+    var resource =
+        McpSchema.Resource.builder()
+            .name("widget")
+            .uri("ui://project-board/v1.html")
+            .mimeType("text/html;profile=mcp-app")
+            .build();
+    var builder =
+        McpServer.sync(transport)
+            .serverInfo("docs-example", "1.0.0")
+            .capabilities(
+                McpSchema.ServerCapabilities.builder().tools(false).resources(false, false).build())
+            .resources(
+                new McpStatelessServerFeatures.SyncResourceSpecification(
+                    resource,
+                    (exchange, request) ->
+                        new McpSchema.ReadResourceResult(
+                            List.of(
+                                new McpSchema.TextResourceContents(
+                                    resource.uri(),
+                                    resource.mimeType(),
+                                    html,
+                                    Map.of(
+                                        "ui",
+                                        Map.of(
+                                            "prefersBorder",
+                                            true,
+                                            "domain",
+                                            "https://example.com",
+                                            "csp",
+                                            Map.of(
+                                                "connectDomains",
+                                                    List.of("https://api.example.com"),
+                                                "resourceDomains",
+                                                    List.of("https://static.example.com")))))))));
+    builder.toolCall(
+        McpSchema.Tool.builder()
+            .name("open_project_board")
+            .title("Open project board")
+            .inputSchema(mapper, "{\"type\":\"object\",\"properties\":{}}")
+            .meta(Map.of("ui", Map.of("resourceUri", resource.uri())))
+            .build(),
+        (exchange, request) ->
+            McpSchema.CallToolResult.builder()
+                .addTextContent("Review the tasks in the project board.")
+                .isError(false)
+                .build());
+    var server = builder.build();
+    var httpServer = new org.eclipse.jetty.server.Server();
+    var connector = new org.eclipse.jetty.server.ServerConnector(httpServer);
+    connector.setHost("127.0.0.1");
+    connector.setPort(3000);
+    httpServer.addConnector(connector);
+    var context = new org.eclipse.jetty.ee10.servlet.ServletContextHandler();
+    context.setContextPath("/");
+    context.addServlet(new org.eclipse.jetty.ee10.servlet.ServletHolder(transport), "/mcp");
+    httpServer.setHandler(context);
+    try {
+      httpServer.start();
+      httpServer.join();
+    } finally {
+      try {
+        server.closeGracefully().block();
+      } finally {
+        httpServer.stop();
+      }
+    }
+  }
+}
+```
+
+```csharp
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+// From ../typescript-examples, run npm ci, then
+// npx --no-install esbuild apps-sdk-chatgpt-ui/keep-temporary-ui-state-in-the-ui.tsx --bundle --format=esm \
+//   --outfile=../dotnet-examples/web/dist/component.js
+// Run this program from the dotnet-examples directory.
+string script = await File.ReadAllTextAsync("web/dist/component.js");
+script = Regex.Replace(script, "</script", _ => "<\\/script", RegexOptions.IgnoreCase);
+string html = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
+    + "<title>Project board</title><body><div id=\"root\"></div><script type=\"module\">"
+    + script + "</script></body></html>";
+const string resourceUri = "ui://project-board/v1.html";
+const string mimeType = "text/html;profile=mcp-app";
+WebApplicationBuilder builder = WebApplication.CreateBuilder();
+builder.WebHost.UseUrls("http://127.0.0.1:3000");
+builder.Logging.ClearProviders();
+builder.Services.AddMcpServer(options =>
+{
+    options.ServerInfo = new Implementation { Name = "docs-example", Version = "1.0.0" };
+})
+.WithHttpTransport(options => options.Stateless = true)
+.WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult
+{
+    Tools =
+    [
+        new Tool
+        {
+            Name = "open_project_board",
+            Title = "Open project board",
+            InputSchema = JsonSerializer.SerializeToElement(new { type = "object", properties = new { } }),
+            Meta = new JsonObject { ["ui"] = new JsonObject { ["resourceUri"] = resourceUri } },
+        },
+    ],
+}))
+.WithCallToolHandler((request, _) =>
+{
+    if (request.Params?.Name != "open_project_board")
+    {
+        throw new ArgumentException("Unknown tool");
+    }
+    return ValueTask.FromResult(new CallToolResult
+    {
+        Content = [new TextContentBlock { Text = "Review the tasks in the project board." }],
+    });
+})
+.WithListResourcesHandler((_, _) => ValueTask.FromResult(new ListResourcesResult
+{
+    Resources = [new Resource { Uri = resourceUri, Name = "widget", MimeType = mimeType }],
+}))
+.WithReadResourceHandler((request, _) =>
+{
+    if (request.Params?.Uri != resourceUri) throw new ArgumentException("Unknown component resource");
+    return ValueTask.FromResult(new ReadResourceResult
+    {
+        Contents = [new TextResourceContents
+        {
+            Uri = resourceUri,
+            MimeType = mimeType,
+            Text = html,
+            Meta = new JsonObject
+            {
+                ["ui"] = new JsonObject
+                {
+                    ["prefersBorder"] = true,
+                    ["domain"] = "https://example.com",
+                    ["csp"] = new JsonObject
+                    {
+                        ["connectDomains"] = new JsonArray("https://api.example.com"),
+                        ["resourceDomains"] = new JsonArray("https://static.example.com"),
+                    },
+                },
+            },
+        }],
+    });
+});
+WebApplication app = builder.Build();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Host.Host is not ("localhost" or "127.0.0.1"))
+    {
+        context.Response.StatusCode = StatusCodes.Status421MisdirectedRequest;
+        return;
+    }
+    var origin = context.Request.Headers.Origin;
+    if (origin.Count > 0 && (origin.Count != 1 || origin[0] is not
+        ("http://localhost:6274" or "http://127.0.0.1:6274")))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    context.Response.Headers.Vary = "Origin";
+    if (origin.Count == 1)
+    {
+        context.Response.Headers.AccessControlAllowOrigin = origin[0];
+        context.Response.Headers.AccessControlExposeHeaders = "Mcp-Session-Id";
+    }
+    if (HttpMethods.IsOptions(context.Request.Method))
+    {
+        context.Response.Headers.AccessControlAllowMethods = "GET, POST, DELETE, OPTIONS";
+        context.Response.Headers.AccessControlAllowHeaders =
+            "Content-Type, Mcp-Session-Id, Mcp-Protocol-Version";
+        context.Response.StatusCode = StatusCodes.Status204NoContent;
+        return;
+    }
+    await next(context);
+});
+app.MapMcp("/mcp");
+
+await using (app)
+{
+    await app.RunAsync();
 }
 ```
 
@@ -27152,7 +28275,7 @@ and Codex use a stable redirect URI when creating an eligible OAuth client:
 - Set `authorization_response_iss_parameter_supported: true` in your
   [authorization server
   metadata](https://www.rfc-editor.org/rfc/rfc9207#section-3).
-- Use the same exact issuer identifier in the metadata `issuer` field and
+- Use the same issuer identifier in the metadata `issuer` field and
   the protected resource metadata `authorization_servers` list.
 - Return `iss` in every successful and error authorization response. Its value
   must exactly match the metadata `issuer`; clients use exact string
@@ -27491,6 +28614,8 @@ Alex — Moonwaffle work:     prf_8d7e4b19
 
 These example IDs do not encode profile labels or internal relationships. They are persisted once per profile and reused across reconnection, token refresh, and changes to email or display name.
 
+For the Java handler, use `com.auth0:java-jwt:4.5.0` and `com.fasterxml.jackson.core:jackson-databind:2.18.11`.
+
 **Build the response from the authenticated profile.** These examples show handler logic you can connect to your MCP SDK.
 
 `loadAuthenticatedProfile` is your application’s integration code: it validates the request credentials, enforces the permissions associated with those credentials, and retrieves the corresponding profile’s persisted ID and display metadata. `requestContext` comes from your server’s request handling; it is not a model-supplied tool argument.
@@ -27531,6 +28656,52 @@ async function getProfile(requestContext: { token: string }) {
 }
 ```
 
+```python
+import json
+from pathlib import Path
+
+import jwt
+
+
+def load_authenticated_profile(token: str, key: bytes, profile_path: Path) -> dict:
+    identity = jwt.decode(
+        token,
+        key,
+        algorithms=["HS256"],
+        issuer="docs-example",
+        audience="profile-tool",
+        options={"require": ["iss", "aud", "sub", "exp"]},
+    )
+    if not isinstance(identity["sub"], str) or not identity["sub"].strip():
+        raise ValueError("Authenticated subject unavailable")
+    account = json.loads(profile_path.read_text(encoding="utf-8"))
+    if account.get("subject") != identity["sub"]:
+        raise ValueError("Authenticated profile not found")
+    return account
+
+
+def get_profile(token: str, key: bytes, profile_path: Path) -> dict:
+    # Authentication failures propagate to the server's normal MCP auth handling.
+    account = load_authenticated_profile(token, key, profile_path)
+    profile_id = account.get("profileId")
+    if not isinstance(profile_id, str) or not profile_id.strip():
+        return {
+            "isError": True,
+            "content": [{"type": "text", "text": "Profile identity unavailable."}],
+        }
+    profile = {"id": profile_id}
+    for field in ("name", "email", "nickname"):
+        if isinstance(account.get(field), str):
+            profile[field] = account[field]
+    return {
+        "isError": False,
+        "structuredContent": profile,
+        "content": [
+            {"type": "text", "text": json.dumps(profile, separators=(",", ":"))}
+        ],
+    }
+```
+
 ```go
 func (service profileService) getProfile(token string) (map[string]any, error) {
 	account, err := service.loadAuthenticatedProfile(token)
@@ -27553,6 +28724,116 @@ func (service profileService) getProfile(token string) (map[string]any, error) {
 		return nil, err
 	}
 	return map[string]any{"isError": false, "structuredContent": profile, "content": []map[string]string{{"type": "text", "text": string(text)}}}, nil
+}
+```
+
+```java
+import com.auth0.jwt.JWT;
+import com.auth0.jwt.algorithms.Algorithm;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.file.*;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.util.*;
+
+
+
+static final ObjectMapper JSON = new ObjectMapper();
+
+static Map<String, Object> getProfile(String token) throws Exception {
+  // Your auth provider validates credentials and loads the persisted account.
+  // Let authentication failures follow the server's normal MCP auth handling.
+  var account = loadAuthenticatedProfile(token);
+  var id = account.get("profileId");
+  if (!(id instanceof String) || ((String) id).isBlank()) {
+    return Map.of(
+        "isError",
+        true,
+        "content",
+        List.of(Map.of("type", "text", "text", "Profile identity unavailable.")));
+  }
+  var profile = new LinkedHashMap<String, Object>();
+  profile.put("id", id);
+  for (String field : List.of("name", "email", "nickname")) {
+    if (account.get(field) instanceof String) profile.put(field, account.get(field));
+  }
+  return Map.of(
+      "isError",
+      false,
+      "structuredContent",
+      profile,
+      "content",
+      List.of(Map.of("type", "text", "text", JSON.writeValueAsString(profile))));
+}
+```
+
+```csharp
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.IdentityModel.Tokens;
+
+internal static async Task<JsonElement> LoadAuthenticatedProfileAsync(
+    string token, byte[] key, string profilePath)
+{
+    var handler = new JwtSecurityTokenHandler { MapInboundClaims = false };
+    ClaimsPrincipal identity = handler.ValidateToken(token, new TokenValidationParameters
+    {
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(key),
+        ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+        ValidateIssuer = true,
+        ValidIssuer = "docs-example",
+        ValidateAudience = true,
+        ValidAudience = "profile-tool",
+        ValidateLifetime = true,
+        RequireExpirationTime = true,
+        RequireSignedTokens = true,
+        ClockSkew = TimeSpan.Zero,
+    }, out _);
+    string? subject = identity.FindFirst("sub")?.Value;
+    if (string.IsNullOrWhiteSpace(subject))
+    {
+        throw new SecurityTokenValidationException("Authenticated subject unavailable");
+    }
+    var account = JsonSerializer.Deserialize<JsonElement>(await File.ReadAllTextAsync(profilePath));
+    if (account.ValueKind != JsonValueKind.Object ||
+        !account.TryGetProperty("subject", out JsonElement owner) ||
+        owner.ValueKind != JsonValueKind.String ||
+        !string.Equals(owner.GetString(), subject, StringComparison.Ordinal))
+    {
+        throw new UnauthorizedAccessException("Authenticated profile not found");
+    }
+    return account;
+}
+
+internal static async Task<object> GetProfileAsync(string token, byte[] key, string profilePath)
+{
+    var account = await LoadAuthenticatedProfileAsync(token, key, profilePath);
+    if (!account.TryGetProperty("profileId", out JsonElement identity) ||
+        identity.ValueKind != JsonValueKind.String || string.IsNullOrWhiteSpace(identity.GetString()))
+    {
+        return new
+        {
+            isError = true,
+            content = new[] { new { type = "text", text = "Profile identity unavailable." } },
+        };
+    }
+    var profile = new Dictionary<string, string> { ["id"] = identity.GetString()! };
+    foreach (string field in new[] { "name", "email", "nickname" })
+    {
+        if (account.TryGetProperty(field, out JsonElement value) && value.ValueKind == JsonValueKind.String)
+        {
+            profile[field] = value.GetString()!;
+        }
+    }
+    return new
+    {
+        isError = false,
+        structuredContent = profile,
+        content = new[] { new { type = "text", text = JsonSerializer.Serialize(profile) } },
+    };
 }
 ```
 
@@ -27667,9 +28948,343 @@ structuredContent: {},
 
 ````
 
-   Example: tool that requires authentication
+```python
+import asyncio
+from typing import Any
 
-   ```typescript
+from mcp import types
+from mcp.server.lowlevel import Server
+from mcp.server.stdio import stdio_server
+
+server = Server("auth-example", version="1.0.0")
+
+
+@server.list_tools()
+async def list_tools() -> list[types.Tool]:
+    return [
+        types.Tool(
+            name="search",
+            title="Public Search",
+            description="Search public documents.",
+            inputSchema={
+                "type": "object",
+                "properties": {"q": {"type": "string"}},
+                "required": ["q"],
+            },
+            outputSchema={"type": "object", "properties": {}},
+            _meta={
+                "securitySchemes": [
+                    {"type": "noauth"},
+                    {"type": "oauth2", "scopes": ["search.read"]},
+                ]
+            },
+        )
+    ]
+
+
+# Descriptor demonstration only. This response performs no document storage or
+# authorization. A hosted app needs an authenticated HTTP transport and an OAuth
+# provider enforcing these scopes; security metadata alone does not enforce them.
+
+
+@server.call_tool()
+async def call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
+    if name != "search":
+        raise ValueError(f"Unknown tool: {name}")
+    value = arguments.get("q")
+    if not isinstance(value, str):
+        raise ValueError("q must be a string")
+    return types.CallToolResult(
+        content=[types.TextContent(type="text", text=f"Results for {value}")],
+        structuredContent={},
+    )
+````
+
+```go
+// Descriptor-only fixture; tool responses illustrate results without storage.
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+type toolInput struct {
+	Q *string `json:"q"`
+}
+
+func main() {
+	server := mcp.NewServer(&mcp.Implementation{Name: "auth-example", Version: "1.0.0"}, nil)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "search",
+		Title:       "Public Search",
+		Description: "Search public documents.",
+		InputSchema: map[string]any{
+			"type":       "object",
+			"properties": map[string]any{"q": map[string]any{"type": "string"}},
+			"required":   []string{"q"},
+		},
+		OutputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		Meta: mcp.Meta{
+			"securitySchemes": []map[string]any{
+				{"type": "noauth"},
+				{
+					"type":   "oauth2",
+					"scopes": []string{"search.read"},
+				},
+			},
+		},
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input toolInput) (*mcp.CallToolResult, struct{}, error) {
+		if input.Q == nil {
+			return nil, struct{}{}, fmt.Errorf("q must be a string")
+		}
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: "Results for " + *input.Q}},
+		}, struct{}{}, nil
+	})
+
+	// Descriptor demonstration: no document lookup or storage. Stdio is for
+	// local MCP clients. A hosted ChatGPT app needs authenticated HTTP transport
+	// and an OAuth provider enforcing the advertised scopes.
+	if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+```java
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+
+public final class AppsSdkAuthTriggeringAuthenticationUiExample {
+  public static void main(String[] args) throws Exception {
+    var closed = new CountDownLatch(1);
+    var input =
+        new FilterInputStream(System.in) {
+          @Override
+          public int read(byte[] bytes, int offset, int length) throws IOException {
+            int count = super.read(bytes, offset, length);
+            if (count == -1) closed.countDown();
+            return count;
+          }
+        };
+
+    var mapper = new JacksonMcpJsonMapper(JsonMapper.builder().build());
+    var transport = new StdioServerTransportProvider(mapper, input, System.out);
+    var tool =
+        McpSchema.Tool.builder()
+            .name("search")
+            .title("Public Search")
+            .description("Search public documents.")
+            .inputSchema(
+                mapper,
+                """
+                {"type":"object","properties":{"q":{"type":"string"}},"required":["q"]}
+                """)
+            .outputSchema(
+                mapper,
+                """
+                {"type":"object","properties":{}}
+                """)
+            .meta(
+                Map.of(
+                    "securitySchemes",
+                    List.of(
+                        Map.of("type", "noauth"),
+                        Map.of("type", "oauth2", "scopes", List.of("search.read")))))
+            .build();
+    var server =
+        McpServer.sync(transport)
+            .serverInfo("auth-example", "1.0.0")
+            .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
+            .toolCall(
+                tool,
+                (exchange, request) -> {
+                  if (request.arguments() == null
+                      || !(request.arguments().get("q") instanceof String value)) {
+                    return McpSchema.CallToolResult.builder()
+                        .isError(true)
+                        .addTextContent("q must be a string")
+                        .build();
+                  }
+                  return McpSchema.CallToolResult.builder()
+                      .addTextContent("Results for " + value)
+                      .structuredContent(Map.of())
+                      .isError(false)
+                      .build();
+                })
+            .build();
+
+    // Descriptor demonstration: no document storage or lookup. Stdio supports
+    // local MCP clients. Hosted ChatGPT authentication requires an authenticated
+    // HTTP transport and an OAuth provider enforcing the advertised scopes.
+    try {
+      closed.await();
+    } finally {
+      server.closeGracefully();
+    }
+  }
+}
+```
+
+```csharp
+using System;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+// Keep stdout exclusively for the native SDK's MCP stdio messages.
+var builder = Host.CreateApplicationBuilder();
+builder.Logging.ClearProviders();
+builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
+
+// JSON uses the MCP wire names explicitly, including _meta.securitySchemes.
+var jsonOptions = new JsonSerializerOptions
+{
+    PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+};
+var tool = JsonSerializer.Deserialize<Tool>("""
+    {
+      "name": "search",
+      "title": "Public Search",
+      "description": "Search public documents.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "q"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "noauth"
+          },
+          {
+            "type": "oauth2",
+            "scopes": [
+              "search.read"
+            ]
+          }
+        ]
+      }
+    }
+    """, jsonOptions) ?? throw new InvalidOperationException("Invalid tool descriptor.");
+
+builder.Services.AddMcpServer(options =>
+{
+    options.ServerInfo = new Implementation { Name = "auth-example", Version = "1.0.0" };
+})
+.WithStdioServerTransport()
+.WithListToolsHandler((request, cancellationToken) =>
+    ValueTask.FromResult(new ListToolsResult { Tools = [tool] }))
+.WithCallToolHandler((request, cancellationToken) =>
+{
+    var arguments = request.Params?.Arguments;
+    if (request.Params?.Name != "search"
+        || arguments is null
+        || !arguments.TryGetValue("q", out var value)
+        || value.ValueKind != JsonValueKind.String)
+    {
+        return ValueTask.FromResult(new CallToolResult
+        {
+            IsError = true,
+            Content = [new TextContentBlock { Text = "Expected search with a string q." }]
+        });
+    }
+
+    // Serializing the result preserves the explicit structuredContent: {}.
+    var result = JsonSerializer.Deserialize<CallToolResult>(JsonSerializer.Serialize(new
+    {
+        content = new[] { new { type = "text", text = "Results for " + value.GetString() } },
+        structuredContent = new { }
+    }), jsonOptions) ?? throw new InvalidOperationException("Invalid tool result.");
+    return ValueTask.FromResult(result);
+});
+```
+
+```ruby
+# Descriptor-only fixture; no document lookup or storage.
+# The tool response below illustrates a successful response without performing it.
+
+require "mcp"
+
+class PublicSearchTool < MCP::Tool
+  tool_name("search")
+  title("Public Search")
+  description("Search public documents.")
+  input_schema(
+    {
+      type: "object",
+      properties: { q: { type: "string" } },
+      required: ["q"]
+    }
+  )
+  output_schema(
+    {
+      type: "object",
+      properties: {}
+    }
+  )
+  meta(
+    {
+      securitySchemes: [
+        { type: "noauth" },
+        {
+          type: "oauth2",
+          scopes: ["search.read"]
+        }
+      ]
+    }
+  )
+
+  def self.call(q:, **_context)
+    raise ArgumentError, "q must be a string" unless q.is_a?(String)
+
+    MCP::Tool::Response.new(
+      [
+        {
+          type: "text",
+          text: "Results for #{q}"
+        }
+      ],
+      structured_content: {}
+    )
+  end
+end
+
+server = MCP::Server.new(
+  name: "auth-example",
+  version: "1.0.0",
+  tools: [PublicSearchTool]
+)
+```
+
+Example: tool that requires authentication
+
+```typescript
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
@@ -27695,7 +29310,322 @@ server.registerTool(
     };
   }
 );
-````
+```
+
+```python
+import asyncio
+from typing import Any
+
+from mcp import types
+from mcp.server.lowlevel import Server
+from mcp.server.stdio import stdio_server
+
+server = Server("auth-example", version="1.0.0")
+
+
+@server.list_tools()
+async def list_tools() -> list[types.Tool]:
+    return [
+        types.Tool(
+            name="create_doc",
+            title="Create Document",
+            description="Make a new doc in your account.",
+            inputSchema={
+                "type": "object",
+                "properties": {"title": {"type": "string"}},
+                "required": ["title"],
+            },
+            outputSchema={"type": "object", "properties": {}},
+            _meta={"securitySchemes": [{"type": "oauth2", "scopes": ["docs.write"]}]},
+        )
+    ]
+
+
+# Descriptor demonstration only. This response performs no document storage or
+# authorization. A hosted app needs an authenticated HTTP transport and an OAuth
+# provider enforcing these scopes; security metadata alone does not enforce them.
+
+
+@server.call_tool()
+async def call_tool(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
+    if name != "create_doc":
+        raise ValueError(f"Unknown tool: {name}")
+    value = arguments.get("title")
+    if not isinstance(value, str):
+        raise ValueError("title must be a string")
+    return types.CallToolResult(
+        content=[types.TextContent(type="text", text=f"Created doc: {value}")],
+        structuredContent={},
+    )
+```
+
+```go
+// Descriptor-only fixture; tool responses illustrate results without storage.
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+type toolInput struct {
+	Title *string `json:"title"`
+}
+
+func main() {
+	server := mcp.NewServer(&mcp.Implementation{Name: "auth-example", Version: "1.0.0"}, nil)
+	mcp.AddTool(server, &mcp.Tool{
+		Name:        "create_doc",
+		Title:       "Create Document",
+		Description: "Make a new doc in your account.",
+		InputSchema: map[string]any{
+			"type":       "object",
+			"properties": map[string]any{"title": map[string]any{"type": "string"}},
+			"required":   []string{"title"},
+		},
+		OutputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
+		Meta:         mcp.Meta{"securitySchemes": []map[string]any{{"type": "oauth2", "scopes": []string{"docs.write"}}}},
+	}, func(_ context.Context, _ *mcp.CallToolRequest, input toolInput) (*mcp.CallToolResult, struct{}, error) {
+		if input.Title == nil {
+			return nil, struct{}{}, fmt.Errorf("title must be a string")
+		}
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{&mcp.TextContent{Text: "Created doc: " + *input.Title}},
+		}, struct{}{}, nil
+	})
+
+	// Descriptor demonstration: no document lookup or storage. Stdio is for
+	// local MCP clients. A hosted ChatGPT app needs authenticated HTTP transport
+	// and an OAuth provider enforcing the advertised scopes.
+	if err := server.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
+		log.Fatal(err)
+	}
+}
+```
+
+```java
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+
+public final class AppsSdkAuthTriggeringAuthenticationUi2Example {
+  public static void main(String[] args) throws Exception {
+    var closed = new CountDownLatch(1);
+    var input =
+        new FilterInputStream(System.in) {
+          @Override
+          public int read(byte[] bytes, int offset, int length) throws IOException {
+            int count = super.read(bytes, offset, length);
+            if (count == -1) closed.countDown();
+            return count;
+          }
+        };
+
+    var mapper = new JacksonMcpJsonMapper(JsonMapper.builder().build());
+    var transport = new StdioServerTransportProvider(mapper, input, System.out);
+    var tool =
+        McpSchema.Tool.builder()
+            .name("create_doc")
+            .title("Create Document")
+            .description("Make a new doc in your account.")
+            .inputSchema(
+                mapper,
+                """
+                {"type":"object","properties":{"title":{"type":"string"}},"required":["title"]}
+                """)
+            .outputSchema(
+                mapper,
+                """
+                {"type":"object","properties":{}}
+                """)
+            .meta(
+                Map.of(
+                    "securitySchemes",
+                    List.of(Map.of("type", "oauth2", "scopes", List.of("docs.write")))))
+            .build();
+    var server =
+        McpServer.sync(transport)
+            .serverInfo("auth-example", "1.0.0")
+            .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
+            .toolCall(
+                tool,
+                (exchange, request) -> {
+                  if (request.arguments() == null
+                      || !(request.arguments().get("title") instanceof String value)) {
+                    return McpSchema.CallToolResult.builder()
+                        .isError(true)
+                        .addTextContent("title must be a string")
+                        .build();
+                  }
+                  return McpSchema.CallToolResult.builder()
+                      .addTextContent("Created doc: " + value)
+                      .structuredContent(Map.of())
+                      .isError(false)
+                      .build();
+                })
+            .build();
+
+    // Descriptor demonstration: no document storage or lookup. Stdio supports
+    // local MCP clients. Hosted ChatGPT authentication requires an authenticated
+    // HTTP transport and an OAuth provider enforcing the advertised scopes.
+    try {
+      closed.await();
+    } finally {
+      server.closeGracefully();
+    }
+  }
+}
+```
+
+```csharp
+using System;
+using System.Text.Json;
+using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+// Keep stdout exclusively for the native SDK's MCP stdio messages.
+var builder = Host.CreateApplicationBuilder();
+builder.Logging.ClearProviders();
+builder.Logging.AddConsole(options => options.LogToStandardErrorThreshold = LogLevel.Trace);
+
+// JSON uses the MCP wire names explicitly, including _meta.securitySchemes.
+var jsonOptions = new JsonSerializerOptions
+{
+    PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+};
+var tool = JsonSerializer.Deserialize<Tool>("""
+    {
+      "name": "create_doc",
+      "title": "Create Document",
+      "description": "Make a new doc in your account.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "oauth2",
+            "scopes": [
+              "docs.write"
+            ]
+          }
+        ]
+      }
+    }
+    """, jsonOptions) ?? throw new InvalidOperationException("Invalid tool descriptor.");
+
+builder.Services.AddMcpServer(options =>
+{
+    options.ServerInfo = new Implementation { Name = "auth-example", Version = "1.0.0" };
+})
+.WithStdioServerTransport()
+.WithListToolsHandler((request, cancellationToken) =>
+    ValueTask.FromResult(new ListToolsResult { Tools = [tool] }))
+.WithCallToolHandler((request, cancellationToken) =>
+{
+    var arguments = request.Params?.Arguments;
+    if (request.Params?.Name != "create_doc"
+        || arguments is null
+        || !arguments.TryGetValue("title", out var value)
+        || value.ValueKind != JsonValueKind.String)
+    {
+        return ValueTask.FromResult(new CallToolResult
+        {
+            IsError = true,
+            Content = [new TextContentBlock { Text = "Expected create_doc with a string title." }]
+        });
+    }
+
+    // Serializing the result preserves the explicit structuredContent: {}.
+    var result = JsonSerializer.Deserialize<CallToolResult>(JsonSerializer.Serialize(new
+    {
+        content = new[] { new { type = "text", text = "Created doc: " + value.GetString() } },
+        structuredContent = new { }
+    }), jsonOptions) ?? throw new InvalidOperationException("Invalid tool result.");
+    return ValueTask.FromResult(result);
+});
+```
+
+```ruby
+# Descriptor-only fixture; no document lookup or storage.
+# The tool response below illustrates a successful response without performing it.
+
+require "mcp"
+
+class CreateDocTool < MCP::Tool
+  tool_name("create_doc")
+  title("Create Document")
+  description("Make a new doc in your account.")
+  input_schema(
+    {
+      type: "object",
+      properties: { title: { type: "string" } },
+      required: ["title"]
+    }
+  )
+  output_schema(
+    {
+      type: "object",
+      properties: {}
+    }
+  )
+  meta(
+    {
+      securitySchemes: [
+        {
+          type: "oauth2",
+          scopes: ["docs.write"]
+        }
+      ]
+    }
+  )
+
+  def self.call(title:, **_context)
+    raise ArgumentError, "title must be a string" unless title.is_a?(String)
+
+    MCP::Tool::Response.new(
+      [
+        {
+          type: "text",
+          text: "Created doc: #{title}"
+        }
+      ],
+      structured_content: {}
+    )
+  end
+end
+
+server = MCP::Server.new(
+  name: "auth-example",
+  version: "1.0.0",
+  tools: [CreateDocTool]
+)
+```
 
 3. **Check tokens inside the tool handler and emit `_meta["mcp/www_authenticate"]`** when you want ChatGPT to trigger the authentication UI. Inspect the token and verify issuer, audience, expiry, and scopes. If no valid token is present, return an error result that includes `_meta["mcp/www_authenticate"]` and make sure the value contains both an `error` and `error_description` parameter. This `WWW-Authenticate` payload is what actually triggers the tool-level OAuth UI once steps 1 and 2 are in place. When a challenge prompts reauthorization, your provider can [preserve the user's existing login context](#preserve-login-context-during-reauthorization) during that flow.
 
@@ -27934,6 +29864,75 @@ func main() {
 }
 ```
 
+```csharp
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+// From src/content/platform/dotnet-examples:
+// dotnet run -- apps-sdk-mcp-server-create-the-server
+// MCP endpoint: http://localhost:3000/mcp
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder();
+builder.WebHost.UseUrls("http://127.0.0.1:3000");
+builder.Logging.ClearProviders();
+
+builder.Services
+    .AddMcpServer(options =>
+    {
+        options.ServerInfo = new Implementation
+        {
+            Name = "acme-projects",
+            Version = "1.0.0",
+        };
+    })
+    .WithHttpTransport(options => options.Stateless = true)
+    .WithListToolsHandler((request, cancellationToken) =>
+        ValueTask.FromResult(new ListToolsResult { Tools = [] }));
+
+WebApplication app = builder.Build();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Host.Host is not ("localhost" or "127.0.0.1"))
+    {
+        context.Response.StatusCode = StatusCodes.Status421MisdirectedRequest;
+        return;
+    }
+    var origin = context.Request.Headers.Origin;
+    if (origin.Count > 0 && (origin.Count != 1 || origin[0] is not
+        ("http://localhost:6274" or "http://127.0.0.1:6274")))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    context.Response.Headers.Vary = "Origin";
+    if (origin.Count == 1)
+    {
+        context.Response.Headers.AccessControlAllowOrigin = origin[0];
+        context.Response.Headers.AccessControlExposeHeaders = "Mcp-Session-Id";
+    }
+    if (HttpMethods.IsOptions(context.Request.Method))
+    {
+        context.Response.Headers.AccessControlAllowMethods = "GET, POST, DELETE, OPTIONS";
+        context.Response.Headers.AccessControlAllowHeaders =
+            "Content-Type, Mcp-Session-Id, Mcp-Protocol-Version";
+        context.Response.StatusCode = StatusCodes.Status204NoContent;
+        return;
+    }
+    await next(context);
+});
+app.MapMcp("/mcp");
+
+await using (app)
+{
+    await app.RunAsync();
+}
+```
+
 ```ruby
 require "mcp"
 require "rackup"
@@ -28016,6 +30015,76 @@ func main() {
 		log.Fatal(err)
 	}
 	<-shutdownDone
+}
+```
+
+```csharp
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+// From src/content/platform/dotnet-examples:
+// dotnet run -- apps-sdk-mcp-server-create-the-server-2
+// MCP endpoint: http://localhost:3000/mcp
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder();
+builder.WebHost.UseUrls("http://127.0.0.1:3000");
+builder.Logging.ClearProviders();
+
+builder.Services
+    .AddMcpServer(options =>
+    {
+        options.ServerInfo = new Implementation
+        {
+            Name = "acme-projects",
+            Version = "1.0.0",
+        };
+        options.ServerInstructions = "Before updating a project, call get_project to confirm its ID and current status.";
+    })
+    .WithHttpTransport(options => options.Stateless = true)
+    .WithListToolsHandler((request, cancellationToken) =>
+        ValueTask.FromResult(new ListToolsResult { Tools = [] }));
+
+WebApplication app = builder.Build();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Host.Host is not ("localhost" or "127.0.0.1"))
+    {
+        context.Response.StatusCode = StatusCodes.Status421MisdirectedRequest;
+        return;
+    }
+    var origin = context.Request.Headers.Origin;
+    if (origin.Count > 0 && (origin.Count != 1 || origin[0] is not
+        ("http://localhost:6274" or "http://127.0.0.1:6274")))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    context.Response.Headers.Vary = "Origin";
+    if (origin.Count == 1)
+    {
+        context.Response.Headers.AccessControlAllowOrigin = origin[0];
+        context.Response.Headers.AccessControlExposeHeaders = "Mcp-Session-Id";
+    }
+    if (HttpMethods.IsOptions(context.Request.Method))
+    {
+        context.Response.Headers.AccessControlAllowMethods = "GET, POST, DELETE, OPTIONS";
+        context.Response.Headers.AccessControlAllowHeaders =
+            "Content-Type, Mcp-Session-Id, Mcp-Protocol-Version";
+        context.Response.StatusCode = StatusCodes.Status204NoContent;
+        return;
+    }
+    await next(context);
+});
+app.MapMcp("/mcp");
+
+await using (app)
+{
+    await app.RunAsync();
 }
 ```
 
@@ -28185,6 +30254,149 @@ func main() {
 		log.Fatal(err)
 	}
 	<-shutdownDone
+}
+```
+
+```csharp
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+// From src/content/platform/dotnet-examples:
+// dotnet run -- apps-sdk-mcp-server-define-tools-from-user-goals
+// MCP endpoint: http://localhost:3000/mcp
+
+WebApplicationBuilder builder = WebApplication.CreateBuilder();
+builder.WebHost.UseUrls("http://127.0.0.1:3000");
+builder.Logging.ClearProviders();
+
+builder.Services
+    .AddMcpServer(options =>
+    {
+        options.ServerInfo = new Implementation
+        {
+            Name = "docs-example",
+            Version = "1.0.0",
+        };
+    })
+    .WithHttpTransport(options => options.Stateless = true)
+    .WithListToolsHandler((request, cancellationToken) =>
+        ValueTask.FromResult(new ListToolsResult
+        {
+            Tools =
+            [
+                new Tool
+                {
+                    Name = "list_projects",
+                    Description = "Use this when the user wants to find or review projects in their Acme workspace.",
+                    InputSchema = JsonSerializer.SerializeToElement(new
+                    {
+                        type = "object",
+                        properties = new
+                        {
+                            status = new
+                            {
+                                type = "string",
+                                @enum = new List<string> { "active", "archived" },
+                            },
+                        },
+                    }),
+                    Annotations = JsonSerializer.Deserialize<ToolAnnotations>(
+                        """
+                        {"readOnlyHint":true,"openWorldHint":false,"destructiveHint":false}
+                        """)!,
+                },
+            ],
+        }))
+    .WithCallToolHandler((request, cancellationToken) =>
+    {
+        if (request.Params is not { Name: "list_projects" } parameters)
+        {
+            throw new ArgumentException("Unknown tool.", nameof(request));
+        }
+
+        string? status = null;
+        if (parameters.Arguments is { } arguments
+            && arguments.TryGetValue("status", out JsonElement value))
+        {
+            if (value.ValueKind != JsonValueKind.String
+                || value.GetString() is not ("active" or "archived"))
+            {
+                return ValueTask.FromResult(new CallToolResult
+                {
+                    IsError = true,
+                    Content = [new TextContentBlock
+                    {
+                        Text = "status must be active or archived when provided",
+                    }],
+                });
+            }
+            status = value.GetString();
+        }
+
+        // Local example data; replace this with your application data.
+        var projects = new[]
+        {
+            new { id = "project-1", name = "Website", status = "active" },
+            new { id = "project-2", name = "Launch", status = "archived" },
+        };
+        var selected = projects
+            .Where(project => status is null || project.status == status)
+            .ToArray();
+        return ValueTask.FromResult(new CallToolResult
+        {
+            Content = [new TextContentBlock
+            {
+                Text = $"Found {selected.Length} projects.",
+            }],
+            StructuredContent = JsonSerializer.SerializeToElement(new
+            {
+                projects = selected,
+            }),
+        });
+    });
+
+WebApplication app = builder.Build();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Host.Host is not ("localhost" or "127.0.0.1"))
+    {
+        context.Response.StatusCode = StatusCodes.Status421MisdirectedRequest;
+        return;
+    }
+    var origin = context.Request.Headers.Origin;
+    if (origin.Count > 0 && (origin.Count != 1 || origin[0] is not
+        ("http://localhost:6274" or "http://127.0.0.1:6274")))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    context.Response.Headers.Vary = "Origin";
+    if (origin.Count == 1)
+    {
+        context.Response.Headers.AccessControlAllowOrigin = origin[0];
+        context.Response.Headers.AccessControlExposeHeaders = "Mcp-Session-Id";
+    }
+    if (HttpMethods.IsOptions(context.Request.Method))
+    {
+        context.Response.Headers.AccessControlAllowMethods = "GET, POST, DELETE, OPTIONS";
+        context.Response.Headers.AccessControlAllowHeaders =
+            "Content-Type, Mcp-Session-Id, Mcp-Protocol-Version";
+        context.Response.StatusCode = StatusCodes.Status204NoContent;
+        return;
+    }
+    await next(context);
+});
+app.MapMcp("/mcp");
+
+await using (app)
+{
+    await app.RunAsync();
 }
 ```
 
@@ -31337,6 +33549,84 @@ export async function sendEvent(
 }
 ```
 
+```python
+import base64
+import hashlib
+import hmac
+import json
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from urllib.parse import urlsplit
+
+
+@dataclass(frozen=True)
+class Subscription:
+    id: str
+    url: str
+    secret: str
+
+
+def encode_event(event: dict[str, object]) -> bytes:
+    body = json.dumps(
+        event, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")
+    if len(body) > 256 * 1024:
+        raise ValueError("Event payload exceeds 256 KiB")
+    return body
+
+
+def prepare_event(
+    subscription: Subscription, event: dict[str, object]
+) -> tuple[bytes, dict[str, str]]:
+    event_id = event.get("eventId")
+    if not isinstance(event_id, str) or not event_id or not subscription.id:
+        raise ValueError(
+            "Event ID must be a nonempty string and subscription ID must not be empty"
+        )
+    body = encode_event(event)
+    timestamp = str(int(time.time()))
+    secret = subscription.secret.removeprefix("whsec_")
+    key = base64.b64decode(secret, validate=True)
+    if not key:
+        raise ValueError("Webhook signing key must not be empty")
+    signed = f"{event_id}.{timestamp}.".encode() + body
+    signature = base64.b64encode(hmac.digest(key, signed, hashlib.sha256)).decode(
+        "ascii"
+    )
+    return body, {
+        "Content-Type": "application/json",
+        "webhook-id": event_id,
+        "webhook-timestamp": timestamp,
+        "webhook-signature": f"v1,{signature}",
+        "X-MCP-Subscription-Id": subscription.id,
+    }
+
+
+# The caller supplies a transport that validates public destination addresses on
+# every connection, preserves TLS hostname verification, and refuses redirects.
+# No default transport can safely make this decision for arbitrary subscribers.
+ValidatedTransport = Callable[[str, bytes, dict[str, str]], int]
+
+
+def send_event(
+    subscription: Subscription,
+    event: dict[str, object],
+    *,
+    validated_transport: ValidatedTransport,
+) -> dict[str, object]:
+    target = urlsplit(subscription.url)
+    if target.scheme != "https" or not target.hostname:
+        raise ValueError("Subscription URL must be an absolute HTTPS URL")
+    if target.username is not None or target.password is not None or target.fragment:
+        raise ValueError("Subscription URL must not contain credentials or a fragment")
+    body, headers = prepare_event(subscription, event)
+    status = validated_transport(subscription.url, body, headers)
+    if 300 <= status < 400:
+        raise RuntimeError("Webhook redirects are not allowed")
+    return {"accepted": 200 <= status < 300, "status": status}
+```
+
 ```go
 package main
 
@@ -31493,6 +33783,140 @@ func main() {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+```
+
+```java
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.net.URI;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.time.*;
+import java.util.*;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+
+record Subscription(String id, URI url, String secret) {}
+
+static Map<String, Object> sendEvent(Subscription subscription, Map<String, String> event)
+    throws Exception {
+  byte[] body = new ObjectMapper().writeValueAsBytes(event);
+  if (body.length > 256 * 1024)
+    throw new IllegalArgumentException("Event payload exceeds 256 KiB");
+  String timestamp = Long.toString(Instant.now().getEpochSecond());
+  String eventId = Objects.requireNonNull(event.get("eventId"));
+  String encodedSecret = subscription.secret().replaceFirst("^whsec_", "");
+  var signer = Mac.getInstance("HmacSHA256");
+  signer.init(new SecretKeySpec(Base64.getDecoder().decode(encodedSecret), "HmacSHA256"));
+  signer.update((eventId + "." + timestamp + ".").getBytes(StandardCharsets.UTF_8));
+  String signature = "v1," + Base64.getEncoder().encodeToString(signer.doFinal(body));
+  var client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
+  var request =
+      HttpRequest.newBuilder(subscription.url())
+          .timeout(Duration.ofSeconds(10))
+          .header("Content-Type", "application/json")
+          .header("webhook-id", eventId)
+          .header("webhook-timestamp", timestamp)
+          .header("webhook-signature", signature)
+          .header("X-MCP-Subscription-Id", subscription.id())
+          .POST(HttpRequest.BodyPublishers.ofByteArray(body))
+          .build();
+  var response = client.send(request, HttpResponse.BodyHandlers.discarding());
+  if (response.statusCode() >= 300 && response.statusCode() < 400)
+    throw new java.io.IOException("Webhook redirects are not allowed");
+  return Map.of(
+      "accepted",
+      response.statusCode() >= 200 && response.statusCode() < 300,
+      "status",
+      response.statusCode());
+}
+```
+
+```csharp
+using System.Globalization;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+internal sealed record Subscription(string Id, Uri Url, string Secret);
+internal sealed record DeliveryResult(
+    [property: JsonPropertyName("accepted")] bool Accepted,
+    [property: JsonPropertyName("status")] int Status);
+
+// Supply an application-owned transport that requires HTTPS and validates public
+// destination addresses at every connection, including DNS changes, while preserving
+// TLS hostname verification. Never follow redirects or use an unrestricted client.
+// Honor the cancellation token and complete after response headers. The sender owns
+// and disposes the request and returned response. The caller owns the transport.
+internal delegate Task<HttpResponseMessage> WebhookTransport(
+    HttpRequestMessage request, CancellationToken cancellationToken);
+
+private static readonly JsonSerializerOptions JsonOptions = new()
+{
+    Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+};
+
+internal static byte[] EncodeEvent(IReadOnlyDictionary<string, object?> eventData)
+{
+    byte[] body = JsonSerializer.SerializeToUtf8Bytes(eventData, JsonOptions);
+    if (body.Length > 256 * 1024)
+        throw new ArgumentException("Event payload exceeds 256 KiB");
+    return body;
+}
+
+internal static async Task<DeliveryResult> SendEventAsync(
+    Subscription subscription, IReadOnlyDictionary<string, object?> eventData,
+    WebhookTransport validatedTransport, CancellationToken cancellationToken = default)
+{
+    ArgumentNullException.ThrowIfNull(validatedTransport);
+    byte[] body = EncodeEvent(eventData);
+    if (!eventData.TryGetValue("eventId", out object? identity) || identity is not string eventId)
+        throw new ArgumentException("Event eventId must be a nonempty string.", nameof(eventData));
+    ArgumentException.ThrowIfNullOrWhiteSpace(eventId);
+    ArgumentException.ThrowIfNullOrWhiteSpace(subscription.Id);
+    if (!subscription.Url.IsAbsoluteUri
+        || subscription.Url.Scheme != "https"
+        || subscription.Url.UserInfo.Length != 0 || subscription.Url.Fragment.Length != 0)
+        throw new ArgumentException("Subscription URL must be an absolute HTTPS URL without credentials or a fragment");
+    string encodedSecret = subscription.Secret.StartsWith("whsec_", StringComparison.Ordinal)
+        ? subscription.Secret[6..] : subscription.Secret;
+    byte[] key = Convert.FromBase64String(encodedSecret);
+    if (key.Length == 0)
+        throw new ArgumentException("Webhook signing key must not be empty");
+    string timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+    byte[] prefix = Encoding.UTF8.GetBytes($"{eventId}.{timestamp}.");
+    byte[] signature;
+    try
+    {
+        using IncrementalHash signer = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, key);
+        signer.AppendData(prefix);
+        signer.AppendData(body);
+        signature = signer.GetHashAndReset();
+    }
+    finally
+    {
+        CryptographicOperations.ZeroMemory(key);
+    }
+
+    using HttpRequestMessage request = new(HttpMethod.Post, subscription.Url);
+    request.Content = new ByteArrayContent(body);
+    request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+    request.Headers.Add("webhook-id", eventId);
+    request.Headers.Add("webhook-timestamp", timestamp);
+    request.Headers.Add("webhook-signature", $"v1,{Convert.ToBase64String(signature)}");
+    request.Headers.Add("X-MCP-Subscription-Id", subscription.Id);
+    // Headers-only completion avoids buffering an untrusted response body.
+    using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+    timeout.CancelAfter(TimeSpan.FromSeconds(10));
+    using HttpResponseMessage response = await validatedTransport(request, timeout.Token);
+    int status = (int)response.StatusCode;
+    if (status is >= 300 and < 400)
+        throw new InvalidOperationException("Webhook redirects are not allowed");
+    return new DeliveryResult(status is >= 200 and < 300, status);
 }
 ```
 
@@ -32044,6 +34468,8 @@ npm install @modelcontextprotocol/sdk @modelcontextprotocol/ext-apps zod
 
 Register a resource for your component bundle and the tools the model can call (for example, `add_todo` and `complete_todo`) so ChatGPT can drive the UI.
 
+For Java, add these tested Maven dependencies to your project: `io.modelcontextprotocol.sdk:mcp-core:1.1.5`, `io.modelcontextprotocol.sdk:mcp-json-jackson2:1.1.5`, `org.eclipse.jetty.ee10:jetty-ee10-servlet:12.0.41`, and `com.fasterxml.jackson.core:jackson-databind:2.18.11`. Use a JDK supported by [the Jetty compatibility table](https://jetty.org/docs/jetty/12/index.html). Put the imports before the server class and place the remaining statements in its `main` method, which must handle or declare checked exceptions. The Java server reads `public/todo-widget.html` from the working directory and serves the same widget and tools:
+
 Save the TypeScript example as `server.ts`.
 
 Save the Ruby example as `server.rb`.
@@ -32229,6 +34655,187 @@ httpServer.listen(port, () => {
 });
 ```
 
+```python
+# From src/content/platform/python-examples
+# mkdir -p public
+# cp ../html-examples/apps-sdk-app-quickstart/build-a-web-component.html \
+#   public/todo-widget.html
+import asyncio
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import uvicorn
+from mcp import types
+from mcp.server.lowlevel import Server
+from mcp.server.lowlevel.helper_types import ReadResourceContents
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.applications import Starlette
+from starlette.middleware.cors import CORSMiddleware
+from starlette.responses import PlainTextResponse
+from starlette.routing import Route
+
+RESOURCE_URI = "ui://widget/todo.html"
+MIME_TYPE = "text/html;profile=mcp-app"
+OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "tasks": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string"},
+                    "title": {"type": "string"},
+                    "completed": {"type": "boolean"},
+                },
+                "required": ["id", "title", "completed"],
+            },
+        }
+    },
+    "required": ["tasks"],
+}
+
+
+def create_app(widget_path: Path = Path("public/todo-widget.html")):
+    # Fail at startup if the authored browser asset has not been built/copied.
+    todo_html = widget_path.read_text(encoding="utf-8")
+    server = Server("todo-plugin-server", version="0.1.0")
+    todos: list[dict] = []
+    next_id = 1
+    lock = asyncio.Lock()
+
+    @server.list_resources()
+    async def list_resources():
+        return [
+            types.Resource(uri=RESOURCE_URI, name="todo-widget", mimeType=MIME_TYPE)
+        ]
+
+    @server.read_resource()
+    async def read_resource(uri):
+        if str(uri) != RESOURCE_URI:
+            raise ValueError("Unknown resource URI")
+        return [ReadResourceContents(content=todo_html, mime_type=MIME_TYPE)]
+
+    @server.list_tools()
+    async def list_tools():
+        return [
+            types.Tool(
+                name=name,
+                title=title,
+                description=description,
+                inputSchema={
+                    "type": "object",
+                    "properties": {field: {"type": "string", "minLength": 1}},
+                    "required": [field],
+                },
+                outputSchema=OUTPUT_SCHEMA,
+                _meta={"ui": {"resourceUri": RESOURCE_URI}},
+            )
+            for name, title, description, field in [
+                (
+                    "add_todo",
+                    "Add todo",
+                    "Creates a todo item with the given title.",
+                    "title",
+                ),
+                (
+                    "complete_todo",
+                    "Complete todo",
+                    "Marks a todo as done by id.",
+                    "id",
+                ),
+            ]
+        ]
+
+    @server.call_tool()
+    async def call_tool(name: str, arguments: dict):
+        nonlocal next_id
+        if name not in {"add_todo", "complete_todo"}:
+            raise ValueError("Unknown tool")
+        # The SDK validates the input schema before calling this handler.
+        async with lock:
+            if name == "add_todo":
+                title = arguments["title"].strip()
+                if title:
+                    todos.append(
+                        {"id": f"todo-{next_id}", "title": title, "completed": False}
+                    )
+                    next_id += 1
+                message = f"Added {title}" if title else "A title is required."
+            else:
+                todo_id = arguments["id"]
+                found = next((todo for todo in todos if todo["id"] == todo_id), None)
+                if found is not None:
+                    found["completed"] = True
+                message = (
+                    f"Completed {todo_id}"
+                    if found is not None
+                    else f"Todo {todo_id} not found."
+                )
+            return types.CallToolResult(
+                content=[types.TextContent(type="text", text=message)],
+                structuredContent={"tasks": [dict(todo) for todo in todos]},
+                isError=False,
+            )
+
+    # For the guide's HTTPS tunnel, stop this server and append your tunnel's exact
+    # hostname to allowed_hosts below, for example "your-tunnel.ngrok.app".
+    # Use only the hostname, without https://, a path, or a wildcard. Keep the
+    # loopback entries for local testing. Update the hostname if the tunnel changes.
+    # Restart from src/content/platform/python-examples with:
+    # python apps-sdk-app-quickstart/mcp-server-with-ui-resources.py
+    # Connect ChatGPT to the tunnel's HTTPS URL with /mcp appended.
+    # Keep origins restricted to trusted browser origins. ChatGPT's server
+    # connection does not require adding the tunnel URL to origins.
+    # Keep DNS-rebinding protection enabled; other hostnames must stay rejected.
+    origins = ["http://localhost:6274", "http://127.0.0.1:6274"]
+    sessions = StreamableHTTPSessionManager(
+        app=server,
+        json_response=True,
+        stateless=True,
+        security_settings=TransportSecuritySettings(
+            allowed_hosts=["localhost:*", "127.0.0.1:*"],
+            allowed_origins=origins,
+        ),
+    )
+
+    @asynccontextmanager
+    async def lifespan(app):
+        async with sessions.run():
+            yield
+
+    async def home(request):
+        return PlainTextResponse("Todo MCP server")
+
+    # An ASGI callable preserves streaming and MCP session lifecycle handling.
+    class McpEndpoint:
+        async def __call__(self, scope, receive, send):
+            await sessions.handle_request(scope, receive, send)
+
+    app = Starlette(
+        lifespan=lifespan,
+        routes=[
+            Route("/", home),
+            Route("/mcp", McpEndpoint(), methods=["GET", "POST", "DELETE"]),
+        ],
+    )
+    return CORSMiddleware(
+        app,
+        allow_origins=origins,
+        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Mcp-Session-Id", "Mcp-Protocol-Version"],
+        expose_headers=["Mcp-Session-Id"],
+    )
+
+
+app = create_app()
+
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="127.0.0.1", port=8787)
+```
+
 ```go
 package main
 
@@ -32351,6 +34958,400 @@ func main() {
 	}
 	<-shutdownDone
 }
+```
+
+```java
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.server.*;
+import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
+import io.modelcontextprotocol.server.transport.HttpServletStreamableServerTransportProvider;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.eclipse.jetty.ee10.servlet.*;
+import org.eclipse.jetty.server.*;
+
+    var mapper = new JacksonMcpJsonMapper(JsonMapper.builder().build());
+    String todoHtml = Files.readString(Path.of("public/todo-widget.html"));
+    String todoOutputSchema =
+"""
+{"type":"object","properties":{"tasks":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"title":{"type":"string"},"completed":{"type":"boolean"}},"required":["id","title","completed"]}}},"required":["tasks"]}
+""";
+    var todos = new ArrayList<Map<String, Object>>();
+    var nextId = new AtomicInteger(1);
+    // Permit the local MCP Inspector UI; add other trusted browser origins explicitly.
+    var allowedOrigins = List.of("http://localhost:6274", "http://127.0.0.1:6274");
+    // Add your public tunnel hostname to this list before connecting ChatGPT.
+    var allowedHosts = List.of("localhost:*", "127.0.0.1:*");
+    var transport =
+        HttpServletStreamableServerTransportProvider.builder()
+            .jsonMapper(mapper)
+            .mcpEndpoint("/mcp")
+            .securityValidator(
+                DefaultServerTransportSecurityValidator.builder()
+                    .allowedHosts(allowedHosts)
+                    .allowedOrigins(allowedOrigins)
+                    .build())
+            // Sessions close through MCP DELETE or server shutdown; this local demo has no idle
+            // expiry.
+            .sessionSweepInterval(null)
+            .build();
+    var resource =
+        McpSchema.Resource.builder()
+            .name("todo-widget")
+            .uri("ui://widget/todo.html")
+            .mimeType("text/html;profile=mcp-app")
+            .build();
+    var server =
+        McpServer.sync(transport)
+            .serverInfo("todo-plugin-server", "0.1.0")
+            .capabilities(
+                McpSchema.ServerCapabilities.builder().tools(false).resources(false, false).build())
+            .resources(
+                new McpServerFeatures.SyncResourceSpecification(
+                    resource,
+                    (exchange, request) ->
+                        new McpSchema.ReadResourceResult(
+                            List.of(
+                                new McpSchema.TextResourceContents(
+                                    resource.uri(), resource.mimeType(), todoHtml)))))
+            .toolCall(
+                McpSchema.Tool.builder()
+                    .name("add_todo")
+                    .title("Add todo")
+                    .description("Creates a todo item with the given title.")
+                    .inputSchema(
+                        mapper,
+"""
+{"type":"object","properties":{"title":{"type":"string","minLength":1}},"required":["title"]}
+""")
+                    .outputSchema(mapper, todoOutputSchema)
+                    .meta(Map.of("ui", Map.of("resourceUri", resource.uri())))
+                    .build(),
+                (exchange, request) -> {
+                  synchronized (todos) {
+                    if (!(request.arguments().get("title") instanceof String title)
+                        || title.isEmpty())
+                      return McpSchema.CallToolResult.builder()
+                          .isError(true)
+                          .addTextContent("A title string is required.")
+                          .build();
+                    if (!title.trim().isEmpty())
+                      todos.add(
+                          Map.of(
+                              "id",
+                              "todo-" + nextId.getAndIncrement(),
+                              "title",
+                              title.trim(),
+                              "completed",
+                              false));
+                    return McpSchema.CallToolResult.builder()
+                        .structuredContent(Map.of("tasks", List.copyOf(todos)))
+                        .isError(false)
+                        .build();
+                  }
+                })
+            .toolCall(
+                McpSchema.Tool.builder()
+                    .name("complete_todo")
+                    .title("Complete todo")
+                    .description("Marks a todo as done by id.")
+                    .inputSchema(
+                        mapper,
+"""
+{"type":"object","properties":{"id":{"type":"string","minLength":1}},"required":["id"]}
+""")
+                    .outputSchema(mapper, todoOutputSchema)
+                    .meta(Map.of("ui", Map.of("resourceUri", resource.uri())))
+                    .build(),
+                (exchange, request) -> {
+                  synchronized (todos) {
+                    if (!(request.arguments().get("id") instanceof String id) || id.isEmpty())
+                      return McpSchema.CallToolResult.builder()
+                          .isError(true)
+                          .addTextContent("A todo ID string is required.")
+                          .build();
+                    for (int i = 0; i < todos.size(); i++) {
+                      var todo = todos.get(i);
+                      if (id.equals(todo.get("id")))
+                        todos.set(
+                            i, Map.of("id", id, "title", todo.get("title"), "completed", true));
+                    }
+                    return McpSchema.CallToolResult.builder()
+                        .structuredContent(Map.of("tasks", List.copyOf(todos)))
+                        .isError(false)
+                        .build();
+                  }
+                })
+            .build();
+    var httpServer = new Server();
+    var connector = new ServerConnector(httpServer);
+    connector.setHost("127.0.0.1");
+    connector.setPort(8787);
+    httpServer.addConnector(connector);
+    var context = new ServletContextHandler();
+    context.setContextPath("/");
+    context.addServlet(new ServletHolder(transport), "/mcp");
+    context.addServlet(
+        new ServletHolder(
+            new jakarta.servlet.http.HttpServlet() {
+              @Override
+              protected void doGet(
+                  jakarta.servlet.http.HttpServletRequest request,
+                  jakarta.servlet.http.HttpServletResponse response)
+                  throws java.io.IOException {
+                if (!request.getRequestURI().equals("/")) {
+                  response.sendError(404);
+                  return;
+                }
+                response.setContentType("text/plain");
+                response.getWriter().write("Todo MCP server");
+              }
+            }),
+        "/");
+    var cors =
+        new FilterHolder(
+            (jakarta.servlet.Filter)
+                (request, response, chain) -> {
+                  var req = (jakarta.servlet.http.HttpServletRequest) request;
+                  var res = (jakarta.servlet.http.HttpServletResponse) response;
+                  var origins = Collections.list(req.getHeaders("Origin"));
+                  if (!origins.isEmpty()
+                      && (origins.size() != 1 || !allowedOrigins.contains(origins.get(0)))) {
+                    res.sendError(403, "Untrusted Origin");
+                    return;
+                  }
+                  res.setHeader("Vary", "Origin");
+                  if (!origins.isEmpty())
+                    res.setHeader("Access-Control-Allow-Origin", origins.get(0));
+                  res.setHeader("Access-Control-Expose-Headers", "Mcp-Session-Id");
+                  if (req.getMethod().equals("OPTIONS")) {
+                    res.setHeader("Access-Control-Allow-Methods", "POST, GET, DELETE, OPTIONS");
+                    res.setHeader(
+                        "Access-Control-Allow-Headers",
+                        "content-type, mcp-session-id, mcp-protocol-version");
+                    res.setStatus(204);
+                    return;
+                  }
+                  chain.doFilter(request, response);
+                });
+    cors.setAsyncSupported(true);
+    context.addFilter(cors, "/mcp", EnumSet.of(jakarta.servlet.DispatcherType.REQUEST));
+
+    httpServer.setHandler(context);
+    try {
+      httpServer.start();
+      httpServer.join();
+    } finally {
+      server.closeGracefully();
+      httpServer.stop();
+    }
+```
+
+```csharp
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
+using ModelContextProtocol.Server;
+
+
+// Requires ModelContextProtocol.AspNetCore and Microsoft.AspNetCore.App.
+// Run through the example registry from a directory containing the guide's
+// public/todo-widget.html. This local in-memory server listens on port 8787.
+// Configure trusted public hosts/origins and authentication before hosting it.
+
+const string resourceUri = "ui://widget/todo.html";
+const string mimeType = "text/html;profile=mcp-app";
+// Build/copy the browser asset from the preceding guide step first.
+string todoHtml = await File.ReadAllTextAsync("public/todo-widget.html");
+var todos = new List<Dictionary<string, object>>();
+int nextId = 1;
+var gate = new object();
+string[] origins = ["http://localhost:6274", "http://127.0.0.1:6274"];
+var outputSchema = new
+{
+    type = "object",
+    properties = new
+    {
+        tasks = new
+        {
+            type = "array",
+            items = new
+            {
+                type = "object",
+                properties = new
+                {
+                    id = new { type = "string" },
+                    title = new { type = "string" },
+                    completed = new { type = "boolean" },
+                },
+                required = new[] { "id", "title", "completed" },
+            },
+        },
+    },
+    required = new[] { "tasks" },
+};
+
+// Deserialize the SDK protocol types with their wire names so _meta,
+// resourceUri and structuredContent keep their exact MCP spelling.
+Tool MakeTool(string name, string title, string description, string field) =>
+    ProtocolValue<Tool>(new
+    {
+        name,
+        title,
+        description,
+        inputSchema = new
+        {
+            type = "object",
+            properties = new Dictionary<string, object>
+            {
+                [field] = new { type = "string", minLength = 1 },
+            },
+            required = new[] { field },
+        },
+        outputSchema,
+        _meta = new { ui = new { resourceUri } },
+    });
+
+var builder = WebApplication.CreateBuilder();
+builder.WebHost.UseUrls("http://127.0.0.1:8787");
+builder.Services.AddMcpServer(options =>
+{
+    options.ServerInfo = new Implementation
+    {
+        Name = "todo-plugin-server",
+        Version = "0.1.0",
+    };
+})
+    .WithHttpTransport()
+    .WithListResourcesHandler((_, _) => ValueTask.FromResult(
+        ProtocolValue<ListResourcesResult>(new
+        {
+            resources = new[]
+            {
+                new { uri = resourceUri, name = "todo-widget", mimeType },
+            },
+        })))
+    .WithReadResourceHandler((request, _) =>
+    {
+        if (request.Params?.Uri != resourceUri)
+        {
+            throw new McpException("Unknown resource URI");
+        }
+        return ValueTask.FromResult(ProtocolValue<ReadResourceResult>(new
+        {
+            contents = new[] { new { uri = resourceUri, mimeType, text = todoHtml } },
+        }));
+    })
+    .WithListToolsHandler((_, _) => ValueTask.FromResult(new ListToolsResult
+    {
+        Tools =
+        [
+            MakeTool("add_todo", "Add todo", "Creates a todo item with the given title.", "title"),
+            MakeTool("complete_todo", "Complete todo", "Marks a todo as done by id.", "id"),
+        ],
+    }))
+    .WithCallToolHandler((request, _) =>
+    {
+        var parameters = request.Params;
+        string? name = parameters?.Name;
+        if (name is not ("add_todo" or "complete_todo"))
+        {
+            throw new McpException("Unknown tool");
+        }
+        string field = name == "add_todo" ? "title" : "id";
+        if (parameters?.Arguments is null ||
+            !parameters.Arguments.TryGetValue(field, out JsonElement value) ||
+            value.ValueKind != JsonValueKind.String || value.GetString()!.Length == 0)
+        {
+            return ValueTask.FromResult(ProtocolValue<CallToolResult>(new
+            {
+                isError = true,
+                content = new[] { new { type = "text", text = $"A {field} string is required." } },
+            }));
+        }
+        lock (gate)
+        {
+            string text = value.GetString()!;
+            string message;
+            if (name == "add_todo")
+            {
+                string title = text.Trim();
+                if (title.Length > 0)
+                {
+                    todos.Add(new Dictionary<string, object>
+                    {
+                        ["id"] = $"todo-{nextId++}",
+                        ["title"] = title,
+                        ["completed"] = false,
+                    });
+                }
+                message = title.Length > 0 ? $"Added {title}" : "A title is required.";
+            }
+            else
+            {
+                var todo = todos.Find(item => (string)item["id"] == text);
+                if (todo is not null)
+                {
+                    todo["completed"] = true;
+                }
+                message = todo is null ? $"Todo {text} not found." : $"Completed {text}";
+            }
+            // Serialize the snapshot while holding the lock.
+            return ValueTask.FromResult(ProtocolValue<CallToolResult>(new
+            {
+                isError = false,
+                content = new[] { new { type = "text", text = message } },
+                structuredContent = new { tasks = todos },
+            }));
+        }
+    });
+
+var app = builder.Build();
+app.Use(async (context, next) =>
+{
+    // Restrict local hostnames and browser origins, including preflight.
+    var origin = context.Request.Headers["Origin"];
+    if (context.Request.Host.Host is not ("localhost" or "127.0.0.1") ||
+        (origin.Count > 0 &&
+         (origin.Count != 1 || !origins.Contains(origin.ToString(), StringComparer.Ordinal))))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return;
+    }
+    context.Response.Headers["Vary"] = "Origin";
+    if (context.Request.Headers.ContainsKey("Origin"))
+    {
+        context.Response.Headers["Access-Control-Allow-Origin"] = origin.ToString();
+    }
+    context.Response.Headers["Access-Control-Expose-Headers"] = "Mcp-Session-Id";
+    if (HttpMethods.IsOptions(context.Request.Method))
+    {
+        context.Response.Headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS";
+        context.Response.Headers["Access-Control-Allow-Headers"] =
+            "content-type, mcp-session-id, mcp-protocol-version";
+        context.Response.StatusCode = StatusCodes.Status204NoContent;
+        return;
+    }
+    await next(context);
+});
+app.MapGet("/", () => Results.Text("Todo MCP server"));
+app.MapMcp("/mcp");
+
+await using (app)
+{
+    await app.RunAsync();
+}
+
+static T ProtocolValue<T>(object value) =>
+    JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(value))
+    ?? throw new JsonException("An MCP protocol value was null.");
 ```
 
 ```ruby
@@ -32519,6 +35520,8 @@ Usually, you can run a build command such as `npm run build` to produce a `dist`
 
 In this quickstart, since we're using vanilla HTML, no build step is required.
 
+For Java, run the server class’s `main` method from your IDE or build tool with the Maven dependencies on the runtime classpath. Set the working directory to the project directory containing `public/todo-widget.html`. The Java server listens at `http://localhost:8787/mcp`; leave it running while testing with MCP Inspector.
+
 Start the MCP server on `http://localhost:/mcp` from the directory that contains your server file.
 
 For TypeScript, make sure you have `"type": "module"` in your `package.json` file:
@@ -32567,6 +35570,8 @@ ngrok http <port>
 ```
 
 This will give you a public URL like `https://.ngrok.app` that you can use to access your server from ChatGPT.
+
+For Java, add your tunnel's exact hostname (for example, `your-tunnel.ngrok.app`, without `https://` or a path) to `allowedHosts`, then restart the server. Update the entry if your tunnel URL changes. Requests with other hostnames are rejected. Keep `allowedOrigins` restricted to trusted browser origins; ChatGPT's server connection does not require adding the tunnel URL to that list.
 
 When you connect your MCP server in ChatGPT, provide the public URL with
 the `/mcp` path (for example, `https://.ngrok.app/mcp`).
@@ -33014,8 +36019,7 @@ OAuth login.
 - Set `required = true` to make startup fail if this enabled server isn't
   ready. By default, `startup_readiness = "connection"` requires a live connection.
   Set `startup_readiness = "catalog"` to let a valid cached tool catalog
-  satisfy startup while the server connects. Tool calls still need a live
-  connection.
+  satisfy that requirement. Tool calls still need a live connection.
 - `enabled_tools` (optional): Tool allow list.
 - `disabled_tools` (optional): Tool deny list (applied after `enabled_tools`).
 - `default_tools_approval_mode` (optional): Default approval behavior for
@@ -33025,6 +36029,12 @@ OAuth login.
 - `tools..output_token_limit` (optional): Positive token budget for one
   tool's output, before the standard 20% serialization allowance. Overrides the
   model's default output truncation budget for that tool.
+
+By default, Codex can wait until the first tool call to start an optional
+stdio server if it already has a usable tool list for that server. A required
+stdio server can also start on first use if you set `startup_readiness = "catalog"`.
+Without a cached tool list, Codex starts the server when the thread starts.
+Set `features.mcp_lazy_stdio_startup = false` to start these servers with the thread.
 
 The top-level `mcp_optional_startup_grace_ms` setting controls how long Codex
 waits for optional MCP servers when building the initial tool catalog. It
@@ -34866,10 +37876,78 @@ function partSelectionSchema(parts: OpenAIFormOption[]): OpenAIForm {
 }
 ```
 
+```python
+def part_selection_schema(parts: list[dict[str, str]]) -> dict:
+    return {
+        "type": "object",
+        "properties": {
+            "part": {
+                "type": "string",
+                "title": "Part",
+                "oneOf": parts,
+            },
+        },
+        "required": ["part"],
+    }
+
+
+form = part_selection_schema([{"const": "gear", "title": "Gear"}])
+```
+
 ```go
 func partSelectionSchema(parts []map[string]string) map[string]any {
 	return map[string]any{"type": "object", "properties": map[string]any{"part": map[string]any{"type": "string", "title": "Part", "oneOf": parts}}, "required": []string{"part"}}
 }
+```
+
+```java
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public final class AppsSdkExtendedForms {
+  public record PartChoice(@JsonProperty("const") String value, String title) {}
+
+  public static Map<String, Object> partSelectionSchema(List<PartChoice> parts) {
+    var part = new LinkedHashMap<String, Object>();
+    part.put("type", "string");
+    part.put("title", "Part");
+    part.put("oneOf", List.copyOf(parts));
+    var schema = new LinkedHashMap<String, Object>();
+    schema.put("type", "object");
+    schema.put("properties", Map.of("part", part));
+    schema.put("required", List.of("part"));
+    return schema;
+  }
+
+  public static void main(String[] args) throws Exception {
+    var parts = List.of(new PartChoice("gear", "Gear"));
+    System.out.println(JsonMapper.builder().build().writeValueAsString(partSelectionSchema(parts)));
+  }
+}
+```
+
+```csharp
+using System.Text.Json;
+
+PartChoice[] parts = [new("gear", "Gear")];
+Console.WriteLine(JsonSerializer.Serialize(PartSelectionSchema(parts)));
+
+static object PartSelectionSchema(IReadOnlyList<PartChoice> parts) => new
+{
+    type = "object",
+    properties = new
+    {
+        part = new { type = "string", title = "Part", oneOf = parts },
+    },
+    required = new[] { "part" },
+};
+
+internal sealed record PartChoice(
+    [property: System.Text.Json.Serialization.JsonPropertyName("const")] string Value,
+    [property: System.Text.Json.Serialization.JsonPropertyName("title")] string Title);
 ```
 
 ```ruby
@@ -36212,6 +39290,142 @@ registerAppTool(
 );
 ```
 
+```python
+# From src/content/platform/python-examples, after installing TypeScript dependencies
+# ../typescript-examples/node_modules/.bin/esbuild \
+#   ../typescript-examples/support/result-widget.ts \
+#   --bundle --format=esm --outfile=widget.js
+import re
+from pathlib import Path
+
+import uvicorn
+from mcp import types
+from mcp.server.lowlevel import Server
+from mcp.server.lowlevel.helper_types import ReadResourceContents
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import AnyUrl
+from starlette.applications import Starlette
+from starlette.routing import Route
+
+server = Server("docs-example", version="1.0.0")
+
+WIDGET_URI = "ui://widget/story.html"
+MIME_TYPE = "text/html;profile=mcp-app"
+
+
+@server.list_tools()
+async def list_tools() -> list[types.Tool]:
+    return [
+        types.Tool(
+            name="search",
+            title="Public Search",
+            description="Search public documents.",
+            inputSchema={
+                "type": "object",
+                "properties": {"q": {"type": "string"}},
+                "required": ["q"],
+                "additionalProperties": False,
+            },
+            _meta={
+                "securitySchemes": [
+                    {"type": "noauth"},
+                    {"type": "oauth2", "scopes": ["search.read"]},
+                ],
+                "ui": {"resourceUri": WIDGET_URI},
+                "openai/toolInvocation/invoking": "Searching…",
+                "openai/toolInvocation/invoked": "Results ready",
+            },
+        )
+    ]
+
+
+@server.call_tool()
+async def call_tool(name: str, arguments: dict) -> types.CallToolResult:
+    if name != "search":
+        raise ValueError(f"Unknown tool: {name}")
+    query = arguments.get("q")
+    if not isinstance(query, str):
+        raise ValueError("q must be a string")
+    # Public example data; these security scheme hints do not implement OAuth.
+    documents = [
+        {
+            "id": "intro",
+            "title": "Introduction to Acme",
+            "url": "https://example.com/intro",
+        }
+    ]
+    results = [
+        item for item in documents if query.casefold() in item["title"].casefold()
+    ]
+    return types.CallToolResult(
+        content=[types.TextContent(type="text", text=f"Found {len(results)} results.")],
+        structuredContent={"results": results},
+    )
+
+
+# Build support/result-widget.ts as widget.js in the working directory first.
+def load_widget() -> str:
+    script = Path("widget.js").read_text(encoding="utf-8")
+    if not script.strip():
+        raise ValueError("widget.js must contain the built browser component")
+    escaped = re.sub(r"</script", lambda _: r"<\/script", script, flags=re.IGNORECASE)
+    return (
+        '<!doctype html><html lang="en"><meta charset="utf-8">'
+        '<title>Tool result</title><body><div id="root"></div>'
+        f'<script type="module">{escaped}</script></body></html>'
+    )
+
+
+@server.list_resources()
+async def list_resources() -> list[types.Resource]:
+    return [types.Resource(name="widget", uri=AnyUrl(WIDGET_URI), mimeType=MIME_TYPE)]
+
+
+@server.read_resource()
+async def read_resource(uri: AnyUrl) -> list[ReadResourceContents]:
+    if str(uri) != WIDGET_URI:
+        raise ValueError(f"Unknown resource: {uri}")
+    return [ReadResourceContents(content=load_widget(), mime_type=MIME_TYPE)]
+
+
+# For an HTTPS tunnel, stop this server and append your tunnel's exact
+# hostname to allowed_hosts below, for example "your-tunnel.ngrok.app".
+# Use only the hostname, without https://, a path, or a wildcard. Keep the
+# loopback entries for local testing. Update the hostname if the tunnel changes.
+# Restart from src/content/platform/python-examples with:
+# python apps-sdk-reference/meta-fields-on-tool-descriptor.py
+# Connect ChatGPT to the tunnel's HTTPS URL with /mcp appended.
+# Keep allowed_origins restricted to trusted browser origins. ChatGPT's server
+# connection does not require adding the tunnel URL to allowed_origins.
+# Keep DNS-rebinding protection enabled; other hostnames must stay rejected.
+sessions = StreamableHTTPSessionManager(
+    server,
+    json_response=True,
+    stateless=True,
+    security_settings=TransportSecuritySettings(
+        allowed_hosts=["127.0.0.1:*", "localhost:*"],
+        allowed_origins=["http://localhost:6274", "http://127.0.0.1:6274"],
+    ),
+)
+
+
+class McpEndpoint:
+    async def __call__(self, scope, receive, send):
+        await sessions.handle_request(scope, receive, send)
+
+
+app = Starlette(
+    lifespan=lambda app: sessions.run(),
+    routes=[Route("/mcp", McpEndpoint(), methods=["GET", "POST", "DELETE"])],
+)
+
+
+if __name__ == "__main__":
+    load_widget()  # Fail before serving if the browser asset is missing.
+    uvicorn.run(app, host="127.0.0.1", port=3000)
+```
+
 ```go
 package main
 
@@ -36267,6 +39481,274 @@ func main() {
 		log.Fatal(err)
 	}
 }
+```
+
+```java
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures;
+import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
+import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransport;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+// UI asset build from src/content/platform/java-examples:
+// ../typescript-examples/node_modules/.bin/esbuild \
+//   ../typescript-examples/support/result-widget.ts \
+//   --bundle --format=esm --outfile=widget.js
+public final class AppsSdkReferenceToolDescriptorExample {
+  public static void main(String[] args) throws Exception {
+    var json = JsonMapper.builder().build();
+    var mapper = new JacksonMcpJsonMapper(json);
+    var transport =
+        HttpServletStatelessServerTransport.builder()
+            .jsonMapper(mapper)
+            .messageEndpoint("/mcp")
+            .securityValidator(
+                DefaultServerTransportSecurityValidator.builder()
+                    .allowedHosts(List.of("localhost:*", "127.0.0.1:*"))
+                    .allowedOrigins(List.of("http://localhost:6274", "http://127.0.0.1:6274"))
+                    .build())
+            .build();
+    // Build support/result-widget.ts as widget.js in the working directory first.
+    String script = Files.readString(Path.of("widget.js"));
+    if (script.isBlank())
+      throw new IllegalArgumentException("widget.js must contain the built browser component");
+    String escaped =
+        Pattern.compile("</script", Pattern.CASE_INSENSITIVE)
+            .matcher(script)
+            .replaceAll(Matcher.quoteReplacement("<\\/script"));
+    String html =
+        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Tool"
+            + " result</title><body><div id=\"root\"></div><script type=\"module\">"
+            + escaped
+            + "</script></body></html>";
+    var resource =
+        McpSchema.Resource.builder()
+            .name("widget")
+            .uri("ui://widget/story.html")
+            .mimeType("text/html;profile=mcp-app")
+            .build();
+    var tool =
+        McpSchema.Tool.builder()
+            .name("search")
+            .title("Public Search")
+            .description("Search public documents.")
+            .inputSchema(
+                mapper,
+                """
+                {"type":"object","properties":{"q":{"type":"string"}},"required":["q"],"additionalProperties":false}
+                """)
+            // These are discovery hints; this public data example does not implement OAuth.
+            .meta(
+                Map.of(
+                    "securitySchemes",
+                    List.of(
+                        Map.of("type", "noauth"),
+                        Map.of("type", "oauth2", "scopes", List.of("search.read"))),
+                    "ui",
+                    Map.of("resourceUri", resource.uri()),
+                    "openai/toolInvocation/invoking",
+                    "Searching…",
+                    "openai/toolInvocation/invoked",
+                    "Results ready"))
+            .build();
+    var server =
+        McpServer.sync(transport)
+            .serverInfo("docs-example", "1.0.0")
+            .capabilities(
+                McpSchema.ServerCapabilities.builder().tools(false).resources(false, false).build())
+            .resources(
+                new McpStatelessServerFeatures.SyncResourceSpecification(
+                    resource,
+                    (exchange, request) ->
+                        new McpSchema.ReadResourceResult(
+                            List.of(
+                                new McpSchema.TextResourceContents(
+                                    resource.uri(), resource.mimeType(), html)))))
+            .toolCall(
+                tool,
+                (exchange, request) -> {
+                  Object query = request.arguments() == null ? null : request.arguments().get("q");
+                  if (!(query instanceof String q))
+                    return McpSchema.CallToolResult.builder()
+                        .isError(true)
+                        .addTextContent("q must be a string")
+                        .build();
+                  // Public example data; replace with your application's search.
+                  var documents =
+                      List.of(
+                          Map.of(
+                              "id",
+                              "intro",
+                              "title",
+                              "Introduction to Acme",
+                              "url",
+                              "https://example.com/intro"));
+                  var results =
+                      documents.stream()
+                          .filter(
+                              item ->
+                                  item.get("title")
+                                      .toLowerCase(Locale.ROOT)
+                                      .contains(q.toLowerCase(Locale.ROOT)))
+                          .toList();
+                  return McpSchema.CallToolResult.builder()
+                      .structuredContent(Map.of("results", results))
+                      .addTextContent("Found " + results.size() + " results.")
+                      .isError(false)
+                      .build();
+                })
+            .build();
+    var httpServer = new org.eclipse.jetty.server.Server();
+    var connector = new org.eclipse.jetty.server.ServerConnector(httpServer);
+    connector.setHost("127.0.0.1");
+    connector.setPort(3000);
+    httpServer.addConnector(connector);
+    var context = new org.eclipse.jetty.ee10.servlet.ServletContextHandler();
+    context.setContextPath("/");
+    context.addServlet(new org.eclipse.jetty.ee10.servlet.ServletHolder(transport), "/mcp");
+    httpServer.setHandler(context);
+    try {
+      httpServer.start();
+      httpServer.join();
+    } finally {
+      try {
+        server.closeGracefully().block();
+      } finally {
+        httpServer.stop();
+      }
+    }
+  }
+}
+```
+
+```csharp
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Protocol;
+
+var builder = Host.CreateApplicationBuilder();
+// Reserve stdout for the MCP transport.
+builder.Logging.ClearProviders();
+// From ../typescript-examples, run npm ci, then
+// npx --no-install esbuild support/result-widget.ts --bundle --format=esm \
+//   --outfile=../dotnet-examples/widget.js
+// Run this program from the dotnet-examples directory.
+string script = await File.ReadAllTextAsync("widget.js");
+if (string.IsNullOrWhiteSpace(script))
+{
+    throw new InvalidOperationException("widget.js must contain the built browser component.");
+}
+string escaped = Regex.Replace(
+    script,
+    "</script",
+    _ => @"<\/script",
+    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+    TimeSpan.FromSeconds(1));
+string html = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
+    + "<title>Tool result</title><body><div id=\"root\"></div>"
+    + "<script type=\"module\">" + escaped + "</script></body></html>";
+// Native MCP DTO parsing preserves the schema and exact _meta wire names.
+Tool tool = JsonSerializer.Deserialize<Tool>("""
+    {
+      "name": "search",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "additionalProperties": false
+      },
+      "title": "Public Search",
+      "description": "Search public documents.",
+      "_meta": {
+        "securitySchemes": [
+          {
+            "type": "noauth"
+          },
+          {
+            "type": "oauth2",
+            "scopes": [
+              "search.read"
+            ]
+          }
+        ],
+        "ui": {
+          "resourceUri": "ui://widget/story.html"
+        },
+        "openai/toolInvocation/invoking": "Searching…",
+        "openai/toolInvocation/invoked": "Results ready"
+      }
+    }
+    """) ?? throw new InvalidOperationException("Unable to construct the tool descriptor.");
+var mcp = builder.Services.AddMcpServer(options =>
+{
+    options.ServerInfo = new() { Name = "docs-example", Version = "1.0.0" };
+}).WithStdioServerTransport()
+.WithListToolsHandler((request, cancellationToken) => ValueTask.FromResult(new ListToolsResult { Tools = [tool] }))
+.WithCallToolHandler((request, cancellationToken) =>
+{
+    if (request.Params?.Name != "search")
+    {
+        return ValueTask.FromResult(Error("Unknown tool."));
+    }
+    if (request.Params.Arguments is not { } arguments ||
+        !arguments.TryGetValue("q", out JsonElement query) || query.ValueKind != JsonValueKind.String)
+    {
+        return ValueTask.FromResult(Error("q must be a string"));
+    }
+    // Public example data; the security scheme hints do not implement OAuth.
+    var documents = new[] { new { id = "intro", title = "Introduction to Acme", url = "https://example.com/intro" } };
+    var results = documents.Where(item => item.title.Contains(query.GetString()!, StringComparison.OrdinalIgnoreCase)).ToArray();
+    return ValueTask.FromResult(Result(new { results }, $"Found {results.Length} results."));
+});
+Resource resource = new() { Name = "widget", Uri = "ui://widget/story.html", MimeType = "text/html;profile=mcp-app" };
+mcp.WithListResourcesHandler((request, cancellationToken) => ValueTask.FromResult(new ListResourcesResult { Resources = [resource] }))
+    .WithReadResourceHandler((request, cancellationToken) =>
+    {
+        if (request.Params?.Uri != resource.Uri)
+        {
+            throw new ArgumentException("Unknown widget resource.");
+        }
+        return ValueTask.FromResult(new ReadResourceResult
+        {
+            Contents = [new TextResourceContents { Uri = resource.Uri, MimeType = resource.MimeType, Text = html }],
+        });
+    });
+using IHost host = builder.Build();
+await host.RunAsync();
+
+// Use the SDK's protocol DTOs; the SDK owns serialization and stdio framing.
+static CallToolResult Result(object output, string text) =>
+    JsonSerializer.Deserialize<CallToolResult>(JsonSerializer.Serialize(new
+    {
+        content = new[] { new { type = "text", text } },
+        structuredContent = output,
+        isError = false,
+    })) ?? throw new InvalidOperationException("Unable to construct the tool result.");
+
+static CallToolResult Error(string text) =>
+    JsonSerializer.Deserialize<CallToolResult>(JsonSerializer.Serialize(new
+    {
+        content = new[] { new { type = "text", text } },
+        isError = true,
+    })) ?? throw new InvalidOperationException("Unable to construct the error result.");
 ```
 
 ```ruby
@@ -36402,6 +39884,61 @@ server.registerTool(
 );
 ```
 
+```python
+import json
+
+from mcp import types
+from mcp.server.lowlevel import Server
+
+server = Server("docs-example", version="1.0.0")
+
+
+@server.list_tools()
+async def list_tools() -> list[types.Tool]:
+    return [
+        types.Tool(
+            name="list_saved_recipes",
+            title="List saved recipes",
+            description="Returns the user's saved recipes without modifying them.",
+            inputSchema={
+                "type": "object",
+                "properties": {},
+                "additionalProperties": False,
+            },
+            outputSchema={
+                "type": "object",
+                "properties": {
+                    "recipes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {"type": "string"},
+                                "title": {"type": "string"},
+                            },
+                            "required": ["id", "title"],
+                        },
+                    }
+                },
+                "required": ["recipes"],
+            },
+            annotations=types.ToolAnnotations(readOnlyHint=True),
+        )
+    ]
+
+
+@server.call_tool()
+async def call_tool(name: str, arguments: dict) -> types.CallToolResult:
+    if name != "list_saved_recipes":
+        raise ValueError(f"Unknown tool: {name}")
+    # Local example data; replace with your application's saved recipes.
+    output = {"recipes": [{"id": "pasta", "title": "Tomato pasta"}]}
+    return types.CallToolResult(
+        content=[types.TextContent(type="text", text=json.dumps(output))],
+        structuredContent=output,
+    )
+```
+
 ```go
 package main
 
@@ -36429,6 +39966,145 @@ func main() {
 		log.Fatal(err)
 	}
 }
+```
+
+```java
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.McpSyncServer;
+import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.io.InputStream;
+import java.util.List;
+import java.util.Map;
+
+public final class AppsSdkReferenceAnnotationsExample {
+  public static McpSyncServer createServer(InputStream input) throws Exception {
+    var json = JsonMapper.builder().build();
+    var mapper = new JacksonMcpJsonMapper(json);
+    var transport = new StdioServerTransportProvider(mapper, input, System.out);
+    var tool =
+        McpSchema.Tool.builder()
+            .name("list_saved_recipes")
+            .title("List saved recipes")
+            .description("Returns the user's saved recipes without modifying them.")
+            .inputSchema(
+                mapper,
+                """
+                {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                }
+                """)
+            .outputSchema(
+                mapper,
+                """
+                {
+                  "type": "object",
+                  "properties": {
+                    "recipes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {"type": "string"},
+                          "title": {"type": "string"}
+                        },
+                        "required": ["id", "title"]
+                      }
+                    }
+                  },
+                  "required": ["recipes"]
+                }
+                """)
+            .annotations(
+                json.readValue(
+                    """
+                    {"readOnlyHint": true}
+                    """,
+                    McpSchema.ToolAnnotations.class))
+            .build();
+    return McpServer.sync(transport)
+        .serverInfo("docs-example", "1.0.0")
+        .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
+        .toolCall(
+            tool,
+            (exchange, request) -> {
+              // Local example data; replace with your application's saved recipes.
+              var output =
+                  Map.of("recipes", List.of(Map.of("id", "pasta", "title", "Tomato pasta")));
+              return McpSchema.CallToolResult.builder()
+                  .structuredContent(output)
+                  .addTextContent(json.valueToTree(output).toString())
+                  .isError(false)
+                  .build();
+            })
+        .build();
+  }
+
+}
+```
+
+```csharp
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Protocol;
+
+var builder = Host.CreateApplicationBuilder();
+// Reserve stdout for the MCP transport.
+builder.Logging.ClearProviders();
+// Native MCP DTO parsing preserves the schema and exact _meta wire names.
+Tool tool = JsonSerializer.Deserialize<Tool>("""
+    {
+      "name": "list_saved_recipes",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "description": "Returns the user's saved recipes without modifying them.",
+      "annotations": {
+        "readOnlyHint": true
+      }
+    }
+    """) ?? throw new InvalidOperationException("Unable to construct the tool descriptor.");
+var mcp = builder.Services.AddMcpServer(options =>
+{
+    options.ServerInfo = new() { Name = "docs-example", Version = "1.0.0" };
+}).WithStdioServerTransport()
+.WithListToolsHandler((request, cancellationToken) => ValueTask.FromResult(new ListToolsResult { Tools = [tool] }))
+.WithCallToolHandler((request, cancellationToken) =>
+{
+    if (request.Params?.Name != "list_saved_recipes")
+    {
+        return ValueTask.FromResult(Error("Unknown tool."));
+    }
+    // Local example data; replace with your application's saved recipes.
+    var output = new { recipes = new[] { new { id = "pasta", title = "Tomato pasta" } } };
+    return ValueTask.FromResult(Result(output, JsonSerializer.Serialize(output)));
+});
+using IHost host = builder.Build();
+await host.RunAsync();
+
+// Use the SDK's protocol DTOs; the SDK owns serialization and stdio framing.
+static CallToolResult Result(object output, string text) =>
+    JsonSerializer.Deserialize<CallToolResult>(JsonSerializer.Serialize(new
+    {
+        content = new[] { new { type = "text", text } },
+        structuredContent = output,
+        isError = false,
+    })) ?? throw new InvalidOperationException("Unable to construct the tool result.");
+
+static CallToolResult Error(string text) =>
+    JsonSerializer.Deserialize<CallToolResult>(JsonSerializer.Serialize(new
+    {
+        content = new[] { new { type = "text", text } },
+        isError = true,
+    })) ?? throw new InvalidOperationException("Unable to construct the error result.");
 ```
 
 ```ruby
@@ -36602,6 +40278,129 @@ registerAppTool(
 );
 ```
 
+```python
+# From src/content/platform/python-examples, after installing TypeScript dependencies
+# ../typescript-examples/node_modules/.bin/esbuild \
+#   ../typescript-examples/support/result-widget.ts \
+#   --bundle --format=esm --outfile=widget.js
+import re
+from pathlib import Path
+
+import uvicorn
+from mcp import types
+from mcp.server.lowlevel import Server
+from mcp.server.lowlevel.helper_types import ReadResourceContents
+from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+from mcp.server.transport_security import TransportSecuritySettings
+from pydantic import AnyUrl
+from starlette.applications import Starlette
+from starlette.routing import Route
+
+server = Server("docs-example", version="1.0.0")
+
+WIDGET_URI = "ui://widget/widget.html"
+MIME_TYPE = "text/html;profile=mcp-app"
+
+
+@server.list_tools()
+async def list_tools() -> list[types.Tool]:
+    return [
+        types.Tool(
+            name="get_zoo_animals",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "count": {"type": "integer", "minimum": 1, "maximum": 20}
+                },
+                "additionalProperties": False,
+            },
+            _meta={"ui": {"resourceUri": WIDGET_URI}},
+        )
+    ]
+
+
+@server.call_tool()
+async def call_tool(name: str, arguments: dict) -> types.CallToolResult:
+    if name != "get_zoo_animals":
+        raise ValueError(f"Unknown tool: {name}")
+    count = arguments.get("count", 10)
+    if type(count) is not int or not 1 <= count <= 20:
+        raise ValueError("count must be an integer between 1 and 20")
+    # Local example data; replace with your application's zoo data.
+    animals = [
+        {"id": f"animal-{i}", "name": f"Penguin {i}", "species": "Penguin"}
+        for i in range(1, count + 1)
+    ]
+    return types.CallToolResult(
+        content=[types.TextContent(type="text", text=f"Here are {count} animals.")],
+        structuredContent={"animals": animals},
+        # Only the component receives this metadata; the model sees content above.
+        _meta={"allAnimalsById": {animal["id"]: animal for animal in animals}},
+    )
+
+
+# Build support/result-widget.ts as widget.js in the working directory first.
+def load_widget() -> str:
+    script = Path("widget.js").read_text(encoding="utf-8")
+    if not script.strip():
+        raise ValueError("widget.js must contain the built browser component")
+    escaped = re.sub(r"</script", lambda _: r"<\/script", script, flags=re.IGNORECASE)
+    return (
+        '<!doctype html><html lang="en"><meta charset="utf-8">'
+        '<title>Tool result</title><body><div id="root"></div>'
+        f'<script type="module">{escaped}</script></body></html>'
+    )
+
+
+@server.list_resources()
+async def list_resources() -> list[types.Resource]:
+    return [types.Resource(name="widget", uri=AnyUrl(WIDGET_URI), mimeType=MIME_TYPE)]
+
+
+@server.read_resource()
+async def read_resource(uri: AnyUrl) -> list[ReadResourceContents]:
+    if str(uri) != WIDGET_URI:
+        raise ValueError(f"Unknown resource: {uri}")
+    return [ReadResourceContents(content=load_widget(), mime_type=MIME_TYPE)]
+
+
+# For an HTTPS tunnel, stop this server and append your tunnel's exact
+# hostname to allowed_hosts below, for example "your-tunnel.ngrok.app".
+# Use only the hostname, without https://, a path, or a wildcard. Keep the
+# loopback entries for local testing. Update the hostname if the tunnel changes.
+# Restart from src/content/platform/python-examples with:
+# python apps-sdk-reference/tool-results.py
+# Connect ChatGPT to the tunnel's HTTPS URL with /mcp appended.
+# Keep allowed_origins restricted to trusted browser origins. ChatGPT's server
+# connection does not require adding the tunnel URL to allowed_origins.
+# Keep DNS-rebinding protection enabled; other hostnames must stay rejected.
+sessions = StreamableHTTPSessionManager(
+    server,
+    json_response=True,
+    stateless=True,
+    security_settings=TransportSecuritySettings(
+        allowed_hosts=["127.0.0.1:*", "localhost:*"],
+        allowed_origins=["http://localhost:6274", "http://127.0.0.1:6274"],
+    ),
+)
+
+
+class McpEndpoint:
+    async def __call__(self, scope, receive, send):
+        await sessions.handle_request(scope, receive, send)
+
+
+app = Starlette(
+    lifespan=lambda app: sessions.run(),
+    routes=[Route("/mcp", McpEndpoint(), methods=["GET", "POST", "DELETE"])],
+)
+
+
+if __name__ == "__main__":
+    load_widget()  # Fail before serving if the browser asset is missing.
+    uvicorn.run(app, host="127.0.0.1", port=3000)
+```
+
 ```go
 package main
 
@@ -36658,6 +40457,258 @@ func main() {
 		log.Fatal(err)
 	}
 }
+```
+
+```java
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures;
+import io.modelcontextprotocol.server.transport.DefaultServerTransportSecurityValidator;
+import io.modelcontextprotocol.server.transport.HttpServletStatelessServerTransport;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+// UI asset build from src/content/platform/java-examples:
+// ../typescript-examples/node_modules/.bin/esbuild \
+//   ../typescript-examples/support/result-widget.ts \
+//   --bundle --format=esm --outfile=widget.js
+public final class AppsSdkReferenceToolResultsExample {
+  public static void main(String[] args) throws Exception {
+    var json = JsonMapper.builder().build();
+    var mapper = new JacksonMcpJsonMapper(json);
+    var transport =
+        HttpServletStatelessServerTransport.builder()
+            .jsonMapper(mapper)
+            .messageEndpoint("/mcp")
+            .securityValidator(
+                DefaultServerTransportSecurityValidator.builder()
+                    .allowedHosts(List.of("localhost:*", "127.0.0.1:*"))
+                    .allowedOrigins(List.of("http://localhost:6274", "http://127.0.0.1:6274"))
+                    .build())
+            .build();
+    // Build support/result-widget.ts as widget.js in the working directory first.
+    String script = Files.readString(Path.of("widget.js"));
+    if (script.isBlank())
+      throw new IllegalArgumentException("widget.js must contain the built browser component");
+    String escaped =
+        Pattern.compile("</script", Pattern.CASE_INSENSITIVE)
+            .matcher(script)
+            .replaceAll(Matcher.quoteReplacement("<\\/script"));
+    String html =
+        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Tool"
+            + " result</title><body><div id=\"root\"></div><script type=\"module\">"
+            + escaped
+            + "</script></body></html>";
+    var resource =
+        McpSchema.Resource.builder()
+            .name("widget")
+            .uri("ui://widget/widget.html")
+            .mimeType("text/html;profile=mcp-app")
+            .build();
+    var tool =
+        McpSchema.Tool.builder()
+            .name("get_zoo_animals")
+            .inputSchema(
+                mapper,
+                """
+                {"type":"object","properties":{"count":{"type":"integer","minimum":1,"maximum":20}},"additionalProperties":false}
+                """)
+            .meta(Map.of("ui", Map.of("resourceUri", resource.uri())))
+            .build();
+    var server =
+        McpServer.sync(transport)
+            .serverInfo("docs-example", "1.0.0")
+            .capabilities(
+                McpSchema.ServerCapabilities.builder().tools(false).resources(false, false).build())
+            .resources(
+                new McpStatelessServerFeatures.SyncResourceSpecification(
+                    resource,
+                    (exchange, request) ->
+                        new McpSchema.ReadResourceResult(
+                            List.of(
+                                new McpSchema.TextResourceContents(
+                                    resource.uri(), resource.mimeType(), html)))))
+            .toolCall(
+                tool,
+                (exchange, request) -> {
+                  Object raw =
+                      request.arguments() == null
+                          ? 10
+                          : request.arguments().getOrDefault("count", 10);
+                  // Reject fractional values, strings, booleans and null, as well as out-of-range
+                  // counts.
+                  Integer count = animalCount(raw);
+                  if (count == null)
+                    return McpSchema.CallToolResult.builder()
+                        .isError(true)
+                        .addTextContent("count must be an integer between 1 and 20")
+                        .build();
+                  // Local example data; replace with your application's zoo data.
+                  var animals = new ArrayList<Map<String, String>>();
+                  var byId = new LinkedHashMap<String, Map<String, String>>();
+                  for (int i = 1; i <= count; i++) {
+                    var animal =
+                        Map.of("id", "animal-" + i, "name", "Penguin " + i, "species", "Penguin");
+                    animals.add(animal);
+                    byId.put(animal.get("id"), animal);
+                  }
+                  return McpSchema.CallToolResult.builder()
+                      .structuredContent(Map.of("animals", animals))
+                      .addTextContent("Here are " + count + " animals.")
+                      // Component-only metadata stays separate from model-visible content.
+                      .meta(Map.of("allAnimalsById", byId))
+                      .isError(false)
+                      .build();
+                })
+            .build();
+    var httpServer = new org.eclipse.jetty.server.Server();
+    var connector = new org.eclipse.jetty.server.ServerConnector(httpServer);
+    connector.setHost("127.0.0.1");
+    connector.setPort(3000);
+    httpServer.addConnector(connector);
+    var context = new org.eclipse.jetty.ee10.servlet.ServletContextHandler();
+    context.setContextPath("/");
+    context.addServlet(new org.eclipse.jetty.ee10.servlet.ServletHolder(transport), "/mcp");
+    httpServer.setHandler(context);
+    try {
+      httpServer.start();
+      httpServer.join();
+    } finally {
+      try {
+        server.closeGracefully().block();
+      } finally {
+        httpServer.stop();
+      }
+    }
+  }
+
+  static Integer animalCount(Object value) {
+    if (!(value instanceof Number)) return null;
+    try {
+      int count = new java.math.BigDecimal(value.toString()).intValueExact();
+      return count >= 1 && count <= 20 ? count : null;
+    } catch (NumberFormatException | ArithmeticException error) {
+      return null;
+    }
+  }
+}
+```
+
+```csharp
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Protocol;
+
+var builder = Host.CreateApplicationBuilder();
+// Reserve stdout for the MCP transport.
+builder.Logging.ClearProviders();
+// From ../typescript-examples, run npm ci, then
+// npx --no-install esbuild support/result-widget.ts --bundle --format=esm \
+//   --outfile=../dotnet-examples/widget.js
+// Run this program from the dotnet-examples directory.
+string script = await File.ReadAllTextAsync("widget.js");
+if (string.IsNullOrWhiteSpace(script))
+{
+    throw new InvalidOperationException("widget.js must contain the built browser component.");
+}
+string escaped = Regex.Replace(
+    script,
+    "</script",
+    _ => @"<\/script",
+    RegexOptions.IgnoreCase | RegexOptions.CultureInvariant,
+    TimeSpan.FromSeconds(1));
+string html = "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">"
+    + "<title>Tool result</title><body><div id=\"root\"></div>"
+    + "<script type=\"module\">" + escaped + "</script></body></html>";
+// Native MCP DTO parsing preserves the schema and exact _meta wire names.
+Tool tool = JsonSerializer.Deserialize<Tool>("""
+    {
+      "name": "get_zoo_animals",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 20
+          }
+        },
+        "additionalProperties": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://widget/widget.html"
+        }
+      }
+    }
+    """) ?? throw new InvalidOperationException("Unable to construct the tool descriptor.");
+var mcp = builder.Services.AddMcpServer(options =>
+{
+    options.ServerInfo = new() { Name = "docs-example", Version = "1.0.0" };
+}).WithStdioServerTransport()
+.WithListToolsHandler((request, cancellationToken) => ValueTask.FromResult(new ListToolsResult { Tools = [tool] }))
+.WithCallToolHandler((request, cancellationToken) =>
+{
+    if (request.Params?.Name != "get_zoo_animals")
+    {
+        return ValueTask.FromResult(Error("Unknown tool."));
+    }
+    int count = 10;
+    if (request.Params.Arguments is { } arguments && arguments.TryGetValue("count", out JsonElement value) &&
+        (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out count) || count < 1 || count > 20))
+    {
+        return ValueTask.FromResult(Error("count must be an integer between 1 and 20"));
+    }
+    // Local example data; replace with your application's zoo data.
+    var animals = Enumerable.Range(1, count)
+        .Select(i => new { id = $"animal-{i}", name = $"Penguin {i}", species = "Penguin" }).ToArray();
+    // Component-only metadata stays separate from model-visible content.
+    var metadata = new { allAnimalsById = animals.ToDictionary(animal => animal.id) };
+    return ValueTask.FromResult(Result(new { animals }, $"Here are {count} animals.", metadata));
+});
+Resource resource = new() { Name = "widget", Uri = "ui://widget/widget.html", MimeType = "text/html;profile=mcp-app" };
+mcp.WithListResourcesHandler((request, cancellationToken) => ValueTask.FromResult(new ListResourcesResult { Resources = [resource] }))
+    .WithReadResourceHandler((request, cancellationToken) =>
+    {
+        if (request.Params?.Uri != resource.Uri)
+        {
+            throw new ArgumentException("Unknown widget resource.");
+        }
+        return ValueTask.FromResult(new ReadResourceResult
+        {
+            Contents = [new TextResourceContents { Uri = resource.Uri, MimeType = resource.MimeType, Text = html }],
+        });
+    });
+using IHost host = builder.Build();
+await host.RunAsync();
+
+// Use the SDK's protocol DTOs; the SDK owns serialization and stdio framing.
+static CallToolResult Result(object output, string text, object? metadata = null) =>
+    JsonSerializer.Deserialize<CallToolResult>(JsonSerializer.Serialize(new
+    {
+        content = new[] { new { type = "text", text } },
+        structuredContent = output,
+        _meta = metadata,
+        isError = false,
+    })) ?? throw new InvalidOperationException("Unable to construct the tool result.");
+
+static CallToolResult Error(string text) =>
+    JsonSerializer.Deserialize<CallToolResult>(JsonSerializer.Serialize(new
+    {
+        content = new[] { new { type = "text", text } },
+        isError = true,
+    })) ?? throw new InvalidOperationException("Unable to construct the error result.");
 ```
 
 ```ruby
@@ -36810,6 +40861,73 @@ server.registerTool(
 );
 ```
 
+```python
+from mcp import types
+from mcp.server.lowlevel import Server
+
+server = Server("docs-example", version="1.0.0")
+
+
+@server.list_tools()
+async def list_tools() -> list[types.Tool]:
+    return [
+        types.Tool(
+            name="recommend_cafe",
+            title="Recommend a cafe",
+            inputSchema={
+                "type": "object",
+                "properties": {},
+                "additionalProperties": False,
+            },
+            outputSchema={
+                "type": "object",
+                "properties": {
+                    "cafes": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "name": {"type": "string"},
+                                "address": {"type": "string"},
+                            },
+                            "required": ["name", "address"],
+                        },
+                    }
+                },
+                "required": ["cafes"],
+            },
+        )
+    ]
+
+
+def recommend_cafe(meta: dict) -> types.CallToolResult:
+    # Client metadata is only a hint. Never use locale or location for authorization.
+    locale = meta.get("openai/locale")
+    location = meta.get("openai/userLocation")
+    city = location.get("city") if isinstance(location, dict) else None
+    if not isinstance(city, str) or not city.strip():
+        city = "your area"
+    cafes = []
+    # Local example data; replace with your application's cafe search.
+    if city == "San Francisco":
+        cafes.append(
+            {"name": "Example Cafe", "address": "123 Example Street, San Francisco"}
+        )
+    prefix = "Cafés en " if locale == "es" else "Cafes in "
+    return types.CallToolResult(
+        content=[types.TextContent(type="text", text=prefix + city)],
+        structuredContent={"cafes": cafes},
+    )
+
+
+@server.call_tool()
+async def call_tool(name: str, arguments: dict) -> types.CallToolResult:
+    if name != "recommend_cafe":
+        raise ValueError(f"Unknown tool: {name}")
+    meta = server.request_context.meta
+    return recommend_cafe(meta.model_dump() if meta is not None else {})
+```
+
 ```go
 package main
 
@@ -36853,6 +40971,168 @@ func main() {
 		log.Fatal(err)
 	}
 }
+```
+
+```java
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import io.modelcontextprotocol.json.jackson2.JacksonMcpJsonMapper;
+import io.modelcontextprotocol.server.McpServer;
+import io.modelcontextprotocol.server.McpSyncServer;
+import io.modelcontextprotocol.server.transport.StdioServerTransportProvider;
+import io.modelcontextprotocol.spec.McpSchema;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.Map;
+
+public final class AppsSdkReferenceClientMetadataExample {
+  public static McpSyncServer createServer(InputStream input) {
+    var json = JsonMapper.builder().build();
+    var mapper = new JacksonMcpJsonMapper(json);
+    var transport = new StdioServerTransportProvider(mapper, input, System.out);
+    var tool =
+        McpSchema.Tool.builder()
+            .name("recommend_cafe")
+            .title("Recommend a cafe")
+            .inputSchema(
+                mapper,
+                """
+                {
+                  "type": "object",
+                  "properties": {},
+                  "additionalProperties": false
+                }
+                """)
+            .outputSchema(
+                mapper,
+                """
+                {
+                  "type": "object",
+                  "properties": {
+                    "cafes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {"type": "string"},
+                          "address": {"type": "string"}
+                        },
+                        "required": ["name", "address"]
+                      }
+                    }
+                  },
+                  "required": ["cafes"]
+                }
+                """)
+            .build();
+    return McpServer.sync(transport)
+        .serverInfo("docs-example", "1.0.0")
+        .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
+        .toolCall(
+            tool,
+            (exchange, request) -> {
+              Map<String, Object> meta = request.meta() == null ? Map.of() : request.meta();
+              // Client locale and location are hints, never authorization inputs.
+              String city = "your area";
+              if (meta.get("openai/userLocation") instanceof Map<?, ?> location
+                  && location.get("city") instanceof String value
+                  && !value.isBlank()) {
+                city = value;
+              }
+              String prefix = "es".equals(meta.get("openai/locale")) ? "Cafés en " : "Cafes in ";
+              // Local example data; replace with your application's cafe search.
+              var cafes = new ArrayList<Map<String, String>>();
+              if ("San Francisco".equals(city)) {
+                cafes.add(
+                    Map.of("name", "Example Cafe", "address", "123 Example Street, San Francisco"));
+              }
+              return McpSchema.CallToolResult.builder()
+                  .structuredContent(Map.of("cafes", cafes))
+                  .addTextContent(prefix + city)
+                  .isError(false)
+                  .build();
+            })
+        .build();
+  }
+
+}
+```
+
+```csharp
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using ModelContextProtocol.Protocol;
+
+var builder = Host.CreateApplicationBuilder();
+// Reserve stdout for the MCP transport.
+builder.Logging.ClearProviders();
+// Native MCP DTO parsing preserves the schema and exact _meta wire names.
+Tool tool = JsonSerializer.Deserialize<Tool>("""
+    {
+      "name": "recommend_cafe",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    }
+    """) ?? throw new InvalidOperationException("Unable to construct the tool descriptor.");
+var mcp = builder.Services.AddMcpServer(options =>
+{
+    options.ServerInfo = new() { Name = "docs-example", Version = "1.0.0" };
+}).WithStdioServerTransport()
+.WithListToolsHandler((request, cancellationToken) => ValueTask.FromResult(new ListToolsResult { Tools = [tool] }))
+.WithCallToolHandler((request, cancellationToken) =>
+{
+    if (request.Params?.Name != "recommend_cafe")
+    {
+        return ValueTask.FromResult(Error("Unknown tool."));
+    }
+    // Treat locale and location as untrusted hints, never as authorization.
+    JsonElement parameters = JsonSerializer.SerializeToElement(request.Params);
+    string city = "your area";
+    string locale = "en";
+    if (parameters.TryGetProperty("_meta", out JsonElement meta) && meta.ValueKind == JsonValueKind.Object)
+    {
+        if (meta.TryGetProperty("openai/locale", out JsonElement value) && value.ValueKind == JsonValueKind.String)
+        {
+            locale = value.GetString()!;
+        }
+        if (meta.TryGetProperty("openai/userLocation", out JsonElement location) && location.ValueKind == JsonValueKind.Object &&
+            location.TryGetProperty("city", out JsonElement name) && name.ValueKind == JsonValueKind.String &&
+            !string.IsNullOrWhiteSpace(name.GetString()))
+        {
+            city = name.GetString()!;
+        }
+    }
+    // Local example data; replace with your application's cafe search.
+    var cafes = new List<object>();
+    if (city == "San Francisco")
+    {
+        cafes.Add(new { name = "Example Cafe", address = "123 Example Street, San Francisco" });
+    }
+    string prefix = locale == "es" ? "Cafés en " : "Cafes in ";
+    return ValueTask.FromResult(Result(new { cafes }, prefix + city));
+});
+using IHost host = builder.Build();
+await host.RunAsync();
+
+// Use the SDK's protocol DTOs; the SDK owns serialization and stdio framing.
+static CallToolResult Result(object output, string text) =>
+    JsonSerializer.Deserialize<CallToolResult>(JsonSerializer.Serialize(new
+    {
+        content = new[] { new { type = "text", text } },
+        structuredContent = output,
+        isError = false,
+    })) ?? throw new InvalidOperationException("Unable to construct the tool result.");
+
+static CallToolResult Error(string text) =>
+    JsonSerializer.Deserialize<CallToolResult>(JsonSerializer.Serialize(new
+    {
+        content = new[] { new { type = "text", text } },
+        isError = true,
+    })) ?? throw new InvalidOperationException("Unable to construct the error result.");
 ```
 
 ```ruby
@@ -38786,7 +43066,7 @@ These fields describe the package itself. Keep them at the root of either manife
 | `homepage`    | Optional                                            | Optional HTTPS project homepage, at most 2048 characters. Set the listing’s `interface.websiteURL` separately.                                                                                                                                     |
 | `repository`  | Optional                                            | Optional source repository URL.                                                                                                                                                                                                                    |
 | `license`     | Optional                                            | Optional license identifier, such as MIT.                                                                                                                                                                                                          |
-| `keywords`    | Optional                                            | Optional array of discovery terms.                                                                                                                                                                                                                 |
+| `keywords`    | Optional                                            | Array of discovery terms. Include at most 25 keywords when submitting a plugin or an update for public distribution.                                                                                                                               |
 | `extensions`  | Optional                                            | Settings grouped by namespace. Put OpenAI-specific settings under `com.openai`.                                                                                                                                                                    |
 | `skills`      | For Codex packages with skills                      | Codex only: a relative directory path or array of paths containing skills, such as `"./skills/"`. Portable packages discover `skills/` automatically.                                                                                              |
 | `mcpServers`  | For Codex packages with MCP servers                 | Codex only: `"./.mcp.json"` for bundled MCP server configuration. Portable packages discover root `mcp.json` automatically.                                                                                                                        |
@@ -40176,6 +44456,358 @@ func main() {
 	if err := run(); err != nil {
 		log.Fatal(err)
 	}
+}
+```
+
+```java
+// Requires Java 17+, the example project's OpenAI Java dependency, Git, and authenticated Codex.
+import com.fasterxml.jackson.databind.JsonNode;
+import com.openai.core.ObjectMappers;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+public final class CodexAppServerGettingStarted {
+  private static void send(BufferedWriter input, Object message) throws Exception {
+    input.write(ObjectMappers.jsonMapper().writeValueAsString(message));
+    input.newLine();
+    input.flush();
+  }
+
+  private static String requiredText(JsonNode value, String field) {
+    JsonNode text = value.get(field);
+    if (text == null || !text.isTextual() || text.asText().isEmpty()) {
+      throw new IllegalStateException("Missing text field: " + field);
+    }
+    return text.asText();
+  }
+
+  private static void exchange(Process process) throws Exception {
+    try (var input =
+            new BufferedWriter(
+                new OutputStreamWriter(process.getOutputStream(), StandardCharsets.UTF_8));
+        var output =
+            new BufferedReader(
+                new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+      send(
+          input,
+          Map.of(
+              "method",
+              "initialize",
+              "id",
+              0,
+              "params",
+              Map.of(
+                  "clientInfo",
+                  Map.of("name", "my_product", "title", "My Product", "version", "0.1.0"))));
+      int expectedId = 0;
+      String threadId = "", turnId = "";
+      var modelOutput = new StringBuilder();
+      boolean completed = false;
+      String line;
+      while ((line = output.readLine()) != null) {
+        JsonNode message = ObjectMappers.jsonMapper().readTree(line);
+        if (message == null || !message.isObject()) {
+          throw new IllegalStateException("Expected an app-server message object");
+        }
+        System.out.println(line);
+        String method = message.path("method").asText();
+        if (message.hasNonNull("error") || method.equals("error")) {
+          throw new IllegalStateException("App-server error: " + line);
+        }
+        if (message.has("id")) {
+          JsonNode id = message.get("id");
+          if (message.has("method")
+              || !id.isIntegralNumber()
+              || !id.canConvertToInt()
+              || id.asInt() != expectedId
+              || !message.has("result")) {
+            throw new IllegalStateException("Unexpected app-server response or request: " + line);
+          }
+          expectedId++;
+          JsonNode result = message.get("result");
+          switch (id.asInt()) {
+            case 0 -> {
+              send(input, Map.of("method", "initialized", "params", Map.of()));
+              send(
+                  input,
+                  Map.of(
+                      "method", "thread/start", "id", 1, "params", Map.of("model", "gpt-6.1-sol")));
+            }
+            case 1 -> {
+              threadId = requiredText(result.path("thread"), "id");
+              send(
+                  input,
+                  Map.of(
+                      "method",
+                      "turn/start",
+                      "id",
+                      2,
+                      "params",
+                      Map.of(
+                          "threadId",
+                          threadId,
+                          "effort",
+                          "low",
+                          "input",
+                          List.of(Map.of("type", "text", "text", "Summarize this repo.")))));
+            }
+            case 2 -> turnId = requiredText(result.path("turn"), "id");
+            default -> throw new IllegalStateException("Unmatched app-server response");
+          }
+        } else if (method.equals("item/completed")) {
+          JsonNode params = message.path("params");
+          JsonNode item = params.path("item");
+          if (item.path("type").asText().equals("agentMessage")) {
+            if (completed
+                || turnId.isEmpty()
+                || !params.path("threadId").asText().equals(threadId)
+                || !params.path("turnId").asText().equals(turnId)) {
+              throw new IllegalStateException("Agent output belongs to an unexpected turn");
+            }
+            modelOutput.append(requiredText(item, "text"));
+          }
+        } else if (method.equals("turn/completed")) {
+          JsonNode params = message.path("params");
+          JsonNode turn = params.path("turn");
+          if (completed
+              || turnId.isEmpty()
+              || !params.path("threadId").asText().equals(threadId)
+              || !turn.path("id").asText().equals(turnId)
+              || !turn.path("status").asText().equals("completed")
+              || modelOutput.toString().isBlank()) {
+            throw new IllegalStateException("Incomplete or mismatched turn: " + line);
+          }
+          completed = true;
+          input.close();
+        }
+      }
+      if (process.waitFor() != 0 || !completed) {
+        throw new IllegalStateException("App-server exited without a successful model turn");
+      }
+    }
+  }
+
+  private static void terminate(Process process) throws InterruptedException {
+    // Kill children before the parent so repository cleanup cannot race a running tool.
+    var children = process.descendants().toList();
+    for (var child : children) child.destroyForcibly();
+    if (process.isAlive()) process.destroyForcibly();
+    process.waitFor();
+    for (var child : children) child.onExit().join();
+  }
+
+  public static void main(String[] args) throws Exception {
+    Path repository = Files.createTempDirectory("codex-app-server-");
+    ExecutorService reader = Executors.newSingleThreadExecutor();
+    try {
+      Files.writeString(
+          repository.resolve("README.md"), "A small example repository containing a greeting.\n");
+      Files.writeString(repository.resolve("hello.txt"), "Hello, world!\n");
+      Process git =
+          new ProcessBuilder("git", "init", "--quiet", repository.toString()).inheritIO().start();
+      try {
+        if (!git.waitFor(10, TimeUnit.SECONDS) || git.exitValue() != 0) {
+          throw new IllegalStateException("Could not initialize the example repository");
+        }
+      } finally {
+        terminate(git);
+      }
+      Process process =
+          new ProcessBuilder("codex", "app-server")
+              .directory(repository.toFile())
+              .redirectError(ProcessBuilder.Redirect.INHERIT)
+              .start();
+      var conversation =
+          reader.submit(
+              () -> {
+                exchange(process);
+                return null;
+              });
+      try {
+        conversation.get(5, TimeUnit.MINUTES);
+      } finally {
+        terminate(process);
+        conversation.cancel(true);
+      }
+    } finally {
+      reader.shutdownNow();
+      if (!reader.awaitTermination(10, TimeUnit.SECONDS)) {
+        throw new IllegalStateException("App-server reader did not stop; retaining " + repository);
+      }
+      try (var paths = Files.walk(repository)) {
+        for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) Files.delete(path);
+      }
+    }
+  }
+}
+```
+
+```csharp
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+
+static async Task SendAsync(Process process, object message, CancellationToken token)
+{
+    await process.StandardInput.WriteLineAsync(JsonSerializer.Serialize(message).AsMemory(), token);
+    await process.StandardInput.FlushAsync(token);
+}
+
+static async Task ExchangeAsync(Process process, CancellationToken token)
+{
+    await SendAsync(process, new
+    {
+        method = "initialize",
+        id = 0,
+        @params = new { clientInfo = new { name = "my_product", title = "My Product", version = "0.1.0" } }
+    }, token);
+    int expectedId = 0;
+    string threadId = "", turnId = "", modelOutput = "";
+    bool completed = false;
+    while (await process.StandardOutput.ReadLineAsync(token) is { } line)
+    {
+        using var document = JsonDocument.Parse(line);
+        JsonElement message = document.RootElement;
+        Console.WriteLine(line);
+        string? method = message.TryGetProperty("method", out var methodValue) ? methodValue.GetString() : null;
+        if ((message.TryGetProperty("error", out var error) && error.ValueKind != JsonValueKind.Null)
+            || method == "error")
+            throw new InvalidOperationException($"App-server error: {line}");
+        if (message.TryGetProperty("id", out var id))
+        {
+            if (method is not null || !id.TryGetInt32(out int responseId) || responseId != expectedId)
+                throw new InvalidOperationException($"Unexpected app-server response or request: {line}");
+            JsonElement result = message.GetProperty("result");
+            expectedId++;
+            switch (responseId)
+            {
+                case 0:
+                    await SendAsync(process, new { method = "initialized", @params = new { } }, token);
+                    await SendAsync(process, new
+                    {
+                        method = "thread/start",
+                        id = 1,
+                        @params = new { model = "gpt-6.1-sol" }
+                    }, token);
+                    break;
+                case 1:
+                    threadId = result.GetProperty("thread").GetProperty("id").GetString()
+                        ?? throw new InvalidOperationException("Missing thread ID");
+                    if (threadId.Length == 0) throw new InvalidOperationException("Empty thread ID");
+                    await SendAsync(process, new
+                    {
+                        method = "turn/start",
+                        id = 2,
+                        @params = new
+                        {
+                            threadId,
+                            effort = "low",
+                            input = new[] { new { type = "text", text = "Summarize this repo." } }
+                        }
+                    }, token);
+                    break;
+                case 2:
+                    turnId = result.GetProperty("turn").GetProperty("id").GetString()
+                        ?? throw new InvalidOperationException("Missing turn ID");
+                    if (turnId.Length == 0) throw new InvalidOperationException("Empty turn ID");
+                    break;
+                default:
+                    throw new InvalidOperationException("Unmatched app-server response");
+            }
+        }
+        else if (method == "item/completed")
+        {
+            JsonElement parameters = message.GetProperty("params");
+            JsonElement item = parameters.GetProperty("item");
+            if (item.GetProperty("type").GetString() == "agentMessage")
+            {
+                if (completed || turnId.Length == 0
+                    || parameters.GetProperty("threadId").GetString() != threadId
+                    || parameters.GetProperty("turnId").GetString() != turnId)
+                    throw new InvalidOperationException("Agent output belongs to an unexpected turn");
+                modelOutput += item.GetProperty("text").GetString();
+            }
+        }
+        else if (method == "turn/completed")
+        {
+            JsonElement parameters = message.GetProperty("params");
+            JsonElement turn = parameters.GetProperty("turn");
+            if (completed || turnId.Length == 0
+                || parameters.GetProperty("threadId").GetString() != threadId
+                || turn.GetProperty("id").GetString() != turnId
+                || turn.GetProperty("status").GetString() != "completed"
+                || string.IsNullOrWhiteSpace(modelOutput))
+                throw new InvalidOperationException($"Incomplete or mismatched turn: {line}");
+            completed = true;
+            process.StandardInput.Close();
+        }
+    }
+    await process.WaitForExitAsync(token);
+    if (process.ExitCode != 0 || !completed)
+        throw new InvalidOperationException($"App-server exited with status {process.ExitCode}; completed={completed}");
+}
+
+string directory = Directory.CreateTempSubdirectory("codex-app-server-").FullName;
+using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(5));
+try
+{
+    await File.WriteAllTextAsync(Path.Combine(directory, "README.md"),
+        "A small example repository containing a greeting.\n", timeout.Token);
+    await File.WriteAllTextAsync(Path.Combine(directory, "hello.txt"), "Hello, world!\n", timeout.Token);
+    var gitInfo = new ProcessStartInfo("git") { UseShellExecute = false };
+    foreach (string argument in new[] { "init", "--quiet", directory }) gitInfo.ArgumentList.Add(argument);
+    using (var git = Process.Start(gitInfo) ?? throw new InvalidOperationException("Git did not start"))
+    {
+        try
+        {
+            await git.WaitForExitAsync(timeout.Token);
+            if (git.ExitCode != 0) throw new InvalidOperationException("Could not initialize the example repository");
+        }
+        finally
+        {
+            if (!git.HasExited) { git.Kill(entireProcessTree: true); await git.WaitForExitAsync(); }
+        }
+    }
+    var start = new ProcessStartInfo("codex")
+    {
+        WorkingDirectory = directory,
+        UseShellExecute = false,
+        RedirectStandardInput = true,
+        RedirectStandardOutput = true
+    };
+    start.ArgumentList.Add("app-server");
+    using var process = Process.Start(start) ?? throw new InvalidOperationException("Codex did not start");
+    try
+    {
+        await ExchangeAsync(process, timeout.Token);
+    }
+    finally
+    {
+        if (!process.HasExited)
+        {
+            process.Kill(entireProcessTree: true);
+            await process.StandardOutput.ReadToEndAsync();
+            await process.WaitForExitAsync();
+        }
+    }
+}
+finally
+{
+    Directory.Delete(directory, recursive: true);
 }
 ```
 
@@ -41899,7 +46531,8 @@ Read the effective app config shape (including `_default` and per-tool overrides
 
 `apps._default.approvals_reviewer` sets the reviewer for all apps unless a
 per-app value overrides it. When both are omitted, the app inherits the
-top-level `approvals_reviewer` value. `apps._default.default_tools_approval_mode`
+top-level `approvals_reviewer` value. Use `apps..tools..approvals_reviewer`
+to choose the reviewer for one tool. `apps._default.default_tools_approval_mode`
 sets the fallback approval mode for tools without a per-app or per-tool
 override. Managed approval-mode requirements override tool approval-mode
 settings.
@@ -42068,7 +46701,8 @@ Codex supports these authentication modes. `account/updated.authMode` shows the 
 #### API overview
 
 - `account/read` - fetch current account info; optionally refresh tokens.
-- `account/login/start` - begin login (`apiKey`, `chatgpt`, `chatgptDeviceCode`, or experimental `chatgptAuthTokens`).
+- `account/login/start` - begin login with `apiKey`, `chatgpt`, or `chatgptDeviceCode`. Experimental login types include `chatgptAuthTokens`, `amazonBedrock`, and `amazonBedrockAccessKeys`.
+- `account/bedrock/setup` (experimental) - configure Amazon Bedrock with an AWS profile or environment credentials.
 - `account/login/completed` (notify) - emitted when a login attempt finishes (success or error).
 - `account/login/cancel` - cancel a pending managed ChatGPT login by `loginId`.
 - `account/logout` - sign out; triggers `account/updated`.
@@ -42082,6 +46716,13 @@ Codex supports these authentication modes. `account/updated.authMode` shows the 
 - `account/workspaceMessages/read` - fetch active workspace messages, including notification headlines when available.
 - `mcpServer/oauthLogin/completed` (notify) - emitted after a `mcpServer/oauth/login` flow finishes; payload includes `{ name, threadId, loginId?, success, error? }`. Older servers omit `loginId`. `threadId` can be `null` for app-scoped or plugin OAuth flows.
 - `mcpServer/startupStatus/updated` (notify) - emitted when a configured MCP server's startup status changes; payload includes `{ threadId, name, status, error, failureReason }`. `threadId` is `null` for app-scoped startup. On failed startup, `failureReason: "reauthenticationRequired"` means stored OAuth credentials expired and couldn't be refreshed, so the client should offer to reconnect the server.
+
+#### Select Amazon Bedrock Runtime
+
+Set `capabilities.experimentalApi` to `true` during initialization. Pass
+`providerId: "amazon-bedrock-runtime"` to `account/bedrock/setup` or to
+`account/login/start` with type `amazonBedrock` or `amazonBedrockAccessKeys`.
+Omitting `providerId` or passing `null` selects Bedrock Mantle (`amazon-bedrock`).
 
 #### Sign in to a configured gateway
 
@@ -43105,6 +47746,10 @@ codex exec resume --last "fix the race conditions you found"
 ```
 
 You can also target a specific session ID with `codex exec resume <SESSION_ID>`.
+Codex reuses the session's working directory, workspace roots, and sandbox
+permissions. To override the working directory or sandbox, pass `-C` or
+`--sandbox` before `resume`. Use `--add-dir` before `resume` to add a
+workspace root to the saved set.
 
 #### Git repository required
 
@@ -47069,6 +51714,8 @@ statusMessage = "Checking managed Bash command"
 
 The requirement registers the hook but does not install it. Have an administrator install the selected file with the commands below.
 
+The Java tab implements the same hook protocol. To use it, compile the class and configure the hook command to run the class with your Java runtime and dependencies. The installation commands here use the Python version.
+
 For a local macOS integration test, save the Python version as `pre_tool_use_policy.py`.
 
 Save the Go version as `main.go` in a Go module and build it with `go build -o pre_tool_use_policy .`. Have an administrator install the executable as `/etc/codex/hooks/pre_tool_use_policy` with root ownership and mode `755`, and set the hook `command` to that absolute path. It uses only the standard library and does not need an interpreter.
@@ -47135,6 +51782,55 @@ func main() {
 		fmt.Fprintln(os.Stderr, "Synthetic test command blocked by managed hook.")
 		os.Exit(2)
 	}
+}
+```
+
+```java
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+var event = new ObjectMapper().readTree(System.in);
+String command = event.path("tool_input").path("command").asText("");
+if (command.contains("CODEX_HOOK_TEST_DENY")) {
+  System.err.println("Synthetic test command blocked by managed hook.");
+  System.exit(2);
+}
+```
+
+```csharp
+using System;
+using System.Text.Json;
+using System.Threading.Tasks;
+
+try
+{
+    using JsonDocument document = JsonDocument.Parse(await Console.In.ReadToEndAsync());
+    JsonElement eventData = document.RootElement;
+    if (eventData.ValueKind != JsonValueKind.Object)
+        throw new JsonException("Expected an event object.");
+    string command = "";
+    if (eventData.TryGetProperty("tool_input", out JsonElement toolInput))
+    {
+        if (toolInput.ValueKind != JsonValueKind.Object)
+            throw new JsonException("Expected tool_input to be an object.");
+        if (toolInput.TryGetProperty("command", out JsonElement commandValue))
+        {
+            if (commandValue.ValueKind != JsonValueKind.String)
+                throw new JsonException("Expected command to be a string.");
+            command = commandValue.GetString()!;
+        }
+    }
+
+    // This synthetic sentinel exercises the hook contract, not a general command policy.
+    if (command.Contains("CODEX_HOOK_TEST_DENY", StringComparison.Ordinal))
+    {
+        await Console.Error.WriteAsync("Synthetic test command blocked by managed hook.\n");
+        Environment.Exit(2);
+    }
+}
+catch (JsonException)
+{
+    await Console.Error.WriteAsync("Invalid hook event.\n");
+    Environment.Exit(2);
 }
 ```
 
@@ -50468,7 +55164,7 @@ Requirements constrain security-sensitive settings (approval policy, approvals r
 
 Requirements can also constrain [feature flags](https://learn.chatgpt.com/docs/config-file/config-basic#feature-flags) via the `[features]` table in `requirements.toml`. Note that features aren't always security-sensitive, but enterprises can pin values if desired. Omitted keys remain unconstrained.
 
-For Codex 0.138.0 or later, prefer [permission profiles](https://learn.chatgpt.com/docs/permissions)
+Prefer [permission profiles](https://learn.chatgpt.com/docs/permissions)
 with `allowed_permission_profiles` and managed `default_permissions`. Use
 `allowed_sandbox_modes` only for legacy deployments that still configure
 `sandbox_mode`.
@@ -50595,14 +55291,6 @@ Use `allowed_permission_profiles` to control which built-in and custom
 permission-profile counterpart to `allowed_sandbox_modes`; use the allowlist that
 matches how your users select permissions.
 
-Permission-profile allowlists require Codex 0.138.0 or later. Codex 0.137.0 and
-earlier ignore `allowed_permission_profiles` and managed
-`default_permissions`.
-
-Use the permission-profile examples below only after every managed client runs a
-supporting release. Don't deploy managed custom profiles until the fleet upgrade
-is complete.
-
 When present, the table is the complete list of allowed profiles. It allows
 profiles set to `true` and denies profiles omitted or set to `false`, including
 built-ins added in future Codex versions.
@@ -50626,10 +55314,6 @@ Admins can define a custom profile in the same requirements source. Use
 organization-specific profile names that won't collide with names in users'
 loaded config. Custom names can't start with `:` or use the reserved `filesystem`
 name.
-
-Don't deploy managed custom profiles to clients running Codex 0.137.0 or
-earlier. Those clients recognize the profile table but not the managed default
-that selects it.
 
 For example:
 
@@ -50881,10 +55565,9 @@ the networks you plan to use. Keep these boundaries in mind:
 
 #### Configure network access requirements
 
-Keep `[experimental_network]` in published policies until every client and
-policy validation tool supports `[network_proxy]`. Older versions can ignore
-or strip the new name. Test enforcement on the client versions and operating
-systems you deploy, especially Windows, where support is limited.
+If your policy validator strips `[network_proxy]`, use the
+`[experimental_network]` alias. Support for managed command networking is
+limited on Windows.
 
 Use **Requirements** > **Network use controls** to manage supported command
 networking in Agent security. Configure a shared baseline in **Global**, or an
@@ -50915,15 +55598,13 @@ or runtime defaults can apply. Removing environment settings can reveal inherite
 Global rules. Use **Edit as TOML** for advanced network fields or existing legacy
 domain lists that the visual editor can't represent.
 
-In Codex 0.166.0, `[network_proxy]` is the canonical table for managed
-command networking in `requirements.toml`. Codex also accepts the older
-`[experimental_network]` name. Choose one table name per layer. If layers use
-different names, Codex applies the usual requirements precedence.
+Use `[network_proxy]` or its alias `[experimental_network]` in
+`requirements.toml`. Use one name per layer. If layers use different names,
+the usual requirements precedence applies.
 
 Set `enabled = true` in the managed table to start the proxy independently
 of the user setting `features.network_proxy`. The active sandbox must also
-allow command network access. The example uses the name that older clients
-and policy validation layers recognize.
+allow command network access.
 
 ```toml
 [experimental_network]
@@ -51230,9 +55911,7 @@ prefix_rules = [
 ]
 ```
 
-Check that every managed client version supports the keys you select. Assign the policy to the intended users or groups and verify that it takes effect on their supported clients. Use
-the configuration reference for the current schema and the administration
-surface for current assignment behavior.
+Assign the policy to the intended users or groups.
 
 The service selects the enterprise-managed requirement layers that apply to the
 signed-in identity. The local client evaluates those layers with the other
@@ -51319,18 +55998,16 @@ for credential storage modes and service URL configuration.
 
 #### Enforce OpenTelemetry settings
 
-In Codex CLI 0.166.0, use `[otel]` in `requirements.toml` to set the log, trace, and metrics
-exporters independently, label the environment, and control which content Codex
-exports. This example sends logs to an OTLP/HTTP collector and limits the
-text logged for each tool result to 256 UTF-8 bytes. It omits prompt text, final response
-text, and automatic approval assessments.
+Use `[otel]` in `requirements.toml` to configure log, trace, and metrics
+exporters independently for Codex CLI and the macOS desktop app. You can
+label the environment and control which content Codex exports.
 
-The macOS desktop app 26.1111.21308 bundles CLI `0.169.0-alpha.11.1` and
-supports managed `[otel]` settings. Set `otel.log_sse_deltas` to `false` to
-skip successful streaming events whose names end in `.delta`. Codex still
-records errors, completion events, and metrics.
-The older desktop build 26.1027.30824 bundles CLI `0.166.0-alpha.5.1` and
-can't enforce `[otel]` settings through `requirements.toml`.
+Set `otel.log_sse_deltas` to `false` to skip successful streaming events whose
+names end in `.delta`. Codex still records errors, completion events, and metrics.
+
+This example sends logs to an OTLP/HTTP collector and limits the logged text
+of each tool result to 256 UTF-8 bytes. It omits prompt text, final response
+text, and automatic approval assessments.
 
 ```toml
 [otel]
@@ -51356,6 +56033,28 @@ and field name. Higher-priority values win for matching entries. Other
 entries remain available, and an empty metadata table doesn't clear them.
 See [Observability and telemetry](https://learn.chatgpt.com/docs/config-file/config-advanced#observability-and-telemetry)
 for exporter options and log contents.
+
+#### Managed collector credentials
+
+Use a managed header helper to refresh OTLP/HTTP collector credentials.
+
+Install the helper in an administrator-controlled directory and grant Codex
+users permission to execute it. Codex runs it directly from that directory.
+Set its absolute path and the exporters that use it in the same requirements
+layer, either system `requirements.toml` or macOS MDM.
+
+```toml
+[otel]
+headers_helper = "/opt/company/bin/otel-auth"
+exporter = { otlp-http = { endpoint = "https://otel.example.com/v1/logs", protocol = "binary" } }
+```
+
+The helper can supply headers for `exporter`, `trace_exporter`, and
+`metrics_exporter`. If another layer replaces an exporter, the replacement
+uses its own headers. OTLP/gRPC exporters don't use the helper.
+
+See [Refresh collector credentials](https://learn.chatgpt.com/docs/config-file/config-advanced#refresh-collector-credentials)
+for the helper's output format, refresh interval, and failure behavior.
 
 #### Migrate SQLite databases on NFS
 
