@@ -225,8 +225,8 @@ class InstallHooksTest(unittest.TestCase):
         ours = hooks.handler('agy', 'pre', 60)
         for entry in ({'PreToolUse': [ours]}, {'PreToolUse': [{'matcher': 'x', 'hooks': [ours]}]},
                       {'enabled': False, 'PreToolUse': [{'hooks': [ours]}]}):
-            hooks.check_agy_entry({AGY_PRE: entry}, AGY_PRE)
-        hooks.check_agy_entry({}, AGY_PRE)  # nothing there yet
+            hooks.check_named_entry({AGY_PRE: entry}, AGY_PRE)
+        hooks.check_named_entry({}, AGY_PRE)  # nothing there yet
 
     def test_antigravity_keeps_the_enabled_switch_on_its_entry(self):
         self.install(('agy',), apply=True)

@@ -144,7 +144,7 @@ def merge_events(data, cli, wanted):
         hooks[event] = kept
 
 
-def agy_handlers(entry):
+def named_handlers(entry):
     """Every handler in a named entry, under any event, whether in a matcher group or bare."""
     found = []
     for value in entry.values():
@@ -155,10 +155,10 @@ def agy_handlers(entry):
     return found
 
 
-def check_agy_entry(data, name, marks=(MARK,)):
+def check_named_entry(data, name, marks=(MARK,)):
     current = data.get(name)
     if current is not None:
-        handlers = agy_handlers(current) if isinstance(current, dict) else []
+        handlers = named_handlers(current) if isinstance(current, dict) else []
         if not handlers or not all(is_ours(h, marks) for h in handlers):
             raise ValueError(f'Not created by this script; refusing to replace hook entry {name!r}')
 
@@ -168,7 +168,7 @@ def merge_named(data, cli, wanted):
     is named by the adapter's prefix and the kind; keys that are not lists (its `enabled` switch) are kept."""
     for event, kind, matcher, timeout in wanted:
         name = adapters.get(cli).hook_entry_prefix + kind
-        check_agy_entry(data, name)
+        check_named_entry(data, name)
         door = handler(cli, kind, timeout)
         kept = {key: value for key, value in (data.get(name) or {}).items() if not isinstance(value, list)}
         data[name] = {**kept, event: [group([door], matcher)] if event in TOOL_EVENTS else [door]}
@@ -185,11 +185,11 @@ def retire_named(data, cli, wanted):
     adapter = adapters.get(cli)
     keep = {adapter.hook_entry_prefix + kind for _, kind, _, _ in wanted}
     for name in [name for name in data if name.startswith(adapter.hook_entry_prefix) and name not in keep]:
-        check_agy_entry(data, name)
+        check_named_entry(data, name)
         del data[name]
     for name in adapter.retired_hook_entries:
         entry = data.get(name)
-        handlers = agy_handlers(entry) if isinstance(entry, dict) else []
+        handlers = named_handlers(entry) if isinstance(entry, dict) else []
         if handlers and all(is_ours(h, RETIRED_MARKS) for h in handlers):
             del data[name]
 
