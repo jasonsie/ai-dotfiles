@@ -23,10 +23,8 @@ import adapters  # noqa: E402
 import features  # noqa: E402
 
 # Code outside a feature folder that is a feature, until its folder moves (the layout's status ticket),
-# and the install steps that no longer branch on a CLI (the rest join as the layout's install ticket reaches them).
-FEATURE_FILES = ('skills/daily-log', 'scripts/statusline.py', 'scripts/cloud_session.py',
-                 'lib/install/settings.py', 'lib/install/mcp.py', 'lib/install/instructions.py',
-                 'lib/install/hooks.py', 'lib/install/skills.py')
+# and every install step: the whole folder, so a new step is covered without editing this list.
+FEATURE_FILES = ('skills/daily-log', 'scripts/statusline.py', 'scripts/cloud_session.py', 'lib/install')
 # (file, the string) -> why it may stay. A reason says what the string is, in a sentence.
 ALLOWED = {
     ('skills/herdr-title/scripts/herdr_title.py', 'claude'):
@@ -37,6 +35,8 @@ ALLOWED = {
         'the name a model gateway gives Anthropic as a provider (`codex/gpt-6` names another); not a session\'s CLI',
     ('skills/daily-log/scripts/day_pass.py', 'Bash'):
         'the value of `claude --tools`, a flag of that same `claude -p` call: it lets the writer run one command',
+    ('lib/install/launchd.py', 'claude'):
+        'the `claude` binary the scheduled day pass runs, looked up on PATH; Claude Code run as a tool, not a session\'s CLI',
 }
 CLI_IDS = frozenset(adapters.CLIS)
 ACTIONS = frozenset(features.ACTIONS)
