@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import Refusal, browser, runs, tools
+from . import Refusal, browser, capture, runs, tools
 
 
 def parser() -> argparse.ArgumentParser:
@@ -22,6 +22,8 @@ def parser() -> argparse.ArgumentParser:
     begin.add_argument('--report-dir', help='where the report goes (default ./web-teardown/<host>/<date>/)')
     begin.add_argument('--page', action='append', help='a page for the baseline pass (repeatable; default: url)')
     steps.add_parser('ab', help='the pinned agent-browser, kept in the run folder (args pass through)')
+    steps.add_parser('capture', help='the baseline pass on each named page').add_argument(
+        'pages', nargs='*', help="pages to capture, added to the run's pages (default: the run's pages)")
     steps.add_parser('end', help="close the browser, delete its profile, end the run")
     return top
 
@@ -33,6 +35,8 @@ def main(argv: list[str]) -> int:
         args = parser().parse_args(argv)
         if args.command == 'start':
             return runs.start(args.url, args.report_dir, args.page)
+        if args.command == 'capture':
+            return capture.capture(args.pages)
         if args.command == 'end':
             return runs.end()
         if args.command == 'tools':

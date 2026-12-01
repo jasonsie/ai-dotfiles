@@ -8,12 +8,14 @@ the tools folder of the real home) and skip without them.
 Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown.py' -v
 """
 from datetime import date
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 from support import ROOT
@@ -24,6 +26,23 @@ PINS = json.loads((SKILL / 'scripts/pins.json').read_text())
 FIXTURES = Path(__file__).parent / 'fixtures/web-teardown'
 REAL_HOME = str(Path.home())
 BROWSER = 'chrome-158.0.8127.88'
+SECRETS = ('SECRET-SESSION-VALUE-123', 'SECRET-TRACKING-456', 'SECRET-QUERY-TOKEN-789', 'SECRET-BEARER-ABC',
+           'SECRET-CSRF-DEF', 'SECRET-BODY-VALUE', 'SECRET-E2E-SESSION', 'SECRET-E2E-TOKEN', 'SECRET-E2E-BEARER')
+
+
+def real_tools():
+    """The pinned tools for the end-to-end tests: WEB_TEARDOWN_TEST_TOOLS, else the real home's."""
+    folder = Path(os.environ.get('WEB_TEARDOWN_TEST_TOOLS') or Path(REAL_HOME) / '.local/share/web-teardown/tools')
+    receipt = folder / 'installed.json'
+    if not receipt.is_file():
+        return None
+    data = json.loads(receipt.read_text())
+    pinned = all(data.get('npm', {}).get(name) == pin for name, pin in PINS['npm'].items())
+    browser = folder / data.get('browser_executable', 'missing')
+    return folder if pinned and browser.is_file() and (folder / 'node_modules/.bin/agent-browser').exists() else None
+
+
+TOOLS = real_tools()
 
 FAKE_NPM = r'''#!/usr/bin/env python3
 """Fake npm: `npm install --prefix <dir> <pkg>@<version> ...` installs a stub package."""
@@ -276,6 +295,118 @@ class RunTest(Teardown):
         self.assertFalse((run / 'browser/sockets').exists())
         self.assertEqual(self.notes(run)['status'], 'ended')
         self.assertFalse((self.state / 'current').exists())
+
+
+class CaptureTest(Teardown):
+    """`capture`: the baseline pass on each named page, against the stub browser."""
+
+    def setUp(self):
+        super().setUp()
+        fixture = FIXTURES / 'security-headers'
+        self.env.update(STUB_HAR=str(fixture / 'first.har'), STUB_HTML=str(fixture / 'rendered.html'),
+                        STUB_URL='https://shop.example/')
+
+    def test_capture_records_each_pages_first_load_and_rendered_snapshot(self):
+        run = self.start(url='https://shop.example/')
+        code, out, err = self.run_cmd('capture')
+        self.assertEqual(code, 0, out + err)
+        page = run / 'capture/p01'
+        entries = json.loads((page / 'first.har').read_text())['log']['entries']
+        self.assertEqual(entries[0]['request']['url'], 'https://shop.example/')
+        self.assertIn('rendered cart', (page / 'rendered.html').read_text())
+        pages = json.loads((run / 'capture/pages.json').read_text())
+        self.assertEqual([(p['page'], p['url']) for p in pages], [('p01', 'https://shop.example/')])
+        steps = [' '.join(call[1]) for call in self.calls('agent-browser')]
+        recording = steps.index('network har start')
+        self.assertLess(recording, steps.index('open https://shop.example/'))
+        self.assertLess(steps.index('open https://shop.example/'),
+                        next(i for i, step in enumerate(steps) if step.startswith('network har stop')))
+
+    def test_capture_takes_more_pages_and_adds_them_to_the_run(self):
+        run = self.start(url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        self.assertEqual(self.run_cmd('capture', 'https://shop.example/cart')[0], 0)
+        self.assertEqual(self.notes(run)['pages'], ['https://shop.example/', 'https://shop.example/cart'])
+        self.assertTrue((run / 'capture/p02/first.har').is_file())
+        pages = json.loads((run / 'capture/pages.json').read_text())
+        self.assertEqual([p['page'] for p in pages], ['p01', 'p02'])
+
+    def test_capture_refuses_without_a_run(self):
+        self.install_tools()
+        code, _, err = self.run_cmd('capture')
+        self.assertEqual(code, 2)
+        self.assertIn('web-teardown start', err)
+
+
+class FixtureSite:
+    """A local site with known headers and cookies, whose page renders after a fetch."""
+
+    PAGE = (b'<!DOCTYPE html><html><head><title>Fixture shop</title></head><body><div id="app">server</div>'
+            b'<script>fetch("/api/cart?token=SECRET-E2E-TOKEN", {headers: {Authorization: "Bearer SECRET-E2E-BEARER"}})'
+            b'.then(r => r.json()).then(d => { document.getElementById("app").textContent = "rendered " + d.items; });'
+            b'</script></body></html>')
+
+    def __init__(self):
+        page = self.PAGE
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == '/':
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html; charset=utf-8')
+                    self.send_header('Content-Security-Policy',
+                                     "default-src 'self'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+                    self.send_header('X-Content-Type-Options', 'nosniff')
+                    self.send_header('Referrer-Policy', 'no-referrer')
+                    self.send_header('Set-Cookie', 'session=SECRET-E2E-SESSION; Path=/; HttpOnly; SameSite=Strict')
+                    self.end_headers()
+                    self.wfile.write(page)
+                elif self.path.startswith('/api/cart'):
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Access-Control-Allow-Origin', '*')
+                    self.end_headers()
+                    self.wfile.write(b'{"items": 3}')
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.httpd.server_address[1]}'
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+@unittest.skipUnless(TOOLS, 'needs the pinned tools: web-teardown tools install, or WEB_TEARDOWN_TEST_TOOLS')
+class EndToEndTest(Teardown):
+    """A real run with the pinned agent-browser and Chrome for Testing, against a local site."""
+
+    def setUp(self):
+        super().setUp()
+        self.tools.parent.mkdir(parents=True)
+        self.tools.symlink_to(TOOLS, target_is_directory=True)
+        self.site = FixtureSite()
+        self.addCleanup(self.site.close)
+
+    def test_a_run_on_a_local_site(self):
+        code, out, err = self.run_cmd('start', self.site.url + '/')
+        self.assertEqual(code, 0, out + err)
+        run = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        self.addCleanup(self.run_cmd, 'end')
+        code, out, err = self.run_cmd('capture')
+        self.assertEqual(code, 0, out + err)
+        self.assertIn('rendered 3', (run / 'capture/p01/rendered.html').read_text())
+        entries = json.loads((run / 'capture/p01/first.har').read_text())['log']['entries']
+        document = next(e for e in entries if e.get('_resourceType') == 'Document')
+        self.assertIn('frame-ancestors', json.dumps(document['response']['headers']))
+        self.assertEqual(self.run_cmd('end')[0], 0)
+        self.assertFalse((run / 'browser/profile').exists())
 
 
 if __name__ == '__main__':
