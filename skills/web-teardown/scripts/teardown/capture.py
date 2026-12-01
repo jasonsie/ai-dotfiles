@@ -29,7 +29,7 @@ GLOBALS = ('/* web-teardown globals */ (() => {{ const found = {{}}; for (const 
            '? String(value).slice(0, 200) : true; }} return found; }})()')  # an object stands in as true, as in Wappalyzer
 
 
-def capture(given: list[str]) -> int:
+def capture(given: list[str], announce: bool = True) -> int:
     run = runs.require_current()
     data = runs.notes(run)
     for url in given:
@@ -51,7 +51,8 @@ def capture(given: list[str]) -> int:
         failed += 'first.har' not in record['files']
         notes = '; '.join(record['problems']) or 'ok'
         print(f'{page} {url}: {notes}')
-    print('next: web-teardown analyze')
+    if announce:
+        print('next: web-teardown analyze')
     return 1 if failed else 0
 
 

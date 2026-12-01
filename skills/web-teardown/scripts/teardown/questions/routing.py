@@ -96,6 +96,10 @@ def analyze_run(run: Path, evidence) -> None:
         if item['kind'] == 'route-string':
             route(item['name'], 'code', item.get('source'))
     moves, chunked = journeys(run, own, seen)
+    crawled = json.loads((run / 'crawl/log.json').read_text()) if (run / 'crawl/log.json').is_file() else None
+    for members in (crawled or {}).get('found', {}).values():
+        seen += [(address, 'crawl') for address in members]
+    visited = {entry['address'] for entry in (crawled or {}).get('visited', [])}
 
     groups = addresses.group(address for address, _ in seen)
     hows = {}
@@ -118,7 +122,12 @@ def analyze_run(run: Path, evidence) -> None:
         hows_here = sorted(set().union(*(hows.get(addresses.kind(a), set()) for a in members)))
         add('address-kind', redact.url(kind) if kind.startswith('http') else kind,
             f"{len(members)} address{'es' if len(members) != 1 else ''}",
-            examples=[flows.short(a, own) for a in members[:3]], seen=hows_here)
+            examples=[flows.short(a, own) for a in members[:3]], seen=hows_here,
+            crawled=bool(visited & set(members)) or None)
+    if crawled:
+        add('crawl', 'crawl', f"{len(crawled['visited'])} pages, one per kind, of {crawled['kinds']} kinds found; "
+            f"{crawled['stopped']}", {'load': 'crawl', 'file': 'crawl/log.json'}, budget=crawled['budget'],
+            sources=[f'{k} {n}' for k, n in crawled['sources'].items()])
     if on_load:
         add('navigation', 'history calls on load', ', '.join(f'{k} {n}' for k, n in on_load.most_common()),
             {'load': 'first', 'file': 'page-log.json'})

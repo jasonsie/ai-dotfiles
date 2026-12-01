@@ -38,21 +38,26 @@ tools check ─▶ opening question ─▶ start ─▶ capture ─▶ analyze �
    - journeys to walk, such as sign-in, search to cart or checkout: default, none. Say that the
      owner takes the steps that type a password or spend money, in a browser window;
    - the extra checks: default no. They go beyond what a visitor's browser does: one GraphQL
-     schema request per GraphQL endpoint seen, and the common API-doc addresses tried once each.
+     schema request per GraphQL endpoint seen, the common API-doc addresses tried once each, and
+     a crawl that opens one page of each kind of address (budget: default 50 pages), reading
+     robots.txt without obeying it and taking no pauses.
      Say the risk: on a site the owner does not run they may breach its terms, trip rate limits
      or get the owner's address blocked. They run on any site, but only after a plain yes.
 
    Nothing touches the site before the owner answers. With nobody to answer, take the defaults.
    Done when you have the answers or the defaults.
 3. **Start.** `web-teardown start <url> [--report-dir DIR] [--page URL ...] [--journey NAME ...]`,
-   with `--headed` when the owner will take a step and `--extra-checks` only after a yes. Pass on its note when the report folder sits
+   with `--headed` when the owner will take a step, and `--extra-checks [--crawl-budget N]` only
+   after a yes. Pass on its note when the report folder sits
    inside a git repo. Done when it prints `run <name> started`.
 4. **Capture.** `web-teardown capture`. Each page gets a line: `ok`, or what failed. A failed
    page becomes an open point in the report, not a reason to stop. Done when every page has a line.
    Then walk each journey as [references/flows.md](references/flows.md) says. Done when every
    journey has its steps, or the point where it stopped. With the extra checks on, say again what
-   they do and the risk the owner accepted, then run `web-teardown checks`; it refuses on a run
-   started without `--extra-checks`. Done when it prints its summary.
+   they do and the risk the owner accepted, then run `web-teardown checks` and `web-teardown crawl`;
+   both refuse on a run started without `--extra-checks`. If the owner says stop during the crawl,
+   interrupt it or run `web-teardown crawl --stop`; it keeps the pages it has. Done when each
+   prints its summary.
 5. **Analyze.** `web-teardown analyze`, then read the JSON evidence file it names. Done when you
    have read every item.
 6. **Report.** Write `report.md` in the report folder, in the shape of

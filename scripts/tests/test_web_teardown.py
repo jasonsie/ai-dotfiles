@@ -1084,6 +1084,58 @@ class ExtraChecksTest(Teardown):
         self.assertEqual(self.fetched('https://shop.example/graphql'), 1)
 
 
+class CrawlTest(Teardown):
+    """The crawl: gated; one page per kind of address from links, manifests, sitemaps and robots.txt."""
+
+    def crawled(self, *start_args, analyze=False):
+        self.env.update(STUB_HAR=str(FIXTURES / 'bare/first.har'), STUB_HTML=str(FIXTURES / 'routing/rendered.html'),
+                        STUB_URL='https://shop.example/', STUB_FETCH=str(FIXTURES / 'crawl/fetch.json'))
+        run = self.start('--extra-checks', *start_args, url='https://shop.example/')
+        for args in (('capture',), ('crawl',)) + ((('analyze',),) if analyze else ()):
+            code, out, err = self.run_cmd(*args)
+            self.assertEqual(code, 0, out + err)
+        log = json.loads((run / 'crawl/log.json').read_text())
+        return run, log, json.loads((run / 'capture/pages.json').read_text())
+
+    def test_the_crawl_refuses_unless_the_owner_said_yes(self):
+        self.start()
+        code, _, err = self.run_cmd('crawl')
+        self.assertEqual(code, 2)
+        self.assertIn('--extra-checks', err)
+
+    def test_one_page_per_kind_until_no_new_kind_turns_up(self):
+        _, log, pages = self.crawled()
+        kinds = [entry['kind'] for entry in log['visited']]
+        self.assertEqual(len(kinds), len(set(kinds)), 'one page per kind')
+        self.assertEqual((log['stopped'], len(kinds), len(pages)), ('no new kinds', 13, 14))
+        self.assertLessEqual({'/admin', '/careers', '/blog/*/*/news', '/product/*', '/docs/*'}, set(kinds),
+                             'robots.txt is read, not obeyed; sitemaps and their index are followed')
+        self.assertEqual((log['sources']['robots.txt'], log['sources']['sitemap.xml']), (1, 3))
+
+    def test_the_budget_caps_the_pages(self):
+        _, log, pages = self.crawled('--crawl-budget', '3')
+        self.assertEqual((len(log['visited']), log['stopped'], len(pages)), (3, 'budget spent (3 pages)', 4))
+
+    def test_the_owner_can_stop_it(self):
+        self.env.update(STUB_HAR=str(FIXTURES / 'bare/first.har'), STUB_HTML=str(FIXTURES / 'routing/rendered.html'))
+        run = self.start('--extra-checks', url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        self.assertEqual(self.run_cmd('crawl', '--stop')[0], 0)
+        self.assertEqual(self.run_cmd('crawl')[0], 0)
+        log = json.loads((run / 'crawl/log.json').read_text())
+        self.assertEqual((log['stopped'], log['visited']), ('stopped by the owner', []))
+        self.assertFalse((run / 'crawl/stop').exists(), 'the next crawl runs')
+
+    def test_the_routing_answer_lists_what_the_crawl_found(self):
+        run, _, _ = self.crawled('--crawl-budget', '2', analyze=True)
+        items = json.loads((run / 'evidence.json').read_text())['questions']['routing']
+        summary = next(i for i in items if i['kind'] == 'crawl')
+        self.assertEqual(summary['value'], '2 pages, one per kind, of 13 kinds found; budget spent (2 pages)')
+        kinds = {i['name']: i for i in items if i['kind'] == 'address-kind'}
+        self.assertIn('/careers', kinds)
+        self.assertEqual(sum(1 for i in kinds.values() if i['flags'].get('crawled')), 2)
+
+
 class FixtureSite:
     """A local site with known headers and cookies, whose page renders after a fetch."""
 
@@ -1092,7 +1144,8 @@ class FixtureSite:
             b'.then(r => r.json()).then(d => { document.getElementById("app").textContent = "rendered " + d.items; });'
             b'fetch("/graphql", {method: "POST", headers: {"content-type": "application/json"}, '
             b'body: JSON.stringify({query: "query Cart { cart { items } }"})});'
-            b'</script><button id="add" onclick="history.pushState({}, \'\', \'/cart\'); '
+            b'</script>' + b''.join(b'<a href="/item/%d">item</a>' % n for n in range(1, 13)) +
+            b'<a href="/about">about</a><a href="/help">help</a><button id="add" onclick="history.pushState({}, \'\', \'/cart\'); '
             b'fetch(\'/api/add\', {method: \'POST\'})">Add</button></body></html>')
 
     SCHEMA = {'data': {'__schema': {'queryType': {'name': 'Query'}, 'mutationType': None, 'subscriptionType': None,
@@ -1115,6 +1168,11 @@ class FixtureSite:
                     self.send_header('Set-Cookie', 'session=SECRET-E2E-SESSION; Path=/; HttpOnly; SameSite=Strict')
                     self.end_headers()
                     self.wfile.write(page)
+                elif self.path.startswith(('/item/', '/about', '/help')):
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html; charset=utf-8')
+                    self.end_headers()
+                    self.wfile.write(b'<html><body><a href="/item/99">next</a><a href="/about">about</a></body></html>')
                 elif self.path == '/openapi.json':
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/json')
@@ -1217,6 +1275,19 @@ class EndToEndTest(Teardown):
             self.assertTrue(next(i for i in items if i['kind'] == 'schema')['value'].startswith(expected))
             docs = [i for i in items if i['kind'] == 'api-docs' and i['name'].endswith('/openapi.json')]
             self.assertEqual(docs[0]['value'], "OpenAPI 3.1.0 'Fixture API' 1: 1 paths")
+            self.assertEqual(self.run_cmd('end')[0], 0)
+
+    def test_a_crawl_opens_one_page_per_kind_within_the_budget(self):
+        for budget, visited in ((None, 3), ('1', 1)):
+            self.assertEqual(self.run_cmd('start', self.site.url + '/', '--extra-checks')[0], 0)
+            run = self.state / 'runs' / (self.state / 'current').read_text().strip()
+            for args in (('capture',), ('crawl',) + (('--budget', budget) if budget else ())):
+                code, out, err = self.run_cmd(*args)
+                self.assertEqual(code, 0, out + err)
+            log = json.loads((run / 'crawl/log.json').read_text())
+            self.assertEqual(len(log['visited']), visited)
+            self.assertEqual(len({entry['kind'] for entry in log['visited']}), visited)
+            self.assertEqual(len(json.loads((run / 'capture/pages.json').read_text())), 1 + visited)
             self.assertEqual(self.run_cmd('end')[0], 0)
 
     def test_wipe_leaves_nothing_behind(self):
