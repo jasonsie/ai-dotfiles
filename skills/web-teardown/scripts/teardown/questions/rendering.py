@@ -43,7 +43,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     add = lambda kind, name, **item: evidence.add(QUESTION, kind=kind, page=page['page'], name=name,  # noqa: E731
                                                   present=True, **item)
     server_text, rendered_text = visible_text(server), visible_text(rendered)
-    ratio = round(min(len(server_text) / len(rendered_text), 1.0), 2) if rendered_text else 0.0
+    ratio = text_share(server_text, rendered_text)
     add('text', 'server-vs-rendered', value=f'the server sent {len(server_text)} of {len(rendered_text)} '
         f'characters of text ({ratio:.0%})',
         flags={'server_chars': len(server_text), 'rendered_chars': len(rendered_text), 'ratio': ratio},
@@ -83,6 +83,11 @@ def analyze(page: dict, capture: dict, evidence) -> None:
             flags=speed, source={'load': 'first', 'file': 'vitals.json'})
     add('hint', 'candidate-strategy', value=candidate(found, ratio),
         source={'load': 'first', 'file': 'computed from the items above'})
+
+
+def text_share(server_text: str, rendered_text: str) -> float:
+    """How much of the rendered text the server's HTML already held, 0 to 1."""
+    return round(min(len(server_text) / len(rendered_text), 1.0), 2) if rendered_text else 0.0
 
 
 def candidate(found: set[str], ratio: float) -> str:
