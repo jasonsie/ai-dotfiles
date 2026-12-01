@@ -12,10 +12,10 @@ from pathlib import Path
 from . import Refusal, checks, openapi, redact, runs
 from .evidence import Evidence
 from .paths import state_root
-from .questions import accessibility, api, code, flows, rendering, routing, security_headers, stack
+from .questions import accessibility, api, authentication, code, flows, rendering, routing, security_headers, stack
 
-ANALYZERS = (rendering, security_headers, accessibility, stack, api, code)
-RUN_ANALYZERS = (flows, routing, checks)  # read the whole run: journeys, the route table, the extra checks
+ANALYZERS = (rendering, security_headers, accessibility, stack, api, code, authentication)
+RUN_ANALYZERS = (flows, routing, checks, authentication)  # read the whole run: journeys, the route table, the extra checks, sign-in
 
 
 def analyze(run_name: str | None) -> int:
@@ -34,7 +34,7 @@ def analyze(run_name: str | None) -> int:
         files = {'har': load_json(folder / 'first.har'), 'cookies': load_json(folder / 'cookies.json'),
                  'rendered': text(rendered), 'react_tree': text(folder / 'react-tree.txt'),
                  'suspense': text(folder / 'suspense.md'), 'vitals': load_json(folder / 'vitals.json'),
-                 'a11y': load_json(folder / 'a11y.json'), 'globals': load_json(folder / 'globals.json'),
+                 'a11y': load_json(folder / 'a11y.json'), 'storage': load_json(folder / 'storage.json'), 'globals': load_json(folder / 'globals.json'),
                  'page_log': load_json(folder / 'page-log.json'),
                  'maps': [{**m, 'map': load_json(folder / m['file'])} for m in load_json(folder / 'maps.json') or []
                           if m.get('file')]}

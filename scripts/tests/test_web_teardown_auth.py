@@ -5,14 +5,29 @@ values, JWT claims and signatures) that no file the run writes for the report, a
 
 Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_auth.py' -v
 """
+import base64
 import json
 from pathlib import Path
+import re
 import unittest
 
 from test_web_teardown import FIXTURES, Teardown
 
 AUTH = FIXTURES / 'auth'
 LOGIN_URL = 'https://shop.eu.auth0.com/u/login?state=SECRET-LOGIN-STATE'
+
+
+def planted():
+    """Every secret the fixtures plant: SECRET-... words, each JWT whole and in parts, and the numbers in its claims."""
+    found = set()
+    for path in AUTH.rglob('*'):
+        found |= set(re.findall(r'SECRET-[A-Z0-9-]+', path.read_text())) if path.is_file() else set()
+    for token in json.loads((AUTH / 'tokens.json').read_text()).values():
+        found |= {token, *token.split('.')}
+        for part in token.split('.')[:2]:
+            claims = json.loads(base64.urlsafe_b64decode(part + '=' * (-len(part) % 4)))
+            found |= {str(value) for value in claims.values() if isinstance(value, int)}
+    return found
 
 
 class SignIn(Teardown):
@@ -137,6 +152,58 @@ class SignInOptionTest(SignIn):
         self.assertEqual(self.run_cmd('end')[0], 0)
         self.assertFalse((run / 'browser/profile').exists())
         self.assertFalse((run / 'browser/sockets').exists())
+
+
+class AuthenticationTest(SignIn):
+    """The authentication answer from a baseline pass and a signed-in journey; no value ever leaves."""
+
+    def analyzed(self):
+        run = self.sign_in('--sign-in')
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        report = Path(self.notes(run)['report_dir'])
+        written = (run / 'evidence.json').read_text() + (report / 'evidence.md').read_text() + out + err
+        for secret in planted():
+            self.assertNotIn(secret, written)
+        return json.loads((run / 'evidence.json').read_text())['questions']['authentication']
+
+    def kind(self, items, kind):
+        return {i['name']: i for i in items if i['kind'] == kind}
+
+    def test_where_the_session_lives(self):
+        items = self.analyzed()
+        cookies = self.kind(items, 'session-cookie')
+        self.assertEqual(sorted(cookies), ['auth0', 'auth_jwt', 'session'], 'not the analytics or CSRF cookies')
+        session = cookies['session']
+        self.assertEqual((session['flags']['httponly'], session['flags']['secure'], session['flags']['samesite']), (True, True, 'Lax'))
+        self.assertEqual((session['flags']['holds'], session['flags']['party']), ('opaque', 'first-party'))
+        self.assertEqual((cookies['auth_jwt']['flags']['holds'], cookies['auth_jwt']['flags']['httponly']), ('JWT', False))
+        self.assertEqual(cookies['auth0']['flags']['party'], 'identity provider')
+        stored = self.kind(items, 'token-storage')
+        self.assertEqual(sorted(stored), ['localStorage access_token', 'localStorage refresh_token', 'sessionStorage oidc.user'])
+        self.assertEqual(stored['localStorage access_token']['value'], 'JWT')
+        self.assertEqual(stored['localStorage refresh_token']['value'], 'opaque string')
+        self.assertEqual(stored['sessionStorage oidc.user']['value'], 'JSON {id_token: string, expires_at: number, profile: {sub: string}} with a JWT')
+        self.assertTrue(stored['localStorage access_token']['flags']['script-readable'])
+        bearer = self.kind(items, 'bearer-header')['Authorization']
+        self.assertEqual(bearer['value'], 'Bearer (JWT)')
+        self.assertEqual((bearer['flags']['requests'], bearer['flags']['hosts']), (3, ['api.shop.example']))
+        summary = self.kind(items, 'session')['session']
+        for part in ('cookie session', 'localStorage access_token', 'Authorization: Bearer'):
+            self.assertIn(part, summary['value'])
+        self.assertIn('token readable by scripts: localStorage access_token', summary['flags']['risks'])
+        self.assertIn('session cookie auth_jwt is not HttpOnly', summary['flags']['risks'])
+
+    def test_a_jwt_is_cut_to_its_header_and_claim_names_with_value_types(self):
+        jwts = self.kind(self.analyzed(), 'jwt')
+        self.assertEqual(sorted(jwts), ['Authorization header', 'cookie auth_jwt', 'localStorage access_token', 'sessionStorage oidc.user'])
+        access = jwts['localStorage access_token']
+        self.assertEqual(access['value'], 'header {alg: string, typ: string, kid: string}; claims {sub: string, email: string, iss: string, '
+                         'aud: string, iat: number, exp: number, roles: [string], https://shop.example/claims/tenant: string}')
+        self.assertEqual((access['flags']['alg'], access['flags']['lifetime'], access['flags']['signature']), ('RS256', '1 hour', 'dropped'))
+        self.assertEqual(jwts['sessionStorage oidc.user']['flags']['alg'], 'HS256')
+        self.assertEqual(jwts['sessionStorage oidc.user']['flags']['lifetime'], '1 day')
+        self.assertEqual(jwts['cookie auth_jwt']['flags']['lifetime'], '15 min')
 
 
 if __name__ == '__main__':
