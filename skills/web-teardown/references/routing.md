@@ -20,6 +20,9 @@ by route.
 - `navigation`: History API calls during each first load (a router settling its address), and
   how the journey steps moved: `full load`, `client-side`, `address change` or `none`.
 - `chunks`: the scripts a client-side journey step loaded, which is code splitting seen at work.
+- `crawl` (extra checks only): how many pages the crawl opened, one per kind, of how many kinds it
+  found, why it stopped, and where its addresses came from (links, manifests, sitemaps,
+  robots.txt). Address kinds it opened carry `crawled`; its pages feed every other answer.
 
 ## Reading it
 
