@@ -1,0 +1,7 @@
+# React component tree
+# Columns: depth id parent name [key=...]
+0 1 - Root
+1 2 1 App
+2 3 2 Forget(Header)
+2 4 2 Suspense
+3 5 4 Reviews

@@ -69,8 +69,12 @@ The owner can run the same commands in any terminal.
 
 | Question | Reference |
 |---|---|
+| Rendering | [references/rendering.md](references/rendering.md) |
 | Security headers | [references/security-headers.md](references/security-headers.md) |
 
-The other twelve questions (stack and hosting, flows, authentication, rendering, API, routing,
-data flow, caching, SEO, internationalization, design system, accessibility) arrive in later
-versions; the summary lists them as not covered yet.
+The other questions (stack and hosting, flows, authentication, API, routing, data flow, caching,
+SEO, internationalization, design system, accessibility) arrive in later versions; the summary
+lists them as not covered yet.
+
+`web-teardown start --mobile` loads every page as a phone would; offer it when the owner asks how
+the site serves phones.
