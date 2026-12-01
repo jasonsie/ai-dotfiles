@@ -13,8 +13,10 @@ from . import Refusal, checks, openapi, redact, runs
 from .evidence import Evidence
 from .paths import state_root
 from .questions import accessibility, api, code, flows, rendering, routing, security_headers, stack
+from .questions import internationalization
 
 ANALYZERS = (rendering, security_headers, accessibility, stack, api, code)
+ANALYZERS += (internationalization,)  # after stack and code: it reads their technology and library items
 RUN_ANALYZERS = (flows, routing, checks)  # read the whole run: journeys, the route table, the extra checks
 
 
