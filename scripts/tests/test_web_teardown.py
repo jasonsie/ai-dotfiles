@@ -85,6 +85,15 @@ plain = [a for a in args if a not in ('--json', '--content-boundaries')]
 if Path(sys.argv[0]).name == 'har-to-openapi':  # writes its input as its output, for the tests to read
     Path(args[args.index('-o') + 1]).write_text(Path(args[0]).read_text())
     sys.exit(0)
+if os.environ.get('STUB_SCRIPT'):  # scripted answers, one per call, in order: {command: [data, ...]}
+    key = 'state' if plain[:1] == ['eval'] and 'web-teardown state' in ' '.join(plain) else ' '.join(plain)
+    queue = Path(os.environ['FAKE_LOG'] + '.script.json')
+    queues = json.loads((queue if queue.exists() else Path(os.environ['STUB_SCRIPT'])).read_text())
+    if queues.get(key):
+        answer = queues[key].pop(0)
+        queue.write_text(json.dumps(queues))
+        print(json.dumps({'success': True, 'data': answer, 'error': None}))
+        sys.exit(0)
 if plain == ['--version']:
     print(f'agent-browser {version}')
 elif plain[:1] == ['install']:
@@ -906,13 +915,83 @@ class ApiTest(Teardown):
         self.assertFalse((Path(self.notes(run)['report_dir']) / 'openapi.yaml').exists())
 
 
+class JourneyTest(Teardown):
+    """Journeys: steps the agent or the owner takes, each with the requests it caused and the change it made."""
+
+    def walk(self):
+        self.env.update(STUB_HAR=str(FIXTURES / 'bare/first.har'), STUB_HTML=str(FIXTURES / 'bare/rendered.html'),
+                        STUB_URL='https://shop.example/')
+        run = self.start(url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        self.env['STUB_SCRIPT'] = str(FIXTURES / 'journey/script.json')
+        for args in (('journey', 'search to cart'), ('step', 'begin', 'search for shoes'), ('step', 'end'),
+                     ('step', 'begin', 'add to cart'), ('step', 'end')):
+            code, out, err = self.run_cmd(*args)
+            self.assertEqual(code, 0, out + err)
+        return run
+
+    def test_start_records_the_journeys_to_walk(self):
+        run = self.start('--journey', 'search to cart', '--journey', 'checkout')
+        self.assertEqual(self.notes(run)['planned_journeys'], ['search to cart', 'checkout'])
+
+    def test_a_step_needs_an_open_journey_and_comes_one_at_a_time(self):
+        self.start()
+        self.assertEqual(self.run_cmd('step', 'begin', 'look around')[0], 2)
+        self.assertEqual(self.run_cmd('journey', 'browse')[0], 0)
+        self.assertEqual(self.run_cmd('step', 'end')[0], 2)
+        self.assertEqual(self.run_cmd('step', 'begin', 'look around')[0], 0)
+        self.assertEqual(self.run_cmd('step', 'begin', 'look again')[0], 2)
+
+    def test_an_owner_step_needs_the_browser_window(self):
+        self.start()
+        self.run_cmd('journey', 'checkout')
+        code, _, err = self.run_cmd('step', 'begin', 'pay', '--by', 'owner')
+        self.assertEqual(code, 2)
+        self.assertIn('--headed', err)
+
+    def test_a_headed_run_shows_the_browser_window(self):
+        self.start('--headed')
+        self.run_cmd('journey', 'checkout')
+        self.assertEqual(self.run_cmd('step', 'begin', 'pay', '--by', 'owner')[0], 0)
+        browser = [call[2] for call in self.calls('agent-browser') if call[2].get('AGENT_BROWSER_SESSION')]
+        self.assertTrue(browser and all(env.get('AGENT_BROWSER_HEADED') == '1' for env in browser))
+
+    def test_each_step_keeps_its_requests_privately_and_writes_no_flow_file(self):
+        run = self.walk()
+        self.assertTrue((run / 'capture/journeys/j01/s02/requests.json').is_file())
+        self.assertEqual(list((run / 'browser/flows').iterdir()), [])
+        self.assertFalse(any('flow' in arg for call in self.calls('agent-browser') for arg in call[1]))
+
+    def test_the_flows_answer_shows_each_step_and_its_change(self):
+        run = self.walk()
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        text = (run / 'evidence.json').read_text()
+        for secret in SECRETS:
+            self.assertNotIn(secret, text + out)
+        items = json.loads(text)['questions']['flows']
+        journey = next(i for i in items if i['kind'] == 'journey')
+        self.assertEqual((journey['name'], journey['value']), ('j01 search to cart', '2 steps: search for shoes → add to cart'))
+        self.assertEqual(journey['flags']['pages'], ['/', '/search?q=shoes', '/cart'])
+        search, add = [i for i in items if i['kind'] == 'step']
+        self.assertEqual(search['name'], 'j01/s01 search for shoes')
+        self.assertEqual((search['flags']['navigation'], search['flags']['api'], search['flags']['telemetry']),
+                         ('client-side (pushState)', ['GET api.shop.example/v1/search'], 1))
+        self.assertEqual((search['flags']['cookies added'], search['flags']['storage added']), (['cart_session'], ['local: recent']))
+        self.assertEqual(search['flags']['text change'], '+1,300 characters')
+        self.assertEqual((add['flags']['navigation'], add['flags']['api'], add['flags']['documents']),
+                         ('full load', ['POST /graphql (GraphQL)'], 1))
+        self.assertEqual(add['flags']['title'], 'Search → Cart')
+
+
 class FixtureSite:
     """A local site with known headers and cookies, whose page renders after a fetch."""
 
     PAGE = (b'<!DOCTYPE html><html><head><title>Fixture shop</title></head><body><div id="app">server</div>'
             b'<script>fetch("/api/cart?token=SECRET-E2E-TOKEN", {headers: {Authorization: "Bearer SECRET-E2E-BEARER"}})'
             b'.then(r => r.json()).then(d => { document.getElementById("app").textContent = "rendered " + d.items; });'
-            b'</script></body></html>')
+            b'</script><button id="add" onclick="history.pushState({}, \'\', \'/cart\'); '
+            b'fetch(\'/api/add\', {method: \'POST\'})">Add</button></body></html>')
 
     def __init__(self):
         page = self.PAGE
@@ -938,6 +1017,12 @@ class FixtureSite:
                 else:
                     self.send_response(404)
                     self.end_headers()
+
+            def do_POST(self):
+                self.send_response(200 if self.path == '/api/add' else 404)
+                self.send_header('Content-Type', 'application/json')
+                self.end_headers()
+                self.wfile.write(b'{"ok": true}')
 
             def log_message(self, *args):
                 pass
@@ -987,6 +1072,19 @@ class EndToEndTest(Teardown):
             self.assertNotIn(secret, evidence + markdown + out)
         self.assertEqual(self.run_cmd('end')[0], 0)
         self.assertFalse((run / 'browser/profile').exists())
+
+    def test_a_journey_step_on_a_local_site(self):
+        self.assertEqual(self.run_cmd('start', self.site.url + '/')[0], 0)
+        run = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        self.addCleanup(self.run_cmd, 'end')
+        for args in (('capture',), ('journey', 'add to cart'), ('step', 'begin', 'press Add'), ('ab', 'click', '#add'),
+                     ('step', 'end'), ('analyze',)):
+            code, out, err = self.run_cmd(*args)
+            self.assertEqual(code, 0, out + err)
+        flows = json.loads((run / 'evidence.json').read_text())['questions']['flows']
+        step = next(i for i in flows if i['kind'] == 'step')
+        self.assertEqual(step['flags']['navigation'], 'client-side (pushState)')
+        self.assertIn('POST /api/add', step['flags']['api'])
 
     def test_wipe_leaves_nothing_behind(self):
         began = datetime.now().timestamp() - 1

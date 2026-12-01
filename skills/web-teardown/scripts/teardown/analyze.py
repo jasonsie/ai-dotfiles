@@ -12,9 +12,10 @@ from pathlib import Path
 from . import Refusal, openapi, redact, runs
 from .evidence import Evidence
 from .paths import state_root
-from .questions import accessibility, api, code, rendering, security_headers, stack
+from .questions import accessibility, api, code, flows, rendering, security_headers, stack
 
 ANALYZERS = (rendering, security_headers, accessibility, stack, api, code)
+RUN_ANALYZERS = (flows,)  # read the whole run, not one page: the journeys
 
 
 def analyze(run_name: str | None) -> int:
@@ -39,10 +40,13 @@ def analyze(run_name: str | None) -> int:
                           if m.get('file')]}
         for analyzer in ANALYZERS:
             analyzer.analyze(page, files, evidence)
+    for analyzer in RUN_ANALYZERS:
+        analyzer.analyze_run(run, evidence)
     summary = {
         'run': notes['run'], 'url': redact.url(notes['url']), 'host': notes['host'], 'started': notes['started'],
         'signed_in': notes.get('signed_in', False), 'extra_checks': notes.get('extra_checks', False),
-        'tools': notes.get('tools', {}),
+        'tools': notes.get('tools', {}), 'planned_journeys': notes.get('planned_journeys', []),
+        'journeys': [{'id': j['id'], 'name': j['name'], 'steps': j['steps']} for j in notes.get('journeys', [])],
         'pages': [{'page': p['page'], 'url': redact.url(p['url']),
                    'final_url': redact.url(p.get('final_url') or p['url']),
                    'problems': [redact.text(problem) for problem in p.get('problems', [])]} for p in pages],
