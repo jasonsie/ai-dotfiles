@@ -51,6 +51,15 @@ tools check ─▶ opening question ─▶ start ─▶ capture ─▶ analyze �
 7. **End.** `web-teardown end`, then tell the owner where the report is. Done when it says the
    run ended.
 
+## Code-level questions
+
+Every analyze searches the JavaScript the site served, and the source maps it published, for
+libraries and versions, route strings and API paths; those items sit under stack and hosting,
+routing and API. When the owner asks something only the code answers ("where is the token
+refreshed?"), run `web-teardown unpack <script address from the evidence>`: wakaru splits that
+bundle into modules inside the run's private folder. Read them there. Recovered code belongs to
+the site: quote only short snippets in the report, each with its file and line.
+
 ## Deleting teardown data
 
 A run's raw capture stays in the private folder for 14 days, for follow-up questions; every

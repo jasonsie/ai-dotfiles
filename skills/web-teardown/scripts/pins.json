@@ -1,6 +1,7 @@
 {
   "version": 1,
   "npm": {
-    "agent-browser": "0.45.0"
+    "agent-browser": "0.45.0",
+    "wakaru": "1.17.0"
   }
 }

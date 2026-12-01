@@ -6,6 +6,7 @@
   web-teardown ab <agent-browser args ...>                       the pinned browser, kept in the run's folder
   web-teardown capture [<page> ...]                              the baseline pass on each named page
   web-teardown analyze                                           numbered evidence, secrets removed
+  web-teardown unpack <script>                                   one served bundle as modules (wakaru), private
   web-teardown end                                               close the browser, delete its profile
   web-teardown sweep                                             delete runs older than 14 days
   web-teardown wipe [<host>] [--yes]                             delete the private data, after an OK

@@ -26,7 +26,7 @@ PINS = json.loads((SKILL / 'scripts/pins.json').read_text())
 FIXTURES = Path(__file__).parent / 'fixtures/web-teardown'
 REAL_HOME = str(Path.home())
 BROWSER = 'chrome-158.0.8127.88'
-SECRETS = ('SECRET-SESSION-VALUE-123', 'SECRET-GA-VALUE', 'SECRET-TRACKING-456', 'SECRET-QUERY-TOKEN-789', 'SECRET-BEARER-ABC',
+SECRETS = ('SECRET-SOURCE-VALUE', 'SECRET-SESSION-VALUE-123', 'SECRET-GA-VALUE', 'SECRET-TRACKING-456', 'SECRET-QUERY-TOKEN-789', 'SECRET-BEARER-ABC',
            'SECRET-CSRF-DEF', 'SECRET-BODY-VALUE', 'SECRET-E2E-SESSION', 'SECRET-E2E-TOKEN', 'SECRET-E2E-BEARER')
 
 
@@ -56,12 +56,17 @@ for spec in (a for a in args[1:] if '@' in a and not a.startswith('-')):
     name, version = spec.rsplit('@', 1)
     package = prefix / 'node_modules' / name
     package.mkdir(parents=True, exist_ok=True)
-    (package / 'package.json').write_text(json.dumps({'name': name, 'version': version}))
-    bin_dir = prefix / 'node_modules/.bin'
-    bin_dir.mkdir(parents=True, exist_ok=True)
-    stub = bin_dir / name
-    shutil.copy(os.environ['STUB_SOURCE'], stub)
-    stub.chmod(0o755)
+    (package / 'package.json').write_text(json.dumps({'name': name, 'version': version, 'bin': {name: f'bin/{name}'}}))
+    (package / 'bin').mkdir(exist_ok=True)
+    shutil.copy(os.environ['STUB_SOURCE'], package / 'bin' / name)
+    (package / 'bin' / name).chmod(0o755)
+    if name not in os.environ.get('FAKE_NPM_NO_LINK', '').split(','):  # npm skips a bin two packages claim
+        bin_dir = prefix / 'node_modules/.bin'
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        link = bin_dir / name
+        if link.is_symlink() or link.exists():
+            link.unlink()
+        link.symlink_to(f'../{name}/bin/{name}')
 '''
 
 STUB_AGENT_BROWSER = r'''#!/usr/bin/env python3
@@ -72,7 +77,7 @@ args = sys.argv[1:]
 keep = {k: v for k, v in os.environ.items() if k.startswith('AGENT_BROWSER_')}
 with open(os.environ['FAKE_LOG'], 'a') as log:
     log.write(json.dumps(['agent-browser', args, keep, sys.argv[0]]) + '\n')
-version = json.loads((Path(__file__).resolve().parents[1] / 'agent-browser/package.json').read_text())['version']
+version = json.loads((Path(__file__).resolve().parents[1] / 'package.json').read_text())['version']
 plain = [a for a in args if a not in ('--json', '--content-boundaries')]
 if plain == ['--version']:
     print(f'agent-browser {version}')
@@ -87,9 +92,16 @@ elif plain[:1] == ['install']:
 elif plain[:3] == ['network', 'har', 'stop']:
     shutil.copy(os.environ['STUB_HAR'], plain[3])
     print(f'HAR saved to {plain[3]}')
+elif plain[:1] == ['eval'] and 'fetch(' in plain[1]:
+    found = Path(os.environ['STUB_MAP']).read_text() if os.environ.get('STUB_MAP') else None
+    print(json.dumps({'success': True, 'data': {'result': {'status': 200 if found else 404, 'text': found}}, 'error': None}))
 elif plain[:1] == ['eval']:
     html = Path(os.environ['STUB_HTML']).read_text()
     print(json.dumps({'success': True, 'data': {'result': html}, 'error': None}))
+elif '--unpack' in plain:
+    out = Path(plain[plain.index('-o') + 1])
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'module-1.js').write_text('export default 1')
 elif plain[:2] == ['get', 'url']:
     print(os.environ.get('STUB_URL', 'about:blank'))
 elif plain[:2] == ['react', 'tree']:
@@ -180,7 +192,7 @@ class ToolsTest(Teardown):
     def test_install_puts_the_pins_and_the_browser_in_the_tools_folder(self):
         self.install_tools()
         npm = self.calls('npm')
-        self.assertEqual(len(npm), 1)
+        self.assertEqual(len(npm), len(PINS['npm']), 'one install per pinned package')
         self.assertIn(f"agent-browser@{PINS['npm']['agent-browser']}", npm[0])
         self.assertIn(str(self.tools), npm[0])
         exe = self.tools / 'browsers' / BROWSER / 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'
@@ -206,7 +218,7 @@ class ToolsTest(Teardown):
         self.assertEqual(code, 1)
         self.assertIn('0.1.0', out + err)
         self.install_tools()
-        self.assertEqual(len(self.calls('npm')), 2)
+        self.assertEqual(len(self.calls('npm')), len(PINS['npm']) + 1, 'only the moved pin is installed again')
         self.assertEqual(self.run_cmd('tools', 'check')[0], 0)
 
     def test_a_browser_agent_browser_already_had_is_copied_not_taken(self):
@@ -216,6 +228,12 @@ class ToolsTest(Teardown):
         self.install_tools()
         self.assertTrue(theirs.is_dir(), 'another agent-browser user keeps its browser')
         self.assertTrue((self.tools / 'browsers' / BROWSER).is_dir())
+
+    def test_a_command_npm_left_unlinked_is_found_by_its_package(self):
+        self.env['FAKE_NPM_NO_LINK'] = 'wakaru'
+        self.install_tools()
+        self.assertFalse((self.tools / 'node_modules/.bin/wakaru').exists())
+        self.assertEqual(self.run_cmd('tools', 'check')[0], 0)
 
     def test_remove_previews_then_deletes_the_tools_folder(self):
         self.install_tools()
@@ -278,7 +296,7 @@ class RunTest(Teardown):
         code, out, _ = self.run_cmd('ab', 'open', 'https://example.com/')
         self.assertEqual(code, 0)
         _, args, env, argv0 = self.calls('agent-browser')[-1]
-        self.assertEqual(Path(argv0), self.tools / 'node_modules/.bin/agent-browser')
+        self.assertEqual(Path(argv0).resolve(), (self.tools / 'node_modules/agent-browser/bin/agent-browser').resolve())
         self.assertEqual(args, ['--content-boundaries', 'open', 'https://example.com/'])
         for name in ('PROFILE', 'SOCKET_DIR', 'DOWNLOAD_PATH', 'FLOWS_DIR', 'SCREENSHOT_DIR'):
             self.assertTrue(Path(env[f'AGENT_BROWSER_{name}']).resolve().is_relative_to(run), name)
@@ -566,6 +584,66 @@ class RenderingTest(Teardown):
         speed = next(i for i in items if i['kind'] == 'vitals')['flags']
         self.assertEqual((speed['fcp_ms'], speed['lcp_ms'], speed['ttfb_ms']), (228.0, 240, 24.5))
         self.assertIsNone(speed['hydration'])
+
+
+class ServedCodeTest(Teardown):
+    """Code evidence from the served JavaScript and its source maps, and `unpack` on request."""
+
+    def captured(self):
+        folder = FIXTURES / 'served-code'
+        self.env.update(STUB_HAR=str(folder / 'first.har'), STUB_HTML=str(folder / 'rendered.html'),
+                        STUB_URL='https://shop.example/', STUB_MAP=str(folder / 'app.map'))
+        run = self.start(url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        return run
+
+    def evidence(self):
+        run = self.captured()
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        text = (run / 'evidence.json').read_text()
+        return run, json.loads(text)['questions'], text + out
+
+    def test_capture_fetches_each_referenced_source_map_once(self):
+        run, _, _ = self.evidence()
+        maps = json.loads((run / 'capture/p01/maps.json').read_text())
+        self.assertEqual([(m['script'], m['map']) for m in maps],
+                         [('https://shop.example/static/app.3f9a.js', 'https://shop.example/static/app.3f9a.js.map')])
+        self.assertTrue((run / 'capture/p01' / maps[0]['file']).is_file())
+
+    def test_libraries_routes_and_api_paths_come_from_the_served_code(self):
+        _, questions, _ = self.evidence()
+        libraries = {i['name']: i['value'] for i in questions['stack-and-hosting'] if i['kind'] == 'library'}
+        self.assertEqual(libraries.get('React DOM'), '18.3.1')
+        self.assertEqual(libraries.get('Sentry'), '7.99.0')
+        self.assertEqual(libraries.get('jQuery'), '3.7.1')
+        self.assertLessEqual({'Redux', 'TanStack Query'}, set(libraries))
+        routes = {i['name'] for i in questions['routing'] if i['kind'] == 'route-string'}
+        self.assertLessEqual({'/products/:id', '/account', '/cart'}, routes)
+        api = [i for i in questions['api'] if i['kind'] == 'api-path']
+        self.assertLessEqual({'/api/v1/products', '/graphql', 'https://api.shop.example/v1/cart'}, {i['name'] for i in api})
+        where = next(i for i in api if i['name'] == '/graphql')['source']
+        self.assertEqual((where['request'], where['line']), ('GET https://shop.example/static/app.3f9a.js', 6))
+
+    def test_a_source_map_is_summarized_and_its_sources_stay_private(self):
+        _, questions, text = self.evidence()
+        summary = next(i for i in questions['stack-and-hosting'] if i['kind'] == 'source-map')
+        self.assertEqual(summary['flags']['sources'], 5)
+        self.assertLessEqual({'react-dom', '@tanstack/query-core'}, set(summary['flags']['packages']))
+        self.assertIn('src/pages', summary['value'])
+        self.assertNotIn('SECRET-SOURCE-VALUE', text)
+
+    def test_unpack_runs_wakaru_on_one_served_bundle_inside_the_run_folder(self):
+        run, _, _ = self.evidence()
+        code, out, err = self.run_cmd('unpack', 'https://shop.example/static/app.3f9a.js')
+        self.assertEqual(code, 0, out + err)
+        _, args, _, argv0 = self.calls('agent-browser')[-1]
+        self.assertEqual(Path(argv0).resolve(), (self.tools / 'node_modules/wakaru/bin/wakaru').resolve())
+        bundle = Path(args[0])
+        self.assertTrue(bundle.is_relative_to(run) and bundle.is_file())
+        self.assertIn('--unpack', args)
+        self.assertTrue(Path(args[args.index('-o') + 1]).is_relative_to(run))
+        self.assertIn('1 file', out)
 
 
 class FixtureSite:
