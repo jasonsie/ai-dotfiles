@@ -12,9 +12,9 @@ from pathlib import Path
 from . import Refusal, redact, runs
 from .evidence import Evidence
 from .paths import state_root
-from .questions import security_headers
+from .questions import rendering, security_headers
 
-ANALYZERS = (security_headers,)
+ANALYZERS = (rendering, security_headers)
 
 
 def analyze(run_name: str | None) -> int:
@@ -31,7 +31,8 @@ def analyze(run_name: str | None) -> int:
         folder = run / 'capture' / page['page']
         rendered = folder / 'rendered.html'
         files = {'har': load_json(folder / 'first.har'), 'cookies': load_json(folder / 'cookies.json'),
-                 'rendered': rendered.read_text(errors='replace') if rendered.is_file() else None}
+                 'rendered': text(rendered), 'react_tree': text(folder / 'react-tree.txt'),
+                 'suspense': text(folder / 'suspense.md'), 'vitals': load_json(folder / 'vitals.json')}
         for analyzer in ANALYZERS:
             analyzer.analyze(page, files, evidence)
     summary = {
@@ -50,6 +51,10 @@ def analyze(run_name: str | None) -> int:
     print(f"  for the report: {report / 'evidence.md'}")
     print('next: write report.md in the report folder from this evidence, as the skill says')
     return 0
+
+
+def text(path: Path) -> str | None:
+    return path.read_text(errors='replace') if path.is_file() else None
 
 
 def load_json(path: Path) -> dict | None:

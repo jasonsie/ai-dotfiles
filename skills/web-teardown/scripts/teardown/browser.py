@@ -38,6 +38,7 @@ def environment(run: Path) -> dict[str, str]:
         'AGENT_BROWSER_NO_VERSION_CHECK': '1',
         'AGENT_BROWSER_EXECUTABLE_PATH': str(tools.browser_executable()),
         'AGENT_BROWSER_ARGS': '--disable-crash-reporter',
+        'AGENT_BROWSER_ENABLE': 'react-devtools',  # the hook must exist before the page's scripts run
     })
     for name in runs.BROWSER_FOLDERS:  # end deletes the profile and sockets; a later call remakes them
         (folder / name).mkdir(parents=True, exist_ok=True)

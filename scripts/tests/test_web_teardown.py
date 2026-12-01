@@ -92,6 +92,14 @@ elif plain[:1] == ['eval']:
     print(json.dumps({'success': True, 'data': {'result': html}, 'error': None}))
 elif plain[:2] == ['get', 'url']:
     print(os.environ.get('STUB_URL', 'about:blank'))
+elif plain[:2] == ['react', 'tree']:
+    text = Path(os.environ['STUB_REACT_TREE']).read_text() if os.environ.get('STUB_REACT_TREE') else '# React component tree\n'
+    print(json.dumps({'success': True, 'data': {'tree': text}, 'error': None}))
+elif plain[:2] == ['react', 'suspense']:
+    text = Path(os.environ['STUB_SUSPENSE']).read_text() if os.environ.get('STUB_SUSPENSE') else ''
+    print(json.dumps({'success': True, 'data': {'report': text}, 'error': None}))
+elif plain[:1] == ['vitals']:
+    print(Path(os.environ['STUB_VITALS']).read_text() if os.environ.get('STUB_VITALS') else '{"success": true, "data": {}}')
 elif plain[:1] == ['cookies']:
     jar = json.loads(Path(os.environ['STUB_COOKIES']).read_text()) if os.environ.get('STUB_COOKIES') else []
     print(json.dumps({'success': True, 'data': {'cookies': jar}, 'error': None}))
@@ -369,8 +377,9 @@ class AnalyzeTest(Teardown):
 
     def test_security_headers_become_numbered_evidence(self):
         evidence, markdown, _ = self.analyzed(self.captured())
+        ids = [i['id'] for question in evidence['questions'].values() for i in question]
+        self.assertEqual(ids, [f'E{n}' for n in range(1, len(ids) + 1)], 'one sequence across the questions')
         items = evidence['questions']['security-headers']
-        self.assertEqual([i['id'] for i in items], [f'E{n}' for n in range(1, len(items) + 1)])
         self.assertIn("frame-ancestors 'none'", self.item(items, 'header', 'content-security-policy')['value'])
         self.assertIn('preload', self.item(items, 'header', 'strict-transport-security')['value'])
         self.assertFalse(self.item(items, 'header', 'x-frame-options')['present'])
@@ -487,6 +496,76 @@ class CleanupTest(Teardown):
         self.assertTrue(theirs.exists())
         index = json.loads((self.state / 'index.json').read_text())
         self.assertEqual(sorted(index), [theirs.name])
+
+
+class RenderingTest(Teardown):
+    """The rendering answer: the server's HTML against the rendered page, framework markers, React, page speed."""
+
+    def captured(self, name, url, *start_args, react=False):
+        folder = FIXTURES / 'rendering'
+        self.env.update(STUB_HAR=str(folder / f'{name}.har'), STUB_HTML=str(folder / f'{name}.html'), STUB_URL=url,
+                        STUB_VITALS=str(folder / 'vitals.json'))
+        if react:
+            self.env.update(STUB_REACT_TREE=str(folder / 'react-tree.txt'), STUB_SUSPENSE=str(folder / 'suspense.md'))
+        if not (self.tools / 'installed.json').exists():
+            self.install_tools()
+        code, out, err = self.run_cmd('start', url, *start_args)
+        self.assertEqual(code, 0, out + err)
+        run = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        return run
+
+    def rendering(self, run):
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        return json.loads((run / 'evidence.json').read_text())['questions']['rendering']
+
+    def markers(self, items):
+        return {i['name'] for i in items if i['kind'] == 'marker'}
+
+    def coverage(self, items):
+        return next(i for i in items if i['kind'] == 'text')['flags']['ratio']
+
+    def test_capture_reads_the_react_tree_suspense_and_page_speed_with_the_hook_installed(self):
+        run = self.captured('ssr', 'https://docs.example/', react=True)
+        page = run / 'capture/p01'
+        for name in ('react-tree.txt', 'suspense.md', 'vitals.json'):
+            self.assertTrue((page / name).is_file(), name)
+        self.assertEqual(self.calls('agent-browser')[-1][2]['AGENT_BROWSER_ENABLE'], 'react-devtools')
+
+    def test_a_mobile_pass_emulates_a_phone_before_each_page_loads(self):
+        run = self.captured('ssr', 'https://docs.example/', '--mobile')
+        self.assertTrue(self.notes(run)['mobile'])
+        steps = [' '.join(call[1]) for call in self.calls('agent-browser')]
+        device = next(i for i, step in enumerate(steps) if step.startswith('set device'))
+        self.assertLess(device, steps.index('open https://docs.example/'))
+
+    def test_a_server_rendered_page_with_hydration_data(self):
+        items = self.rendering(self.captured('ssr', 'https://docs.example/'))
+        self.assertIn('next-data', self.markers(items))
+        self.assertGreaterEqual(self.coverage(items), 0.9)
+        self.assertIn('x-nextjs-cache', {i['name'] for i in items if i['kind'] == 'cache-hint'})
+
+    def test_a_client_rendered_shell(self):
+        items = self.rendering(self.captured('csr', 'https://app.example/'))
+        self.assertIn('empty-shell', self.markers(items))
+        self.assertLess(self.coverage(items), 0.1)
+
+    def test_streamed_server_components(self):
+        items = self.rendering(self.captured('streamed', 'https://shop.example/'))
+        self.assertLessEqual({'next-flight', 'streamed-suspense', 'rsc-request'}, self.markers(items))
+
+    def test_islands(self):
+        self.assertIn('astro-island', self.markers(self.rendering(self.captured('islands', 'https://blog.example/'))))
+
+    def test_react_tree_suspense_and_page_speed_become_evidence(self):
+        items = self.rendering(self.captured('ssr', 'https://docs.example/', react=True))
+        react = next(i for i in items if i['kind'] == 'react')['flags']
+        self.assertEqual((react['components'], react['compiler_memoized']), (5, 1))
+        self.assertEqual((react['suspense_boundaries'], react['dynamic'], react['static']), (2, 1, 1))
+        speed = next(i for i in items if i['kind'] == 'vitals')['flags']
+        self.assertEqual((speed['fcp_ms'], speed['lcp_ms'], speed['ttfb_ms']), (228.0, 240, 24.5))
+        self.assertIsNone(speed['hydration'])
 
 
 class FixtureSite:
