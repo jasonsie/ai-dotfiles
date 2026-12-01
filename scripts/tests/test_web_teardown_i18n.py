@@ -6,16 +6,20 @@ path, subdomain, query and domain, translation bundles, Intl use and a locale co
 
 Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_i18n.py' -v
 """
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import shutil
+import threading
+import unittest
 
-from test_web_teardown import FIXTURES, PINS, Teardown
+from test_web_teardown import FIXTURES, PINS, TOOLS, Teardown
 
 I18N = FIXTURES / 'i18n'
 QUESTION = 'internationalization'
 I18N_SECRETS = ('SECRET-HREFLANG-TOKEN', 'SECRET-BUNDLE-HOME', 'SECRET-BUNDLE-BUY', 'SECRET-BUNDLE-ACCUEIL',
-                'SECRET-GETTEXT-VALUE', 'SECRET-LANG-COOKIE-VALUE', 'SECRET-CART-COOKIE')
+                'SECRET-GETTEXT-VALUE', 'SECRET-LANG-COOKIE-VALUE', 'SECRET-CART-COOKIE', 'SECRET-E2E-BUNDLE',
+                'SECRET-E2E-LANG-COOKIE')
 
 
 class I18nTest(Teardown):
@@ -203,3 +207,86 @@ class FormatAndDetectionTest(I18nTest):
     def test_a_site_with_no_signal_is_one_language(self):
         found = self.analyzed(FIXTURES / 'bare', 'http://bare.example/', 'http://bare.example/')
         self.assertTrue(found[('hint', 'candidate-approach')]['value'].startswith('single language'))
+
+
+class LocaleSite:
+    """A local site that sends / to /en/ with a locale cookie, names its alternates, and loads a bundle and uses Intl."""
+
+    PAGE = (b'<!DOCTYPE html><html lang="%s"><head><title>Locale shop</title>'
+            b'<link rel="alternate" hreflang="en" href="/en/"><link rel="alternate" hreflang="fr" href="/fr/">'
+            b'<link rel="alternate" hreflang="x-default" href="/"></head><body><p id="t">loading</p>'
+            b'<script src="/app.js"></script></body></html>')
+    SCRIPT = (b'fetch("/locales/en/common.json").then(r => r.json()).then(m => { document.getElementById("t").textContent = '
+              b'new Intl.NumberFormat("en", {style: "currency", currency: "USD"}).format(5) + m.hello; });')
+
+    def __init__(self):
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == '/':
+                    self.send_response(302)
+                    self.send_header('Location', '/en/')
+                    self.send_header('Vary', 'Accept-Language')
+                    self.send_header('Set-Cookie', 'NEXT_LOCALE=en; Path=/')
+                    self.send_header('Set-Cookie', 'lang=SECRET-E2E-LANG-COOKIE; Path=/')
+                    self.end_headers()
+                elif self.path in ('/en/', '/fr/'):
+                    self.reply('text/html; charset=utf-8', LocaleSite.PAGE % self.path.strip('/').encode(),
+                               {'Content-Language': self.path.strip('/'), 'Vary': 'Accept-Language'})
+                elif self.path == '/app.js':
+                    self.reply('application/javascript', LocaleSite.SCRIPT)
+                elif self.path == '/locales/en/common.json':
+                    self.reply('application/json', b'{"hello": "SECRET-E2E-BUNDLE", "bye": {"short": "x"}}')
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+
+            def reply(self, kind, body, headers=None):
+                self.send_response(200)
+                self.send_header('Content-Type', kind)
+                for name, value in (headers or {}).items():
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.httpd.server_address[1]}'
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+@unittest.skipUnless(TOOLS, 'needs the pinned tools: web-teardown tools install, or WEB_TEARDOWN_TEST_TOOLS')
+class EndToEndI18nTest(Teardown):
+    """A real run with the pinned agent-browser and Chrome for Testing, against a local multilingual site."""
+
+    def test_a_run_on_a_local_multilingual_site(self):
+        self.tools.parent.mkdir(parents=True)
+        self.tools.symlink_to(TOOLS, target_is_directory=True)
+        site = LocaleSite()
+        self.addCleanup(site.close)
+        self.assertEqual(self.run_cmd('start', site.url + '/')[0], 0)
+        run = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        self.addCleanup(self.run_cmd, 'end')
+        for args in (('capture',), ('analyze',)):
+            code, out, err = self.run_cmd(*args)
+            self.assertEqual(code, 0, out + err)
+        text = (run / 'evidence.json').read_text()
+        markdown = (Path(self.notes(run)['report_dir']) / 'evidence.md').read_text()
+        for secret in I18N_SECRETS:
+            self.assertNotIn(secret, text + markdown + out)
+        found = {(i['kind'], i['name']): i for i in json.loads(text)['questions'][QUESTION]}
+        self.assertEqual(found[('lang', 'html lang')]['value'], 'en')
+        self.assertEqual(found[('header', 'content-language')]['value'], 'en')
+        self.assertEqual(found[('hreflang-set', 'alternates')]['flags']['count'], 3)
+        self.assertEqual(found[('locale-route', 'path')]['flags']['locales'], ['en', 'fr'])
+        self.assertEqual(found[('bundle', '/locales/en/common.json')]['value'], '2 keys in 2 groups')
+        self.assertEqual(found[('intl-use', 'Intl.NumberFormat')]['flags']['currencies'], ['USD'])
+        self.assertEqual(found[('detection', 'redirect on first load')]['value'], '/ → /en/')
+        self.assertTrue(found[('detection', 'cookie NEXT_LOCALE')]['flags']['locale_code'])
+        self.assertTrue(found[('hint', 'candidate-approach')]['value'].startswith('multilingual'))
+        self.assertEqual(self.run_cmd('end')[0], 0)
