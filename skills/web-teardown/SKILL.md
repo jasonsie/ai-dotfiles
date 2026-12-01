@@ -34,14 +34,19 @@ tools check ─▶ opening question ─▶ start ─▶ capture ─▶ analyze �
 2. **Opening question.** Ask in one message, with the defaults shown:
    - the report folder: default `./web-teardown/<host>/<YYYY-MM-DD>/` under the current folder;
      the owner may name any folder, the vault included;
-   - the pages for the baseline pass: default, the address given.
+   - the pages for the baseline pass: default, the address given;
+   - journeys to walk, such as sign-in, search to cart or checkout: default, none. Say that the
+     owner takes the steps that type a password or spend money, in a browser window.
 
    Nothing touches the site before the owner answers. With nobody to answer, take the defaults.
    Done when you have the answers or the defaults.
-3. **Start.** `web-teardown start <url> [--report-dir DIR] [--page URL ...]`. Pass on its note
-   when the report folder sits inside a git repo. Done when it prints `run <name> started`.
+3. **Start.** `web-teardown start <url> [--report-dir DIR] [--page URL ...] [--journey NAME ...]`,
+   with `--headed` when the owner will take a step. Pass on its note when the report folder sits
+   inside a git repo. Done when it prints `run <name> started`.
 4. **Capture.** `web-teardown capture`. Each page gets a line: `ok`, or what failed. A failed
    page becomes an open point in the report, not a reason to stop. Done when every page has a line.
+   Then walk each journey as [references/flows.md](references/flows.md) says. Done when every
+   journey has its steps, or the point where it stopped.
 5. **Analyze.** `web-teardown analyze`, then read the JSON evidence file it names. Done when you
    have read every item.
 6. **Report.** Write `report.md` in the report folder, in the shape of
@@ -79,12 +84,13 @@ The owner can run the same commands in any terminal.
 | Question | Reference |
 |---|---|
 | Stack and hosting | [references/stack-and-hosting.md](references/stack-and-hosting.md) |
+| Flows | [references/flows.md](references/flows.md) |
 | Rendering | [references/rendering.md](references/rendering.md) |
 | API | [references/api.md](references/api.md) |
 | Security headers | [references/security-headers.md](references/security-headers.md) |
 | Accessibility | [references/accessibility.md](references/accessibility.md) |
 
-The other questions (flows, authentication, routing, data flow, caching, SEO,
+The other questions (authentication, routing, data flow, caching, SEO,
 internationalization, design system) arrive in later versions; the summary lists them as not
 covered yet.
 

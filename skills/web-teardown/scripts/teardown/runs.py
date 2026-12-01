@@ -47,7 +47,8 @@ def save_notes(run: Path, data: dict) -> None:
     (run / 'run.json').write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n')
 
 
-def start(url: str, report_dir: str | None, pages: list[str] | None, mobile: bool = False) -> int:
+def start(url: str, report_dir: str | None, pages: list[str] | None, mobile: bool = False,
+          journeys: list[str] | None = None, headed: bool = False) -> int:
     parsed = urlparse(url)
     if parsed.scheme not in ('http', 'https') or not parsed.hostname:
         raise Refusal(f'not a web address: {url}')
@@ -76,7 +77,8 @@ def start(url: str, report_dir: str | None, pages: list[str] | None, mobile: boo
     save_notes(run, {
         'version': 1, 'run': name, 'url': url, 'host': parsed.netloc, 'pages': pages or [url],
         'report_dir': str(report), 'started': datetime.now().isoformat(timespec='seconds'),
-        'status': 'in progress', 'signed_in': False, 'extra_checks': False, 'mobile': mobile,
+        'status': 'in progress', 'signed_in': False, 'extra_checks': False, 'mobile': mobile, 'headed': headed,
+        'planned_journeys': journeys or [],
         'tools': {**installed.get('npm', {}), 'browser': installed.get('browser')},
     })
     index_path = state_root() / 'index.json'
@@ -86,6 +88,8 @@ def start(url: str, report_dir: str | None, pages: list[str] | None, mobile: boo
     (state_root() / 'current').write_text(name + '\n')
     print(f'run {name} started')
     print(f'report folder: {report}')
+    if journeys:
+        print('journeys to walk after the capture: ' + '; '.join(journeys))
     repo = next((p for p in (report, *report.parents) if (p / '.git').exists()), None)
     if repo is not None:
         print(f'note: the report folder is inside the git repo at {repo}; its files stay untracked until '

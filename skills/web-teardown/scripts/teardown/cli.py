@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import Refusal, analyze, browser, capture, cleanup, runs, tools, unpack
+from . import Refusal, analyze, browser, capture, cleanup, journeys, runs, tools, unpack
 
 
 def parser() -> argparse.ArgumentParser:
@@ -22,11 +22,20 @@ def parser() -> argparse.ArgumentParser:
     begin.add_argument('--report-dir', help='where the report goes (default ./web-teardown/<host>/<date>/)')
     begin.add_argument('--page', action='append', help='a page for the baseline pass (repeatable; default: url)')
     begin.add_argument('--mobile', action='store_true', help='load every page as a phone would')
+    begin.add_argument('--journey', action='append', help='a journey to walk, such as "search to cart" (repeatable)')
+    begin.add_argument('--headed', action='store_true', help='show the browser window, for steps the owner takes')
     steps.add_parser('ab', help='the pinned agent-browser, kept in the run folder (args pass through)')
     steps.add_parser('capture', help='the baseline pass on each named page').add_argument(
         'pages', nargs='*', help="pages to capture, added to the run's pages (default: the run's pages)")
     steps.add_parser('analyze', help='numbered evidence from the capture, secrets removed').add_argument(
         '--run', help='a kept run to analyze again (default: the run in progress)')
+    steps.add_parser('journey', help='open a journey: the steps that follow belong to it').add_argument('name')
+    stepping = steps.add_parser('step', help="one step of the open journey: begin, act, end")
+    phases = stepping.add_subparsers(dest='action', required=True)
+    opening = phases.add_parser('begin', help="note the page's state and clear the request log")
+    opening.add_argument('label', help='what the step does, such as "add the first result to the cart"')
+    opening.add_argument('--by', choices=('agent', 'owner'), default='agent', help='who acts (default: agent)')
+    phases.add_parser('end', help='the requests the step caused and the page after it')
     unpacking = steps.add_parser('unpack', help='split one served bundle into modules with wakaru (private)')
     unpacking.add_argument('script', help="the script's address, as the evidence names it")
     unpacking.add_argument('--run', help='a kept run (default: the run in progress)')
@@ -44,7 +53,11 @@ def main(argv: list[str]) -> int:
             return browser.exec_ab(argv[1:])
         args = parser().parse_args(argv)
         if args.command == 'start':
-            return runs.start(args.url, args.report_dir, args.page, args.mobile)
+            return runs.start(args.url, args.report_dir, args.page, args.mobile, args.journey, args.headed)
+        if args.command == 'journey':
+            return journeys.journey(args.name)
+        if args.command == 'step':
+            return journeys.begin(args.label, args.by) if args.action == 'begin' else journeys.end()
         if args.command == 'capture':
             return capture.capture(args.pages)
         if args.command == 'analyze':

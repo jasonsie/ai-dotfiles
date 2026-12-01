@@ -42,6 +42,8 @@ def environment(run: Path) -> dict[str, str]:
         'AGENT_BROWSER_ENABLE': 'react-devtools',  # the hook must exist before the page's scripts run
         'AGENT_BROWSER_INIT_SCRIPTS': str(RECORDER),  # History API, WebSocket and EventSource: not in the HAR
     })
+    if runs.notes(run).get('headed'):
+        env['AGENT_BROWSER_HEADED'] = '1'
     for name in runs.BROWSER_FOLDERS:  # end deletes the profile and sockets; a later call remakes them
         (folder / name).mkdir(parents=True, exist_ok=True)
     link = socket_link(run)
