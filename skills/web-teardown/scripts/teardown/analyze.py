@@ -34,6 +34,7 @@ def analyze(run_name: str | None) -> int:
                  'rendered': text(rendered), 'react_tree': text(folder / 'react-tree.txt'),
                  'suspense': text(folder / 'suspense.md'), 'vitals': load_json(folder / 'vitals.json'),
                  'a11y': load_json(folder / 'a11y.json'), 'globals': load_json(folder / 'globals.json'),
+                 'page_log': load_json(folder / 'page-log.json'),
                  'maps': [{**m, 'map': load_json(folder / m['file'])} for m in load_json(folder / 'maps.json') or []
                           if m.get('file')]}
         for analyzer in ANALYZERS:

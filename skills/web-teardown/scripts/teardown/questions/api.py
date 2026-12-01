@@ -1,8 +1,8 @@
 """API: how the pages talk to their servers, by style, from the recorded traffic and the page recorder.
 
 REST calls group into endpoints (method and path, with ids, UUIDs and hashes as parameters), GraphQL
-calls into operations, tRPC calls into procedures, gRPC-web calls into methods. Server-sent
-event streams show as the HAR records them. Every
+calls into operations, tRPC calls into procedures, gRPC-web calls into methods. WebSocket and
+server-sent event streams come from the page recorder: the HAR holds no WebSocket traffic. Every
 body, variable set, input and message is cut to its shape. Telemetry (analytics, error and speed
 beacons) is counted apart, by host. The analysis adds up across the run's pages, so its items are
 rebuilt after each page.
@@ -47,6 +47,10 @@ PAGINATION = (  # (style, its query parameters, its response keys), lower-cased
     ('page number', {'page', 'page_number', 'pagenumber', 'per_page', 'perpage', 'page_size', 'pagesize'},
      {'total_pages', 'totalpages', 'page_count', 'pagecount', 'next_page', 'nextpage', 'current_page', 'currentpage'}),
     ('offset', {'offset', 'skip', 'start'}, {'offset'}),
+)
+SOCKET_KINDS = (  # (what speaks over a WebSocket, a pattern on its address and subprotocols)
+    ('GraphQL over WebSocket', r'graphql-(?:transport-)?ws'), ('Socket.IO', r'/socket\.io/'), ('Phoenix', r'/websocket\?vsn='),
+    ('SignalR', r'signalr|/hubs?/'), ('Action Cable', r'/cable\b'), ('Pusher', r'pusher(?:app)?\.com'), ('Ably', r'ably\.io'),
 )
 GRAPHQL_TEXT = re.compile(r'\s*(?:(query|mutation|subscription)\b\s*([_A-Za-z]\w*)?|\{)')
 
@@ -134,6 +138,13 @@ def keys(value, depth: int = 0):
         yield from keys(value[0], depth + 1)
 
 
+def message_shape(text: str) -> str:
+    if text.startswith('<') and text.endswith('>'):
+        return text  # a binary frame, by its type
+    found = redact.body_shape(re.sub(r'^\d+(?=[\[{])', '', text))  # Socket.IO prefixes a packet type
+    return found or 'text'
+
+
 def summary(counter: Counter) -> str:
     if not counter:
         return 'no multi-word names seen'
@@ -181,12 +192,26 @@ class Calls:
                 self.rest(entry, page, label, first_party=site(host) == site(own))
             else:
                 handlers[kind](entry, page, label)
+        log = capture.get('page_log') or {}
+        for socket in log.get('ws') or []:
+            self.socket(socket, page)
+        for stream in log.get('sse') or []:
+            found = self.record(self.streams, redact.url(stream.get('url', '')), page, {'load': 'first', 'file': 'page-log.json'},
+                                events=Counter(), shapes=[])
+            found['events'].update(stream.get('events') or {})
+            self.shapes(found, stream.get('samples') or [])
 
     @staticmethod
     def record(table: dict, name: str, page: dict, where: dict | None, **fields) -> dict:
         if name not in table:
             table[name] = {'page': page['page'], 'source': where, **fields}
         return table[name]
+
+    def shapes(self, found: dict, samples: list[str]) -> None:
+        for sample in samples:
+            shaped = message_shape(str(sample))
+            if shaped not in found['shapes'] and len(found['shapes']) < 4:
+                found['shapes'].append(shaped)
 
     def rest(self, entry: dict, page: dict, host: str, first_party: bool) -> None:
         request, response = entry['request'], entry['response']
@@ -294,6 +319,19 @@ class Calls:
     def stream_call(self, entry: dict, page: dict, host: str) -> None:
         self.record(self.streams, redact.url(entry['request']['url']), page, source(entry), events=Counter(), shapes=[])
 
+    def socket(self, socket: dict, page: dict) -> None:
+        address = redact.url(str(socket.get('url', '')))
+        protocols = [str(p) for p in socket.get('protocols') or []] + [str(socket.get('protocol') or '')]
+        found = self.record(self.sockets, address, page, {'load': 'first', 'file': 'page-log.json'}, sent=0, received=0,
+                            shapes=[], protocols=sorted({p for p in protocols if p}))
+        found['sent'] += int(socket.get('sent') or 0)
+        found['received'] += int(socket.get('received') or 0)
+        samples = socket.get('samples') or {}
+        self.shapes(found, list(samples.get('sent') or []) + list(samples.get('received') or []))
+        counted = self.record(self.styles, 'WebSocket', page, None, calls=0, hosts=set())
+        counted['calls'] += 1
+        counted['hosts'].add(urlsplit(address).hostname or '')
+
     def items(self) -> list[dict]:
         out = []
 
@@ -330,6 +368,13 @@ class Calls:
                 batch=', batched' in found['value'] or None, input=found['input'], output=found['output'])
         for name, found in sorted(self.methods.items()):
             add('grpc-web-method', name, found, found['value'], calls=found['calls'], endpoint=found['endpoint'])
+        for name, found in sorted(self.sockets.items()):
+            spoken = [label for label, pattern in SOCKET_KINDS
+                      if re.search(pattern, ' '.join([name, *found['protocols']]), re.I)]
+            value = ', '.join(spoken) or 'unknown protocol'
+            if found['protocols']:
+                value += f" (subprotocol {', '.join(found['protocols'])})"
+            add('websocket', name, found, value, sent=found['sent'], received=found['received'], shapes=found['shapes'])
         for name, found in sorted(self.streams.items()):
             events = ', '.join(f'{event} {count}' for event, count in found['events'].most_common()) or 'no events seen'
             add('event-stream', name, found, events, shapes=found['shapes'] or None)

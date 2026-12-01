@@ -813,10 +813,19 @@ class ApiTest(Teardown):
     def kind(self, items, kind):
         return {i['name']: i for i in items if i['kind'] == kind}
 
+    def test_the_page_recorder_is_registered_and_its_log_kept(self):
+        run, _, _, _ = self.analyzed()
+        scripts = {call[2].get('AGENT_BROWSER_INIT_SCRIPTS') for call in self.calls('agent-browser')
+                   if call[2].get('AGENT_BROWSER_SESSION')}  # the browser calls, not install or har-to-openapi
+        self.assertEqual(len(scripts), 1)
+        self.assertTrue(Path(scripts.pop()).is_file())
+        log = json.loads((run / 'capture/p01/page-log.json').read_text())
+        self.assertEqual(log['ws'][0]['sent'], 3)
+
     def test_each_api_style_in_the_capture_is_named_and_telemetry_counted_apart(self):
         _, _, _, items = self.analyzed()
         styles = self.kind(items, 'style')
-        self.assertEqual(set(styles), {'REST', 'GraphQL', 'tRPC', 'gRPC-web', 'server-sent events'})
+        self.assertEqual(set(styles), {'REST', 'GraphQL', 'tRPC', 'gRPC-web', 'WebSocket', 'server-sent events'})
         self.assertEqual(styles['REST']['flags']['calls'], 5)
         telemetry = self.kind(items, 'telemetry')
         self.assertEqual(telemetry['www.google-analytics.com']['flags']['calls'], 1)
@@ -857,6 +866,16 @@ class ApiTest(Teardown):
         self.assertEqual((procedures['post.byId']['value'], procedures['post.byId']['flags']['input']),
                          ('query, batched', '{id: string}'))
         self.assertIn('shop.v1.CartService/GetCart', self.kind(items, 'grpc-web-method'))
+
+    def test_websockets_and_event_streams_come_from_the_page_recorder(self):
+        _, _, _, items = self.analyzed()
+        socket = self.kind(items, 'websocket')['wss://shop.example/socket?token=<redacted>']
+        self.assertIn('graphql-transport-ws', socket['value'])
+        self.assertEqual((socket['flags']['sent'], socket['flags']['received']), (3, 5))
+        self.assertIn('{type: string, payload: {authToken: string}}', socket['flags']['shapes'])
+        stream = self.kind(items, 'event-stream')['https://shop.example/events']
+        self.assertEqual(stream['value'], 'message 4, price 2')
+        self.assertEqual(stream['flags']['shapes'], ['{sku: string, price: number}'])
 
 
 

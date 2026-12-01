@@ -100,6 +100,13 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
         (folder / 'a11y.json').write_text(json.dumps(audit, indent=1, ensure_ascii=False) + '\n')
     except (ValueError, KeyError, TypeError):
         problems.append('no accessibility audit')
+    recorded = browser.run(run, ['--json', 'eval', 'window.__wt || null'])
+    try:
+        log = json.loads(recorded.stdout)['data']['result']
+        if log:
+            (folder / 'page-log.json').write_text(json.dumps(log, indent=1, ensure_ascii=False) + '\n')
+    except (ValueError, KeyError, TypeError):
+        problems.append("no page recorder log")
     chains = fingerprints.chains()
     if chains:
         answer = browser.run(run, ['--json', 'eval', '--stdin'], stdin=GLOBALS.format(chains=json.dumps(chains)))
