@@ -1,6 +1,8 @@
 // web-teardown's page recorder, registered before the page's own scripts (AGENT_BROWSER_INIT_SCRIPTS).
 // It logs History API navigations and WebSocket and EventSource traffic, which the HAR does not hold,
-// into window.__wt; the capture reads that log before the next full load replaces the document.
+// into window.__wt; the capture reads that log, with a snapshot of what the page keeps in the browser,
+// before the next full load replaces the document. A stored value never leaves the page: the snapshot
+// holds key names, lengths and the shape of a JSON value with every value replaced by a type stand-in.
 (() => {
   if (window.__wt) return;
   const log = (window.__wt = { nav: [], ws: [], sse: [] });
@@ -21,6 +23,52 @@
     };
   }
   addEventListener('popstate', () => log.nav.push({ type: 'popstate', url: location.href, at: now() }));
+
+  const SKELETON_DEPTH = 4;
+  const SKELETON_KEYS = 50;
+  const STORED_KEYS = 200;
+  const JSON_LIMIT = 1_000_000;
+  const parsed = (text) => {
+    if (text.length > JSON_LIMIT || !/^\s*[[{]/.test(text)) return undefined;
+    try { return JSON.parse(text); } catch (e) { return undefined; }
+  };
+  // A JSON value with its keys kept and every scalar replaced by a stand-in of its type. A string that
+  // holds JSON is opened too: redux-persist stores each slice as a string inside one object.
+  const skeleton = (value, depth) => {
+    if (value === null) return null;
+    if (typeof value === 'string') {
+      const inner = depth < SKELETON_DEPTH ? parsed(value) : undefined;
+      return inner === undefined ? '' : skeleton(inner, depth + 1);
+    }
+    if (typeof value === 'number') return 0;
+    if (typeof value === 'boolean') return false;
+    if (Array.isArray(value)) return value.length && depth < SKELETON_DEPTH ? [skeleton(value[0], depth + 1)] : [];
+    if (typeof value !== 'object') return null;
+    const out = {};
+    for (const key of Object.keys(value).slice(0, SKELETON_KEYS)) out[key] = depth < SKELETON_DEPTH ? skeleton(value[key], depth + 1) : null;
+    return out;
+  };
+  const stored = (area) => {
+    const out = [];
+    try {
+      const storage = area();
+      for (let index = 0; index < Math.min(storage.length, STORED_KEYS); index++) {
+        const key = storage.key(index);
+        const text = storage.getItem(key) ?? '';
+        const value = parsed(text);
+        out.push({ key, chars: text.length, shape: value === undefined ? null : skeleton(value, 0) });
+      }
+    } catch (e) { /* storage is blocked for this origin */ }
+    return out;
+  };
+  Object.defineProperty(log, 'snapshot', {  // not enumerable: the journeys' state reads window.__wt as plain data
+    value: async () => {
+      let databases = [];
+      try { databases = (await indexedDB.databases()).map(({ name, version }) => ({ name, version })); } catch (e) { /* none, or blocked */ }
+      return { nav: log.nav, ws: log.ws, sse: log.sse,
+               storage: { local: stored(() => localStorage), session: stored(() => sessionStorage), databases } };
+    },
+  });
 
   const NativeWebSocket = window.WebSocket;
   if (NativeWebSocket) {
