@@ -15,7 +15,7 @@ from test_web_teardown import FIXTURES, PINS, SECRETS, TOOLS, Teardown  # noqa: 
 
 DESIGN = FIXTURES / 'design-system'
 SHOP = 'https://shop.example/'
-CSS_SECRETS = ('SECRET-CSS-COMMENT', 'SECRET-TOKEN-VALUE', 'SECRET-CONTENT-STRING', 'SECRET-FONT-TOKEN',
+CSS_SECRETS = ('SECRET-CSS-COMMENT', 'SECRET-CLASS-IN-SCRIPT', 'SECRET-TOKEN-VALUE', 'SECRET-CONTENT-STRING', 'SECRET-FONT-TOKEN',
                'SECRET-INLINE-STYLE')
 
 
@@ -49,7 +49,7 @@ class DesignSystemTest(Teardown):
     def items(self, html='<html><body></body></html>', stylesheets=(), fonts=(), url=SHOP):
         """The design-system items of a run over a page with these stylesheets (fixture files) and fonts
         (address, size); the run's output is checked for the planted secrets on the way."""
-        html = (DESIGN / html).read_text() if (DESIGN / html).is_file() else html
+        html = (DESIGN / html).read_text() if html.endswith('.html') and '<' not in html else html
         entries = [entry(url, 'text/html', 'Document', html)]
         for name in stylesheets:
             entries.append(entry(f'{url}static/{name}', 'text/css', 'Stylesheet', (DESIGN / name).read_text()))
@@ -102,6 +102,58 @@ class DesignSystemTest(Teardown):
         self.assertEqual(breakpoints['flags']['queries'], 4)
         features = {i['name']: i['value'] for i in items if i['kind'] == 'media-feature'}
         self.assertEqual(features, {'prefers-color-scheme': '1 rule', 'prefers-reduced-motion': '1 rule'})
+
+    FONTS = (('https://shop.example/static/fonts/inter-400.woff2?token=SECRET-FONT-TOKEN', 24000),
+             ('https://shop.example/static/fonts/inter-700.woff2', 26000),
+             ('https://fonts.gstatic.example/icons/materialicons.woff2', 128000),
+             ('https://shop.example/static/fonts/extra.woff2', 9000))
+
+    def test_font_faces_are_matched_to_the_font_files_the_page_loaded(self):
+        items = self.items(stylesheets=['tokens.css', 'fonts.css'], fonts=self.FONTS)
+        faces = {i['name']: i for i in items if i['kind'] == 'font'}
+        inter = faces['Inter']
+        self.assertEqual(inter['value'], '2 faces')
+        self.assertEqual(inter['flags'], {'weights': ['400', '700'], 'formats': ['woff2', 'woff'], 'display': ['swap'],
+                                          'files': ['inter-400.woff2', 'inter-700.woff2'], 'bytes': 50000,
+                                          'host': 'first-party'})
+        icons = faces['Material Icons']
+        self.assertEqual((icons['flags']['host'], icons['flags']['files'], icons['flags']['bytes']),
+                         ('fonts.gstatic.example', ['materialicons.woff2'], 128000))
+        self.assertEqual(faces['Unloaded Sans']['flags']['loaded'], False)
+        undeclared = next(i for i in items if i['kind'] == 'font-file')
+        self.assertEqual((undeclared['name'], undeclared['value']), ('extra.woff2', 'first-party, 9000 bytes'))
+        stack = next(i for i in items if i['kind'] == 'font-stack')
+        self.assertEqual(stack['value'], 'Inter, system-ui, sans-serif')
+        self.assertIn('Georgia, serif x1', stack['flags']['stacks'])
+
+    def approaches(self, html):
+        return {i['name']: i for i in self.items(html=html) if i['kind'] == 'css-approach'}
+
+    def test_utility_classes_are_counted_by_share_variants_and_arbitrary_values(self):
+        approaches = self.approaches('tailwind.html')
+        utility = approaches['utility classes']
+        self.assertEqual(utility['value'], '20 utility classes (95% of 21 class names)')
+        self.assertEqual((utility['flags']['variants'], utility['flags']['arbitrary-values']), (3, 1))
+        self.assertEqual(utility['flags']['examples'], ['antialiased', 'flex', 'items-center', 'justify-between', 'px-4'])
+        self.assertEqual(utility['source'], {'load': 'first', 'file': 'rendered.html'})
+        self.assertEqual(set(approaches), {'utility classes'}, 'hero-title is a plain name; the script text is no markup')
+
+    def test_css_module_hashes_are_grouped_by_the_shape_of_their_names(self):
+        modules = self.approaches('modules.html')['CSS modules']
+        self.assertEqual(modules['value'], '5 hashed class names')
+        self.assertEqual(modules['flags']['forms'], ['Name_local__hash x3', '_local_hash_n x2'])
+        self.assertEqual(modules['flags']['examples'], ['Button_primary__3xK2a', 'Card_title__Zq9fR', 'styles_hero__1aB2c'])
+
+    def test_css_in_js_is_told_by_class_signatures_and_style_tags(self):
+        approaches = self.approaches('cssinjs.html')
+        self.assertEqual({name: i['value'] for name, i in approaches.items()}, {
+            'CSS-in-JS (Emotion)': '2 class names, 1 style tag',
+            'CSS-in-JS (styled-components)': '1 class name, 1 style tag',
+            'CSS-in-JS (styled-jsx)': '1 class name, 1 style tag'})
+
+    def test_a_page_with_no_signature_has_plain_class_names(self):
+        approaches = self.approaches('<html><body class="home page"><div class="hero"></div></body></html>')
+        self.assertEqual(approaches['plain class names']['value'], '3 class names, no utility, module or CSS-in-JS signature')
 
 
 if __name__ == '__main__':

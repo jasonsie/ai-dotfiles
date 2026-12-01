@@ -9,10 +9,15 @@ from __future__ import annotations
 
 import base64
 from collections import Counter
+import hashlib
+from html.parser import HTMLParser
 import re
+from typing import NamedTuple
+from urllib.parse import unquote, urljoin, urlsplit
 
 from .. import css, redact
 from .security_headers import source
+from .stack import site
 
 QUESTION = 'design-system'
 KINDS = {'token', 'palette', 'breakpoints', 'media-feature', 'font', 'font-stack', 'font-file', 'css-approach',
@@ -22,13 +27,84 @@ INTERNAL_TOKENS = '--tw-'  # Tailwind's per-utility plumbing, not the site's tok
 ROOT_SELECTORS = {':root', 'html', ':host', '*', 'body'}
 VAR_USE = re.compile(r'var\(\s*(--[\w-]+)')
 PALETTE_TOP = 5
+FONT_URL = re.compile(r'url\(\s*([\'"]?)(.*?)\1\s*\)', re.I)
+FONT_FORMAT = re.compile(r'format\(\s*[\'"]?([\w-]+)', re.I)
+FONT_FILE = re.compile(r'\.(woff2?|ttf|otf|eot)$', re.I)
+FONT_MIME = ('font/', 'application/font', 'application/x-font', 'application/vnd.ms-fontobject')
 COLOR = re.compile(r'#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)', re.I)
 QUOTED_OR_URL = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|url\([^)]*\)', re.I)
 WIDTH = re.compile(r'\(\s*(min|max)-width\s*:\s*([\d.]+)(px|em|rem)\s*\)'
                    r'|\(\s*width\s*(>=?|<=?)\s*([\d.]+)(px|em|rem)\s*\)'
                    r'|\(\s*([\d.]+)(px|em|rem)\s*(>=?|<=?)\s*width\s*\)', re.I)
+UTILITY_PARTS = (  # Tailwind's utilities and their relatives, the shapes a class name takes
+    r'[pm][xytrblse]?-(?:\d+(?:\.\d+)?|px|auto|\[[^\]]+\])',
+    r'(?:w|h|min-w|max-w|min-h|max-h|size)-(?:\d+(?:/\d+)?|full|screen|auto|min|max|fit|xs|sm|md|lg|xl|[2-7]xl|\[[^\]]+\])',
+    r'(?:text|bg|border|ring|fill|stroke|from|to|via|divide|outline|decoration|accent|caret|placeholder)-'
+    r'(?:[a-z]+-\d{2,3}(?:/\d+)?|white|black|transparent|current|inherit|\[[^\]]+\])',
+    r'text-(?:xs|sm|base|lg|[2-9]?xl|left|center|right|justify)',
+    r'font-(?:thin|extralight|light|normal|medium|semibold|bold|extrabold|black|sans|serif|mono)',
+    r'rounded(?:-(?:none|sm|md|lg|xl|2xl|3xl|full|[trbl]{1,2}(?:-[a-z0-9]+)?))?',
+    r'gap(?:-[xy])?-\d+(?:\.\d+)?', r'space-[xy]-\d+(?:\.\d+)?',
+    r'(?:items|justify|content|self|place-items|place-content)-(?:start|end|center|between|around|evenly|stretch|baseline)',
+    r'flex(?:-(?:row|col|wrap|nowrap|1|auto|none|grow|shrink))?', r'grid(?:-cols-\d+|-rows-\d+)?',
+    r'col-span-(?:\d+|full)', r'inline-flex|inline-block|inline-grid|inline|block|hidden|relative|absolute|fixed|sticky|static',
+    r'overflow(?:-[xy])?-(?:hidden|auto|scroll|visible)', r'opacity-\d+', r'z-\d+', r'transition(?:-[a-z]+)?',
+    r'duration-\d+', r'shadow(?:-(?:sm|md|lg|xl|2xl|inner|none))?', r'border(?:-[trblxy])?(?:-\d+)?', r'container',
+    r'truncate|uppercase|lowercase|capitalize|underline|sr-only|antialiased|italic', r'leading-[\w.]+',
+    r'tracking-\w+', r'cursor-[a-z-]+', r'object-[a-z-]+', r'(?:top|bottom|left|right|inset)-\d+',
+)
+UTILITY = re.compile(r'^(?:[a-z0-9-]+:)*!?-?(?:' + '|'.join(UTILITY_PARTS) + r')$')
+UTILITY_MINIMUM, UTILITY_SHARE = 8, 0.25  # distinct utility class names, and their share of all class names
+MODULE_FORMS = (
+    ('Name_local__hash', re.compile(r'^[A-Za-z][A-Za-z0-9]*_[\w-]+__[A-Za-z0-9_-]{5}$')),
+    ('_local_hash_n', re.compile(r'^_[A-Za-z][\w-]*_[a-z0-9]{5,6}_\d+$')),
+)
 MEDIA_FEATURES = ('prefers-color-scheme', 'prefers-reduced-motion', 'prefers-contrast', 'forced-colors', 'hover',
                   'pointer', 'orientation', 'print')
+
+
+class Signature(NamedTuple):
+    name: str
+    classes: re.Pattern
+    style_attributes: tuple[str, ...] = ()
+    style_id: re.Pattern | None = None
+
+
+CSS_IN_JS = (
+    Signature('Emotion', re.compile(r'^css-(?=[a-z]*\d)[a-z0-9]+(?:-[\w-]+)?$'), ('data-emotion',)),
+    Signature('styled-components', re.compile(r'^sc-[A-Za-z0-9]{5,8}(?:-\d+)?$'), ('data-styled', 'data-styled-version')),
+    Signature('JSS', re.compile(r'^(?:jss\d+|makeStyles-[\w-]+-\d+)$'), ('data-jss',)),
+    Signature('styled-jsx', re.compile(r'^jsx-\d{5,}$'), (), re.compile(r'^__jsx-\d+$')),
+    Signature('Stitches', re.compile(r'^c-[A-Za-z]{4,8}(?:-[A-Za-z]{4,8})*-css$'), ('data-stitches',)),
+)
+MARKUP_SOURCE = {'load': 'first', 'file': 'rendered.html'}
+
+
+class Markup(HTMLParser):
+    """The class names and style tags of a rendered page; script text is not markup and never reaches it."""
+
+    def __init__(self):
+        super().__init__()
+        self.classes: dict[str, None] = {}
+        self.style_tags: list[dict] = []
+        self.style_text: list[str] = []
+        self.in_style = False
+
+    def handle_starttag(self, tag, attrs):
+        attributes = {name.lower(): value or '' for name, value in attrs}
+        self.classes.update(dict.fromkeys(attributes.get('class', '').split()))
+        if tag == 'style':
+            self.in_style = True
+            self.style_tags.append(attributes)
+            self.style_text.append('')
+
+    def handle_endtag(self, tag):
+        if tag == 'style':
+            self.in_style = False
+
+    def handle_data(self, data):
+        if self.in_style:
+            self.style_text[-1] += data
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
@@ -54,29 +130,53 @@ class Design:
         self.width_source: dict | None = None
         self.media: Counter = Counter()
         self.media_source: dict | None = None
+        self.faces: list[dict] = []
+        self.font_files: dict[str, dict] = {}
+        self.stacks: Counter = Counter()
+        self.own_site = ''
+        self.classes: dict[str, None] = {}
+        self.style_tags: list[dict] = []
 
     def add_page(self, page: dict, capture: dict) -> None:
         entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
+        self.own_site = self.own_site or site(urlsplit(page.get('final_url') or page['url']).hostname or '')
         for entry in entries:
             content = entry['response'].get('content', {})
+            address = entry['request']['url']
             if entry.get('_resourceType') == 'Stylesheet' or content.get('mimeType', '').startswith('text/css'):
-                self.add_sheet(stylesheet_text(content), source(entry), entry['request']['url'])
+                self.add_sheet(stylesheet_text(content), source(entry), address, address)
+            elif is_font(entry):
+                self.font_files.setdefault(without_query(address), {'address': address, 'source': source(entry),
+                                                                    'size': content.get('size') or 0})
+        self.add_markup(capture.get('rendered') or '', page.get('final_url') or page['url'])
 
-    def add_sheet(self, text: str | None, where: dict, key: str) -> None:
+    def add_markup(self, rendered: str, address: str) -> None:
+        markup = Markup()
+        markup.feed(rendered)
+        self.classes.update(markup.classes)
+        self.style_tags += markup.style_tags
+        for text in markup.style_text:
+            self.add_sheet(text, MARKUP_SOURCE, 'inline:' + hashlib.sha1(text.encode()).hexdigest(), address)
+
+    def add_sheet(self, text: str | None, where: dict, key: str, base: str) -> None:
         if not text or key in self.seen:
             return
         self.seen.add(key)
         for rule in css.rules(text):
-            self.add_rule(rule, where)
+            self.add_rule(rule, where, base)
 
-    def add_rule(self, rule: css.Rule, where: dict) -> None:
+    def add_rule(self, rule: css.Rule, where: dict, base: str) -> None:
         if rule.selector.startswith(('@media', '@container')):
             self.add_query(rule.selector, where)
+        elif rule.selector == '@font-face':
+            self.add_face(rule, where, base)
         theme = theme_of(rule)
         for name, value in rule.declarations:
             self.used.update(VAR_USE.findall(value))
             if not name.startswith(INTERNAL_TOKENS):
                 self.add_colors(name, value, where)
+            if name == 'font-family' and rule.selector != '@font-face':
+                self.stacks[' '.join(value.replace('!important', '').split())[:100]] += 1
             if name.startswith('--'):
                 token = self.tokens.setdefault(name, {'declared': 0, 'source': where})
                 token['declared'] += 1
@@ -116,8 +216,91 @@ class Design:
                 self.media[feature] += 1
                 self.media_source = self.media_source or where
 
+    def add_face(self, rule: css.Rule, where: dict, base: str) -> None:
+        declared = dict(rule.declarations)
+        sources = css.split_top(declared.get('src', ''), ',')
+        addresses = [urljoin(base, FONT_URL.search(part).group(2)) for part in sources if FONT_URL.search(part)]
+        formats = [(FONT_FORMAT.search(part) or FONT_FILE.search(address.split('?')[0]) or [None, None])[1]
+                   for part, address in zip(sources, addresses)]
+        self.faces.append({
+            'family': declared.get('font-family', '').strip('\'" ') or 'unnamed', 'source': where,
+            'weight': declared.get('font-weight', '400'), 'display': declared.get('font-display'),
+            'formats': [f.lower() for f in formats if f], 'subset': 'unicode-range' in declared,
+            'addresses': [a for a in addresses if not a.startswith('data:')]})
+
     def items(self) -> list[dict]:
-        return self.token_items() + self.palette_items() + self.breakpoint_items()
+        return (self.approach_items() + self.token_items() + self.palette_items() + self.breakpoint_items()
+                + self.font_items())
+
+    def approach_items(self) -> list[dict]:
+        names = list(self.classes)
+        items = []
+        utilities = [name for name in names if UTILITY.match(name)]
+        if len(utilities) >= UTILITY_MINIMUM and len(utilities) / len(names) >= UTILITY_SHARE:
+            items.append(item('css-approach', 'utility classes',
+                              f'{len(utilities)} utility classes ({len(utilities) * 100 // len(names)}% of '
+                              f'{len(names)} class names)', MARKUP_SOURCE, {
+                                  'variants': sum(':' in name for name in utilities),
+                                  'arbitrary-values': sum('[' in name for name in utilities),
+                                  'examples': utilities[:PALETTE_TOP]}))
+        hashed = {form: [name for name in names if pattern.match(name)] for form, pattern in MODULE_FORMS}
+        if any(hashed.values()):
+            every = [name for found in hashed.values() for name in found]
+            forms = sorted((f'{form} x{len(found)}' for form, found in hashed.items() if found),
+                           key=lambda text: -int(text.rsplit('x', 1)[1]))
+            items.append(item('css-approach', 'CSS modules', plural(len(every), 'hashed class name'), MARKUP_SOURCE,
+                              {'forms': forms, 'examples': every[:3]}))
+        for signature in CSS_IN_JS:
+            classes = [name for name in names if signature.classes.match(name)]
+            tags = sum(any(tag.get(attribute) is not None for attribute in signature.style_attributes)
+                       or bool(signature.style_id and signature.style_id.match(tag.get('id', '')))
+                       for tag in self.style_tags)
+            if classes or tags:
+                found = ([plural(len(classes), 'class name')] if classes else []) + (
+                    [plural(tags, 'style tag')] if tags else [])
+                items.append(item('css-approach', f'CSS-in-JS ({signature.name})', ', '.join(found), MARKUP_SOURCE,
+                                  {'examples': classes[:3] or None}))
+        if names and not items:
+            items.append(item('css-approach', 'plain class names', f'{len(names)} class names, no utility, module '
+                              'or CSS-in-JS signature', MARKUP_SOURCE))
+        return items
+
+    def font_items(self) -> list[dict]:
+        families: dict[str, list[dict]] = {}
+        for face in self.faces:
+            families.setdefault(face['family'], []).append(face)
+        items, declared = [], set()
+        for family, faces in families.items():
+            loaded = {}
+            for face in faces:
+                for address in face['addresses']:
+                    declared.add(without_query(address))
+                    if without_query(address) in self.font_files:
+                        loaded[without_query(address)] = self.font_files[without_query(address)]
+            hosts = {urlsplit(a).hostname or '' for face in faces for a in face['addresses']}
+            own = {self.same_site(host) for host in hosts}
+            weights = unique(face['weight'] for face in faces)
+            items.append(item('font', family, plural(len(faces), 'face'), faces[0]['source'], {
+                'weights': weights, 'formats': unique(f for face in faces for f in face['formats']),
+                'display': unique(face['display'] for face in faces if face['display']) or None,
+                'subsets': sum(face['subset'] for face in faces) or None,
+                'files': [base_name(address) for address in loaded] or None,
+                'loaded': False if not loaded else None, 'bytes': sum(f['size'] for f in loaded.values()) or None,
+                'host': ('first-party' if own == {True} else ', '.join(sorted(h for h in hosts if not self.same_site(h)))
+                         ) if hosts else None}))
+        for key, found in self.font_files.items():
+            if key not in declared:
+                host = urlsplit(key).hostname or ''
+                items.append(item('font-file', base_name(key), f"{'first-party' if self.same_site(host) else host}, "
+                                  f"{found['size']} bytes", found['source']))
+        if self.stacks:
+            ranked = self.stacks.most_common(LIST_LIMIT)
+            items.append(item('font-stack', 'font-family', ranked[0][0], None,
+                              {'stacks': [f'{stack} x{count}' for stack, count in ranked[:PALETTE_TOP]]}))
+        return items
+
+    def same_site(self, host: str) -> bool:
+        return site(host) == self.own_site
 
     def palette_items(self) -> list[dict]:
         if not self.colors:
@@ -167,6 +350,25 @@ class Design:
 def item(kind: str, name: str, value, where: dict | None, flags: dict | None = None) -> dict:
     flags = {key: found for key, found in (flags or {}).items() if found is not None}
     return {'kind': kind, 'name': name, 'present': True, 'value': value, 'flags': flags or None, 'source': where}
+
+
+def is_font(entry: dict) -> bool:
+    mime = entry['response'].get('content', {}).get('mimeType', '').lower()
+    return (entry.get('_resourceType') == 'Font' or mime.startswith(FONT_MIME)
+            or bool(FONT_FILE.search(urlsplit(entry['request']['url']).path)))
+
+
+def without_query(address: str) -> str:
+    parts = urlsplit(address)
+    return f'{parts.scheme}://{parts.netloc}{parts.path}'
+
+
+def base_name(address: str) -> str:
+    return unquote(urlsplit(address).path.rsplit('/', 1)[-1])[:80]
+
+
+def unique(values) -> list:
+    return list(dict.fromkeys(values))
 
 
 def color_key(found: re.Match) -> tuple[str, str]:
