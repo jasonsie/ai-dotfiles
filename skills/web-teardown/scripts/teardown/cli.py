@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import Refusal, analyze, browser, capture, runs, tools
+from . import Refusal, analyze, browser, capture, cleanup, runs, tools
 
 
 def parser() -> argparse.ArgumentParser:
@@ -27,6 +27,10 @@ def parser() -> argparse.ArgumentParser:
     steps.add_parser('analyze', help='numbered evidence from the capture, secrets removed').add_argument(
         '--run', help='a kept run to analyze again (default: the run in progress)')
     steps.add_parser('end', help="close the browser, delete its profile, end the run")
+    steps.add_parser('sweep', help='delete runs older than 14 days and browsers left by ended runs')
+    wipe = steps.add_parser('wipe', help='delete the private data (everything, or one site), after an OK')
+    wipe.add_argument('site', nargs='?', help='a host or address: only its runs (default: everything)')
+    wipe.add_argument('--yes', action='store_true', help="the owner's OK, relayed by the agent")
     return top
 
 
@@ -43,6 +47,10 @@ def main(argv: list[str]) -> int:
             return analyze.analyze(args.run)
         if args.command == 'end':
             return runs.end()
+        if args.command == 'sweep':
+            return cleanup.sweep()
+        if args.command == 'wipe':
+            return cleanup.wipe(args.site, args.yes)
         if args.command == 'tools':
             return {'install': lambda: tools.install(args.yes), 'check': tools.check,
                     'remove': lambda: tools.remove(args.yes)}[args.action]()

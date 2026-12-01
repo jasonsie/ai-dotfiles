@@ -7,7 +7,7 @@ the tools folder of the real home) and skip without them.
 
 Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown.py' -v
 """
-from datetime import date
+from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
@@ -415,6 +415,80 @@ class AnalyzeTest(Teardown):
         self.assertIn('web-teardown capture', err)
 
 
+class CleanupTest(Teardown):
+    """`sweep` and `wipe`: the private data's life cycle; report folders are never deleted."""
+
+    def ended_run(self, url, days_old=0, report=True):
+        """A run started and ended `days_old` days ago, with a report folder holding a file."""
+        run = self.start(url=url)
+        self.assertEqual(self.run_cmd('end')[0], 0)
+        notes = self.notes(run)
+        notes['started'] = (datetime.now() - timedelta(days=days_old)).isoformat(timespec='seconds')
+        (run / 'run.json').write_text(json.dumps(notes))
+        (run / 'capture').mkdir(exist_ok=True)
+        (run / 'capture/raw.har').write_text('{"secret": "SECRET-RAW-VALUE"}')
+        if report:
+            Path(notes['report_dir']).mkdir(parents=True, exist_ok=True)
+            (Path(notes['report_dir']) / 'report.md').write_text('# report')
+        return run
+
+    def test_sweep_deletes_old_runs_and_leftover_profiles_and_keeps_the_run_in_progress(self):
+        old = self.ended_run('https://old.example/')
+        recent = self.ended_run('https://recent.example/', days_old=2)
+        current = self.start(url='https://current.example/')
+        notes = self.notes(old)
+        notes['started'] = (datetime.now() - timedelta(days=20)).isoformat(timespec='seconds')
+        (old / 'run.json').write_text(json.dumps(notes))
+        (recent / 'browser/profile').mkdir(parents=True)  # left by a run that crashed
+        code, out, _ = self.run_cmd('sweep')
+        self.assertEqual(code, 0)
+        self.assertFalse(old.exists())
+        self.assertTrue((recent / 'capture/raw.har').exists())
+        self.assertFalse((recent / 'browser/profile').exists())
+        self.assertTrue((current / 'browser/profile').exists(), 'the run in progress keeps its browser')
+        self.assertIn(old.name, out)
+
+    def test_start_sweeps_first(self):
+        old = self.ended_run('https://old.example/', days_old=15)
+        self.start(url='https://new.example/')
+        self.assertFalse(old.exists())
+
+    def test_wipe_lists_everything_and_deletes_nothing_without_yes(self):
+        first = self.ended_run('https://a.example/')
+        second = self.ended_run('https://b.example/')
+        code, out, _ = self.run_cmd('wipe')
+        self.assertEqual(code, 2)
+        for run in (first, second):
+            self.assertTrue(run.exists())
+            self.assertIn(run.name, out)
+            self.assertIn(self.notes(run)['report_dir'], out)
+        self.assertIn('transcripts', out)
+        self.assertIn('--yes', out)
+
+    def test_wipe_deletes_the_private_root_and_leaves_reports(self):
+        run = self.ended_run('https://a.example/')
+        report = Path(self.notes(run)['report_dir'])
+        self.start(url='https://b.example/')
+        code, out, _ = self.run_cmd('wipe', '--yes')
+        self.assertEqual(code, 0)
+        self.assertFalse(self.state.exists())
+        self.assertTrue((report / 'report.md').exists())
+        self.assertIn(str(report), out)
+        closes = [call for call in self.calls('agent-browser') if call[1][-1:] == ['close']]
+        self.assertTrue(closes, 'the browser the skill started is closed first')
+
+    def test_wipe_of_one_site_deletes_only_its_runs(self):
+        mine = self.ended_run('https://a.example/')
+        mine_again = self.ended_run('https://a.example/')
+        theirs = self.ended_run('https://b.example/')
+        code, _, _ = self.run_cmd('wipe', 'a.example', '--yes')
+        self.assertEqual(code, 0)
+        self.assertFalse(mine.exists() or mine_again.exists())
+        self.assertTrue(theirs.exists())
+        index = json.loads((self.state / 'index.json').read_text())
+        self.assertEqual(sorted(index), [theirs.name])
+
+
 class FixtureSite:
     """A local site with known headers and cookies, whose page renders after a fetch."""
 
@@ -495,6 +569,27 @@ class EndToEndTest(Teardown):
             self.assertNotIn(secret, evidence + markdown + out)
         self.assertEqual(self.run_cmd('end')[0], 0)
         self.assertFalse((run / 'browser/profile').exists())
+
+    def test_wipe_leaves_nothing_behind(self):
+        began = datetime.now().timestamp() - 1
+        self.assertEqual(self.run_cmd('start', self.site.url + '/')[0], 0)
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        self.assertEqual(self.run_cmd('wipe', '--yes')[0], 0)
+        self.assertFalse(self.state.exists())
+        host = self.site.url.split('//', 1)[1].encode()
+        places = [self.home / '.agent-browser', Path(tempfile.gettempdir()), Path('/tmp')]
+        found = []
+        for place in places:
+            for path in (place.rglob('*') if place.is_dir() else []):
+                try:
+                    if path.is_file() and not path.is_symlink() and path.stat().st_mtime >= began \
+                            and host in path.read_bytes():
+                        found.append(str(path))
+                except OSError:
+                    continue
+        self.assertEqual(found, [])
+        links = [p for p in Path(tempfile.gettempdir()).glob('wt-*') if p.is_symlink()]
+        self.assertFalse([p for p in links if str(self.state) in os.readlink(p)])
 
 
 if __name__ == '__main__':
