@@ -152,3 +152,54 @@ class CodeSignalsTest(I18nTest):
         self.assertEqual({found[('intl-use', 'toLocaleDateString')]['flags']['calls'],
                           found[('intl-use', 'toLocaleString')]['flags']['calls']}, {1})
         self.assertNotIn(('intl-use', 'toLocaleTimeString'), found)
+
+
+class FormatAndDetectionTest(I18nTest):
+    """Formats shown on the page, how the locale is chosen on the first load, and the summary of it all."""
+
+    def test_currency_and_date_formats_come_from_the_text_the_page_shows(self):
+        found = self.analyzed()
+        dollar, euro = found[('format', 'currency $')], found[('format', 'currency €')]
+        self.assertEqual((dollar['flags']['position'], dollar['flags']['decimal'], dollar['flags']['grouping'],
+                          dollar['flags']['amounts'], dollar['flags']['sample']), ('before', '.', ',', 3, '$9,999.99'))
+        self.assertEqual((euro['flags']['position'], euro['flags']['decimal'], euro['flags']['grouping'],
+                          euro['flags']['sample']), ('after', ',', '.', '9.999,99 €'))
+        dates = found[('format', 'date')]
+        self.assertEqual(dates['flags']['styles'], ['ISO 1', 'month-first numeric 1', 'month name first 1'])
+        self.assertEqual(dates['flags']['time_elements'], 1)
+
+    def test_a_redirect_to_a_locale_route_names_what_it_varies_on(self):
+        redirect = self.analyzed()[('detection', 'redirect on first load')]
+        self.assertEqual(redirect['value'], '/ → /en-us/')
+        flags = redirect['flags']
+        self.assertEqual((flags['status'], flags['locale'], flags['mechanism'], flags['vary_accept_language'],
+                          flags['accept_language_sent']), (307, 'en-us', 'path', True, 'en-US,en;q=0.9'))
+
+    def test_a_moved_address_alone_shows_as_a_redirect(self):
+        found = self.analyzed(I18N / 'hosts', 'https://shop.example/', 'https://shop.example/fr/')
+        redirect = found[('detection', 'redirect on first load')]
+        self.assertEqual((redirect['value'], redirect['flags']['status'], redirect['flags']['vary_accept_language']),
+                         ('/ → /fr/', None, False))
+
+    def test_a_plain_load_shows_no_redirect(self):
+        plain = self.analyzed(I18N / 'rtl', 'https://rtl.example/', 'https://rtl.example/')
+        self.assertNotIn(('detection', 'redirect on first load'), plain)
+
+    def test_locale_cookies_show_by_name_and_whether_the_value_is_a_locale_never_the_value(self):
+        found = self.analyzed()
+        cookie = found[('detection', 'cookie NEXT_LOCALE')]
+        self.assertEqual((cookie['value'], cookie['flags']['locale_code'], cookie['flags']['persistent']),
+                         ('<redacted>', True, True))
+        self.assertFalse(found[('detection', 'cookie lang')]['flags']['locale_code'])
+        self.assertNotIn(('detection', 'cookie cart'), found)
+
+    def test_the_summary_adds_up_the_signals(self):
+        multilingual = self.analyzed()[('hint', 'candidate-approach')]['value']
+        self.assertTrue(multilingual.startswith('multilingual: locales by path'), multilingual)
+        for signal in ('hreflang alternates', 'translation bundles loaded at run time', 'i18next',
+                       'a locale redirect on first load'):
+            self.assertIn(signal, multilingual)
+
+    def test_a_site_with_no_signal_is_one_language(self):
+        found = self.analyzed(FIXTURES / 'bare', 'http://bare.example/', 'http://bare.example/')
+        self.assertTrue(found[('hint', 'candidate-approach')]['value'].startswith('single language'))

@@ -7,6 +7,7 @@ headers and meta tags that name a language. Across the run: where the locale sit
 """
 from __future__ import annotations
 
+from collections import Counter
 from html.parser import HTMLParser
 import json
 import re
@@ -15,6 +16,7 @@ from urllib.parse import parse_qsl, urljoin, urlsplit
 from .. import redact
 from ..addresses import LOCALE
 from .code import scripts
+from .rendering import visible_text
 from .security_headers import header_map, main_document, source
 from .stack import site
 
@@ -39,6 +41,18 @@ I18N_LIBRARIES = (  # (name, marker the minified code keeps)
 )
 INTL = re.compile(r'\bIntl\.(NumberFormat|DateTimeFormat|PluralRules|RelativeTimeFormat|ListFormat|Collator|'
                   r'DisplayNames|Segmenter|Locale)\b|\.(toLocaleString|toLocaleDateString|toLocaleTimeString)\(')
+COOKIE_NAME = re.compile(r'locale|lang|lng|i18n|culture', re.I)
+SYMBOLS = '$€£¥₹₩₽₺₫₴₪₱฿'
+AMOUNT = r'\d{1,3}(?:[.,\u00a0\u202f ]\d{3})+(?:[.,]\d{1,2})?|\d+(?:[.,]\d{1,2})?'
+PRICE_BEFORE = re.compile(rf'(?<![\w{SYMBOLS}])([{SYMBOLS}]|R\$|CHF|USD|EUR|GBP|JPY|CAD|AUD)\s?({AMOUNT})')
+PRICE_AFTER = re.compile(rf'({AMOUNT})\s?([{SYMBOLS}]|zł|kr|Kč|CHF|USD|EUR|GBP|JPY)(?!\w)')
+MONTH = r'(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?'
+DATES = (  # (style, pattern); a numeric date's order is read from the day or month that exceeds 12
+    ('ISO', re.compile(r'\b\d{4}-\d{2}-\d{2}\b')),
+    ('numeric', re.compile(r'\b(\d{1,2})([/.])(\d{1,2})\2\d{2,4}\b')),
+    ('month name first', re.compile(rf'\b{MONTH}\s\d{{1,2}},?\s\d{{4}}\b')),
+    ('day first with month name', re.compile(rf'\b\d{{1,2}}\s{MONTH},?\s\d{{4}}\b')),
+)
 CURRENCY = re.compile(r'currency\s*:\s*["\']([A-Z]{3})["\']')
 
 
@@ -61,6 +75,7 @@ class Markup(HTMLParser):
         self.anchors: list[dict] = []
         self.metas: list[tuple[str, str]] = []
         self.seen_root = False
+        self.times = 0
         self.feed(html or '')
 
     def handle_starttag(self, tag, attrs):
@@ -74,6 +89,8 @@ class Markup(HTMLParser):
             self.alternates.append((found['hreflang'], found['href']))
         elif tag == 'a' and found.get('href'):
             self.anchors.append(found)
+        elif tag == 'time':
+            self.times += 1
         elif tag == 'meta':
             key = found.get('property') or found.get('name') or found.get('http-equiv')
             if key and found.get('content'):
@@ -156,8 +173,22 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         if found:
             add_once('bundle', found.pop('name'), **found)
     code_signals(add_once, entries, evidence)
+    for name, found in formats(visible_text(capture.get('rendered') or ''), rendered.times).items():
+        add_once('format', name, **found, source=in_rendered)
+    redirect = locale_redirect(entries, page, address, own)
+    if redirect:
+        add_once('detection', 'redirect on first load', **redirect)
+    for jar_cookie in capture.get('cookies') or []:
+        name = str(jar_cookie.get('name', ''))
+        if COOKIE_NAME.search(name):
+            add_once('detection', f'cookie {name}', value=redact.SECRET,
+                     flags={'locale_code': bool(locale_of(str(jar_cookie.get('value', '')))),
+                            'host': str(jar_cookie.get('domain', '')).lstrip('.'),
+                            'persistent': not jar_cookie.get('session', False)},
+                     source={'load': 'first', 'file': 'cookies.json'})
     note_routes(seen, own, address, entries, alternates, rendered.anchors, page['url'])
-    evidence.replace(QUESTION, {'locale-route'}, route_items(seen))
+    routes = route_items(seen)
+    evidence.replace(QUESTION, {'locale-route', 'hint'}, [summary(evidence.items[QUESTION], routes)] + routes)
 
 
 def final_document(entries: list[dict], page: dict, address: str) -> dict | None:
@@ -208,15 +239,7 @@ def note_routes(seen: Seen, own: str, address: str, entries: list[dict], alterna
                 entry['locales'].add(declared.lower())
                 entry['domains'].add(host)
             continue
-        segments = [s for s in parts.path.split('/') if s]
-        found = []
-        if segments and locale_of(segments[0]):
-            found.append(('path', segments[0], None))
-        labels = host.split('.')
-        if len(labels) >= 3 and locale_of(labels[0]):
-            found.append(('subdomain', labels[0], None))
-        found += [('query', value, name) for name, value in parse_qsl(parts.query)
-                  if name.lower() in LOCALE_PARAMETERS and locale_of(value)]
+        found = locales_in(url, own)
         for mechanism, locale, parameter in found:
             entry = seen.routes.setdefault(mechanism, {'locales': set(), 'addresses': set(), 'declared': False})
             entry['locales'].add(locale.lower())
@@ -341,3 +364,118 @@ def code_signals(add_once, entries: list[dict], evidence) -> None:
         if item['kind'] == 'technology' and 'Localization' in (item.get('flags') or {}).get('categories', []):
             add_once('library', item['name'], value=item['value'], flags={'categories': item['flags']['categories']},
                      source=item.get('source'))
+
+
+def locales_in(url: str, own: str) -> list[tuple[str, str, str | None]]:
+    """The locales an address on the site carries: (mechanism, locale, query parameter)."""
+    parts = urlsplit(url)
+    host = parts.hostname or ''
+    if site(host) != own:
+        return []
+    segments = [s for s in parts.path.split('/') if s]
+    found = [('path', segments[0], None)] if segments and locale_of(segments[0]) else []
+    labels = host.split('.')
+    if len(labels) >= 3 and locale_of(labels[0]):
+        found.append(('subdomain', labels[0], None))
+    return found + [('query', value, name) for name, value in parse_qsl(parts.query)
+                    if name.lower() in LOCALE_PARAMETERS and locale_of(value)]
+
+
+def locale_redirect(entries: list[dict], page: dict, address: str, own: str) -> dict | None:
+    """The first load's move to a locale: the redirect the HAR holds, else the page's address having changed."""
+    hop = next((e for e in entries if e.get('_resourceType') == 'Document' and 300 <= e['response'].get('status', 0) < 400
+                and any(h['name'].lower() == 'location' for h in e['response'].get('headers', []))), None)
+    if hop:
+        origin = hop['request']['url']
+        location = next(h['value'] for h in hop['response']['headers'] if h['name'].lower() == 'location')
+        target, status = urljoin(origin, location), hop['response']['status']
+        headers = header_map(hop['response'].get('headers', []))
+        sent = next((h['value'] for h in hop['request'].get('headers', []) if h['name'].lower() == 'accept-language'), None)
+    elif not same_address(page['url'], address):
+        origin, target, status, headers, sent = page['url'], address, None, {}, None
+    else:
+        return None
+    found = locales_in(target, own)
+    if not found:
+        return None
+    mechanism, locale, _ = found[0]
+    return {'value': f'{short(origin, own)} → {short(target, own)}',
+            'flags': {'status': status, 'locale': locale.lower(), 'mechanism': mechanism,
+                      'vary_accept_language': any('accept-language' in v.lower() for v in headers.get('vary', [])),
+                      'accept_language_sent': sent},
+            'source': {'load': 'first', 'request': f'GET {redact.url(origin)}', 'status': status}}
+
+
+def formats(text: str, time_elements: int) -> dict[str, dict]:
+    """Currency and date formats in the text a page shows, as shapes: digits become 9."""
+    found: dict[str, dict] = {}
+    prices: dict[str, list[tuple[str, str, str]]] = {}
+    for symbol, amount in ((m.group(1), m.group(2)) for m in PRICE_BEFORE.finditer(text)):
+        prices.setdefault(symbol, []).append(('before', amount, f'{symbol}{shape(amount)}'))
+    for amount, symbol in ((m.group(1), m.group(2)) for m in PRICE_AFTER.finditer(text)):
+        prices.setdefault(symbol, []).append(('after', amount, f'{shape(amount)} {symbol}'))
+    for symbol, seen in prices.items():
+        decimals, groupings = Counter(), Counter()
+        for _, amount, _ in seen:
+            decimal, grouping = separators(amount)
+            decimals.update([decimal] if decimal else [])  # a small amount has no grouping; it says nothing about it
+            groupings.update([grouping] if grouping else [])
+        positions = {position for position, _, _ in seen}
+        position = positions.pop() if len(positions) == 1 else 'both'
+        decimal = decimals.most_common(1)[0][0] if decimals else None
+        grouping = groupings.most_common(1)[0][0] if groupings else None
+        sample = max(seen, key=lambda item: len(item[1]))[2]
+        found[f'currency {symbol}'] = {
+            'value': f'{symbol} {position} the amount; decimal {decimal or "none"}, grouping {repr(grouping) if grouping else "none"}',
+            'flags': {'amounts': len(seen), 'position': position, 'decimal': decimal, 'grouping': grouping, 'sample': sample}}
+    styles: Counter = Counter()
+    for style, pattern in DATES:
+        for match in pattern.finditer(text):
+            if style == 'numeric':
+                first, second = int(match.group(1)), int(match.group(3))
+                style_name = 'day-first numeric' if first > 12 else 'month-first numeric' if second > 12 else 'numeric, order unclear'
+            else:
+                style_name = style
+            styles[style_name] += 1
+    if styles or time_elements:
+        found['date'] = {'value': f'{sum(styles.values())} dates: ' + ', '.join(f'{s} {n}' for s, n in styles.items()),
+                         'flags': {'styles': [f'{s} {n}' for s, n in styles.items()], 'time_elements': time_elements}}
+    return found
+
+
+def shape(amount: str) -> str:
+    return re.sub(r'\d', '9', amount)
+
+
+def separators(amount: str) -> tuple[str | None, str | None]:
+    """(decimal, grouping) of an amount: the last separator is the decimal one unless three digits follow it."""
+    marks = re.findall(r'[.,\u00a0\u202f ]', amount)
+    if not marks:
+        return None, None
+    last = amount.rsplit(marks[-1], 1)[1]
+    if len(last) == 3:
+        return None, marks[-1]
+    grouping = next((m for m in marks[:-1] if m != marks[-1]), marks[0] if len(marks) > 1 else None)
+    return marks[-1], grouping
+
+
+def summary(items: list[dict], routes: list[dict]) -> dict:
+    """The approach the signals add up to, for the agent to confirm or overrule."""
+    named = lambda kind: [i['name'] for i in items if i['kind'] == kind and i.get('present', True)]  # noqa: E731
+    signals = []
+    if routes:
+        signals.append('locales by ' + ' and '.join(r['name'] for r in routes))
+    if named('hreflang-set'):
+        signals.append('hreflang alternates')
+    if named('config'):
+        signals.append('Next.js i18n routing')
+    if named('bundle'):
+        signals.append('translation bundles loaded at run time')
+    if named('library'):
+        signals.append('an i18n library (' + ', '.join(dict.fromkeys(named('library'))) + ')')
+    if named('detection') and 'redirect on first load' in named('detection'):
+        signals.append('a locale redirect on first load')
+    value = 'multilingual: ' + '; '.join(signals) if signals else \
+        'single language: no hreflang, locale routes, translation bundles or i18n library seen'
+    return {'kind': 'hint', 'page': '', 'name': 'candidate-approach', 'present': True, 'value': value,
+            'source': {'load': 'first', 'file': 'computed from the items above'}}
