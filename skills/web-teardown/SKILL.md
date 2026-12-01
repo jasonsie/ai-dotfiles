@@ -50,7 +50,8 @@ tools check ─▶ opening question ─▶ start ─▶ capture ─▶ analyze �
    with `--headed` when the owner will take a step, and `--extra-checks [--crawl-budget N]` only
    after a yes. Pass on its note when the report folder sits
    inside a git repo. Done when it prints `run <name> started`.
-4. **Capture.** `web-teardown capture`. Each page gets a line: `ok`, or what failed. A failed
+4. **Capture.** `web-teardown capture` loads each page twice, the second time as a returning visitor
+   would. Each page gets a line: `ok`, or what failed. A failed
    page becomes an open point in the report, not a reason to stop. Done when every page has a line.
    Then walk each journey as [references/flows.md](references/flows.md) says. Done when every
    journey has its steps, or the point where it stopped. With the extra checks on, say again what
@@ -100,13 +101,14 @@ The owner can run the same commands in any terminal.
 | API | [references/api.md](references/api.md) |
 | Routing | [references/routing.md](references/routing.md) |
 | Data flow | [references/data-flow.md](references/data-flow.md) |
+| Caching | [references/caching.md](references/caching.md) |
 | Security headers | [references/security-headers.md](references/security-headers.md) |
 | SEO | [references/seo.md](references/seo.md) |
 | Accessibility | [references/accessibility.md](references/accessibility.md) |
 | Internationalization | [references/internationalization.md](references/internationalization.md) |
 
-The other questions (authentication, caching, design system) arrive in later versions; the
-summary lists them as not covered yet.
+The other questions (authentication, design system) arrive in later versions; the summary lists
+them as not covered yet.
 
 `web-teardown start --mobile` loads every page as a phone would; offer it when the owner asks how
 the site serves phones.
