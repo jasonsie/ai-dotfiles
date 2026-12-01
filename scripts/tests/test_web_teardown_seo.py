@@ -46,6 +46,34 @@ class SeoTest(Teardown):
         self.assertIn('<urlset', (kept / 'sitemap.xml').read_text())
         self.assertEqual(oct(kept.stat().st_mode & 0o777), '0o700')
 
+    def tag(self, items, name, page='p01'):
+        found = [i for i in items if i['kind'] == 'tag' and i['name'] == name and i['page'] == page]
+        self.assertEqual(len(found), 1, f'{name}: {found}')
+        return found[0]
+
+    def test_each_pages_tags_are_read_from_the_rendered_and_the_javascript_off_view(self):
+        items, everything = self.analyzed(self.captured())
+        title = self.tag(items, 'title')
+        self.assertEqual(title['value'], 'Fixture Shop | Mugs (3 items)')
+        self.assertEqual(title['flags'], {'length': 29, 'js_off': 'different', 'js_off_value': 'Fixture Shop | Mugs'})
+        description = self.tag(items, 'description')
+        self.assertEqual(description['value'], 'Handmade ceramic mugs, shipped in two days.')
+        self.assertEqual(description['flags']['js_off'], 'same')
+        robots = self.tag(items, 'robots')
+        self.assertEqual((robots['value'], robots['flags']['js_off']), ('index, follow', 'same'))
+        header = next(i for i in items if i['kind'] == 'header')
+        self.assertEqual((header['name'], header['value']), ('x-robots-tag', 'noarchive'))
+        h1 = self.tag(items, 'h1')
+        self.assertEqual(h1['value'], 'Mugs; Sale')
+        self.assertEqual(h1['flags'], {'count': 2, 'js_off': 'different', 'only_rendered': ['Sale']})
+
+    def test_the_canonical_link_keeps_its_address_but_not_a_credential(self):
+        items, everything = self.analyzed(self.captured())
+        canonical = self.tag(items, 'canonical')
+        self.assertEqual(canonical['value'], 'https://shop.example/mugs?utm_source=mail&token=<redacted>')
+        for secret in SEO_SECRETS:
+            self.assertNotIn(secret, everything)
+
 
 if __name__ == '__main__':
     unittest.main()
