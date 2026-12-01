@@ -20,14 +20,24 @@ QUESTION = 'caching'
 LONG_LIVED = 30 * 24 * 3600  # seconds; a cache lifetime of a month or more
 TYPE_ORDER = ('document', 'stylesheet', 'script', 'font', 'image', 'fetch', 'xhr')
 POLICIES_SHOWN = 3
+INITIATOR_TYPES = {'navigation': 'document', 'script': 'script', 'link': 'stylesheet', 'img': 'image',
+                   'fetch': 'fetch', 'xmlhttprequest': 'xhr'}
 CDN_HEADERS = ('cf-cache-status', 'x-vercel-cache', 'x-nextjs-cache', 'x-cache', 'x-cache-status',
                'x-proxy-cache', 'cdn-cache-status', 'cache-status')
 CDN_WORDS = re.compile(r'\b(hit|miss|stale|revalidated|bypass|dynamic|expired|updating|prerender|pass)\b', re.I)
+FETCH_HANDLER = re.compile(r'addEventListener\(\s*["\']fetch["\']|\bonfetch\b')
+CLIENT_CACHES = (  # (name shown, pattern for a library's name in the code and stack evidence)
+    ('TanStack Query', r'tanstack query|react[- ]query|@tanstack/[\w-]*query'), ('SWR', r'\bswr\b'),
+    ('Apollo Client', r'apollo'), ('urql', r'urql'), ('Relay', r'\brelay\b'), ('RTK Query', r'rtk query'),
+    ('Redux Persist', r'redux-persist'), ('Workbox', r'workbox'), ('localForage', r'localforage'),
+    ('Dexie', r'dexie'), ('idb', r'\bidb\b'), ('PouchDB', r'pouchdb'))
+STACK_ITEMS = ('library', 'technology')
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
     first = entries_of(capture.get('har'))
     second = entries_of(capture.get('second_har'))
+    state = capture.get('cache_state')
 
     def add(kind, name, **item):
         evidence.add(QUESTION, kind=kind, page=page['page'], name=name, present=item.pop('present', True), **item)
@@ -36,6 +46,8 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     asset_naming(add, first)
     for load, entries in (('first', first), ('second', second)):
         cdn(add, load, entries)
+    second_load(add, second, state)
+    workers(add, state, first + second)
 
 
 def entries_of(har: dict | None) -> list[dict]:
@@ -153,3 +165,79 @@ def cdn(add, load: str, entries: list[dict]) -> None:
     if ages:
         add('cdn', 'age', value=f"{len(ages)} {'response carries' if len(ages) == 1 else 'responses carry'} Age, "
                                 f"up to {max(ages)} s", source=where)
+
+
+def second_load(add, entries: list[dict], state: dict | None) -> None:
+    """How the second load's resources arrived: from the cache without a request, revalidated (a 304), or
+    fetched in full. Resource Timing says which; without it the HAR's own statuses say only what answered 304."""
+    if not entries:
+        add('second-load', 'all', present=False, value=None)
+        return
+    kinds = {e['request']['url']: resource_type(e) for e in entries}
+    timing = [r for r in (state or {}).get('resources') or [] if urlsplit(str(r.get('name'))).scheme in ('http', 'https')]
+    if timing:
+        arrivals = [(kinds.get(r['name']) or INITIATOR_TYPES.get(r.get('type'), 'other'), arrival(r)) for r in timing]
+        labels = (('from-cache', 'from cache'), ('from-worker', 'from Cache Storage'), ('revalidated', 'revalidated (304)'),
+                  ('fetched', 'fetched'), ('unmeasured', 'not measurable'))
+        where, basis = {'load': 'second', 'file': 'cache-state.json'}, 'resource timing'
+    else:
+        arrivals = [(resource_type(e), 'revalidated' if e['response']['status'] == 304 else 'other') for e in entries]
+        labels = (('revalidated', 'revalidated (304)'), ('other', 'other'))
+        where, basis = {'load': 'second', 'file': 'second.har'}, 'HAR statuses'
+    groups = {'all': Counter(how for _, how in arrivals)}
+    for kind, how in arrivals:
+        groups.setdefault(kind, Counter())[how] += 1
+    for kind in ['all'] + sorted((k for k in groups if k != 'all'), key=type_rank):
+        counts = groups[kind]
+        add('second-load', kind, source=where,
+            value=', '.join(f'{counts[key]} {text}' for key, text in labels if counts[key]),
+            flags={**{key: counts[key] for key, _ in labels if counts[key]}, **({'basis': basis} if kind == 'all' else {})})
+
+
+def arrival(timing: dict) -> str:
+    """One resource's way in. A cross-origin resource without Timing-Allow-Origin reports no sizes at all."""
+    if timing.get('delivery') == 'cache':
+        return 'revalidated' if (timing.get('transfer') or 0) > 0 else 'from-cache'
+    if timing.get('delivery') == 'cache-storage':
+        return 'from-worker'
+    sizes = (timing.get('transfer'), timing.get('encoded'), timing.get('decoded'))
+    return 'fetched' if any(sizes) else 'unmeasured'
+
+
+def workers(add, state: dict | None, entries: list[dict]) -> None:
+    """Each service worker's scope, script and state, and the names of the caches the page can see."""
+    where = {'load': 'second', 'file': 'cache-state.json'}
+    if state is None:
+        return
+    registered = state.get('workers') or []
+    if not registered:
+        add('service-worker', 'service worker', present=False, value=None, source=where)
+    for worker in registered:
+        script = worker.get('script')
+        text = worker.get('script_text') or next(
+            (e['response'].get('content', {}).get('text') for e in entries if e['request']['url'] == script), None) or ''
+        flags = {'state': worker.get('state'), 'fetch-handler': bool(FETCH_HANDLER.search(text)),
+                 'workbox': 'workbox' in text.lower()}
+        add('service-worker', redact.url(str(worker.get('scope'))), value=redact.url(script) if script else 'no script',
+            flags=flags, source=where)
+        if flags['workbox']:
+            add('client-cache', 'Workbox', value='in the service worker script', source=where)
+    for store in state.get('caches') or []:
+        count = store.get('entries') or 0
+        add('cache-storage', redact.text(str(store.get('name')))[:120], value=f"{count} {'entry' if count == 1 else 'entries'}",
+            source=where)
+
+
+def analyze_run(run, evidence) -> None:
+    """Client-side cache libraries, from the stack and code evidence every page added."""
+    known = {item['name'] for item in evidence.items[QUESTION] if item['kind'] == 'client-cache'}
+    for item in list(evidence.items['stack-and-hosting']):
+        if item['kind'] not in STACK_ITEMS:
+            continue
+        for shown, pattern in CLIENT_CACHES:
+            if shown not in known and re.search(pattern, str(item['name']), re.I):
+                known.add(shown)
+                how = {'technology': 'fingerprint'}.get(item['kind'], 'source map' if 'source map' in str(item.get('value')) else 'served code')
+                evidence.add(QUESTION, kind='client-cache', page=item.get('page', ''), name=shown, present=True,
+                             value=str(item['value']).replace(' (source map)', ''), flags={'via': how},
+                             source=item.get('source'))

@@ -15,7 +15,7 @@ from .paths import state_root
 from .questions import accessibility, api, caching, code, flows, rendering, routing, security_headers, stack
 
 ANALYZERS = (rendering, security_headers, accessibility, stack, api, code, caching)
-RUN_ANALYZERS = (flows, routing, checks)  # read the whole run: journeys, the route table, the extra checks
+RUN_ANALYZERS = (flows, routing, checks, caching)  # read the whole run: journeys, routes, extra checks, client caches
 
 
 def analyze(run_name: str | None) -> int:
@@ -36,6 +36,7 @@ def analyze(run_name: str | None) -> int:
                  'suspense': text(folder / 'suspense.md'), 'vitals': load_json(folder / 'vitals.json'),
                  'a11y': load_json(folder / 'a11y.json'), 'globals': load_json(folder / 'globals.json'),
                  'page_log': load_json(folder / 'page-log.json'), 'second_har': load_json(folder / 'second.har'),
+                 'cache_state': load_json(folder / 'cache-state.json'),
                  'maps': [{**m, 'map': load_json(folder / m['file'])} for m in load_json(folder / 'maps.json') or []
                           if m.get('file')]}
         for analyzer in ANALYZERS:
