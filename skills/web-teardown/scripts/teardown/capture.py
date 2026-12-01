@@ -166,7 +166,10 @@ def second_load(run: Path, folder: Path, url: str) -> list[str]:
     browser.run(run, ['open', url], timeout=120)
     browser.run(run, ['wait', '--load', 'networkidle'], timeout=45)
     browser.run(run, ['network', 'har', 'stop', str(folder / 'second.har')])
-    if not (folder / 'second.har').is_file():
+    if (folder / 'second.har').is_file() and not redact.scrub_har(folder / 'second.har'):
+        (folder / 'second.har').unlink()  # every raw recording is scrubbed right after it stops
+        problems.append('the second recording could not be read to remove typed passwords, so it was deleted')
+    elif not (folder / 'second.har').is_file():
         problems.append('no second load was recorded')
     answer = browser.run(run, ['--json', 'eval', CACHE_STATE], timeout=60)
     try:

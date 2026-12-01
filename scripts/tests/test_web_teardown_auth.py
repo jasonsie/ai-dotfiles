@@ -74,6 +74,13 @@ class ScrubTest(Teardown):
         self.assertEqual(json.loads(entries[2]['request']['postData']['text'])['email'], 'owner@example.com')
         self.assertIn('passwd', [q['name'] for q in entries[4]['request']['queryString']])
 
+    def test_the_second_loads_recording_is_scrubbed_too(self):
+        run = self.capture_typed()
+        second = (run / 'capture/p01/second.har').read_text()
+        self.assertIn('password=', second, 'the second load was recorded')
+        for secret in ('SECRET-FORM-PASSWORD', 'SECRET-JSON-PASSWORD', 'SECRET-MULTIPART-PASSWORD', 'SECRET-QUERY-PASSWORD'):
+            self.assertNotIn(secret, second)
+
 
 class AddressTest(Teardown):
     """A page that ends at an identity provider's authorization address: what that address carries never shows."""
