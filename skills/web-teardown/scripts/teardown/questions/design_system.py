@@ -77,6 +77,54 @@ CSS_IN_JS = (
     Signature('styled-jsx', re.compile(r'^jsx-\d{5,}$'), (), re.compile(r'^__jsx-\d+$')),
     Signature('Stitches', re.compile(r'^c-[A-Za-z]{4,8}(?:-[A-Za-z]{4,8})*-css$'), ('data-stitches',)),
 )
+
+
+class Library(NamedTuple):
+    name: str
+    marker: re.Pattern
+    minimum: int = 1  # distinct markers before the library counts as present
+    attribute: bool = False  # the marker names an attribute, not a class
+
+
+BOOTSTRAP = re.compile(
+    r'^(?:btn(?:-[a-z-]+)?|navbar(?:-[a-z-]+)?|col-(?:(?:sm|md|lg|xl|xxl)-)?\d{1,2}|form-control|form-group|nav-(?:link|item)'
+    r'|modal-(?:dialog|content|header|body|footer)|dropdown-(?:menu|item|toggle)|container-fluid|card-(?:body|title|text|header|footer)'
+    r'|alert-(?:primary|secondary|success|danger|warning|info|light|dark))$')
+LIBRARIES = (
+    Library('Material UI', re.compile(r'^Mui[A-Z]')), Library('Chakra UI', re.compile(r'^chakra-')),
+    Library('Ant Design', re.compile(r'^ant-')), Library('Mantine', re.compile(r'^mantine-')),
+    Library('Bootstrap', BOOTSTRAP, 3), Library('Material Design Components', re.compile(r'^mdc-')),
+    Library('Angular Material', re.compile(r'^mat-(?:mdc-)?[a-z]')), Library('Element Plus', re.compile(r'^el-[a-z]')),
+    Library('Vuetify', re.compile(r'^v-(?:btn|card|app|toolbar|list|row|col|container|sheet|icon|input|text-field|select|main)\b')),
+    Library('Quasar', re.compile(r'^q-(?:btn|card|page|layout|header|footer|drawer|toolbar|input|select)\b')),
+    Library('PrimeReact / PrimeNG', re.compile(r'^p-(?:button|inputtext|datatable|dropdown|dialog|component|card|menubar)\b')),
+    Library('Fluent UI', re.compile(r'^(?:fui-[A-Z]|ms-[A-Z])')),
+    Library('Radix UI', re.compile(r'^data-radix-'), attribute=True),
+    Library('Headless UI', re.compile(r'^data-headlessui-'), attribute=True),
+    Library('Reach UI', re.compile(r'^data-reach-'), attribute=True),
+)
+
+
+class IconSet(NamedTuple):
+    name: str
+    classes: re.Pattern
+    font: re.Pattern  # the @font-face family an icon font of this set declares
+    svg: bool = False  # drawn as inline SVG, no font
+
+
+NO_FONT = re.compile(r'(?!)')
+ICON_SETS = (
+    IconSet('Font Awesome', re.compile(r'^(?:fa[srlbdt]?|fa-[a-z0-9-]+)$'), re.compile(r'font ?awesome', re.I)),
+    IconSet('Material Icons', re.compile(r'^material-(?:icons|symbols)(?:-[a-z]+)?$'), re.compile(r'material (?:icons|symbols)', re.I)),
+    IconSet('Bootstrap Icons', re.compile(r'^bi(?:-[a-z0-9-]+)?$'), re.compile(r'bootstrap-icons', re.I)),
+    IconSet('Remix Icon', re.compile(r'^ri-[a-z0-9-]+$'), re.compile(r'remixicon', re.I)),
+    IconSet('Boxicons', re.compile(r'^(?:bx[sl]?|bx-[a-z0-9-]+)$'), re.compile(r'boxicons', re.I)),
+    IconSet('Ionicons', re.compile(r'^(?:ionicons|ion-[a-z-]+)$'), re.compile(r'ionicons', re.I)),
+    IconSet('Glyphicons', re.compile(r'^glyphicon(?:-[a-z-]+)?$'), re.compile(r'glyphicons', re.I)),
+    IconSet('Lucide', re.compile(r'^lucide(?:-[a-z0-9-]+)?$'), NO_FONT, svg=True),
+    IconSet('Feather', re.compile(r'^feather(?:-[a-z-]+)?$'), NO_FONT, svg=True),
+)
+DESIGN_CATEGORIES = {'UI frameworks', 'CSS frameworks', 'Font scripts'}  # webappanalyzer categories this answer reads
 MARKUP_SOURCE = {'load': 'first', 'file': 'rendered.html'}
 
 
@@ -89,9 +137,17 @@ class Markup(HTMLParser):
         self.style_tags: list[dict] = []
         self.style_text: list[str] = []
         self.in_style = False
+        self.data_attributes: dict[str, None] = {}
+        self.svg: Counter = Counter()
 
     def handle_starttag(self, tag, attrs):
         attributes = {name.lower(): value or '' for name, value in attrs}
+        if tag in ('svg', 'symbol', 'use'):
+            self.svg[tag] += 1
+            reference = attributes.get('href') or attributes.get('xlink:href') or ''
+            if tag == 'use' and reference and not reference.startswith('#'):
+                self.svg['external'] += 1
+        self.data_attributes.update(dict.fromkeys(name for name in attributes if name.startswith('data-')))
         self.classes.update(dict.fromkeys(attributes.get('class', '').split()))
         if tag == 'style':
             self.in_style = True
@@ -110,7 +166,7 @@ class Markup(HTMLParser):
 def analyze(page: dict, capture: dict, evidence) -> None:
     design = evidence.state(QUESTION, Design)
     design.add_page(page, capture)
-    evidence.replace(QUESTION, KINDS, design.items())
+    evidence.replace(QUESTION, KINDS, framework_items(evidence) + design.items())
 
 
 class Design:
@@ -130,11 +186,15 @@ class Design:
         self.width_source: dict | None = None
         self.media: Counter = Counter()
         self.media_source: dict | None = None
+        self.svg: Counter = Counter()  # the most of each on any one page: pages share their header icons
+        self.style_files: dict[str, int] = {}
+        self.inline_blocks = 0
         self.faces: list[dict] = []
         self.font_files: dict[str, dict] = {}
         self.stacks: Counter = Counter()
         self.own_site = ''
         self.classes: dict[str, None] = {}
+        self.data_attributes: dict[str, None] = {}
         self.style_tags: list[dict] = []
 
     def add_page(self, page: dict, capture: dict) -> None:
@@ -145,6 +205,7 @@ class Design:
             address = entry['request']['url']
             if entry.get('_resourceType') == 'Stylesheet' or content.get('mimeType', '').startswith('text/css'):
                 self.add_sheet(stylesheet_text(content), source(entry), address, address)
+                self.style_files[address] = content.get('size') or len(content.get('text') or '')
             elif is_font(entry):
                 self.font_files.setdefault(without_query(address), {'address': address, 'source': source(entry),
                                                                     'size': content.get('size') or 0})
@@ -154,6 +215,9 @@ class Design:
         markup = Markup()
         markup.feed(rendered)
         self.classes.update(markup.classes)
+        self.data_attributes.update(markup.data_attributes)
+        self.svg |= markup.svg
+        self.inline_blocks = max(self.inline_blocks, len(markup.style_tags))
         self.style_tags += markup.style_tags
         for text in markup.style_text:
             self.add_sheet(text, MARKUP_SOURCE, 'inline:' + hashlib.sha1(text.encode()).hexdigest(), address)
@@ -229,8 +293,43 @@ class Design:
             'addresses': [a for a in addresses if not a.startswith('data:')]})
 
     def items(self) -> list[dict]:
-        return (self.approach_items() + self.token_items() + self.palette_items() + self.breakpoint_items()
-                + self.font_items())
+        return (self.approach_items() + self.library_items() + self.token_items() + self.palette_items() + self.breakpoint_items()
+                + self.font_items() + self.icon_items() + self.stylesheet_items())
+
+    def icon_items(self) -> list[dict]:
+        items = []
+        for icons in ICON_SETS:
+            names = [name for name in self.classes if icons.classes.match(name)]
+            font = next((face['family'] for face in self.faces if icons.font.search(face['family'])), None)
+            if names or font:
+                items.append(item('icon-set', icons.name, plural(len(names), 'class name') if names
+                                  else 'icon font, no class names on the page', MARKUP_SOURCE if names else None, {
+                                      'font': font, 'delivery': 'inline SVG' if icons.svg else None,
+                                      'examples': names[:3] or None}))
+        if self.svg['svg']:
+            items.append(item('icon-set', 'inline SVG', plural(self.svg['svg'], 'svg element'), MARKUP_SOURCE))
+        if self.svg['symbol'] or self.svg['use']:
+            external = f" ({self.svg['external']} external)" if self.svg['external'] else ''
+            items.append(item('icon-set', 'SVG sprite', f"{plural(self.svg['symbol'], 'symbol')}, "
+                              f"{plural(self.svg['use'], 'use')}{external}", MARKUP_SOURCE))
+        return items
+
+    def stylesheet_items(self) -> list[dict]:
+        if not self.style_files and not self.inline_blocks:
+            return []
+        return [item('stylesheets', 'css', f'{plural(len(self.style_files), "file")}, '
+                     f'{sum(self.style_files.values())} bytes', None, {'inline-blocks': self.inline_blocks or None})]
+
+    def library_items(self) -> list[dict]:
+        found = []
+        for library in LIBRARIES:
+            names = [name for name in (self.data_attributes if library.attribute else self.classes)
+                     if library.marker.match(name)]
+            if len(names) >= library.minimum:
+                found.append(item('component-library', library.name,
+                                  plural(len(names), 'attribute' if library.attribute else 'class name'),
+                                  MARKUP_SOURCE, {'examples': names[:3]}))
+        return sorted(found, key=lambda each: (-int(each['value'].split()[0]), each['name']))
 
     def approach_items(self) -> list[dict]:
         names = list(self.classes)
@@ -260,7 +359,7 @@ class Design:
                     [plural(tags, 'style tag')] if tags else [])
                 items.append(item('css-approach', f'CSS-in-JS ({signature.name})', ', '.join(found), MARKUP_SOURCE,
                                   {'examples': classes[:3] or None}))
-        if names and not items:
+        if names and not items and not self.library_items():
             items.append(item('css-approach', 'plain class names', f'{len(names)} class names, no utility, module '
                               'or CSS-in-JS signature', MARKUP_SOURCE))
         return items
@@ -345,6 +444,15 @@ class Design:
             items.append(item('token', f'--{prefix}-*', f'{len(names)} tokens', own[names[0]]['source'], {
                 'names': sorted(names)[:LIST_LIMIT], 'used': len(self.used & set(names))}))
         return items
+
+
+def framework_items(evidence) -> list[dict]:
+    """The technologies the stack answer found in this answer's categories, by name; their signals stay there."""
+    return [item('framework', found['name'], found['value'], found.get('source'), {
+        'categories': found['flags']['categories'], 'confidence': found['flags']['confidence'],
+        'in': 'stack-and-hosting'})
+        for found in evidence.items['stack-and-hosting']
+        if found['kind'] == 'technology' and DESIGN_CATEGORIES & set(found['flags']['categories'])]
 
 
 def item(kind: str, name: str, value, where: dict | None, flags: dict | None = None) -> dict:

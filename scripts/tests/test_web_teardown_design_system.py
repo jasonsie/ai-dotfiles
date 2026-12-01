@@ -155,6 +155,45 @@ class DesignSystemTest(Teardown):
         approaches = self.approaches('<html><body class="home page"><div class="hero"></div></body></html>')
         self.assertEqual(approaches['plain class names']['value'], '3 class names, no utility, module or CSS-in-JS signature')
 
+    def test_component_libraries_are_told_by_class_and_attribute_markers(self):
+        libraries = [i for i in self.items(html='libs.html') if i['kind'] == 'component-library']
+        self.assertEqual([(i['name'], i['value']) for i in libraries], [
+            ('Bootstrap', '5 class names'), ('Ant Design', '3 class names'), ('Material UI', '3 class names'),
+            ('Chakra UI', '2 class names'), ('Radix UI', '2 attributes'), ('Headless UI', '1 attribute'),
+            ('Mantine', '1 class name')])
+        self.assertEqual(libraries[2]['flags']['examples'], ['MuiButton-root', 'MuiButton-contained', 'MuiTypography-body1'])
+        self.assertEqual(libraries[0]['source'], {'load': 'first', 'file': 'rendered.html'})
+
+    def test_the_fingerprints_ui_and_font_categories_are_listed_from_the_stack_evidence(self):
+        frameworks = {i['name']: i for i in self.items(html='libs.html') if i['kind'] == 'framework'}
+        self.assertEqual(set(frameworks), {'Utility CSS', 'Fancy Fonts'}, 'only the design categories, no servers')
+        self.assertEqual((frameworks['Utility CSS']['value'], frameworks['Utility CSS']['flags']['categories']),
+                         ('1', ['UI frameworks']))
+        self.assertEqual(frameworks['Fancy Fonts']['flags']['categories'], ['Font scripts'])
+        self.assertEqual(frameworks['Fancy Fonts']['flags']['in'], 'stack-and-hosting')
+
+    def test_icon_sets_come_from_class_names_icon_fonts_and_svg(self):
+        icons = {i['name']: i for i in self.items(html='icons.html', stylesheets=['fonts.css'], fonts=self.FONTS)
+                 if i['kind'] == 'icon-set'}
+        self.assertEqual({name: i['value'] for name, i in icons.items()}, {
+            'Font Awesome': '4 class names', 'Material Icons': '1 class name', 'Bootstrap Icons': '2 class names',
+            'Lucide': '2 class names', 'inline SVG': '5 svg elements',
+            'SVG sprite': '2 symbols, 2 uses (1 external)'})
+        self.assertEqual(icons['Material Icons']['flags']['font'], 'Material Icons')
+        self.assertEqual(icons['Lucide']['flags']['delivery'], 'inline SVG')
+        self.assertNotIn('font', icons['Font Awesome']['flags'])
+
+    def test_an_icon_font_with_no_class_names_on_the_page_is_still_an_icon_set(self):
+        icons = {i['name']: i['value'] for i in self.items(stylesheets=['fonts.css']) if i['kind'] == 'icon-set'}
+        self.assertEqual(icons, {'Material Icons': 'icon font, no class names on the page'})
+
+    def test_stylesheets_are_counted_with_their_size_and_inline_blocks(self):
+        sheets = next(i for i in self.items(html='cssinjs.html', stylesheets=['tokens.css', 'fonts.css'])
+                      if i['kind'] == 'stylesheets')
+        size = sum(len((DESIGN / name).read_text()) for name in ('tokens.css', 'fonts.css'))
+        self.assertEqual(sheets['value'], f'2 files, {size} bytes')
+        self.assertEqual(sheets['flags'], {'inline-blocks': 3})
+
 
 if __name__ == '__main__':
     unittest.main()
