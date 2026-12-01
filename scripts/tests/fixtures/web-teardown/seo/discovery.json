@@ -2,7 +2,7 @@
  "https://shop.example/robots.txt": {
   "status": 200,
   "type": "text/plain",
-  "text": "User-agent: *\nDisallow: /private/\nDisallow: /cart?token=SECRET-SEO-ROBOTS\nAllow: /private/help\nCrawl-delay: 5\n\nUser-agent: GPTBot\nDisallow: /\n\nSitemap: https://shop.example/sitemap.xml\n"
+  "text": "User-agent: *\nDisallow: /private/\nDisallow: /cart?token=SECRET-SEO-ROBOTS\nAllow: /private/help\nDisallow: /*.json$\nCrawl-delay: 5\n\nUser-agent: GPTBot\nDisallow: /\n\nSitemap: https://shop.example/sitemap.xml\n"
  },
  "https://shop.example/sitemap.xml": {
   "status": 200,
@@ -12,7 +12,7 @@
  "https://app.example/robots.txt": {
   "status": 200,
   "type": "text/plain",
-  "text": "User-agent: *\nDisallow: /private/\nDisallow: /cart?token=SECRET-SEO-ROBOTS\nAllow: /private/help\nCrawl-delay: 5\n\nUser-agent: GPTBot\nDisallow: /\n\nSitemap: https://shop.example/sitemap.xml\n"
+  "text": "User-agent: *\nDisallow: /private/\nDisallow: /cart?token=SECRET-SEO-ROBOTS\nAllow: /private/help\nDisallow: /*.json$\nCrawl-delay: 5\n\nUser-agent: GPTBot\nDisallow: /\n\nSitemap: https://shop.example/sitemap.xml\n"
  },
  "https://app.example/sitemap.xml": {
   "status": 404,

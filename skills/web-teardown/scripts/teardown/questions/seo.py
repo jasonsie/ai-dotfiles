@@ -8,10 +8,14 @@ sitemap.xml come from the capture's discovery folder (analyze_run).
 """
 from __future__ import annotations
 
+from html import unescape
 from html.parser import HTMLParser
 import json
+from pathlib import Path
+import re
+from urllib.parse import urlsplit
 
-from .. import redact
+from .. import addresses, redact
 from .rendering import text_share, visible_text
 from .security_headers import header_map, main_document, source
 
@@ -61,6 +65,119 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     if document is not None:
         for value in header_map(document['response'].get('headers', [])).get('x-robots-tag', []):
             add('header', 'x-robots-tag', value=redact.text(value), source=source(document))
+
+
+def analyze_run(run: Path, evidence) -> None:
+    """The discovery files the capture kept, and for each page whether a crawler could index it."""
+    folder = run / 'capture/discovery'
+    try:
+        index = json.loads((folder / 'index.json').read_text())
+    except (OSError, ValueError):
+        return
+    robots, where = None, {'load': 'capture', 'file': 'capture/discovery'}
+    for found in index:
+        name = urlsplit(found['address']).path.lstrip('/')
+        body = (folder / found['name']).read_text() if found['name'] else ''
+        if name == 'robots.txt':
+            robots = Robots(body) if body else None
+            line, flags = robots.describe() if robots else ('', {})
+        else:
+            line, flags = describe_sitemap(body)
+        evidence.add(QUESTION, kind='discovery', page='', name=name, present=bool(body), value=line or None,
+                     flags={'status': found['status'], **flags}, source={**where, 'request': f"GET {redact.url(found['address'])}",
+                                                                          'status': found['status']})
+    try:
+        pages = json.loads((run / 'capture/pages.json').read_text())
+    except (OSError, ValueError):
+        return
+    for page in pages:
+        reasons = []
+        address = page.get('final_url') or page['url']
+        parts = urlsplit(address)
+        blocked = robots.blocks(parts.path + (f'?{parts.query}' if parts.query else '')) if robots else None
+        if blocked:
+            reasons.append('robots.txt disallows it for every crawler')
+        mine = [i for i in evidence.items[QUESTION] if i.get('page') == page['page']]
+        for item in mine:
+            if item['kind'] == 'header' and NOINDEX.search(item['value'] or ''):
+                reasons.append('an X-Robots-Tag header says noindex')
+            elif item['name'] == 'robots' and NOINDEX.search(item['value'] or ''):
+                reasons.append('a robots meta tag says noindex' + ('' if item['flags'].get('js_off') == 'same'
+                                                                   else ', but only once scripts have run'))
+        evidence.add(QUESTION, kind='hint', page=page['page'], name='indexability', present=True,
+                     value='not indexable: ' + '; '.join(reasons) if reasons else 'indexable',
+                     flags={'robots_txt': 'unknown' if blocked is None else 'blocked' if blocked else 'allowed'},
+                     source={'load': 'computed', 'file': 'from the items above and robots.txt'})
+
+
+NOINDEX = re.compile(r'\b(noindex|none)\b', re.I)
+
+
+class Robots:
+    """robots.txt as rules per user agent; the rules for `*` decide whether a page is blocked."""
+
+    def __init__(self, body: str):
+        self.groups: list[tuple[list[str], list[tuple[str, str]]]] = []
+        self.sitemaps: list[str] = []
+        self.crawl_delay = False
+        agents_open = False
+        for line in body.splitlines():
+            name, _, value = line.split('#', 1)[0].partition(':')
+            name, value = name.strip().lower(), value.strip()
+            if name == 'user-agent':
+                if not agents_open:
+                    self.groups.append(([], []))
+                self.groups[-1][0].append(value)
+                agents_open = True
+                continue
+            agents_open = False
+            if name == 'sitemap' and value:
+                self.sitemaps.append(value)
+            elif name == 'crawl-delay':
+                self.crawl_delay = True
+            elif name in ('allow', 'disallow') and self.groups:
+                self.groups[-1][1].append((name, value))
+
+    def rules(self, agent: str = '*') -> list[tuple[str, str]]:
+        return [rule for agents, group in self.groups if agent in agents for rule in group]
+
+    def blocks(self, path: str) -> bool:
+        """Whether the rules for every crawler disallow this path: the longest matching rule wins, Allow on a tie."""
+        best = (-1, 'allow')
+        for kind, pattern in self.rules():
+            if not pattern:
+                continue
+            expression = re.escape(pattern).replace(r'\*', '.*')
+            expression = expression[:-2] + '$' if expression.endswith(r'\$') else expression
+            if re.match(expression, path) and (len(pattern), kind == 'allow') > (best[0], best[1] == 'allow'):
+                best = (len(pattern), kind)
+        return best[1] == 'disallow'
+
+    def describe(self) -> tuple[str, dict]:
+        rules = [rule for _, group in self.groups for rule in group]
+        disallowed = [value for kind, value in rules if kind == 'disallow' and value]
+        agents = list(dict.fromkeys(agent for names, _ in self.groups for agent in names))
+        groups = len(self.groups)
+        line = (f"{groups} user-agent group{'s' * (groups != 1)}; {len(disallowed)} Disallow and "
+                f"{sum(kind == 'allow' for kind, _ in rules)} Allow rules")
+        return line, {'groups': agents, 'crawl_delay': self.crawl_delay,
+                      'blocked_agents': [a for a in agents if ('disallow', '/') in self.rules(a)],
+                      'sitemaps': [redact.url(a) for a in self.sitemaps],
+                      'examples': list(dict.fromkeys(redact.url(v) for v in disallowed if v != '/'))[:6]}
+
+
+def describe_sitemap(body: str) -> tuple[str, dict]:
+    """A sitemap in brief: its format, how many addresses, the kinds of address and an example of each."""
+    found = [unescape(a) for a in re.findall(r'<loc>\s*(.*?)\s*</loc>', body, re.S)]
+    if not found and '<urlset' not in body and '<sitemapindex' not in body:
+        return '', {}
+    if '<sitemapindex' in body:
+        return f'sitemapindex: {len(found)} sitemaps', {'format': 'sitemapindex', 'sitemaps': len(found),
+                                                        'examples': [redact.url(a) for a in found[:3]]}
+    kinds = addresses.group(found)
+    return f'urlset: {len(found)} addresses', {
+        'format': 'urlset', 'addresses': len(found), 'lastmod': body.count('<lastmod>'), 'kinds': list(kinds)[:8],
+        'examples': [redact.url(members[0]) for members in list(kinds.values())[:3]]}
 
 
 def compare(server, rendered, flags: dict) -> dict:

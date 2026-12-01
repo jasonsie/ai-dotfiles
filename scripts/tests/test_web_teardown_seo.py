@@ -97,6 +97,56 @@ class SeoTest(Teardown):
         content = next(i for i in items if i['kind'] == 'content')
         self.assertEqual(content['flags']['ratio'], 0.0)
 
+    def discovery(self, items, name):
+        found = [i for i in items if i['kind'] == 'discovery' and i['name'] == name]
+        self.assertEqual(len(found), 1, f'{name}: {found}')
+        return found[0]
+
+    def test_robots_txt_becomes_rules_agents_and_sitemap_lines(self):
+        items, everything = self.analyzed(self.captured())
+        robots = self.discovery(items, 'robots.txt')
+        self.assertEqual(robots['page'], '')
+        self.assertEqual(robots['value'], '2 user-agent groups; 4 Disallow and 1 Allow rules')
+        self.assertEqual(robots['flags'], {
+            'status': 200, 'groups': ['*', 'GPTBot'], 'blocked_agents': ['GPTBot'], 'crawl_delay': True,
+            'sitemaps': ['https://shop.example/sitemap.xml'], 'examples': ['/private/', '/cart?token=<redacted>', '/*.json$']})
+        self.assertNotIn('SECRET-SEO-ROBOTS', everything)
+
+    def test_sitemap_xml_becomes_its_size_its_kinds_of_address_and_examples(self):
+        items, everything = self.analyzed(self.captured())
+        sitemap = self.discovery(items, 'sitemap.xml')
+        self.assertEqual(sitemap['value'], 'urlset: 6 addresses')
+        self.assertEqual(sitemap['flags'], {
+            'status': 200, 'format': 'urlset', 'addresses': 6, 'lastmod': 5, 'kinds': ['/mugs/*', '/about?session=*'],
+            'examples': ['https://shop.example/mugs/1', 'https://shop.example/about?session=<redacted>']})
+        self.assertNotIn('SECRET-SEO-SITEMAP', everything)
+
+    def test_a_file_the_site_does_not_serve_is_an_absence(self):
+        items, _ = self.analyzed(self.captured('shell', 'https://app.example/private/home'))
+        sitemap = self.discovery(items, 'sitemap.xml')
+        self.assertFalse(sitemap['present'])
+        self.assertEqual(sitemap['flags'], {'status': 404})
+
+    def test_a_page_nothing_blocks_is_indexable(self):
+        items, _ = self.analyzed(self.captured())
+        hint = next(i for i in items if i['kind'] == 'hint' and i['page'] == 'p01')
+        self.assertEqual((hint['name'], hint['value']), ('indexability', 'indexable'))
+
+    def test_robots_txt_rules_follow_the_longest_match_and_patterns(self):
+        for address, expected in (('https://shop.example/private/help', 'indexable'),
+                                  ('https://shop.example/data.json', 'not indexable: robots.txt disallows it for every crawler')):
+            with self.subTest(address):
+                self.setUp()
+                items, _ = self.analyzed(self.captured('shop', address))
+                hint = next(i for i in items if i['kind'] == 'hint')
+                self.assertEqual(hint['value'], expected)
+
+    def test_a_page_robots_txt_and_a_meta_tag_block_is_not_indexable(self):
+        items, _ = self.analyzed(self.captured('shell', 'https://app.example/private/home'))
+        hint = next(i for i in items if i['kind'] == 'hint' and i['page'] == 'p01')
+        self.assertEqual(hint['value'], 'not indexable: robots.txt disallows it for every crawler; '
+                         'a robots meta tag says noindex, but only once scripts have run')
+
     def test_the_canonical_link_keeps_its_address_but_not_a_credential(self):
         items, everything = self.analyzed(self.captured())
         canonical = self.tag(items, 'canonical')
