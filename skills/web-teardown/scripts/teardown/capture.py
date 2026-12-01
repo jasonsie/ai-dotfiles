@@ -103,7 +103,7 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
         (folder / 'a11y.json').write_text(json.dumps(audit, indent=1, ensure_ascii=False) + '\n')
     except (ValueError, KeyError, TypeError):
         problems.append('no accessibility audit')
-    recorded = browser.run(run, ['--json', 'eval', 'window.__wt || null'])
+    recorded = browser.run(run, ['--json', 'eval', 'window.__wt ? window.__wt.snapshot() : null'])
     try:
         log = json.loads(recorded.stdout)['data']['result']
         if log:
