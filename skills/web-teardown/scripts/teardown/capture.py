@@ -89,6 +89,12 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
         (folder / 'vitals.json').write_text(json.dumps(speed, indent=1) + '\n')
     except (ValueError, KeyError, TypeError):
         problems.append('no page-speed reading')
+    try:
+        audit = json.loads(browser.run(run, ['--json', 'a11y'], timeout=90).stdout)['data']
+        audit.pop('lifecycle', None)
+        (folder / 'a11y.json').write_text(json.dumps(audit, indent=1, ensure_ascii=False) + '\n')
+    except (ValueError, KeyError, TypeError):
+        problems.append('no accessibility audit')
     problems += source_maps(run, folder)
     final = last_line(browser.run(run, ['get', 'url']).stdout)
     files = sorted(p.name for p in folder.iterdir())

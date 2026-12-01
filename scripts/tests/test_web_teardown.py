@@ -26,7 +26,7 @@ PINS = json.loads((SKILL / 'scripts/pins.json').read_text())
 FIXTURES = Path(__file__).parent / 'fixtures/web-teardown'
 REAL_HOME = str(Path.home())
 BROWSER = 'chrome-158.0.8127.88'
-SECRETS = ('SECRET-SOURCE-VALUE', 'SECRET-SESSION-VALUE-123', 'SECRET-GA-VALUE', 'SECRET-TRACKING-456', 'SECRET-QUERY-TOKEN-789', 'SECRET-BEARER-ABC',
+SECRETS = ('SECRET-A11Y-NAME', 'SECRET-SOURCE-VALUE', 'SECRET-SESSION-VALUE-123', 'SECRET-GA-VALUE', 'SECRET-TRACKING-456', 'SECRET-QUERY-TOKEN-789', 'SECRET-BEARER-ABC',
            'SECRET-CSRF-DEF', 'SECRET-BODY-VALUE', 'SECRET-E2E-SESSION', 'SECRET-E2E-TOKEN', 'SECRET-E2E-BEARER')
 
 
@@ -110,6 +110,8 @@ elif plain[:2] == ['react', 'tree']:
 elif plain[:2] == ['react', 'suspense']:
     text = Path(os.environ['STUB_SUSPENSE']).read_text() if os.environ.get('STUB_SUSPENSE') else ''
     print(json.dumps({'success': True, 'data': {'report': text}, 'error': None}))
+elif plain[:1] == ['a11y']:
+    print(Path(os.environ['STUB_A11Y']).read_text() if os.environ.get('STUB_A11Y') else '{"success": true, "data": {}}')
 elif plain[:1] == ['vitals']:
     print(Path(os.environ['STUB_VITALS']).read_text() if os.environ.get('STUB_VITALS') else '{"success": true, "data": {}}')
 elif plain[:1] == ['cookies']:
@@ -644,6 +646,37 @@ class ServedCodeTest(Teardown):
         self.assertIn('--unpack', args)
         self.assertTrue(Path(args[args.index('-o') + 1]).is_relative_to(run))
         self.assertIn('1 file', out)
+
+
+class AccessibilityTest(Teardown):
+    """The accessibility answer: the axe audit's rules and impacts, landmarks, headings and ARIA."""
+
+    def items(self):
+        folder = FIXTURES / 'accessibility'
+        self.env.update(STUB_HAR=str(FIXTURES / 'security-headers/first.har'), STUB_HTML=str(folder / 'rendered.html'),
+                        STUB_URL='https://shop.example/', STUB_A11Y=str(folder / 'a11y.json'))
+        run = self.start(url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        self.assertTrue((run / 'capture/p01/a11y.json').is_file())
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        text = (run / 'evidence.json').read_text()
+        self.assertNotIn('SECRET-A11Y-NAME', text + out, 'the audit keeps rules and counts, not page content')
+        return json.loads(text)['questions']['accessibility']
+
+    def test_the_audit_and_the_page_structure_become_evidence(self):
+        items = self.items()
+        rules = {i['name']: i for i in items if i['kind'] == 'violation'}
+        self.assertEqual((rules['color-contrast']['flags']['impact'], rules['color-contrast']['flags']['nodes']),
+                         ('serious', 4))
+        self.assertEqual(rules['image-alt']['flags']['impact'], 'critical')
+        self.assertEqual(next(i for i in items if i['kind'] == 'incomplete')['name'], 'aria-valid-attr-value')
+        structure = {i['name']: i for i in items if i['kind'] == 'structure'}
+        self.assertEqual(structure['landmarks']['flags'], {'header': 1, 'nav': 1, 'main': 1, 'footer': 1})
+        self.assertEqual(structure['headings']['value'], 'h1 Shop > h3 Deals (skips a level) > h2 Cart')
+        self.assertEqual(structure['images-without-alt']['flags']['count'], 1)
+        self.assertEqual(structure['language']['value'], 'en')
+        self.assertEqual(structure['aria']['flags']['roles'], ['dialog'])
 
 
 class FixtureSite:

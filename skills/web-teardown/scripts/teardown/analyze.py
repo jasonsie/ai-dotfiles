@@ -12,9 +12,9 @@ from pathlib import Path
 from . import Refusal, redact, runs
 from .evidence import Evidence
 from .paths import state_root
-from .questions import code, rendering, security_headers
+from .questions import accessibility, code, rendering, security_headers
 
-ANALYZERS = (rendering, security_headers, code)
+ANALYZERS = (rendering, security_headers, accessibility, code)
 
 
 def analyze(run_name: str | None) -> int:
@@ -33,6 +33,7 @@ def analyze(run_name: str | None) -> int:
         files = {'har': load_json(folder / 'first.har'), 'cookies': load_json(folder / 'cookies.json'),
                  'rendered': text(rendered), 'react_tree': text(folder / 'react-tree.txt'),
                  'suspense': text(folder / 'suspense.md'), 'vitals': load_json(folder / 'vitals.json'),
+                 'a11y': load_json(folder / 'a11y.json'),
                  'maps': [{**m, 'map': load_json(folder / m['file'])} for m in load_json(folder / 'maps.json') or []
                           if m.get('file')]}
         for analyzer in ANALYZERS:
