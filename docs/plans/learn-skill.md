@@ -2,7 +2,8 @@
 
 Bring Antigravity's built-in learn command into this repo as a shared skill for all four CLIs.
 Source: the mirrored `docs/upstream/antigravity/commands/learn.md`; the prompt itself is not on
-disk, so the skill is our own text written from that page.
+disk, so the skill is our own text written from that page. A design record; deleted once the
+D2 check is done (no `docs/how-it-works.md` section: it does not describe single skills).
 
 ## Decisions
 
@@ -28,7 +29,8 @@ disk, so the skill is our own text written from that page.
   agent may suggest "worth a `/learn`?" but does not load it.
 - D7. Runs in cloud sessions; no `config/cloud.json` entry. A project lesson is written as
   usual; a global one stops at the approved text with a line to bring it to ai_dotfiles from
-  the Mac (`worktree new` and `ship-pr` are Mac-only).
+  the Mac (`worktree new` and `ship-pr` are Mac-only). The skill tells the cloud by
+  `ai-dotfiles worktree --help` failing: a cloud install leaves out local-only skills' commands.
 - D8. Our own words, written from the design the page describes (find the lesson, rule or
   skill, update over duplicate, propose before writing, say so and stop when nothing is
   reusable; a focus after `/learn` skips the search). It ends with a credit line to

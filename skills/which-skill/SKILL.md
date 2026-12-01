@@ -184,7 +184,7 @@ isn't there, the line still names the one to use.
   review for the person runs `spec-review`.
 - `learn` saves one lesson from the session as a rule or skill, written after the person's
   yes; `retro` lists environment fixes by severity and writes nothing. Antigravity's built-in
-  `/learn` shares the name; this setup's skill works the same way in all four CLIs.
+  `/learn` shares the name.
 - `grilling` (and `grill-with-docs`) over a host's `anthropic-skills:grill-me`: one
   question per message, each with a recommended answer, decisions recorded.
 - `research` over a host's `anthropic-skills:deep-research` when the findings should land
