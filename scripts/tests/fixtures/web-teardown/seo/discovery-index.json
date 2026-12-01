@@ -1,0 +1,27 @@
+{
+ "https://shop.example/robots.txt": {
+  "status": 200,
+  "type": "text/plain",
+  "text": "User-agent: *\nDisallow:\nSitemap: https://shop.example/sitemap_index.xml\n"
+ },
+ "https://shop.example/sitemap.xml": {
+  "status": 404,
+  "type": "text/html",
+  "text": "not found"
+ },
+ "https://shop.example/sitemap_index.xml": {
+  "status": 200,
+  "type": "application/xml",
+  "text": "<?xml version=\"1.0\"?><sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><sitemap><loc>https://shop.example/sitemaps/products.xml</loc></sitemap><sitemap><loc>https://shop.example/sitemaps/pages.xml?key=SECRET-SEO-CHILD</loc></sitemap><sitemap><loc>https://cdn.shop.example/sitemaps/other.xml</loc></sitemap></sitemapindex>"
+ },
+ "https://shop.example/sitemaps/products.xml": {
+  "status": 200,
+  "type": "application/xml",
+  "text": "<urlset><url><loc>https://shop.example/p/1</loc></url><url><loc>https://shop.example/p/2</loc></url></urlset>"
+ },
+ "https://shop.example/sitemaps/pages.xml?key=SECRET-SEO-CHILD": {
+  "status": 200,
+  "type": "application/xml",
+  "text": "<urlset><url><loc>https://shop.example/about</loc></url></urlset>"
+ }
+}
