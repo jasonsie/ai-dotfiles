@@ -12,10 +12,12 @@ from pathlib import Path
 from . import Refusal, checks, openapi, redact, runs
 from .evidence import Evidence
 from .paths import state_root
-from .questions import accessibility, api, authentication, code, flows, rendering, routing, security_headers, seo, stack
+from .questions import (accessibility, api, authentication, caching, code, data_flow, flows, internationalization,
+                        rendering, routing, security_headers, seo, stack)
 
-ANALYZERS = (rendering, security_headers, accessibility, stack, api, code, seo, authentication)
-RUN_ANALYZERS = (flows, routing, checks, seo, authentication)  # read the whole run: journeys, the route table, the extra checks, sign-in
+ANALYZERS = (rendering, security_headers, accessibility, stack, api, code, data_flow, caching, seo,
+             internationalization, authentication)  # data flow and internationalization read stack and code items
+RUN_ANALYZERS = (flows, routing, checks, data_flow, caching, seo, authentication)  # the whole run: journeys, routes, checks, stores, caches, sign-in
 
 
 def analyze(run_name: str | None) -> int:
@@ -34,8 +36,10 @@ def analyze(run_name: str | None) -> int:
         files = {'har': load_json(folder / 'first.har'), 'cookies': load_json(folder / 'cookies.json'),
                  'rendered': text(rendered), 'react_tree': text(folder / 'react-tree.txt'),
                  'suspense': text(folder / 'suspense.md'), 'vitals': load_json(folder / 'vitals.json'),
-                 'a11y': load_json(folder / 'a11y.json'), 'storage': load_json(folder / 'storage.json'), 'globals': load_json(folder / 'globals.json'),
-                 'page_log': load_json(folder / 'page-log.json'),
+                 'a11y': load_json(folder / 'a11y.json'), 'storage': load_json(folder / 'storage.json'),
+                 'globals': load_json(folder / 'globals.json'),
+                 'page_log': load_json(folder / 'page-log.json'), 'second_har': load_json(folder / 'second.har'),
+                 'cache_state': load_json(folder / 'cache-state.json'),
                  'maps': [{**m, 'map': load_json(folder / m['file'])} for m in load_json(folder / 'maps.json') or []
                           if m.get('file')]}
         for analyzer in ANALYZERS:
