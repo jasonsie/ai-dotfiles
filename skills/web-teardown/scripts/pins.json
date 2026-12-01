@@ -3,5 +3,9 @@
   "npm": {
     "agent-browser": "0.45.0",
     "wakaru": "1.17.0"
+  },
+  "fingerprints": {
+    "repo": "enthec/webappanalyzer",
+    "commit": "7dba7bf3e8b4f25c6a5b4b2c9f5e7a0e73e6a1bf"
   }
 }
