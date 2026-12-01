@@ -79,8 +79,12 @@ def flags(found: dict | None) -> str:
 
 
 def where(source: dict | None) -> str:
+    """Where an item was seen, short enough for a table cell: a long query shows as `?…`."""
     if not source:
         return ''
     if 'request' in source:
-        return f"{source['load']} load, {source['request']}"
+        method, _, address = source['request'].partition(' ')
+        if len(address) > 80 and '?' in address:
+            address = address.split('?', 1)[0] + '?…'
+        return f"{source['load']} load, {method} {address}"
     return f"{source['load']} load, {source.get('file', '')}"
