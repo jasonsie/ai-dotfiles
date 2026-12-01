@@ -101,10 +101,10 @@ The owner can run the same commands in any terminal.
 | Routing | [references/routing.md](references/routing.md) |
 | Security headers | [references/security-headers.md](references/security-headers.md) |
 | Accessibility | [references/accessibility.md](references/accessibility.md) |
+| Internationalization | [references/internationalization.md](references/internationalization.md) |
 
-The other questions (authentication, data flow, caching, SEO,
-internationalization, design system) arrive in later versions; the summary lists them as not
-covered yet.
+The other questions (authentication, data flow, caching, SEO, design system) arrive in later
+versions; the summary lists them as not covered yet.
 
 `web-teardown start --mobile` loads every page as a phone would; offer it when the owner asks how
 the site serves phones.
