@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import Refusal, tools
+from . import Refusal, browser, runs, tools
 
 
 def parser() -> argparse.ArgumentParser:
@@ -17,12 +17,24 @@ def parser() -> argparse.ArgumentParser:
         '--yes', action='store_true', help="the owner's OK, relayed by the agent")
     actions.add_parser('check', help='exit 0 when every tool matches its pin')
     actions.add_parser('remove', help='delete the tools folder').add_argument('--yes', action='store_true')
+    begin = steps.add_parser('start', help='start a run: its private folder and notes')
+    begin.add_argument('url')
+    begin.add_argument('--report-dir', help='where the report goes (default ./web-teardown/<host>/<date>/)')
+    begin.add_argument('--page', action='append', help='a page for the baseline pass (repeatable; default: url)')
+    steps.add_parser('ab', help='the pinned agent-browser, kept in the run folder (args pass through)')
+    steps.add_parser('end', help="close the browser, delete its profile, end the run")
     return top
 
 
 def main(argv: list[str]) -> int:
     try:
+        if argv[:1] == ['ab']:  # everything after `ab` belongs to agent-browser, flags included
+            return browser.exec_ab(argv[1:])
         args = parser().parse_args(argv)
+        if args.command == 'start':
+            return runs.start(args.url, args.report_dir, args.page)
+        if args.command == 'end':
+            return runs.end()
         if args.command == 'tools':
             return {'install': lambda: tools.install(args.yes), 'check': tools.check,
                     'remove': lambda: tools.remove(args.yes)}[args.action]()

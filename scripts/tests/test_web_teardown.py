@@ -7,6 +7,7 @@ the tools folder of the real home) and skip without them.
 
 Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown.py' -v
 """
+from datetime import date
 import json
 import os
 from pathlib import Path
@@ -116,6 +117,17 @@ class Teardown(unittest.TestCase):
         code, out, err = self.run_cmd('tools', 'install', '--yes')
         self.assertEqual(code, 0, out + err)
 
+    def start(self, *args, url='https://example.com/'):
+        """Tools installed, then a run started; its private folder."""
+        if not (self.tools / 'installed.json').exists():
+            self.install_tools()
+        code, out, err = self.run_cmd('start', url, *args)
+        self.assertEqual(code, 0, out + err)
+        return self.state / 'runs' / (self.state / 'current').read_text().strip()
+
+    def notes(self, run):
+        return json.loads((run / 'run.json').read_text())
+
 
 class ToolsTest(Teardown):
     """`tools install`, `check` and `remove`: the pinned tools in their own folder."""
@@ -183,6 +195,87 @@ class ToolsTest(Teardown):
         self.assertTrue(self.tools.exists())
         self.assertEqual(self.run_cmd('tools', 'remove', '--yes')[0], 0)
         self.assertFalse(self.tools.exists())
+
+
+class RunTest(Teardown):
+    """`start`, `ab` and `end`: a run's private folder, the pinned browser kept inside it, and its end."""
+
+    def test_start_needs_the_tools(self):
+        code, _, err = self.run_cmd('start', 'https://example.com/')
+        self.assertEqual(code, 2)
+        self.assertIn('web-teardown tools install', err)
+        self.assertFalse(self.state.exists())
+
+    def test_start_makes_an_owner_only_run_folder_with_its_notes(self):
+        run = self.start()
+        today = date.today().isoformat()
+        self.assertEqual(run.name, f'example.com-{today}')
+        for folder in (self.state, run):
+            self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
+        notes = self.notes(run)
+        self.assertEqual(notes['url'], 'https://example.com/')
+        self.assertEqual(notes['pages'], ['https://example.com/'])
+        self.assertEqual(notes['report_dir'], str(self.work / 'web-teardown/example.com' / today))
+        self.assertEqual(notes['status'], 'in progress')
+        index = json.loads((self.state / 'index.json').read_text())
+        self.assertEqual(index[run.name]['report_dir'], notes['report_dir'])
+
+    def test_start_takes_the_report_folder_and_pages(self):
+        run = self.start('--report-dir', 'notes/site', '--page', 'https://example.com/a', '--page',
+                         'https://example.com/b')
+        notes = self.notes(run)
+        self.assertEqual(notes['report_dir'], str(self.work / 'notes/site'))
+        self.assertEqual(notes['pages'], ['https://example.com/a', 'https://example.com/b'])
+
+    def test_start_says_when_the_report_folder_is_inside_a_git_repo(self):
+        (self.work / '.git').mkdir()
+        self.install_tools()
+        code, out, _ = self.run_cmd('start', 'https://example.com/')
+        self.assertEqual(code, 0)
+        self.assertIn('git repo', out)
+
+    def test_one_run_at_a_time_and_a_second_run_that_day_gets_a_suffix(self):
+        first = self.start()
+        code, _, err = self.run_cmd('start', 'https://example.com/')
+        self.assertEqual(code, 2)
+        self.assertIn('web-teardown end', err)
+        self.assertEqual(self.run_cmd('end')[0], 0)
+        second = self.start()
+        self.assertEqual(second.name, f'{first.name}-2')
+
+    def test_ab_runs_the_pinned_browser_inside_the_run_folder(self):
+        run = self.start()
+        code, out, _ = self.run_cmd('ab', 'open', 'https://example.com/')
+        self.assertEqual(code, 0)
+        _, args, env, argv0 = self.calls('agent-browser')[-1]
+        self.assertEqual(Path(argv0), self.tools / 'node_modules/.bin/agent-browser')
+        self.assertEqual(args, ['--content-boundaries', 'open', 'https://example.com/'])
+        for name in ('PROFILE', 'SOCKET_DIR', 'DOWNLOAD_PATH', 'FLOWS_DIR', 'SCREENSHOT_DIR'):
+            self.assertTrue(Path(env[f'AGENT_BROWSER_{name}']).resolve().is_relative_to(run), name)
+        socket = Path(env['AGENT_BROWSER_SOCKET_DIR']) / 'web-teardown.sock'
+        self.assertLess(len(str(socket).encode()), 104, 'a Unix socket path past the limit is refused')
+        self.assertTrue(Path(env['AGENT_BROWSER_EXECUTABLE_PATH']).is_relative_to(self.tools / 'browsers'))
+        self.assertIn('--disable-crash-reporter', env['AGENT_BROWSER_ARGS'])
+
+    def test_ab_refuses_without_a_run(self):
+        self.install_tools()
+        code, _, err = self.run_cmd('ab', 'open', 'https://example.com/')
+        self.assertEqual(code, 2)
+        self.assertIn('web-teardown start', err)
+
+    def test_end_closes_the_browser_and_deletes_its_profile_and_sockets(self):
+        run = self.start()
+        self.run_cmd('ab', 'open', 'https://example.com/')
+        (run / 'browser/sockets/web-teardown.target').write_text('{"url": "https://example.com/"}')
+        link = Path(self.calls('agent-browser')[-1][2]['AGENT_BROWSER_SOCKET_DIR'])
+        code, _, _ = self.run_cmd('end')
+        self.assertFalse(link.is_symlink(), 'the short link to the socket folder goes too')
+        self.assertEqual(code, 0)
+        self.assertEqual(self.calls('agent-browser')[-1][1][-1], 'close')
+        self.assertFalse((run / 'browser/profile').exists())
+        self.assertFalse((run / 'browser/sockets').exists())
+        self.assertEqual(self.notes(run)['status'], 'ended')
+        self.assertFalse((self.state / 'current').exists())
 
 
 if __name__ == '__main__':
