@@ -1,0 +1,12 @@
+{
+ "https://shop.example/graphql": {
+  "status": 200,
+  "type": "application/json",
+  "text": "{\"data\": {\"__schema\": {\"queryType\": {\"name\": \"Query\"}, \"mutationType\": {\"name\": \"Mutation\"}, \"subscriptionType\": null, \"types\": [{\"kind\": \"OBJECT\", \"name\": \"Query\", \"fields\": [{\"name\": \"cart\"}, {\"name\": \"product\"}, {\"name\": \"viewer\"}]}, {\"kind\": \"OBJECT\", \"name\": \"Mutation\", \"fields\": [{\"name\": \"addToCart\"}]}, {\"kind\": \"OBJECT\", \"name\": \"Cart\", \"fields\": [{\"name\": \"lines\"}]}, {\"kind\": \"ENUM\", \"name\": \"Currency\", \"fields\": null}, {\"kind\": \"SCALAR\", \"name\": \"String\", \"fields\": null}, {\"kind\": \"OBJECT\", \"name\": \"__Schema\", \"fields\": []}]}}}"
+ },
+ "https://shop.example/openapi.json": {
+  "status": 200,
+  "type": "application/json",
+  "text": "{\"openapi\": \"3.0.3\", \"info\": {\"title\": \"Shop API\", \"version\": \"1.4\"}, \"paths\": {\"/v1/products\": {}, \"/v1/products/{id}\": {}, \"/v1/cart-items\": {}}}"
+ }
+}

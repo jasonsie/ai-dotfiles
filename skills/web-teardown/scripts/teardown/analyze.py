@@ -9,13 +9,13 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import Refusal, openapi, redact, runs
+from . import Refusal, checks, openapi, redact, runs
 from .evidence import Evidence
 from .paths import state_root
 from .questions import accessibility, api, code, flows, rendering, routing, security_headers, stack
 
 ANALYZERS = (rendering, security_headers, accessibility, stack, api, code)
-RUN_ANALYZERS = (flows, routing)  # read the whole run, not one page: journeys, the route table
+RUN_ANALYZERS = (flows, routing, checks)  # read the whole run: journeys, the route table, the extra checks
 
 
 def analyze(run_name: str | None) -> int:
