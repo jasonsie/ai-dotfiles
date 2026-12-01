@@ -1,0 +1,103 @@
+"""Security headers: what the site serves the browser, read from the first load. Never probed (R1).
+
+Per page, the main document's security headers, each present or absent; a CSP set by a meta tag in
+the rendered page; the cookies' flags, never their values, from the browser's cookie jar and from
+any Set-Cookie header the HAR holds (agent-browser's holds none); and the CORS answers per host.
+"""
+from __future__ import annotations
+
+from html.parser import HTMLParser
+from urllib.parse import urlsplit
+
+from .. import redact
+
+QUESTION = 'security-headers'
+DOCUMENT_HEADERS = ('content-security-policy', 'strict-transport-security', 'x-frame-options',
+                    'x-content-type-options', 'referrer-policy', 'permissions-policy',
+                    'cross-origin-opener-policy', 'cross-origin-embedder-policy', 'cross-origin-resource-policy')
+WHEN_PRESENT = ('content-security-policy-report-only',)  # worth an item only when sent
+
+
+def analyze(page: dict, capture: dict, evidence) -> None:
+    entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
+    rendered = capture.get('rendered')
+    document = main_document(entries, page)
+    if document is not None:
+        headers = header_map(document['response'].get('headers', []))
+        for name in DOCUMENT_HEADERS + WHEN_PRESENT:
+            values = headers.get(name, [])
+            if values or name not in WHEN_PRESENT:
+                evidence.add(QUESTION, kind='header', page=page['page'], name=name, present=bool(values),
+                             value='; '.join(redact.header(name, v) for v in values) or None,
+                             source=source(document))
+    for content in meta_policies(rendered or ''):
+        evidence.add(QUESTION, kind='meta', page=page['page'], name='content-security-policy', present=True,
+                     value=content, source={'load': 'first', 'file': 'rendered.html'})
+    cookies, seen_cors = {}, set()
+    for entry in entries:
+        headers = header_map(entry['response'].get('headers', []))
+        host = urlsplit(entry['request']['url']).hostname or ''
+        for set_cookie in headers.get('set-cookie', []):
+            name, cookie_flags = redact.cookie(set_cookie)
+            domain = (cookie_flags['domain'] or host).lstrip('.')
+            cookies.setdefault((name, domain), ({'host': domain, **cookie_flags}, source(entry)))
+        origins = headers.get('access-control-allow-origin')
+        if origins and host not in seen_cors:
+            seen_cors.add(host)
+            credentials = headers.get('access-control-allow-credentials', [''])[0].lower() == 'true'
+            evidence.add(QUESTION, kind='cors', page=page['page'], name=host, present=True, value=origins[0],
+                         flags={'credentials': credentials}, source=source(entry))
+    for jar_cookie in capture.get('cookies') or []:  # the jar's flags are what the browser kept
+        domain = str(jar_cookie.get('domain', '')).lstrip('.')
+        name = str(jar_cookie.get('name', ''))
+        cookies[(name, domain)] = (jar_flags(jar_cookie, domain), {'load': 'first', 'file': 'cookies.json'})
+    for (name, _), (cookie_flags, where) in cookies.items():
+        evidence.add(QUESTION, kind='cookie', page=page['page'], name=name, present=True, value=redact.SECRET,
+                     flags=cookie_flags, source=where)
+
+
+def jar_flags(cookie: dict, domain: str) -> dict:
+    name = str(cookie.get('name', ''))
+    prefix = next((p for p in ('__Host-', '__Secure-') if name.startswith(p)), None)
+    return {'host': domain, 'secure': bool(cookie.get('secure')), 'httponly': bool(cookie.get('httpOnly')),
+            'samesite': cookie.get('sameSite') or None, 'persistent': not cookie.get('session', False),
+            'domain': cookie.get('domain') or None, 'path': cookie.get('path') or None, 'prefix': prefix}
+
+
+def main_document(entries: list[dict], page: dict) -> dict | None:
+    documents = [e for e in entries if e.get('_resourceType') == 'Document'
+                 or e['response'].get('content', {}).get('mimeType', '').startswith('text/html')]
+    wanted = {page['url'], page.get('final_url')}
+    return next((e for e in documents if e['request']['url'] in wanted), documents[0] if documents else None)
+
+
+def header_map(headers: list[dict]) -> dict[str, list[str]]:
+    """Lower-cased names to their values; one header holding several lines (Set-Cookie) is split."""
+    found: dict[str, list[str]] = {}
+    for header in headers:
+        for value in str(header.get('value', '')).split('\n'):
+            if value.strip():
+                found.setdefault(header['name'].lower(), []).append(value.strip())
+    return found
+
+
+def source(entry: dict) -> dict:
+    request = entry['request']
+    return {'load': 'first', 'request': f"{request['method']} {redact.url(request['url'])}",
+            'status': entry['response'].get('status')}
+
+
+def meta_policies(html: str) -> list[str]:
+    class Metas(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.found = []
+
+        def handle_starttag(self, tag, attrs):
+            attributes = {k.lower(): v or '' for k, v in attrs}
+            if tag == 'meta' and attributes.get('http-equiv', '').lower() == 'content-security-policy':
+                self.found.append(attributes.get('content', ''))
+
+    parser = Metas()
+    parser.feed(html)
+    return parser.found

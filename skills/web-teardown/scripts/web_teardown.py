@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""web-teardown: take a running website apart and explain how it is built.
+
+  web-teardown tools install [--yes] | check | remove [--yes]    the pinned tools, in their own folder
+  web-teardown start <url> [--report-dir DIR] [--page URL ...]   a run: its private folder and notes
+  web-teardown ab <agent-browser args ...>                       the pinned browser, kept in the run's folder
+  web-teardown capture [<page> ...]                              the baseline pass on each named page
+  web-teardown analyze                                           numbered evidence, secrets removed
+  web-teardown end                                               close the browser, delete its profile
+
+The skill beside this script (SKILL.md) says when each one runs. Private data lives under
+~/.local/state/web-teardown/ (owner-only), the tools under ~/.local/share/web-teardown/tools/,
+and each run's report in the folder the run was started with. Python 3.11+, standard library only.
+"""
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # the command runs through a symlink on PATH
+
+from teardown.cli import main  # noqa: E402
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,501 @@
+"""web-teardown: tests through the command, the one seam (spec #143).
+
+Each test runs `web-teardown` as the agent or the owner would, in a throwaway home whose path holds
+spaces and non-ASCII characters, with fake npm and a stub agent-browser on PATH, and checks only what
+the command prints and writes. The end-to-end tests need the pinned tools (WEB_TEARDOWN_TEST_TOOLS, or
+the tools folder of the real home) and skip without them.
+
+Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown.py' -v
+"""
+from datetime import date
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+
+from support import ROOT
+
+SKILL = ROOT / 'skills/web-teardown'
+SCRIPT = SKILL / 'scripts/web_teardown.py'
+PINS = json.loads((SKILL / 'scripts/pins.json').read_text())
+FIXTURES = Path(__file__).parent / 'fixtures/web-teardown'
+REAL_HOME = str(Path.home())
+BROWSER = 'chrome-158.0.8127.88'
+SECRETS = ('SECRET-SESSION-VALUE-123', 'SECRET-GA-VALUE', 'SECRET-TRACKING-456', 'SECRET-QUERY-TOKEN-789', 'SECRET-BEARER-ABC',
+           'SECRET-CSRF-DEF', 'SECRET-BODY-VALUE', 'SECRET-E2E-SESSION', 'SECRET-E2E-TOKEN', 'SECRET-E2E-BEARER')
+
+
+def real_tools():
+    """The pinned tools for the end-to-end tests: WEB_TEARDOWN_TEST_TOOLS, else the real home's."""
+    folder = Path(os.environ.get('WEB_TEARDOWN_TEST_TOOLS') or Path(REAL_HOME) / '.local/share/web-teardown/tools')
+    receipt = folder / 'installed.json'
+    if not receipt.is_file():
+        return None
+    data = json.loads(receipt.read_text())
+    pinned = all(data.get('npm', {}).get(name) == pin for name, pin in PINS['npm'].items())
+    browser = folder / data.get('browser_executable', 'missing')
+    return folder if pinned and browser.is_file() and (folder / 'node_modules/.bin/agent-browser').exists() else None
+
+
+TOOLS = real_tools()
+
+FAKE_NPM = r'''#!/usr/bin/env python3
+"""Fake npm: `npm install --prefix <dir> <pkg>@<version> ...` installs a stub package."""
+import json, os, shutil, sys
+from pathlib import Path
+args = sys.argv[1:]
+with open(os.environ['FAKE_LOG'], 'a') as log:
+    log.write(json.dumps(['npm', *args]) + '\n')
+prefix = Path(args[args.index('--prefix') + 1])
+for spec in (a for a in args[1:] if '@' in a and not a.startswith('-')):
+    name, version = spec.rsplit('@', 1)
+    package = prefix / 'node_modules' / name
+    package.mkdir(parents=True, exist_ok=True)
+    (package / 'package.json').write_text(json.dumps({'name': name, 'version': version}))
+    bin_dir = prefix / 'node_modules/.bin'
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    stub = bin_dir / name
+    shutil.copy(os.environ['STUB_SOURCE'], stub)
+    stub.chmod(0o755)
+'''
+
+STUB_AGENT_BROWSER = r'''#!/usr/bin/env python3
+"""Stub agent-browser: logs each call; `install` lays down a fake Chrome for Testing."""
+import json, os, shutil, sys
+from pathlib import Path
+args = sys.argv[1:]
+keep = {k: v for k, v in os.environ.items() if k.startswith('AGENT_BROWSER_')}
+with open(os.environ['FAKE_LOG'], 'a') as log:
+    log.write(json.dumps(['agent-browser', args, keep, sys.argv[0]]) + '\n')
+version = json.loads((Path(__file__).resolve().parents[1] / 'agent-browser/package.json').read_text())['version']
+plain = [a for a in args if a not in ('--json', '--content-boundaries')]
+if plain == ['--version']:
+    print(f'agent-browser {version}')
+elif plain[:1] == ['install']:
+    app = Path.home() / '.agent-browser/browsers/chrome-158.0.8127.88'
+    exe = app / 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'
+    exe.parent.mkdir(parents=True, exist_ok=True)
+    exe.write_text('#!/bin/sh\n')
+    exe.chmod(0o755)
+    print('Chrome 158.0.8127.88 installed successfully')
+    print(f'  Location: {app}')
+elif plain[:3] == ['network', 'har', 'stop']:
+    shutil.copy(os.environ['STUB_HAR'], plain[3])
+    print(f'HAR saved to {plain[3]}')
+elif plain[:1] == ['eval']:
+    html = Path(os.environ['STUB_HTML']).read_text()
+    print(json.dumps({'success': True, 'data': {'result': html}, 'error': None}))
+elif plain[:2] == ['get', 'url']:
+    print(os.environ.get('STUB_URL', 'about:blank'))
+elif plain[:1] == ['cookies']:
+    jar = json.loads(Path(os.environ['STUB_COOKIES']).read_text()) if os.environ.get('STUB_COOKIES') else []
+    print(json.dumps({'success': True, 'data': {'cookies': jar}, 'error': None}))
+else:
+    print('Done')
+'''
+
+
+class Teardown(unittest.TestCase):
+    """A throwaway home, fake npm and a stub agent-browser, and the command run in a work folder."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix='web-teardown 空間 ')
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.home = self.root / 'home'
+        self.work = self.root / 'work'
+        fake_bin = self.root / 'bin'
+        for folder in (self.home, self.work, fake_bin):
+            folder.mkdir()
+        self.log = self.root / 'calls.log'
+        stub = self.root / 'agent-browser-stub'
+        stub.write_text(STUB_AGENT_BROWSER)
+        npm = fake_bin / 'npm'
+        npm.write_text(FAKE_NPM)
+        npm.chmod(0o755)
+        self.env = {'HOME': str(self.home), 'PATH': f'{fake_bin}{os.pathsep}/usr/bin{os.pathsep}/bin',
+                    'LANG': 'en_US.UTF-8', 'FAKE_LOG': str(self.log), 'STUB_SOURCE': str(stub)}
+        self.tools = self.home / '.local/share/web-teardown/tools'
+        self.state = self.home / '.local/state/web-teardown'
+
+    def run_cmd(self, *args, stdin=''):
+        """(exit status, stdout, stderr) of one call; no machine path may show in its output."""
+        done = subprocess.run([sys.executable, str(SCRIPT), *args], cwd=self.work, env=self.env, input=stdin,
+                              capture_output=True, text=True, timeout=120)
+        self.assertNotIn(REAL_HOME, done.stdout + done.stderr)
+        return done.returncode, done.stdout, done.stderr
+
+    def calls(self, tool=None):
+        """The fake npm and stub agent-browser calls so far, oldest first."""
+        lines = self.log.read_text().splitlines() if self.log.exists() else []
+        return [call for call in map(json.loads, lines) if tool is None or call[0] == tool]
+
+    def install_tools(self):
+        code, out, err = self.run_cmd('tools', 'install', '--yes')
+        self.assertEqual(code, 0, out + err)
+
+    def start(self, *args, url='https://example.com/'):
+        """Tools installed, then a run started; its private folder."""
+        if not (self.tools / 'installed.json').exists():
+            self.install_tools()
+        code, out, err = self.run_cmd('start', url, *args)
+        self.assertEqual(code, 0, out + err)
+        return self.state / 'runs' / (self.state / 'current').read_text().strip()
+
+    def notes(self, run):
+        return json.loads((run / 'run.json').read_text())
+
+
+class ToolsTest(Teardown):
+    """`tools install`, `check` and `remove`: the pinned tools in their own folder."""
+
+    def test_check_names_what_is_missing_and_the_fix(self):
+        code, out, err = self.run_cmd('tools', 'check')
+        self.assertEqual(code, 1)
+        self.assertIn('agent-browser', out + err)
+        self.assertIn('web-teardown tools install', out + err)
+
+    def test_install_says_what_it_downloads_and_waits_for_an_ok(self):
+        code, out, err = self.run_cmd('tools', 'install')
+        self.assertEqual(code, 2)
+        self.assertIn(f"agent-browser {PINS['npm']['agent-browser']}", out)
+        self.assertIn('Chrome for Testing', out)
+        self.assertIn('--yes', out + err)
+        self.assertEqual(self.calls(), [], 'nothing runs before the OK')
+        self.assertFalse(self.tools.exists())
+
+    def test_install_puts_the_pins_and_the_browser_in_the_tools_folder(self):
+        self.install_tools()
+        npm = self.calls('npm')
+        self.assertEqual(len(npm), 1)
+        self.assertIn(f"agent-browser@{PINS['npm']['agent-browser']}", npm[0])
+        self.assertIn(str(self.tools), npm[0])
+        exe = self.tools / 'browsers' / BROWSER / 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'
+        self.assertTrue(exe.is_file())
+        self.assertFalse((self.home / '.agent-browser').exists(), 'the download is moved out, nothing left behind')
+        self.assertEqual(self.run_cmd('tools', 'check')[0], 0)
+
+    def test_install_again_changes_nothing(self):
+        self.install_tools()
+        before = len(self.calls())
+        code, out, _ = self.run_cmd('tools', 'install', '--yes')
+        self.assertEqual(code, 0)
+        self.assertEqual(len(self.calls()), before)
+        self.assertIn('already', out)
+
+    def test_a_moved_pin_is_reported_and_reinstalled(self):
+        self.install_tools()
+        receipt = self.tools / 'installed.json'
+        data = json.loads(receipt.read_text())
+        data['npm']['agent-browser'] = '0.1.0'
+        receipt.write_text(json.dumps(data))
+        code, out, err = self.run_cmd('tools', 'check')
+        self.assertEqual(code, 1)
+        self.assertIn('0.1.0', out + err)
+        self.install_tools()
+        self.assertEqual(len(self.calls('npm')), 2)
+        self.assertEqual(self.run_cmd('tools', 'check')[0], 0)
+
+    def test_a_browser_agent_browser_already_had_is_copied_not_taken(self):
+        theirs = self.home / '.agent-browser/browsers' / BROWSER
+        (theirs / 'Google Chrome for Testing.app/Contents/MacOS').mkdir(parents=True)
+        (theirs / 'Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing').write_text('#!/bin/sh\n')
+        self.install_tools()
+        self.assertTrue(theirs.is_dir(), 'another agent-browser user keeps its browser')
+        self.assertTrue((self.tools / 'browsers' / BROWSER).is_dir())
+
+    def test_remove_previews_then_deletes_the_tools_folder(self):
+        self.install_tools()
+        code, out, _ = self.run_cmd('tools', 'remove')
+        self.assertEqual(code, 2)
+        self.assertIn(str(self.tools), out)
+        self.assertTrue(self.tools.exists())
+        self.assertEqual(self.run_cmd('tools', 'remove', '--yes')[0], 0)
+        self.assertFalse(self.tools.exists())
+
+
+class RunTest(Teardown):
+    """`start`, `ab` and `end`: a run's private folder, the pinned browser kept inside it, and its end."""
+
+    def test_start_needs_the_tools(self):
+        code, _, err = self.run_cmd('start', 'https://example.com/')
+        self.assertEqual(code, 2)
+        self.assertIn('web-teardown tools install', err)
+        self.assertFalse(self.state.exists())
+
+    def test_start_makes_an_owner_only_run_folder_with_its_notes(self):
+        run = self.start()
+        today = date.today().isoformat()
+        self.assertEqual(run.name, f'example.com-{today}')
+        for folder in (self.state, run):
+            self.assertEqual(folder.stat().st_mode & 0o777, 0o700)
+        notes = self.notes(run)
+        self.assertEqual(notes['url'], 'https://example.com/')
+        self.assertEqual(notes['pages'], ['https://example.com/'])
+        self.assertEqual(notes['report_dir'], str(self.work / 'web-teardown/example.com' / today))
+        self.assertEqual(notes['status'], 'in progress')
+        index = json.loads((self.state / 'index.json').read_text())
+        self.assertEqual(index[run.name]['report_dir'], notes['report_dir'])
+
+    def test_start_takes_the_report_folder_and_pages(self):
+        run = self.start('--report-dir', 'notes/site', '--page', 'https://example.com/a', '--page',
+                         'https://example.com/b')
+        notes = self.notes(run)
+        self.assertEqual(notes['report_dir'], str(self.work / 'notes/site'))
+        self.assertEqual(notes['pages'], ['https://example.com/a', 'https://example.com/b'])
+
+    def test_start_says_when_the_report_folder_is_inside_a_git_repo(self):
+        (self.work / '.git').mkdir()
+        self.install_tools()
+        code, out, _ = self.run_cmd('start', 'https://example.com/')
+        self.assertEqual(code, 0)
+        self.assertIn('git repo', out)
+
+    def test_one_run_at_a_time_and_a_second_run_that_day_gets_a_suffix(self):
+        first = self.start()
+        code, _, err = self.run_cmd('start', 'https://example.com/')
+        self.assertEqual(code, 2)
+        self.assertIn('web-teardown end', err)
+        self.assertEqual(self.run_cmd('end')[0], 0)
+        second = self.start()
+        self.assertEqual(second.name, f'{first.name}-2')
+
+    def test_ab_runs_the_pinned_browser_inside_the_run_folder(self):
+        run = self.start()
+        code, out, _ = self.run_cmd('ab', 'open', 'https://example.com/')
+        self.assertEqual(code, 0)
+        _, args, env, argv0 = self.calls('agent-browser')[-1]
+        self.assertEqual(Path(argv0), self.tools / 'node_modules/.bin/agent-browser')
+        self.assertEqual(args, ['--content-boundaries', 'open', 'https://example.com/'])
+        for name in ('PROFILE', 'SOCKET_DIR', 'DOWNLOAD_PATH', 'FLOWS_DIR', 'SCREENSHOT_DIR'):
+            self.assertTrue(Path(env[f'AGENT_BROWSER_{name}']).resolve().is_relative_to(run), name)
+        socket = Path(env['AGENT_BROWSER_SOCKET_DIR']) / 'web-teardown.sock'
+        self.assertLess(len(str(socket).encode()), 104, 'a Unix socket path past the limit is refused')
+        self.assertTrue(Path(env['AGENT_BROWSER_EXECUTABLE_PATH']).is_relative_to(self.tools / 'browsers'))
+        self.assertIn('--disable-crash-reporter', env['AGENT_BROWSER_ARGS'])
+
+    def test_ab_refuses_without_a_run(self):
+        self.install_tools()
+        code, _, err = self.run_cmd('ab', 'open', 'https://example.com/')
+        self.assertEqual(code, 2)
+        self.assertIn('web-teardown start', err)
+
+    def test_end_closes_the_browser_and_deletes_its_profile_and_sockets(self):
+        run = self.start()
+        self.run_cmd('ab', 'open', 'https://example.com/')
+        (run / 'browser/sockets/web-teardown.target').write_text('{"url": "https://example.com/"}')
+        link = Path(self.calls('agent-browser')[-1][2]['AGENT_BROWSER_SOCKET_DIR'])
+        code, _, _ = self.run_cmd('end')
+        self.assertFalse(link.is_symlink(), 'the short link to the socket folder goes too')
+        self.assertEqual(code, 0)
+        self.assertEqual(self.calls('agent-browser')[-1][1][-1], 'close')
+        self.assertFalse((run / 'browser/profile').exists())
+        self.assertFalse((run / 'browser/sockets').exists())
+        self.assertEqual(self.notes(run)['status'], 'ended')
+        self.assertFalse((self.state / 'current').exists())
+
+
+class CaptureTest(Teardown):
+    """`capture`: the baseline pass on each named page, against the stub browser."""
+
+    def setUp(self):
+        super().setUp()
+        fixture = FIXTURES / 'security-headers'
+        self.env.update(STUB_HAR=str(fixture / 'first.har'), STUB_HTML=str(fixture / 'rendered.html'),
+                        STUB_URL='https://shop.example/')
+
+    def test_capture_records_each_pages_first_load_and_rendered_snapshot(self):
+        run = self.start(url='https://shop.example/')
+        code, out, err = self.run_cmd('capture')
+        self.assertEqual(code, 0, out + err)
+        page = run / 'capture/p01'
+        entries = json.loads((page / 'first.har').read_text())['log']['entries']
+        self.assertEqual(entries[0]['request']['url'], 'https://shop.example/')
+        self.assertIn('rendered cart', (page / 'rendered.html').read_text())
+        self.assertTrue((page / 'cookies.json').is_file())
+        pages = json.loads((run / 'capture/pages.json').read_text())
+        self.assertEqual([(p['page'], p['url']) for p in pages], [('p01', 'https://shop.example/')])
+        steps = [' '.join(call[1]) for call in self.calls('agent-browser')]
+        recording = steps.index('network har start')
+        self.assertLess(recording, steps.index('open https://shop.example/'))
+        self.assertLess(steps.index('open https://shop.example/'),
+                        next(i for i, step in enumerate(steps) if step.startswith('network har stop')))
+
+    def test_capture_takes_more_pages_and_adds_them_to_the_run(self):
+        run = self.start(url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        self.assertEqual(self.run_cmd('capture', 'https://shop.example/cart')[0], 0)
+        self.assertEqual(self.notes(run)['pages'], ['https://shop.example/', 'https://shop.example/cart'])
+        self.assertTrue((run / 'capture/p02/first.har').is_file())
+        pages = json.loads((run / 'capture/pages.json').read_text())
+        self.assertEqual([p['page'] for p in pages], ['p01', 'p02'])
+
+    def test_capture_refuses_without_a_run(self):
+        self.install_tools()
+        code, _, err = self.run_cmd('capture')
+        self.assertEqual(code, 2)
+        self.assertIn('web-teardown start', err)
+
+
+class AnalyzeTest(Teardown):
+    """`analyze`: numbered evidence from a capture, with nothing secret leaving the private folder."""
+
+    def captured(self, fixture='security-headers', url='https://shop.example/'):
+        """A run whose capture holds the fixture's traffic and rendered page; the run folder."""
+        self.env.update(STUB_HAR=str(FIXTURES / fixture / 'first.har'), STUB_HTML=str(FIXTURES / fixture / 'rendered.html'),
+                        STUB_URL=url)
+        if (FIXTURES / fixture / 'cookies.json').is_file():
+            self.env['STUB_COOKIES'] = str(FIXTURES / fixture / 'cookies.json')
+        run = self.start(url=url)
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        return run
+
+    def analyzed(self, run):
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        evidence = json.loads((run / 'evidence.json').read_text())
+        markdown = (Path(self.notes(run)['report_dir']) / 'evidence.md').read_text()
+        return evidence, markdown, out
+
+    def item(self, items, kind, name):
+        found = [i for i in items if i['kind'] == kind and i['name'] == name]
+        self.assertEqual(len(found), 1, f'{kind} {name}: {found}')
+        return found[0]
+
+    def test_security_headers_become_numbered_evidence(self):
+        evidence, markdown, _ = self.analyzed(self.captured())
+        items = evidence['questions']['security-headers']
+        self.assertEqual([i['id'] for i in items], [f'E{n}' for n in range(1, len(items) + 1)])
+        self.assertIn("frame-ancestors 'none'", self.item(items, 'header', 'content-security-policy')['value'])
+        self.assertIn('preload', self.item(items, 'header', 'strict-transport-security')['value'])
+        self.assertFalse(self.item(items, 'header', 'x-frame-options')['present'])
+        self.assertFalse(self.item(items, 'header', 'cross-origin-embedder-policy')['present'])
+        self.assertEqual(self.item(items, 'meta', 'content-security-policy')['value'], 'upgrade-insecure-requests')
+        session = self.item(items, 'cookie', 'session')
+        self.assertEqual(session['value'], '<redacted>')
+        self.assertEqual({k: session['flags'][k] for k in ('secure', 'httponly', 'samesite', 'persistent')},
+                         {'secure': True, 'httponly': True, 'samesite': 'Lax', 'persistent': False})
+        self.assertTrue(self.item(items, 'cookie', 'prefs')['flags']['persistent'])
+        analytics = self.item(items, 'cookie', '_ga')  # only in the browser's cookie jar
+        self.assertEqual((analytics['flags']['persistent'], analytics['flags']['httponly']), (True, False))
+        self.assertEqual(self.item(items, 'cookie', '__Host-csrf')['flags']['prefix'], '__Host-')
+        cors = self.item(items, 'cors', 'api.shop.example')
+        self.assertEqual((cors['value'], cors['flags']['credentials']), ('https://shop.example', True))
+        self.assertIn('| E1 |', markdown)
+        self.assertIn('## Security headers', markdown)
+
+    def test_no_secret_leaves_the_private_folder(self):
+        run = self.captured()
+        _, markdown, out = self.analyzed(run)
+        text = (run / 'evidence.json').read_text() + markdown + out
+        for secret in SECRETS:
+            self.assertNotIn(secret, text)
+        self.assertIn('token=<redacted>', text)
+        self.assertIn('page=2', text, 'a query value that is not a credential stays')
+
+    def test_a_site_without_them_shows_each_absence(self):
+        evidence, _, _ = self.analyzed(self.captured('bare', 'http://bare.example/'))
+        items = evidence['questions']['security-headers']
+        headers = [i for i in items if i['kind'] == 'header']
+        self.assertTrue(headers)
+        self.assertFalse(any(i['present'] for i in headers))
+        self.assertFalse([i for i in items if i['kind'] == 'cookie'])
+
+    def test_analyze_needs_a_capture(self):
+        self.install_tools()
+        self.assertEqual(self.run_cmd('analyze')[0], 2)
+        self.start()
+        code, _, err = self.run_cmd('analyze')
+        self.assertEqual(code, 2)
+        self.assertIn('web-teardown capture', err)
+
+
+class FixtureSite:
+    """A local site with known headers and cookies, whose page renders after a fetch."""
+
+    PAGE = (b'<!DOCTYPE html><html><head><title>Fixture shop</title></head><body><div id="app">server</div>'
+            b'<script>fetch("/api/cart?token=SECRET-E2E-TOKEN", {headers: {Authorization: "Bearer SECRET-E2E-BEARER"}})'
+            b'.then(r => r.json()).then(d => { document.getElementById("app").textContent = "rendered " + d.items; });'
+            b'</script></body></html>')
+
+    def __init__(self):
+        page = self.PAGE
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == '/':
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html; charset=utf-8')
+                    self.send_header('Content-Security-Policy',
+                                     "default-src 'self'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+                    self.send_header('X-Content-Type-Options', 'nosniff')
+                    self.send_header('Referrer-Policy', 'no-referrer')
+                    self.send_header('Set-Cookie', 'session=SECRET-E2E-SESSION; Path=/; HttpOnly; SameSite=Strict')
+                    self.end_headers()
+                    self.wfile.write(page)
+                elif self.path.startswith('/api/cart'):
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.send_header('Access-Control-Allow-Origin', '*')
+                    self.end_headers()
+                    self.wfile.write(b'{"items": 3}')
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.httpd.server_address[1]}'
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+@unittest.skipUnless(TOOLS, 'needs the pinned tools: web-teardown tools install, or WEB_TEARDOWN_TEST_TOOLS')
+class EndToEndTest(Teardown):
+    """A real run with the pinned agent-browser and Chrome for Testing, against a local site."""
+
+    def setUp(self):
+        super().setUp()
+        self.tools.parent.mkdir(parents=True)
+        self.tools.symlink_to(TOOLS, target_is_directory=True)
+        self.site = FixtureSite()
+        self.addCleanup(self.site.close)
+
+    def test_a_run_on_a_local_site(self):
+        code, out, err = self.run_cmd('start', self.site.url + '/')
+        self.assertEqual(code, 0, out + err)
+        run = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        self.addCleanup(self.run_cmd, 'end')
+        code, out, err = self.run_cmd('capture')
+        self.assertEqual(code, 0, out + err)
+        self.assertIn('rendered 3', (run / 'capture/p01/rendered.html').read_text())
+        entries = json.loads((run / 'capture/p01/first.har').read_text())['log']['entries']
+        document = next(e for e in entries if e.get('_resourceType') == 'Document')
+        self.assertIn('frame-ancestors', json.dumps(document['response']['headers']))
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        evidence = (run / 'evidence.json').read_text()
+        markdown = (Path(json.loads((run / 'run.json').read_text())['report_dir']) / 'evidence.md').read_text()
+        items = json.loads(evidence)['questions']['security-headers']
+        csp = next(i for i in items if i['kind'] == 'header' and i['name'] == 'content-security-policy')
+        self.assertIn("frame-ancestors 'none'", csp['value'])
+        session = next(i for i in items if i['kind'] == 'cookie' and i['name'] == 'session')
+        self.assertTrue(session['flags']['httponly'])
+        for secret in SECRETS:
+            self.assertNotIn(secret, evidence + markdown + out)
+        self.assertEqual(self.run_cmd('end')[0], 0)
+        self.assertFalse((run / 'browser/profile').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "npm": {
+    "agent-browser": "0.45.0"
+  }
+}
