@@ -20,6 +20,8 @@ CSRF_NAME = re.compile(r'csrf|xsrf|anti-?forgery|authenticity[-_]?token|requestv
 STORAGE_KEY = re.compile(r'token|jwt|auth|session|credential|bearer|oidc|oauth|secret|login', re.I)
 TOKEN_JSON_KEYS = {'access_token', 'refresh_token', 'id_token', 'token', 'jwt', 'session', 'sessionid', 'accesstoken',
                    'refreshtoken', 'idtoken', 'bearer'}
+SIGN_IN_JOURNEY = re.compile(r'sign[- _]?(?:in|up)|log[- _]?in|auth|sso|register', re.I)
+AUTH_PATH = re.compile(r'/(?:auth|login|signin|sign-in|session|token|oauth|sso)(?:/|$|\.)', re.I)
 SCHEMES = {'bearer', 'basic', 'digest', 'token', 'negotiate', 'dpop', 'hawk', 'mac', 'apikey', 'aws4-hmac-sha256'}
 TOKEN_HEADERS = ('authorization', 'x-auth-token', 'x-access-token', 'x-session-token', 'x-session-id', 'x-user-token')
 OPEN_PARAMS = {'response_type', 'response_mode', 'scope', 'code_challenge_method', 'grant_type', 'prompt', 'access_type',

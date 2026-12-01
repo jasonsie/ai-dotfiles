@@ -234,6 +234,31 @@ class AuthenticationTest(SignIn):
                          ('authorization_code', True, 'none (public client)'))
         self.assertEqual(flags['fields'], ['grant_type', 'client_id', 'code', 'code_verifier', 'redirect_uri'])
 
+    def test_token_refresh_calls_and_where_the_refresh_token_travels(self):
+        refresh = self.kind(self.analyzed(), 'refresh')
+        self.assertEqual(sorted(refresh), ['POST /api/auth/refresh', 'POST shop.eu.auth0.com/oauth/token'])
+        oauth = refresh['POST shop.eu.auth0.com/oauth/token']
+        self.assertEqual(oauth['value'], 'refresh token in the request body (grant_type refresh_token)')
+        self.assertEqual((oauth['flags']['credential'], oauth['flags']['calls'], oauth['flags']['status']), ('body', 1, [200]))
+        self.assertEqual(oauth['flags']['fields'], ['grant_type', 'client_id', 'refresh_token'])
+        first_party = refresh['POST /api/auth/refresh']
+        self.assertEqual(first_party['value'], 'no token in the request: the cookies carry it (inferred)')
+        self.assertEqual(first_party['flags']['credential'], 'cookie')
+
+    def test_csrf_protection_by_mechanism_and_by_coverage(self):
+        csrf = self.kind(self.analyzed(), 'csrf')
+        self.assertEqual(sorted(csrf), ['cookie __Host-csrf', 'form field _csrf', 'header X-CSRF-Token', 'meta csrf-token', 'protection'])
+        self.assertEqual(csrf['header X-CSRF-Token']['flags']['requests'], 1)
+        cookie = csrf['cookie __Host-csrf']['flags']
+        self.assertEqual((cookie['httponly'], cookie['samesite'], cookie['secure']), (False, 'Strict', True))
+        protection = csrf['protection']
+        self.assertEqual(protection['value'], 'token in header X-CSRF-Token, cookie __Host-csrf, meta csrf-token, form field _csrf; '
+                         '1 of 4 state-changing requests carried one')
+        flags = protection['flags']
+        self.assertEqual((flags['state-changing requests'], flags['with a token'], flags['with a bearer token instead'], flags['neither']),
+                         (4, 1, 1, 2))
+        self.assertEqual(flags['session cookie samesite'], ['session=Lax', 'auth_jwt=Strict'])
+
 
 if __name__ == '__main__':
     unittest.main()
