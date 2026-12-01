@@ -13,6 +13,7 @@ visited, stay in the run folder. `end` and wipe delete the link with the folder.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -76,3 +77,14 @@ def run(run_folder: Path, args: list[str], timeout: int = 90, stdin: str | None 
                               text=True, timeout=timeout, input=stdin)
     except subprocess.TimeoutExpired as expired:
         return subprocess.CompletedProcess(expired.cmd, 124, '', f'timed out after {timeout} s')
+
+
+def storage(run_folder: Path) -> dict[str, dict]:
+    """The page's localStorage and sessionStorage, key to value. Values are secrets: they stay in the private folder."""
+    found = {}
+    for area in ('local', 'session'):
+        try:
+            found[area] = json.loads(run(run_folder, ['--json', 'storage', area]).stdout)['data']['data']
+        except (ValueError, KeyError, TypeError):
+            found[area] = {}
+    return found

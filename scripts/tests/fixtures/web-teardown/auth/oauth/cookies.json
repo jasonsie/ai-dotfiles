@@ -1,0 +1,1 @@
+[{"name": "__Host-csrf", "value": "SECRET-CSRF-COOKIE", "domain": "shop.example", "path": "/", "expires": -1, "httpOnly": false, "secure": true, "sameSite": "Strict", "session": true}, {"name": "auth0", "value": "SECRET-AUTH0-COOKIE", "domain": "shop.eu.auth0.com", "path": "/", "expires": 1830000000, "httpOnly": true, "secure": true, "sameSite": "None", "session": false}]
