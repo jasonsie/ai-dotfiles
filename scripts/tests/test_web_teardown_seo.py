@@ -67,6 +67,36 @@ class SeoTest(Teardown):
         self.assertEqual(h1['value'], 'Mugs; Sale')
         self.assertEqual(h1['flags'], {'count': 2, 'js_off': 'different', 'only_rendered': ['Sale']})
 
+    def test_social_cards_structured_data_and_alternates_show_what_only_the_rendered_page_holds(self):
+        items, everything = self.analyzed(self.captured())
+        graph = self.tag(items, 'open-graph')
+        self.assertEqual(graph['value'], 'og:image, og:title, og:type, og:url')
+        self.assertEqual(graph['flags'], {'js_off': 'different', 'only_rendered': ['og:image'],
+                                          'image': 'https://cdn.shop.example/mug.png?sig=<redacted>'})
+        card = self.tag(items, 'twitter-card')
+        self.assertEqual(card['value'], 'summary_large_image')
+        self.assertEqual(card['flags'], {'properties': ['twitter:card'], 'js_off': 'different', 'js_off_value': 'summary'})
+        data = self.tag(items, 'structured-data')
+        self.assertEqual(data['value'], 'BreadcrumbList, Offer, Product')
+        self.assertEqual(data['flags'], {'blocks': 1, 'js_off': 'missing'})
+        self.assertEqual(self.tag(items, 'hreflang')['value'], 'en, de')
+        self.assertNotIn('SECRET-SKU-SEO', everything, 'structured data shows its types, never its values')
+
+    def test_what_the_server_sends_is_set_against_the_rendered_text(self):
+        items, _ = self.analyzed(self.captured())
+        content = next(i for i in items if i['kind'] == 'content')
+        self.assertEqual(content['flags'], {'server_chars': 339, 'rendered_chars': 545, 'ratio': 0.62})
+        self.assertIn('339 of 545', content['value'])
+
+    def test_an_empty_shell_leaves_a_crawler_without_javascript_with_nothing(self):
+        items, _ = self.analyzed(self.captured('shell', 'https://app.example/private/home'))
+        title = self.tag(items, 'title')
+        self.assertEqual((title['value'], title['flags']['js_off']), ('App | Dashboard', 'different'))
+        self.assertEqual(self.tag(items, 'robots')['flags']['js_off'], 'missing')
+        self.assertFalse(self.tag(items, 'description')['present'])
+        content = next(i for i in items if i['kind'] == 'content')
+        self.assertEqual(content['flags']['ratio'], 0.0)
+
     def test_the_canonical_link_keeps_its_address_but_not_a_credential(self):
         items, everything = self.analyzed(self.captured())
         canonical = self.tag(items, 'canonical')

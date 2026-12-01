@@ -12,6 +12,7 @@ from html.parser import HTMLParser
 import json
 
 from .. import redact
+from .rendering import text_share, visible_text
 from .security_headers import header_map, main_document, source
 
 QUESTION = 'seo'
@@ -37,6 +38,26 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     heading_texts, server_texts = [text(h) for h in rendered.h1], [text(h) for h in server.h1]
     add('tag', 'h1', bool(rendered.h1 or server.h1), value='; '.join((heading_texts or server_texts)[:3]) or None,
         flags=compare_lists(server_texts, heading_texts, {'count': len(heading_texts)}), source=where)
+    add('tag', 'open-graph', bool(rendered.open_graph or server.open_graph),
+        value=', '.join(sorted(rendered.open_graph or server.open_graph)) or None,
+        flags=compare_lists(sorted(server.open_graph), sorted(rendered.open_graph), {
+            **({'image': address(rendered.open_graph['og:image'])} if rendered.open_graph.get('og:image') else {})}),
+        source=where)
+    card, server_card = rendered.twitter.get('twitter:card'), server.twitter.get('twitter:card')
+    add('tag', 'twitter-card', bool(rendered.twitter or server.twitter), value=text(card or server_card),
+        flags=compare(text(server_card), text(card), {'properties': sorted(rendered.twitter or server.twitter)}),
+        source=where)
+    types, server_types = rendered.types(), server.types()
+    add('tag', 'structured-data', bool(types or server_types), value=', '.join(types or server_types) or None,
+        flags=compare_lists(server_types, types, {'blocks': len(rendered.structured)}), source=where)
+    if rendered.hreflang or server.hreflang:  # i18n (#155) reads these; here, only as a signal to search engines
+        add('tag', 'hreflang', value=', '.join(rendered.hreflang or server.hreflang),
+            flags=compare_lists(server.hreflang, rendered.hreflang, {}), source=where)
+    server_text, rendered_text = visible_text(server_html), visible_text(capture.get('rendered') or '')
+    add('content', 'server-html-text', value=f'a crawler without JavaScript reads {len(server_text)} of '
+        f'{len(rendered_text)} characters of the rendered text', source=where,
+        flags={'server_chars': len(server_text), 'rendered_chars': len(rendered_text),
+               'ratio': text_share(server_text, rendered_text)})
     if document is not None:
         for value in header_map(document['response'].get('headers', [])).get('x-robots-tag', []):
             add('header', 'x-robots-tag', value=redact.text(value), source=source(document))
@@ -101,6 +122,28 @@ class Tags(HTMLParser):
         tags.feed(html)
         tags.close()
         return tags
+
+    def types(self) -> list[str]:
+        """The schema.org types the JSON-LD blocks declare, nested ones too; never a value."""
+        found: set[str] = set()
+
+        def walk(node):
+            if isinstance(node, list):
+                for child in node:
+                    walk(child)
+            elif isinstance(node, dict):
+                kind = node.get('@type')
+                found.update(k for k in ([kind] if isinstance(kind, str) else kind if isinstance(kind, list) else [])
+                             if isinstance(k, str))
+                for child in node.values():
+                    walk(child)
+
+        for block in self.structured:
+            try:
+                walk(json.loads(block))
+            except ValueError:
+                found.add('(invalid JSON-LD)')
+        return sorted(found)
 
     def handle_starttag(self, tag, attrs):
         found = {k: v or '' for k, v in attrs}
