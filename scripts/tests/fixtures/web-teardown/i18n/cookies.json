@@ -1,0 +1,30 @@
+[
+ {
+  "name": "NEXT_LOCALE",
+  "value": "en-US",
+  "domain": "shop.example",
+  "path": "/",
+  "secure": true,
+  "httpOnly": false,
+  "sameSite": "Lax",
+  "session": false
+ },
+ {
+  "name": "lang",
+  "value": "SECRET-LANG-COOKIE-VALUE",
+  "domain": "shop.example",
+  "path": "/",
+  "secure": false,
+  "httpOnly": false,
+  "session": true
+ },
+ {
+  "name": "cart",
+  "value": "SECRET-CART-COOKIE",
+  "domain": "shop.example",
+  "path": "/",
+  "secure": true,
+  "httpOnly": true,
+  "session": true
+ }
+]
