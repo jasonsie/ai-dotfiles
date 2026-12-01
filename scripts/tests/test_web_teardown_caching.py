@@ -91,5 +91,44 @@ class CaptureSecondLoadTest(CachingTest):
         self.assertLess(opens[2], starts[1], 'the browser is blank before the second recording starts')
 
 
+class CachePolicyTest(CachingTest):
+    def test_the_policy_is_a_table_per_resource_type(self):
+        items, _ = self.analyzed('cdn')
+        script = self.item(items, 'cache-policy', 'script')
+        self.assertEqual(script['value'], 'public, max-age=31536000, immutable ×1')
+        self.assertEqual(script['flags'], {'requests': 1, 'immutable': 1, 'long-lived': 1, 'hashed-name': 1})
+        document = self.item(items, 'cache-policy', 'document')
+        self.assertEqual(document['value'], 'public, max-age=0, must-revalidate ×1')
+        self.assertEqual(document['flags'], {'requests': 1, 'etag': 1, 'vary': ['Accept-Encoding', 'Cookie']})
+        image = self.item(items, 'cache-policy', 'image')
+        self.assertEqual(image['value'], 'public, max-age=86400 ×1')
+        self.assertEqual(image['flags'], {'requests': 1, 'etag': 1, 'last-modified': 1, 'age': 1, 'vary': ['Accept']})
+        fetch = self.item(items, 'cache-policy', 'fetch')
+        self.assertEqual((fetch['value'], fetch['flags']), ('no-store ×1', {'requests': 1, 'no-store': 1}))
+
+    def test_hashed_names_and_long_lifetimes_are_set_side_by_side(self):
+        items, _ = self.analyzed('cdn')
+        names = self.item(items, 'asset-naming', 'fingerprinted assets')
+        self.assertEqual(names['value'], '2 of 3 scripts, stylesheets and fonts carry a content hash; '
+                                         '3 of 3 are cached for 30 days or more')
+        self.assertEqual(names['flags'], {'hashed': 2, 'long-lived': 3, 'long-lived-unhashed': 1})
+
+
+class CdnTest(CachingTest):
+    def test_the_cdn_status_is_counted_per_load(self):
+        items, _ = self.analyzed('cdn')
+        first = self.item(items, 'cdn', 'cf-cache-status', 'first')
+        second = self.item(items, 'cdn', 'cf-cache-status', 'second')
+        self.assertEqual(first['value'], 'DYNAMIC ×2; HIT ×2; MISS ×2')
+        self.assertEqual(second['value'], 'HIT ×4; DYNAMIC ×2')
+        self.assertEqual(second['flags'], {'requests': 6})
+        self.assertEqual(self.item(items, 'cdn', 'age', 'second')['value'], '3 responses carry Age, up to 300 s')
+
+    def test_each_cdn_header_has_its_own_item_and_its_words_are_normalized(self):
+        items, _ = self.analyzed('revalidation', state=False)
+        self.assertEqual(self.item(items, 'cdn', 'x-vercel-cache', 'second')['value'], 'HIT ×1')
+        self.assertEqual(self.item(items, 'cdn', 'x-cache', 'second')['value'], 'HIT ×1', 'Hit from cloudfront')
+
+
 if __name__ == '__main__':
     unittest.main()
