@@ -3,8 +3,10 @@ test_web_teardown.py runs it.
 
 Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_seo.py' -v
 """
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import threading
 import unittest
 
 from test_web_teardown import FIXTURES, TOOLS, Teardown
@@ -163,6 +165,77 @@ class SeoTest(Teardown):
         self.assertEqual(canonical['value'], 'https://shop.example/mugs?utm_source=mail&token=<redacted>')
         for secret in SEO_SECRETS:
             self.assertNotIn(secret, everything)
+
+
+class SeoSite:
+    """A local site whose scripts change the title and add a social image after the server's HTML."""
+
+    PAGE = (b'<!DOCTYPE html><html lang="en"><head><title>Server title</title>'
+            b'<meta name="description" content="A fixture page.">'
+            b'<link rel="canonical" href="/?token=SECRET-SEO-TOKEN"></head><body><h1>Fixture</h1>'
+            b'<script>document.title = "Rendered title"; const m = document.createElement("meta"); '
+            b'm.setAttribute("property", "og:image"); m.setAttribute("content", "/card.png?sig=SECRET-SEO-SIG"); '
+            b'document.head.appendChild(m);</script></body></html>')
+
+    def __init__(self):
+        page = self.PAGE
+        origin = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                files = {'/': ('text/html; charset=utf-8', page),
+                         '/robots.txt': ('text/plain', f'User-agent: *\nDisallow: /admin/\nSitemap: {origin.url}/sitemap.xml\n'.encode()),
+                         '/sitemap.xml': ('application/xml', f'<urlset><loc>{origin.url}/</loc><loc>{origin.url}/admin/x</loc></urlset>'.encode())}
+                kind, body = files.get(self.path, (None, b''))
+                self.send_response(200 if kind else 404)
+                if kind:
+                    self.send_header('Content-Type', kind)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.httpd.server_address[1]}'
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+@unittest.skipUnless(TOOLS, 'needs the pinned tools: web-teardown tools install, or WEB_TEARDOWN_TEST_TOOLS')
+class SeoEndToEndTest(Teardown):
+    """A real run with the pinned agent-browser and Chrome for Testing, against a local site."""
+
+    def setUp(self):
+        super().setUp()
+        self.tools.parent.mkdir(parents=True)
+        self.tools.symlink_to(TOOLS, target_is_directory=True)
+        self.site = SeoSite()
+        self.addCleanup(self.site.close)
+
+    def test_the_seo_answer_on_a_local_site(self):
+        self.assertEqual(self.run_cmd('start', self.site.url + '/')[0], 0)
+        run = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        self.addCleanup(self.run_cmd, 'end')
+        for args in (('capture',), ('analyze',)):
+            code, out, err = self.run_cmd(*args)
+            self.assertEqual(code, 0, out + err)
+        self.assertIn('Disallow: /admin/', (run / 'capture/discovery/robots.txt').read_text())
+        evidence = (run / 'evidence.json').read_text()
+        markdown = (Path(self.notes(run)['report_dir']) / 'evidence.md').read_text()
+        items = json.loads(evidence)['questions']['seo']
+        by = {(i['kind'], i['name']): i for i in items}
+        self.assertEqual(by['tag', 'title']['value'], 'Rendered title')
+        self.assertEqual(by['tag', 'title']['flags']['js_off_value'], 'Server title')
+        self.assertEqual((by['tag', 'open-graph']['value'], by['tag', 'open-graph']['flags']['js_off']), ('og:image', 'missing'))
+        self.assertEqual(by['discovery', 'sitemap.xml']['flags']['addresses'], 2)
+        self.assertEqual(by['hint', 'indexability']['value'], 'indexable')
+        for secret in SEO_SECRETS:
+            self.assertNotIn(secret, evidence + markdown)
+        self.assertEqual(self.run_cmd('end')[0], 0)
 
 
 if __name__ == '__main__':
