@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
 
-from . import Refusal, browser, runs
+from . import Refusal, browser, fingerprints, runs
 from .paths import private_folder
 from .questions.code import map_reference, scripts
 from .questions.rendering import DEVICE
@@ -22,6 +22,11 @@ MAP_LIMIT = 20_000_000  # characters; a larger map is noted, not kept
 FETCH = ('(async () => {{ try {{ const r = await fetch({url}, {{credentials: "include"}}); const t = await r.text(); '
          'return {{status: r.status, size: t.length, text: t.length < {limit} ? t : null}}; }} '
          'catch (e) {{ return {{status: 0, error: String(e)}}; }} }})()')
+GLOBALS = ('/* web-teardown globals */ (() => {{ const found = {{}}; for (const chain of {chains}) {{ '
+           'let value = window; try {{ for (const key of chain.split(".")) {{ '
+           'if (value === null || value === undefined) break; value = value[key]; }} }} catch (e) {{ value = undefined; }} '
+           'if (value !== null && value !== undefined) found[chain] = ["string", "number", "boolean"].includes(typeof value) '
+           '? String(value).slice(0, 200) : true; }} return found; }})()')  # an object stands in as true, as in Wappalyzer
 
 
 def capture(given: list[str]) -> int:
@@ -95,6 +100,14 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
         (folder / 'a11y.json').write_text(json.dumps(audit, indent=1, ensure_ascii=False) + '\n')
     except (ValueError, KeyError, TypeError):
         problems.append('no accessibility audit')
+    chains = fingerprints.chains()
+    if chains:
+        answer = browser.run(run, ['--json', 'eval', '--stdin'], stdin=GLOBALS.format(chains=json.dumps(chains)))
+        try:
+            found = json.loads(answer.stdout)['data']['result']
+            (folder / 'globals.json').write_text(json.dumps(found, indent=1, ensure_ascii=False) + '\n')
+        except (ValueError, KeyError, TypeError):
+            problems.append('no JavaScript globals read')
     problems += source_maps(run, folder)
     final = last_line(browser.run(run, ['get', 'url']).stdout)
     files = sorted(p.name for p in folder.iterdir())

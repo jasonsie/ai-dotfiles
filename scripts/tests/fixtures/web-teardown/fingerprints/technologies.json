@@ -1,0 +1,19 @@
+{
+ "Acme Server": {"cats": [22], "headers": {"Server": "^AcmeServer(?:/([\\d.]+))?\\;version:\\1"}},
+ "Acme CMS": {"cats": [1], "meta": {"generator": "^Acme CMS ([\\d.]+)\\;version:\\1"}, "implies": ["Acme Lang\\;confidence:50"]},
+ "Acme Lang": {"cats": [27]},
+ "Beacon Analytics": {"cats": [10], "scriptSrc": ["cdn\\.beacon\\.example/b\\.js"], "xhr": "collect\\.beacon\\.example"},
+ "Crumb Sessions": {"cats": [18], "cookies": {"crumb_sid": ""}},
+ "Glob Cookie": {"cats": [10], "cookies": {"_gx_*": ""}},
+ "Widget Kit": {"cats": [12], "js": {"WidgetKit.version": "^(.+)$\\;version:\\1"}, "excludes": "Old Widget"},
+ "Old Widget": {"cats": [12], "html": "<div class=\"old-widget"},
+ "Path Shop": {"cats": [6], "url": "^https?://shop\\.example/"},
+ "Root Marker": {"cats": [12], "html": ["<div id=\"acme-root\""]},
+ "Pro App": {"cats": [12], "scriptSrc": "app\\.(pro\\.)?js\\;version:\\1?Pro:Basic"},
+ "Needs Shop Plugin": {"cats": [5], "html": "shop-plugin", "requires": "Path Shop"},
+ "Orphan Plugin": {"cats": [5], "html": "orphan-plugin", "requires": ["Missing Platform"]},
+ "Cart Addon": {"cats": [5], "html": "cart-addon", "requiresCategory": [6]},
+ "Maybe Thing": {"cats": [5], "html": "maybe-thing\\;confidence:50"},
+ "Dom Only": {"cats": [5], "dom": ["#dom-only"]},
+ "Missing Platform": {"cats": [6], "html": "never-on-this-page"}
+}

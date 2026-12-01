@@ -1,0 +1,145 @@
+"""Stack and hosting: the technologies webappanalyzer's fingerprints find on each page, the other
+sites the page calls (third parties, by host and service), and the headers that name the server
+and the edge in front of it.
+"""
+from __future__ import annotations
+
+from html.parser import HTMLParser
+import re
+from urllib.parse import urljoin, urlsplit
+
+from .. import fingerprints, redact
+from .code import scripts
+from .security_headers import header_map, main_document, source
+
+QUESTION = 'stack-and-hosting'
+HTML_EDGE = 100_000  # characters matched from each end of a long page
+SERVER_HEADERS = ('server', 'via', 'x-powered-by')
+EDGES = (  # (header, who sends it, the edge location in its value)
+    ('cf-ray', 'Cloudflare', r'-([A-Z]{3})$'),
+    ('x-amz-cf-pop', 'Amazon CloudFront', r'^([A-Z]{3})'),
+    ('x-vercel-id', 'Vercel', r'^([a-z]{3}\d)::'),
+    ('x-served-by', 'Fastly', r'-([A-Z]{3})$'),
+    ('fly-request-id', 'Fly.io', r'-([a-z]{3})$'),
+    ('x-nf-request-id', 'Netlify', None),
+    ('x-azure-ref', 'Azure Front Door', None),
+    ('akamai-grn', 'Akamai', None),
+)
+SECOND_LEVEL = {'ac', 'co', 'com', 'edu', 'go', 'gov', 'ne', 'net', 'or', 'org'}  # example.co.uk is one site
+FILE_SIGNALS = {'cookies': 'cookies.json', 'meta': 'rendered.html', 'html': 'rendered.html', 'js': 'globals.json'}
+LABELS = {'headers': 'header {}', 'cookies': 'cookie {}', 'meta': 'meta {}', 'js': 'global {}', 'url': 'url',
+          'html': 'html', 'xhr': 'request host {}', 'implied': 'implied by {}'}
+
+
+def analyze(page: dict, capture: dict, evidence) -> None:
+    entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
+    document = main_document(entries, page)
+    headers = header_map(document['response'].get('headers', [])) if document else {}
+    address = page.get('final_url') or page['url']
+    rendered = capture.get('rendered') or ''
+    known = {(item['kind'], item['name']) for item in evidence.items[QUESTION]}
+
+    def add(kind, name, **item):
+        if (kind, name) not in known:
+            known.add((kind, name))
+            evidence.add(QUESTION, kind=kind, page=page['page'], name=name, present=True, **item)
+
+    tags = Tags()
+    tags.feed(rendered)
+    script_sources = {entry['request']['url']: source(entry) for entry in reversed(scripts(entries))}
+    for src in tags.scripts:
+        script_sources.setdefault(urljoin(address, src), {'load': 'first', 'file': 'rendered.html'})
+    host_sources = {}
+    for entry in entries:
+        host_sources.setdefault(urlsplit(entry['request']['url']).hostname or '', source(entry))
+    host_sources.pop('', None)
+    server_html = (document or {}).get('response', {}).get('content', {}).get('text') or ''
+    found = fingerprints.match({
+        'url': [address], 'html': [trimmed(rendered), trimmed(server_html)], 'scriptSrc': list(script_sources),
+        'xhr': list(host_sources), 'headers': headers, 'meta': tags.meta,
+        'cookies': {c['name']: [str(c.get('value', ''))] for c in capture.get('cookies') or [] if c.get('name')},
+        'js': {chain: [str(value).lower() if isinstance(value, bool) else str(value)]
+               for chain, value in (capture.get('globals') or {}).items()},
+    }) if fingerprints.installed() else {}
+
+    def where(signal, depth=0):
+        kind, key = signal
+        if kind == 'scriptSrc':
+            return script_sources.get(key)
+        if kind == 'xhr':
+            return host_sources.get(key)
+        if kind in FILE_SIGNALS:
+            return {'load': 'first', 'file': FILE_SIGNALS[kind]}
+        if kind == 'implied' and key in found and depth < 5:
+            return where(found[key]['signals'][0], depth + 1)
+        return source(document) if document else None
+
+    for name, tech in sorted(found.items(), key=lambda pair: (-pair[1]['confidence'], pair[0].lower())):
+        labels = [f'script {redact.url(key)}' if kind == 'scriptSrc' else LABELS.get(kind, kind).format(key)
+                  for kind, key in tech['signals']]
+        add('technology', name, value=tech['version'] or 'version unknown', source=where(tech['signals'][0]),
+            flags={'categories': tech['categories'], 'confidence': tech['confidence'], 'signals': labels})
+    third_parties(add, entries, address, found, host_sources)
+    where_document = source(document) if document else None
+    for name in SERVER_HEADERS:
+        if headers.get(name):
+            add('hosting', name, value=redact.header(name, headers[name][0]), source=where_document)
+    for name, provider, pattern in EDGES:
+        if headers.get(name):
+            location = re.search(pattern, headers[name][0]) if pattern else None
+            add('hosting', name, value=f'{provider}, edge {location.group(1)}' if location else provider,
+                source=where_document)
+
+
+def third_parties(add, entries: list[dict], address: str, found: dict, host_sources: dict) -> None:
+    """Each host on another site, with the service the fingerprints tie it to; unknown ones as they are."""
+    own = site(urlsplit(address).hostname or '')
+    services: dict[str, list[str]] = {}
+    for name, tech in found.items():
+        for kind, key in tech['signals']:
+            host = urlsplit(key).hostname if kind == 'scriptSrc' else key if kind == 'xhr' else None
+            if host and name not in services.setdefault(host, []):
+                services[host].append(name)
+    counts: dict[str, int] = {}
+    kinds: dict[str, set] = {}
+    for entry in entries:
+        host = urlsplit(entry['request']['url']).hostname
+        if host and site(host) != own:
+            counts[host] = counts.get(host, 0) + 1
+            kinds.setdefault(host, set()).add(str(entry.get('_resourceType') or 'other').lower())
+    for host in sorted(counts, key=lambda h: (not services.get(h), ', '.join(services.get(h, [])), h)):
+        add('third-party', host, value=', '.join(services.get(host, [])) or 'unknown service',
+            flags={'requests': counts[host], 'types': sorted(kinds[host])}, source=host_sources.get(host))
+
+
+def site(host: str) -> str:
+    """The registrable part of a host, without the public suffix list: last two labels, or three
+    under a two-letter country code's second level (shop.example.co.uk -> example.co.uk)."""
+    labels = host.lower().rstrip('.').split('.')
+    if ':' in host or host.replace('.', '').isdigit() or len(labels) < 3:
+        return host.lower()
+    if len(labels[-1]) == 2 and labels[-2] in SECOND_LEVEL:
+        return '.'.join(labels[-3:])
+    return '.'.join(labels[-2:])
+
+
+def trimmed(html: str) -> str:
+    return html if len(html) <= 2 * HTML_EDGE else html[:HTML_EDGE] + html[-HTML_EDGE:]
+
+
+class Tags(HTMLParser):
+    """Meta tags (name or property -> content) and script addresses, as the fingerprints read them."""
+
+    def __init__(self):
+        super().__init__()
+        self.meta: dict[str, list[str]] = {}
+        self.scripts: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == 'meta':
+            key = attributes.get('name') or attributes.get('property')
+            if key and attributes.get('content') is not None:
+                self.meta.setdefault(key.lower(), []).append(attributes['content'])
+        elif tag == 'script' and attributes.get('src'):
+            self.scripts.append(attributes['src'])

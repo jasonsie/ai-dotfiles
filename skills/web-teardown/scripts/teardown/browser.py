@@ -65,10 +65,10 @@ def exec_ab(args: list[str]) -> int:
     return 1  # not reached
 
 
-def run(run_folder: Path, args: list[str], timeout: int = 90) -> subprocess.CompletedProcess:
+def run(run_folder: Path, args: list[str], timeout: int = 90, stdin: str | None = None) -> subprocess.CompletedProcess:
     """One agent-browser call for the command's own steps; never raises on a non-zero exit."""
     try:
         return subprocess.run([str(tools.binary()), *args], env=environment(run_folder), capture_output=True,
-                              text=True, timeout=timeout)
+                              text=True, timeout=timeout, input=stdin)
     except subprocess.TimeoutExpired as expired:
         return subprocess.CompletedProcess(expired.cmd, 124, '', f'timed out after {timeout} s')

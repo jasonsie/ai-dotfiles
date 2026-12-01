@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 
+from . import fingerprints
 from .paths import human, size, tools_root
 
 PINS_FILE = Path(__file__).resolve().parent.parent / 'pins.json'
@@ -59,14 +60,15 @@ def problems() -> list[str]:
     executable = browser_executable()
     if executable is None or not executable.is_file():
         found.append('Chrome for Testing is not installed')
-    return found
+    return found + fingerprints.problems(receipt().get('fingerprints'))
 
 
 def check() -> int:
     found = problems()
     if not found:
         names = ', '.join(f'{name} {pin}' for name, pin in pins().items())
-        print(f'tools ok: {names}, {receipt().get("browser")}, in {tools_root()}')
+        print(f'tools ok: {names}, {receipt().get("browser")}, fingerprints {receipt()["fingerprints"][:12]}, '
+              f'in {tools_root()}')
         return 0
     for problem in found:
         print(f'missing: {problem}')
@@ -83,11 +85,14 @@ def install(yes: bool) -> int:
     packages = [name for name, pin in pins().items() if installed.get(name) != pin or not binary(name).is_file()]
     executable = browser_executable()
     needs_browser = executable is None or not executable.is_file()
+    needs_fingerprints = bool(fingerprints.problems(receipt().get('fingerprints')))
     print('web-teardown tools install will download:')
     for name in packages:
         print(f'  - {name} {pins()[name]} from npm ({SIZES.get(name, "size unknown")})')
     if needs_browser:
         print(f'  - {BROWSER_NOTE}')
+    if needs_fingerprints:
+        print(f"  - webappanalyzer fingerprints at {fingerprints.pin()['commit'][:12]} from GitHub (about 3 MB)")
     print(f'into {tools_root()}.')
     if not yes and not agreed():
         return 2
@@ -98,6 +103,9 @@ def install(yes: bool) -> int:
         run(['npm', 'install', '--prefix', str(root), f'{name}@{pins()[name]}', '--no-audit', '--no-fund',
              '--loglevel', 'error'])
         data.setdefault('npm', {})[name] = pins()[name]
+        write_receipt(data)
+    if needs_fingerprints:
+        data['fingerprints'] = fingerprints.download(root)
         write_receipt(data)
     if needs_browser:
         data['browser'], data['browser_executable'] = install_browser(root)

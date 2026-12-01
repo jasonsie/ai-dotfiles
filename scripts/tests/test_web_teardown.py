@@ -12,6 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,7 +27,7 @@ PINS = json.loads((SKILL / 'scripts/pins.json').read_text())
 FIXTURES = Path(__file__).parent / 'fixtures/web-teardown'
 REAL_HOME = str(Path.home())
 BROWSER = 'chrome-158.0.8127.88'
-SECRETS = ('SECRET-A11Y-NAME', 'SECRET-SOURCE-VALUE', 'SECRET-SESSION-VALUE-123', 'SECRET-GA-VALUE', 'SECRET-TRACKING-456', 'SECRET-QUERY-TOKEN-789', 'SECRET-BEARER-ABC',
+SECRETS = ('SECRET-CRUMB-VALUE', 'SECRET-A11Y-NAME', 'SECRET-SOURCE-VALUE', 'SECRET-SESSION-VALUE-123', 'SECRET-GA-VALUE', 'SECRET-TRACKING-456', 'SECRET-QUERY-TOKEN-789', 'SECRET-BEARER-ABC',
            'SECRET-CSRF-DEF', 'SECRET-BODY-VALUE', 'SECRET-E2E-SESSION', 'SECRET-E2E-TOKEN', 'SECRET-E2E-BEARER')
 
 
@@ -37,7 +38,8 @@ def real_tools():
     if not receipt.is_file():
         return None
     data = json.loads(receipt.read_text())
-    pinned = all(data.get('npm', {}).get(name) == pin for name, pin in PINS['npm'].items())
+    pinned = all(data.get('npm', {}).get(name) == pin for name, pin in PINS['npm'].items()) \
+        and data.get('fingerprints') == PINS['fingerprints']['commit']
     browser = folder / data.get('browser_executable', 'missing')
     return folder if pinned and browser.is_file() and (folder / 'node_modules/.bin/agent-browser').exists() else None
 
@@ -92,6 +94,11 @@ elif plain[:1] == ['install']:
 elif plain[:3] == ['network', 'har', 'stop']:
     shutil.copy(os.environ['STUB_HAR'], plain[3])
     print(f'HAR saved to {plain[3]}')
+elif plain[:1] == ['eval'] and '--stdin' in plain:
+    script = sys.stdin.read()
+    known = json.loads(Path(os.environ['STUB_GLOBALS']).read_text()) if os.environ.get('STUB_GLOBALS') else {}
+    found = {chain: value for chain, value in known.items() if json.dumps(chain) in script}
+    print(json.dumps({'success': True, 'data': {'result': found}, 'error': None}))
 elif plain[:1] == ['eval'] and 'fetch(' in plain[1]:
     found = Path(os.environ['STUB_MAP']).read_text() if os.environ.get('STUB_MAP') else None
     print(json.dumps({'success': True, 'data': {'result': {'status': 200 if found else 404, 'text': found}}, 'error': None}))
@@ -144,6 +151,18 @@ class Teardown(unittest.TestCase):
                     'LANG': 'en_US.UTF-8', 'FAKE_LOG': str(self.log), 'STUB_SOURCE': str(stub)}
         self.tools = self.home / '.local/share/web-teardown/tools'
         self.state = self.home / '.local/state/web-teardown'
+        self.env['WEB_TEARDOWN_FINGERPRINTS_URL'] = self.upstream().as_uri()
+
+    def upstream(self):
+        """webappanalyzer's layout at the pinned commit, holding the tiny fixture fingerprints."""
+        pin = PINS['fingerprints']
+        src = self.root / 'upstream' / pin['repo'] / pin['commit'] / 'src'
+        (src / 'technologies').mkdir(parents=True)
+        everything = (FIXTURES / 'fingerprints/technologies.json').read_text()
+        for letter in '_abcdefghijklmnopqrstuvwxyz':
+            (src / 'technologies' / f'{letter}.json').write_text(everything if letter == '_' else '{}')
+        shutil.copy(FIXTURES / 'fingerprints/categories.json', src / 'categories.json')
+        return self.root / 'upstream'
 
     def run_cmd(self, *args, stdin=''):
         """(exit status, stdout, stderr) of one call; no machine path may show in its output."""
@@ -187,6 +206,7 @@ class ToolsTest(Teardown):
         self.assertEqual(code, 2)
         self.assertIn(f"agent-browser {PINS['npm']['agent-browser']}", out)
         self.assertIn('Chrome for Testing', out)
+        self.assertIn(f"fingerprints at {PINS['fingerprints']['commit'][:12]}", out)
         self.assertIn('--yes', out + err)
         self.assertEqual(self.calls(), [], 'nothing runs before the OK')
         self.assertFalse(self.tools.exists())
@@ -221,6 +241,28 @@ class ToolsTest(Teardown):
         self.assertIn('0.1.0', out + err)
         self.install_tools()
         self.assertEqual(len(self.calls('npm')), len(PINS['npm']) + 1, 'only the moved pin is installed again')
+        self.assertEqual(self.run_cmd('tools', 'check')[0], 0)
+
+    def test_install_fetches_the_fingerprints_at_their_pinned_commit(self):
+        self.install_tools()
+        folder = self.tools / 'fingerprints'
+        self.assertEqual(len(list((folder / 'technologies').glob('*.json'))), 27)
+        self.assertTrue((folder / 'categories.json').is_file())
+        receipt = json.loads((self.tools / 'installed.json').read_text())
+        self.assertEqual(receipt['fingerprints'], PINS['fingerprints']['commit'])
+
+    def test_fingerprints_from_another_commit_are_reported_and_fetched_again(self):
+        self.install_tools()
+        receipt = self.tools / 'installed.json'
+        data = json.loads(receipt.read_text())
+        data['fingerprints'] = '0' * 40
+        receipt.write_text(json.dumps(data))
+        code, out, err = self.run_cmd('tools', 'check')
+        self.assertEqual(code, 1)
+        self.assertIn('fingerprints', out + err)
+        npm_calls = len(self.calls('npm'))
+        self.install_tools()
+        self.assertEqual(len(self.calls('npm')), npm_calls, 'only the fingerprints are fetched again')
         self.assertEqual(self.run_cmd('tools', 'check')[0], 0)
 
     def test_a_browser_agent_browser_already_had_is_copied_not_taken(self):
@@ -679,6 +721,68 @@ class AccessibilityTest(Teardown):
         self.assertEqual(structure['aria']['flags']['roles'], ['dialog'])
 
 
+class StackTest(Teardown):
+    """Stack and hosting: fingerprints over headers, cookies, meta, scripts, HTML, URL and globals."""
+
+    def questions(self):
+        folder = FIXTURES / 'stack'
+        self.env.update(STUB_HAR=str(folder / 'first.har'), STUB_HTML=str(folder / 'rendered.html'),
+                        STUB_URL='https://shop.example/', STUB_COOKIES=str(folder / 'cookies.json'),
+                        STUB_GLOBALS=str(folder / 'globals.json'))
+        run = self.start(url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        text = (run / 'evidence.json').read_text()
+        for secret in SECRETS:
+            self.assertNotIn(secret, text + out)
+        return run, json.loads(text)['questions']['stack-and-hosting']
+
+    def test_capture_reads_once_the_globals_the_fingerprints_name(self):
+        run, _ = self.questions()
+        self.assertEqual(json.loads((run / 'capture/p01/globals.json').read_text()), {'WidgetKit.version': '2.4.1'})
+        self.assertEqual(len([call for call in self.calls('agent-browser') if '--stdin' in call[1]]), 1)
+
+    def test_technologies_carry_version_categories_and_the_signal_matched(self):
+        _, items = self.questions()
+        found = {i['name']: i for i in items if i['kind'] == 'technology'}
+        server = found['Acme Server']
+        self.assertEqual((server['value'], server['flags']['categories'], server['flags']['signals']),
+                         ('2.1', ['Web servers'], ['header server']))
+        self.assertEqual(server['source']['request'], 'GET https://shop.example/')
+        self.assertEqual(found['Acme CMS']['value'], '5.2')
+        self.assertEqual(found['Acme Lang']['flags']['signals'], ['implied by Acme CMS'])
+        self.assertEqual(found['Acme Lang']['flags']['confidence'], 50)
+        self.assertEqual((found['Widget Kit']['value'], found['Widget Kit']['flags']['signals']),
+                         ('2.4.1', ['global WidgetKit.version']))
+        self.assertEqual(found['Pro App']['value'], 'Pro')
+        self.assertEqual(found['Crumb Sessions']['flags']['signals'], ['cookie crumb_sid'])
+        self.assertEqual(found['Glob Cookie']['flags']['signals'], ['cookie _gx_123'])
+        self.assertEqual(found['Path Shop']['flags']['signals'], ['url'])
+        self.assertEqual(found['Root Marker']['flags']['signals'], ['html'])
+        self.assertEqual(found['Maybe Thing']['flags']['confidence'], 50)
+        self.assertLessEqual({'script https://cdn.beacon.example/b.js', 'request host collect.beacon.example'},
+                             set(found['Beacon Analytics']['flags']['signals']))
+        self.assertLessEqual({'Needs Shop Plugin', 'Cart Addon'}, set(found))
+        for absent in ('Old Widget', 'Orphan Plugin', 'Dom Only', 'Missing Platform'):
+            self.assertNotIn(absent, found, 'excluded, a requirement unmet, a DOM rule, no match')
+
+    def test_third_party_hosts_are_grouped_by_service_where_known(self):
+        _, items = self.questions()
+        hosts = {i['name']: i for i in items if i['kind'] == 'third-party'}
+        self.assertEqual(set(hosts), {'cdn.beacon.example', 'collect.beacon.example', 'fonts.unknown.example'})
+        self.assertEqual(hosts['collect.beacon.example']['value'], 'Beacon Analytics')
+        self.assertEqual(hosts['collect.beacon.example']['flags']['requests'], 2)
+        self.assertEqual(hosts['fonts.unknown.example']['value'], 'unknown service')
+
+    def test_hosting_markers_name_the_server_and_the_edge(self):
+        _, items = self.questions()
+        hosting = {i['name']: i['value'] for i in items if i['kind'] == 'hosting'}
+        self.assertEqual(hosting['server'], 'AcmeServer/2.1')
+        self.assertEqual(hosting['via'], '1.1 varnish')
+        self.assertEqual(hosting['cf-ray'], 'Cloudflare, edge SJC')
+
+
 class FixtureSite:
     """A local site with known headers and cookies, whose page renders after a fetch."""
 
@@ -743,6 +847,7 @@ class EndToEndTest(Teardown):
         code, out, err = self.run_cmd('capture')
         self.assertEqual(code, 0, out + err)
         self.assertIn('rendered 3', (run / 'capture/p01/rendered.html').read_text())
+        self.assertTrue((run / 'capture/p01/globals.json').is_file())
         entries = json.loads((run / 'capture/p01/first.har').read_text())['log']['entries']
         document = next(e for e in entries if e.get('_resourceType') == 'Document')
         self.assertIn('frame-ancestors', json.dumps(document['response']['headers']))
