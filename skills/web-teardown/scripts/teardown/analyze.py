@@ -15,7 +15,7 @@ from .paths import state_root
 from .questions import accessibility, api, code, data_flow, flows, rendering, routing, security_headers, stack
 
 ANALYZERS = (rendering, security_headers, accessibility, stack, api, code, data_flow)
-RUN_ANALYZERS = (flows, routing, checks)  # read the whole run: journeys, the route table, the extra checks
+RUN_ANALYZERS = (flows, routing, checks, data_flow)  # read the whole run: journeys, the route table, the extra checks, the data flow
 
 
 def analyze(run_name: str | None) -> int:

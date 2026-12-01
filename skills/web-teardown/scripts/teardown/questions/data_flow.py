@@ -12,6 +12,7 @@ from collections import Counter
 from datetime import datetime
 from html.parser import HTMLParser
 import json
+from pathlib import Path
 from statistics import median
 import re
 from urllib.parse import urlsplit
@@ -59,6 +60,71 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     flow = evidence.state(QUESTION, Flow)
     flow.add(page, capture)
     evidence.replace(QUESTION, KINDS, flow.items(evidence))
+
+
+def analyze_run(run: Path, evidence) -> None:
+    """After every page: the live channels the API answer found, each journey step as action, requests and change."""
+    for item in evidence.items['api']:
+        if item['kind'] in ('websocket', 'event-stream'):
+            style = 'WebSocket' if item['kind'] == 'websocket' else 'server-sent events'
+            evidence.add(QUESTION, kind='channel', page=item['page'], name=item['name'], present=True,
+                         value=f"{style}: {item['value']}", flags=item.get('flags') or {}, source=item['source'])
+    root = run / 'capture/journeys'
+    for folder in sorted(root.glob('j*')) if root.is_dir() else []:
+        steps = [flows.read(step) for step in sorted(folder.glob('s*')) if (step / 'after.json').is_file()]
+        own = urlsplit(steps[0]['before'].get('url') or '').hostname or '' if steps else ''
+        for step in steps:
+            found = step_flow(step, own)
+            evidence.add(QUESTION, kind='step-flow', page='', name=f"{step['record']['step']} {step['record']['label']}",
+                         present=True, value=found.pop('value'), flags=present(found),
+                         source={'load': f"journey step {step['record']['step']}", 'file': 'requests.json'})
+    evidence.add(QUESTION, kind='hint', page='', name='candidate-flow', present=True, value=candidate(evidence),
+                 source={'load': 'first', 'file': 'computed from the items above'})
+
+
+def candidate(evidence) -> str:
+    """One line over the whole answer, for the agent to confirm or overrule: what the HTML carries, what is
+    fetched, what holds the state, what survives a visit, what stays live, and how the steps were served."""
+    items = evidence.items[QUESTION]
+    names = lambda kind: [item['name'] for item in items if item['kind'] == kind]  # noqa: E731
+    kept = []
+    for item in items:
+        kept += [where for where in item['flags'].get('persisted in', []) if where not in kept]
+    steps = [item['flags']['served by'] for item in items if item['kind'] == 'step-flow']
+    parts = {'embedded in the HTML': names('hydration'),
+             'fetched': [item['name'] for item in evidence.items['api'] if item['kind'] == 'style'],
+             'state held by': names(STATE), 'client cache': names(CACHE), 'kept across visits in': kept,
+             'live': [f"{len(names('channel'))} channels"] if names('channel') else [], 'polled': names('polling')}
+    found = [f"{label}: {', '.join(values)}" for label, values in parts.items() if values]
+    if steps:
+        found.append(f"journey steps: {sum(1 for served in steps if served == 'the network')} of {len(steps)} used the network")
+    return '; '.join(found) or 'no state, storage or live data seen'
+
+
+def step_flow(step: dict, own: str) -> dict:
+    """One journey step: the action, the requests it caused (reads, writes, calls repeated like a poll) and
+    what changed in the page and the browser's storage, with where the data most likely came from."""
+    change = flows.change(step, own)
+    requests = change['api']
+    calls = Counter(flows.label(entry, own) for entry in map(flows.entry, step['requests'])
+                    if api.is_call(entry) and not api.is_telemetry(entry))
+    writes = [label for label in requests if re.fullmatch(r'(?:POST|PUT|PATCH|DELETE) \S+', label)]
+    moved = change['navigation']
+    changes = [moved] if moved != 'none' else []
+    changes += [change['text change']] if change['text change'] else []
+    changes += [f"stored {', '.join(change['storage added'])}"] if change['storage added'] else []
+    changes += [f"cookie {', '.join(change['cookies added'])}"] if change['cookies added'] else []
+    shown = ', '.join(requests[:3]) + (f' +{len(requests) - 3} more' if len(requests) > 3 else '')
+    if requests or change['documents']:
+        origin = 'the network'
+    else:
+        origin = 'the page: no request, so its state or cache held the data' if changes else 'nothing seen'
+    return {'value': f"{step['record']['label']} → {shown or 'no request'} → {', '.join(changes) or 'no visible change'}",
+            'action': step['record']['label'], 'by': step['record'].get('by'), 'requests': requests, 'writes': writes,
+            'repeated': [f'{label} x{count}' for label, count in calls.items() if count >= POLL_CALLS],
+            'navigation': moved, 'text change': change['text change'], 'storage added': change['storage added'],
+            'storage removed': change['storage removed'], 'cookies added': change['cookies added'],
+            'cookies removed': change['cookies removed'], 'served by': origin}
 
 
 def key_name(key: str) -> str:

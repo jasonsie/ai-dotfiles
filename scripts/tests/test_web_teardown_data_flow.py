@@ -100,6 +100,44 @@ class DataFlowTest(Teardown):
         run = self.state / 'runs' / (self.state / 'current').read_text().strip()
         self.assertIn('firebaseLocalStorageDb', (run / 'capture/p01/page-log.json').read_text())
 
+    def test_live_channels_come_with_the_shapes_of_their_messages(self):
+        found = self.analyzed()
+        socket = found[('channel', 'wss://shop.example/socket.io/?EIO=4&transport=websocket&token=<redacted>')]
+        self.assertEqual(socket['value'], 'WebSocket: Socket.IO')
+        self.assertEqual((socket['flags']['sent'], socket['flags']['received'], socket['flags']['shapes']), (2, 6, ['number', '[string]']))
+        stream = found[('channel', 'https://shop.example/events')]
+        self.assertEqual(stream['value'], 'server-sent events: message 3, price 1')
+        self.assertEqual(stream['flags']['shapes'], ['{sku: string, price: number}'])
+
+    def test_each_journey_step_is_traced_from_its_action_through_its_requests_to_the_change(self):
+        found = self.analyzed(journey=True)
+        search = found[('step-flow', 'j01/s01 search for shoes')]
+        self.assertEqual(search['value'], 'search for shoes → GET /api/search → client-side (pushState), +1,300 characters, '
+                                          'stored local: recent, cookie cart_session')
+        self.assertEqual((search['flags']['requests'], search['flags']['served by']), (['GET /api/search'], 'the network'))
+        self.assertEqual(search['flags']['storage added'], ['local: recent'])
+        filtering = found[('step-flow', 'j01/s02 open the filter')]
+        self.assertEqual(filtering['value'], 'open the filter → no request → +300 characters')
+        self.assertEqual(filtering['flags']['served by'], 'the page: no request, so its state or cache held the data')
+        add = found[('step-flow', 'j01/s03 add to cart')]
+        self.assertEqual(add['flags']['writes'], ['POST /api/cart-items'])
+        self.assertEqual(add['flags']['repeated'], ['GET /api/notifications x3'])
+        self.assertEqual(add['flags']['storage added'], ['session: checkout'])
+
+    def test_without_a_journey_there_are_no_step_flows(self):
+        self.assertFalse([kind for kind, _ in self.analyzed() if kind == 'step-flow'])
+
+    def test_a_candidate_flow_sums_up_the_sources_and_the_holders_for_the_agent_to_confirm(self):
+        found = self.analyzed(journey=True)
+        self.assertEqual(found[('hint', 'candidate-flow')]['value'], (
+            'embedded in the HTML: __NEXT_DATA__, __APOLLO_STATE__, self.__next_f, __PRELOADED_STATE__; fetched: REST, WebSocket; '
+            'state held by: Redux, Redux Persist, Vuex, Pinia, XState; client cache: TanStack Query, Apollo Client, SWR; '
+            'kept across visits in: localStorage: persist:root; live: 2 channels; polled: GET /api/notifications; '
+            'journey steps: 2 of 3 used the network'))
+
+    def test_the_candidate_flow_counts_journey_steps_only_when_a_journey_was_walked(self):
+        self.assertNotIn('journey steps', self.analyzed()[('hint', 'candidate-flow')]['value'])
+
 
 class StoreSite:
     """A local site that holds state the way a client-rendered shop does: a payload in its HTML, a Redux-style
@@ -192,11 +230,24 @@ class DataFlowEndToEndTest(Teardown):
         redux = found[('state-library', 'Redux')]
         self.assertEqual(redux['flags']['persisted in'], ['localStorage: persist:root'])
         self.assertEqual(sorted(redux['flags']['slices']), ['_persist', 'cart'])  # the browser's eval may sort keys
+        persisted = found[('storage', 'localStorage')]['flags']['json values'][0]
+        self.assertIn('cart: {items: [{sku: string}]}', persisted, 'a slice stored as a string of JSON is opened')
         self.assertEqual(found[('storage', 'sessionStorage')]['value'], '1 keys: checkout')
         self.assertEqual(found[('storage', 'IndexedDB')]['value'], 'shop-db')
         cookies = found[('storage', 'cookies')]['flags']
         self.assertEqual((cookies['httpOnly (the server alone reads them)'], cookies['script-readable']),
                          (['session'], ['cart_id']))
+
+    def test_a_live_stream_and_a_journey_step_on_a_local_site(self):
+        found = self.run_through(('capture',), ('journey', 'add to cart'), ('step', 'begin', 'press Add'),
+                                 ('ab', 'click', '#add'), ('step', 'end'), ('analyze',))
+        stream = found[('channel', self.site.url + '/events')]
+        self.assertTrue(stream['value'].startswith('server-sent events: message'), stream)
+        self.assertEqual(stream['flags']['shapes'], ['{sku: string, price: number}'])
+        step = found[('step-flow', 'j01/s01 press Add')]
+        self.assertEqual(step['flags']['writes'], ['POST /api/cart-items'])
+        self.assertEqual((step['flags']['navigation'], step['flags']['storage added']), ('client-side (pushState)', ['local: last-added']))
+        self.assertEqual(step['flags']['served by'], 'the network')
 
 
 if __name__ == '__main__':
