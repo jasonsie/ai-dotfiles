@@ -132,8 +132,18 @@ class DataFlowTest(Teardown):
         self.assertEqual(found[('hint', 'candidate-flow')]['value'], (
             'embedded in the HTML: __NEXT_DATA__, __APOLLO_STATE__, self.__next_f, __PRELOADED_STATE__; fetched: REST, WebSocket; '
             'state held by: Redux, Redux Persist, Vuex, Pinia, XState; client cache: TanStack Query, Apollo Client, SWR; '
-            'kept across visits in: localStorage: persist:root; live: 2 channels; polled: GET /api/notifications; '
+            'browser storage: localStorage, sessionStorage, IndexedDB, cookies; kept across visits in: localStorage: persist:root; live: 2 channels; polled: GET /api/notifications; '
             'journey steps: 2 of 3 used the network'))
+
+    def test_a_site_that_only_sets_cookies_still_shows_them_in_the_candidate_flow(self):
+        self.env.update(STUB_HAR=str(FIXTURES / 'bare/first.har'), STUB_HTML=str(FIXTURES / 'bare/rendered.html'),
+                        STUB_URL='https://shop.example/', STUB_COOKIES=str(FLOW / 'cookies.json'))
+        run = self.start(url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        self.assertEqual(self.run_cmd('analyze')[0], 0)
+        items = json.loads((run / 'evidence.json').read_text())['questions']['data-flow']
+        self.assertEqual([(i['kind'], i['name']) for i in items], [('storage', 'cookies'), ('hint', 'candidate-flow')])
+        self.assertEqual(items[1]['value'], 'browser storage: cookies')
 
     def test_the_candidate_flow_counts_journey_steps_only_when_a_journey_was_walked(self):
         self.assertNotIn('journey steps', self.analyzed()[('hint', 'candidate-flow')]['value'])

@@ -93,7 +93,8 @@ def candidate(evidence) -> str:
     steps = [item['flags']['served by'] for item in items if item['kind'] == 'step-flow']
     parts = {'embedded in the HTML': names('hydration'),
              'fetched': [item['name'] for item in evidence.items['api'] if item['kind'] == 'style'],
-             'state held by': names(STATE), 'client cache': names(CACHE), 'kept across visits in': kept,
+             'state held by': names(STATE), 'client cache': names(CACHE), 'browser storage': names('storage'),
+             'kept across visits in': kept,
              'live': [f"{len(names('channel'))} channels"] if names('channel') else [], 'polled': names('polling')}
     found = [f"{label}: {', '.join(values)}" for label, values in parts.items() if values]
     if steps:
