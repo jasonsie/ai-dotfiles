@@ -195,5 +195,80 @@ class DesignSystemTest(Teardown):
         self.assertEqual(sheets['flags'], {'inline-blocks': 3})
 
 
+class StyledSite:
+    """A local site: utility-class markup, a stylesheet with tokens, a font face and breakpoints, and the font file."""
+
+    PAGE = (b'<!DOCTYPE html><html lang="en"><head><link rel="stylesheet" href="/app.css"></head>'
+            b'<body class="antialiased"><header class="flex items-center justify-between px-4 py-2 bg-white shadow-md md:px-8">'
+            b'<a class="text-sm font-medium text-gray-700 hover:text-blue-600" href="/">Home</a></header>'
+            b'<div class="w-[300px] mx-auto rounded-lg border border-gray-200 p-4 lg:w-1/2">card</div>'
+            b'<button class="MuiButton-root">Buy</button></body></html>')
+    CSS = (b':root { --color-primary: #0a5; --color-text: #111; --space-1: 4px; --space-2: 8px; '
+           b'--api-key: SECRET-TOKEN-VALUE; }\n'
+           b'@font-face { font-family: "Inter"; font-weight: 400; src: url(/inter.woff2?token=SECRET-FONT-TOKEN) format("woff2"); }\n'
+           b'body { color: var(--color-text); font-family: Inter, sans-serif; }\n'
+           b'.banner::after { content: "SECRET-CONTENT-STRING"; }\n'
+           b'@media (min-width: 640px) { body { padding: var(--space-2); } }\n')
+    FONT = b'wOF2' + bytes(200)
+
+    def __init__(self):
+        site = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                path = self.path.split('?')[0]
+                found = {'/': ('text/html; charset=utf-8', site.PAGE), '/app.css': ('text/css', site.CSS),
+                         '/inter.woff2': ('font/woff2', site.FONT)}.get(path)
+                self.send_response(200 if found else 404)
+                if found:
+                    self.send_header('Content-Type', found[0])
+                self.end_headers()
+                if found:
+                    self.wfile.write(found[1])
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.httpd.server_address[1]}'
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+@unittest.skipUnless(TOOLS, 'needs the pinned tools: web-teardown tools install, or WEB_TEARDOWN_TEST_TOOLS')
+class DesignSystemEndToEndTest(Teardown):
+    """A real run with the pinned agent-browser and Chrome for Testing against a local styled site."""
+
+    def setUp(self):
+        super().setUp()
+        self.tools.parent.mkdir(parents=True)
+        self.tools.symlink_to(TOOLS, target_is_directory=True)
+        self.site = StyledSite()
+        self.addCleanup(self.site.close)
+
+    def test_the_stylesheet_font_and_class_names_of_a_local_site_become_evidence(self):
+        self.assertEqual(self.run_cmd('start', self.site.url + '/')[0], 0)
+        run = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        self.addCleanup(self.run_cmd, 'end')
+        for args in (('capture',), ('analyze',)):
+            code, out, err = self.run_cmd(*args)
+            self.assertEqual(code, 0, out + err)
+        evidence = (run / 'evidence.json').read_text()
+        markdown = (Path(self.notes(run)['report_dir']) / 'evidence.md').read_text()
+        for secret in CSS_SECRETS:
+            self.assertNotIn(secret, evidence + markdown + out)
+        items = json.loads(evidence)['questions']['design-system']
+        by_kind = {(i['kind'], i['name']): i for i in items}
+        self.assertEqual(by_kind['token', 'custom properties']['value'], '5 tokens (5 declarations), 2 used')
+        self.assertEqual(by_kind['font', 'Inter']['flags']['files'], ['inter.woff2'])
+        self.assertEqual(by_kind['breakpoints', 'media queries']['value'], '640px')
+        self.assertEqual(by_kind['css-approach', 'utility classes']['flags']['arbitrary-values'], 1)
+        self.assertEqual(by_kind['component-library', 'Material UI']['value'], '1 class name')
+        self.assertEqual(self.run_cmd('end')[0], 0)
+
+
 if __name__ == '__main__':
     unittest.main()
