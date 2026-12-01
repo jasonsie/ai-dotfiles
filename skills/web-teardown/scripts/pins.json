@@ -2,7 +2,8 @@
   "version": 1,
   "npm": {
     "agent-browser": "0.45.0",
-    "wakaru": "1.17.0"
+    "wakaru": "1.17.0",
+    "har-to-openapi": "3.0.1"
   },
   "fingerprints": {
     "repo": "enthec/webappanalyzer",

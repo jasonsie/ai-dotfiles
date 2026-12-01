@@ -877,6 +877,33 @@ class ApiTest(Teardown):
         self.assertEqual(stream['value'], 'message 4, price 2')
         self.assertEqual(stream['flags']['shapes'], ['{sku: string, price: number}'])
 
+    def test_openapi_comes_from_redacted_traffic_without_examples(self):
+        _, report, out, _ = self.analyzed()
+        call = next(c for c in self.calls('agent-browser') if Path(c[3]).name == 'har-to-openapi')
+        args = call[1]
+        self.assertEqual(args[args.index('--examples') + 1], 'none')
+        self.assertIn('--include-inference-evidence', args)
+        self.assertIn('openapi.yaml', out)
+        given = json.loads((report / 'openapi.yaml').read_text())  # the stub writes its input
+        urls = [e['request']['url'] for e in given['log']['entries']]
+        self.assertIn('https://shop.example/graphql', urls)
+        self.assertFalse(any('google-analytics' in u or 'grpc' in u or 'events' in u for u in urls))
+        listing = next(e for e in given['log']['entries'] if '/v1/products?' in e['request']['url'])
+        self.assertEqual(json.loads(listing['response']['content']['text'])['items'][0]['created_at'], '1970-01-01T00:00:00Z')
+        self.assertNotIn('Bearer', json.dumps(given))
+
+    def test_the_openapi_step_is_skipped_without_har_to_openapi(self):
+        folder = FIXTURES / 'api'
+        self.env.update(STUB_HAR=str(folder / 'first.har'), STUB_HTML=str(FIXTURES / 'bare/rendered.html'),
+                        STUB_URL='https://shop.example/')
+        run = self.start(url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        shutil.rmtree(self.tools / 'node_modules/har-to-openapi')
+        (self.tools / 'node_modules/.bin/har-to-openapi').unlink()
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        self.assertIn('openapi.yaml skipped', out)
+        self.assertFalse((Path(self.notes(run)['report_dir']) / 'openapi.yaml').exists())
 
 
 class FixtureSite:
