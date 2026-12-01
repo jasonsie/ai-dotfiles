@@ -1,6 +1,7 @@
 """What may leave the private folder: credential values become <redacted>, bodies only their shape."""
 from __future__ import annotations
 
+import json
 import re
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
@@ -14,6 +15,8 @@ NAMES_NOT_VALUES = {'www-authenticate', 'access-control-allow-headers', 'access-
 URL_IN_TEXT = re.compile(r'https?://[^\s\'"<>]+')
 SECRET_PARAMS = re.compile(r'(access_|id_|refresh_)?token|code|state|nonce|_?csrf|xsrf|api_?key|key|signature|sig'
                            r'|password|passwd|pass|secret|session(id)?|auth|jwt|ticket', re.I)
+SECRET_PARAM_WORDS = re.compile(  # a compound name ending or starting in one of them: x-algolia-api-key, auth_code
+    r'(?:^|[-_.])(?:api[-_]?key|apikey|token|secret|password|signature|csrf|xsrf|session(?:id)?|auth|jwt)(?:$|[-_.])', re.I)
 
 
 def header(name: str, value: str) -> str:
@@ -46,7 +49,21 @@ def redact_params(text: str) -> str:
     if not text:
         return text
     pairs = parse_qsl(text, keep_blank_values=True)
-    return urlencode([(k, SECRET if SECRET_PARAMS.fullmatch(k) else v) for k, v in pairs], safe='<>')
+    return urlencode([(k, SECRET if secret_param(k) or structured(v) else v) for k, v in pairs], safe='<>')
+
+
+def secret_param(name: str) -> bool:
+    return bool(SECRET_PARAMS.fullmatch(name) or SECRET_PARAM_WORDS.search(name))
+
+
+def structured(value: str) -> bool:
+    """A JSON object or list in a query value (GraphQL variables, tRPC input) is a body in disguise."""
+    if not value.lstrip().startswith(('{', '[')):
+        return False
+    try:
+        return isinstance(json.loads(value), (dict, list))
+    except ValueError:
+        return False
 
 
 def cookie(set_cookie: str) -> tuple[str, dict]:
@@ -61,3 +78,77 @@ def cookie(set_cookie: str) -> tuple[str, dict]:
     return name, {'secure': 'secure' in seen, 'httponly': 'httponly' in seen,
                   'samesite': seen.get('samesite') or None, 'persistent': 'max-age' in seen or 'expires' in seen,
                   'domain': seen.get('domain') or None, 'path': seen.get('path') or None, 'prefix': prefix}
+
+
+DATA_KEY = re.compile(r'\d+|[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|[^@\s]+@[^@\s]+|.{40,}', re.I)
+MAP_KEYS = 30  # an object with more keys than this is a map keyed by data, not a record
+SHAPE_LIMIT = 400
+STAND_INS = (  # (a string's format, the stand-in that keeps it), for tools that infer schemas from samples
+    (re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', re.I), '00000000-0000-4000-8000-000000000000'),
+    (re.compile(r'\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}.*'), '1970-01-01T00:00:00Z'),
+    (re.compile(r'\d{4}-\d{2}-\d{2}'), '1970-01-01'),
+    (re.compile(r'[^@\s]+@[^@\s]+\.[a-z]{2,}', re.I), 'user@example.com'),
+    (re.compile(r'https?://\S+', re.I), 'https://example.com/'),
+)
+
+
+def keyed_by_data(value: dict) -> bool:
+    return len(value) > MAP_KEYS or all(DATA_KEY.fullmatch(str(key)) for key in value)
+
+
+def shape(value, depth: int = 0) -> str:
+    """A JSON value as its keys and types, never its values: {items: [{id: number}], next: string}."""
+    if depth > 8:
+        return '…'
+    if isinstance(value, dict):
+        if not value:
+            return '{}'
+        if keyed_by_data(value):
+            return '{<key>: ' + shape(next(iter(value.values())), depth + 1) + '}'
+        return '{' + ', '.join(f'{key}: {shape(item, depth + 1)}' for key, item in value.items()) + '}'
+    if isinstance(value, list):
+        return f'[{shape(value[0], depth + 1)}]' if value else '[]'
+    if isinstance(value, bool):
+        return 'boolean'
+    if isinstance(value, (int, float)):
+        return 'number'
+    return 'null' if value is None else 'string'
+
+
+def body_shape(text: str | None) -> str | None:
+    """The shape of a JSON body, cut to a table cell's length; None when it is not JSON."""
+    try:
+        found = shape(json.loads(text))
+    except (TypeError, ValueError):
+        return None
+    return found if len(found) <= SHAPE_LIMIT else found[:SHAPE_LIMIT - 1] + '…'
+
+
+def stand_in(value):
+    """The value with every scalar replaced by a stand-in of its type and format."""
+    if isinstance(value, dict):
+        if value and keyed_by_data(value):
+            return {'key': stand_in(next(iter(value.values())))}
+        return {key: stand_in(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [stand_in(item) for item in value[:3]]
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int):
+        return 0
+    if isinstance(value, float):
+        return 0.5
+    if value is None:
+        return None
+    return next((kept for pattern, kept in STAND_INS if pattern.fullmatch(value)), 'string')
+
+
+def stand_in_text(text: str) -> str:
+    """A query or form value's stand-in: JSON by its stand-in, digits by 0, the rest by format."""
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, (dict, list)):
+            return json.dumps(stand_in(parsed))
+    except ValueError:
+        pass
+    return '0' if text.isdigit() else stand_in(text)

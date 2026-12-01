@@ -27,7 +27,8 @@ PINS = json.loads((SKILL / 'scripts/pins.json').read_text())
 FIXTURES = Path(__file__).parent / 'fixtures/web-teardown'
 REAL_HOME = str(Path.home())
 BROWSER = 'chrome-158.0.8127.88'
-SECRETS = ('SECRET-CRUMB-VALUE', 'SECRET-A11Y-NAME', 'SECRET-SOURCE-VALUE', 'SECRET-SESSION-VALUE-123', 'SECRET-GA-VALUE', 'SECRET-TRACKING-456', 'SECRET-QUERY-TOKEN-789', 'SECRET-BEARER-ABC',
+SECRETS = ('SECRET-ALGOLIA-KEY', 'SECRET-SKU-1', 'SECRET-SKU-2', 'SECRET-SKU-3', 'SECRET-SKU-4', 'SECRET-ERROR-MESSAGE', 'SECRET-CART-ID',
+           'SECRET-EMAIL', 'SECRET-TRPC-INPUT', 'SECRET-WS-TOKEN', 'SECRET-CRUMB-VALUE', 'SECRET-A11Y-NAME', 'SECRET-SOURCE-VALUE', 'SECRET-SESSION-VALUE-123', 'SECRET-GA-VALUE', 'SECRET-TRACKING-456', 'SECRET-QUERY-TOKEN-789', 'SECRET-BEARER-ABC',
            'SECRET-CSRF-DEF', 'SECRET-BODY-VALUE', 'SECRET-E2E-SESSION', 'SECRET-E2E-TOKEN', 'SECRET-E2E-BEARER')
 
 
@@ -81,6 +82,9 @@ with open(os.environ['FAKE_LOG'], 'a') as log:
     log.write(json.dumps(['agent-browser', args, keep, sys.argv[0]]) + '\n')
 version = json.loads((Path(__file__).resolve().parents[1] / 'package.json').read_text())['version']
 plain = [a for a in args if a not in ('--json', '--content-boundaries')]
+if Path(sys.argv[0]).name == 'har-to-openapi':  # writes its input as its output, for the tests to read
+    Path(args[args.index('-o') + 1]).write_text(Path(args[0]).read_text())
+    sys.exit(0)
 if plain == ['--version']:
     print(f'agent-browser {version}')
 elif plain[:1] == ['install']:
@@ -98,6 +102,9 @@ elif plain[:1] == ['eval'] and '--stdin' in plain:
     script = sys.stdin.read()
     known = json.loads(Path(os.environ['STUB_GLOBALS']).read_text()) if os.environ.get('STUB_GLOBALS') else {}
     found = {chain: value for chain, value in known.items() if json.dumps(chain) in script}
+    print(json.dumps({'success': True, 'data': {'result': found}, 'error': None}))
+elif plain[:1] == ['eval'] and '__wt' in plain[1]:
+    found = json.loads(Path(os.environ['STUB_PAGE_LOG']).read_text()) if os.environ.get('STUB_PAGE_LOG') else None
     print(json.dumps({'success': True, 'data': {'result': found}, 'error': None}))
 elif plain[:1] == ['eval'] and 'fetch(' in plain[1]:
     found = Path(os.environ['STUB_MAP']).read_text() if os.environ.get('STUB_MAP') else None
@@ -781,6 +788,122 @@ class StackTest(Teardown):
         self.assertEqual(hosting['server'], 'AcmeServer/2.1')
         self.assertEqual(hosting['via'], '1.1 varnish')
         self.assertEqual(hosting['cf-ray'], 'Cloudflare, edge SJC')
+
+
+class ApiTest(Teardown):
+    """The API answer by style, every value cut to its shape, and openapi.yaml from redacted traffic."""
+
+    def analyzed(self):
+        folder = FIXTURES / 'api'
+        self.env.update(STUB_HAR=str(folder / 'first.har'), STUB_HTML=str(FIXTURES / 'bare/rendered.html'),
+                        STUB_URL='https://shop.example/', STUB_PAGE_LOG=str(folder / 'page-log.json'))
+        run = self.start(url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        report = Path(self.notes(run)['report_dir'])
+        written = (run / 'evidence.json').read_text() + (report / 'evidence.md').read_text() + out
+        if (report / 'openapi.yaml').exists():
+            written += (report / 'openapi.yaml').read_text()
+        for secret in SECRETS:
+            self.assertNotIn(secret, written)
+        items = json.loads((run / 'evidence.json').read_text())['questions']['api']
+        return run, report, out, items
+
+    def kind(self, items, kind):
+        return {i['name']: i for i in items if i['kind'] == kind}
+
+    def test_the_page_recorder_is_registered_and_its_log_kept(self):
+        run, _, _, _ = self.analyzed()
+        scripts = {call[2].get('AGENT_BROWSER_INIT_SCRIPTS') for call in self.calls('agent-browser')
+                   if call[2].get('AGENT_BROWSER_SESSION')}  # the browser calls, not install or har-to-openapi
+        self.assertEqual(len(scripts), 1)
+        self.assertTrue(Path(scripts.pop()).is_file())
+        log = json.loads((run / 'capture/p01/page-log.json').read_text())
+        self.assertEqual(log['ws'][0]['sent'], 3)
+
+    def test_each_api_style_in_the_capture_is_named_and_telemetry_counted_apart(self):
+        _, _, _, items = self.analyzed()
+        styles = self.kind(items, 'style')
+        self.assertEqual(set(styles), {'REST', 'GraphQL', 'tRPC', 'gRPC-web', 'WebSocket', 'server-sent events'})
+        self.assertEqual(styles['REST']['flags']['calls'], 5)
+        telemetry = self.kind(items, 'telemetry')
+        self.assertEqual(telemetry['www.google-analytics.com']['flags']['calls'], 1)
+        self.assertEqual(telemetry['shop.example']['flags']['calls'], 1, "Cloudflare's /cdn-cgi/ calls are noise")
+        self.assertIn('POST abc-dsn.algolia.net/{id}/indexes/*/queries', self.kind(items, 'endpoint'))
+        self.assertFalse(any('collect' in name for name in self.kind(items, 'endpoint')))
+
+    def test_rest_endpoints_with_pagination_versioning_naming_and_error_shapes(self):
+        _, _, _, items = self.analyzed()
+        endpoints = self.kind(items, 'endpoint')
+        one = endpoints['GET api.shop.example/v1/products/{id}']
+        self.assertEqual((one['flags']['calls'], one['flags']['statuses']), (2, [200, 404]))
+        self.assertEqual(one['value'], '{id: number, name: string, variants: [{sku: string}]}')
+        listing = endpoints['GET api.shop.example/v1/products']
+        self.assertEqual((listing['flags']['query'], listing['flags']['pagination']), (['page', 'per_page'], 'page number'))
+        self.assertTrue(listing['value'].startswith('{items: [{id: number, name: string, unit_price: number'))
+        created = endpoints['POST api.shop.example/v1/cart-items']
+        self.assertEqual(created['flags']['request'], '{sku: string, quantity: number}')
+        errors = self.kind(items, 'error-shape')
+        self.assertEqual(errors['404 GET api.shop.example/v1/products/{id}']['value'],
+                         '{error: {code: string, message: string}}')
+        conventions = self.kind(items, 'convention')
+        self.assertEqual(conventions['versioning']['value'], 'path (v1)')
+        self.assertEqual(conventions['pagination']['value'], 'page number')
+        self.assertEqual(conventions['path naming']['value'], 'kebab-case')
+        self.assertEqual(conventions['field naming']['value'], 'snake_case')
+
+    def test_graphql_operations_trpc_procedures_and_grpc_web_methods(self):
+        _, _, _, items = self.analyzed()
+        operations = self.kind(items, 'graphql-operation')
+        self.assertEqual(set(operations), {'CartQuery', 'Viewer', 'AddToCart'})
+        self.assertEqual((operations['CartQuery']['value'], operations['CartQuery']['flags']['variables']),
+                         ('query', '{id: string}'))
+        self.assertEqual(operations['Viewer']['flags']['persisted'], 'abc123def456')
+        self.assertEqual((operations['AddToCart']['value'], operations['AddToCart']['flags']['batch']), ('mutation', True))
+        procedures = self.kind(items, 'trpc-procedure')
+        self.assertEqual(set(procedures), {'post.byId', 'post.list'})
+        self.assertEqual((procedures['post.byId']['value'], procedures['post.byId']['flags']['input']),
+                         ('query, batched', '{id: string}'))
+        self.assertIn('shop.v1.CartService/GetCart', self.kind(items, 'grpc-web-method'))
+
+    def test_websockets_and_event_streams_come_from_the_page_recorder(self):
+        _, _, _, items = self.analyzed()
+        socket = self.kind(items, 'websocket')['wss://shop.example/socket?token=<redacted>']
+        self.assertIn('graphql-transport-ws', socket['value'])
+        self.assertEqual((socket['flags']['sent'], socket['flags']['received']), (3, 5))
+        self.assertIn('{type: string, payload: {authToken: string}}', socket['flags']['shapes'])
+        stream = self.kind(items, 'event-stream')['https://shop.example/events']
+        self.assertEqual(stream['value'], 'message 4, price 2')
+        self.assertEqual(stream['flags']['shapes'], ['{sku: string, price: number}'])
+
+    def test_openapi_comes_from_redacted_traffic_without_examples(self):
+        _, report, out, _ = self.analyzed()
+        call = next(c for c in self.calls('agent-browser') if Path(c[3]).name == 'har-to-openapi')
+        args = call[1]
+        self.assertEqual(args[args.index('--examples') + 1], 'none')
+        self.assertIn('--include-inference-evidence', args)
+        self.assertIn('openapi.yaml', out)
+        given = json.loads((report / 'openapi.yaml').read_text())  # the stub writes its input
+        urls = [e['request']['url'] for e in given['log']['entries']]
+        self.assertIn('https://shop.example/graphql', urls)
+        self.assertFalse(any('google-analytics' in u or 'grpc' in u or 'events' in u for u in urls))
+        listing = next(e for e in given['log']['entries'] if '/v1/products?' in e['request']['url'])
+        self.assertEqual(json.loads(listing['response']['content']['text'])['items'][0]['created_at'], '1970-01-01T00:00:00Z')
+        self.assertNotIn('Bearer', json.dumps(given))
+
+    def test_the_openapi_step_is_skipped_without_har_to_openapi(self):
+        folder = FIXTURES / 'api'
+        self.env.update(STUB_HAR=str(folder / 'first.har'), STUB_HTML=str(FIXTURES / 'bare/rendered.html'),
+                        STUB_URL='https://shop.example/')
+        run = self.start(url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        shutil.rmtree(self.tools / 'node_modules/har-to-openapi')
+        (self.tools / 'node_modules/.bin/har-to-openapi').unlink()
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        self.assertIn('openapi.yaml skipped', out)
+        self.assertFalse((Path(self.notes(run)['report_dir']) / 'openapi.yaml').exists())
 
 
 class FixtureSite:

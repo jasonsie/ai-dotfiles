@@ -14,7 +14,7 @@ from .paths import human, size, tools_root
 
 PINS_FILE = Path(__file__).resolve().parent.parent / 'pins.json'
 RECEIPT = 'installed.json'
-SIZES = {'agent-browser': 'about 20 MB', 'wakaru': 'a few MB'}
+SIZES = {'agent-browser': 'about 20 MB', 'wakaru': 'about 30 MB', 'har-to-openapi': 'about 10 MB'}
 BROWSER_NOTE = 'Chrome for Testing, through agent-browser install (about 190 MB download, 380 MB on disk)'
 EXECUTABLES = ('Google Chrome for Testing', 'chrome')  # the macOS app's binary; the Linux binary
 

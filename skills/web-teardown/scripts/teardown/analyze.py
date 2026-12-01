@@ -9,12 +9,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import Refusal, redact, runs
+from . import Refusal, openapi, redact, runs
 from .evidence import Evidence
 from .paths import state_root
-from .questions import accessibility, code, rendering, security_headers, stack
+from .questions import accessibility, api, code, rendering, security_headers, stack
 
-ANALYZERS = (rendering, security_headers, accessibility, stack, code)
+ANALYZERS = (rendering, security_headers, accessibility, stack, api, code)
 
 
 def analyze(run_name: str | None) -> int:
@@ -34,6 +34,7 @@ def analyze(run_name: str | None) -> int:
                  'rendered': text(rendered), 'react_tree': text(folder / 'react-tree.txt'),
                  'suspense': text(folder / 'suspense.md'), 'vitals': load_json(folder / 'vitals.json'),
                  'a11y': load_json(folder / 'a11y.json'), 'globals': load_json(folder / 'globals.json'),
+                 'page_log': load_json(folder / 'page-log.json'),
                  'maps': [{**m, 'map': load_json(folder / m['file'])} for m in load_json(folder / 'maps.json') or []
                           if m.get('file')]}
         for analyzer in ANALYZERS:
@@ -52,6 +53,7 @@ def analyze(run_name: str | None) -> int:
     print(f"evidence: {total} items ({', '.join(f'{key} {len(items)}' for key, items in questions.items())})")
     print(f"  for the agent: {run / 'evidence.json'}")
     print(f"  for the report: {report / 'evidence.md'}")
+    print(openapi.write(run, report, pages, notes['host']))
     print('next: write report.md in the report folder from this evidence, as the skill says')
     return 0
 

@@ -21,6 +21,7 @@ import tempfile
 from . import Refusal, runs, tools
 
 SESSION = 'web-teardown'
+RECORDER = Path(__file__).resolve().parent.parent / 'recorder.js'
 
 
 def environment(run: Path) -> dict[str, str]:
@@ -39,6 +40,7 @@ def environment(run: Path) -> dict[str, str]:
         'AGENT_BROWSER_EXECUTABLE_PATH': str(tools.browser_executable()),
         'AGENT_BROWSER_ARGS': '--disable-crash-reporter',
         'AGENT_BROWSER_ENABLE': 'react-devtools',  # the hook must exist before the page's scripts run
+        'AGENT_BROWSER_INIT_SCRIPTS': str(RECORDER),  # History API, WebSocket and EventSource: not in the HAR
     })
     for name in runs.BROWSER_FOLDERS:  # end deletes the profile and sockets; a later call remakes them
         (folder / name).mkdir(parents=True, exist_ok=True)

@@ -80,10 +80,11 @@ The owner can run the same commands in any terminal.
 |---|---|
 | Stack and hosting | [references/stack-and-hosting.md](references/stack-and-hosting.md) |
 | Rendering | [references/rendering.md](references/rendering.md) |
+| API | [references/api.md](references/api.md) |
 | Security headers | [references/security-headers.md](references/security-headers.md) |
 | Accessibility | [references/accessibility.md](references/accessibility.md) |
 
-The other questions (flows, authentication, API, routing, data flow, caching, SEO,
+The other questions (flows, authentication, routing, data flow, caching, SEO,
 internationalization, design system) arrive in later versions; the summary lists them as not
 covered yet.
 

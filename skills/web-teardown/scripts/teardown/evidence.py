@@ -20,9 +20,20 @@ QUESTIONS = (  # the report's order (R2, R7); a question with no analyzer yet ha
 class Evidence:
     def __init__(self):
         self.items: dict[str, list[dict]] = {key: [] for key, _ in QUESTIONS}
+        self.states: dict[str, object] = {}
 
     def add(self, question: str, **item) -> None:
         self.items[question].append(item)
+
+    def state(self, key: str, factory):
+        """What an analyzer that adds up across pages keeps between them."""
+        if key not in self.states:
+            self.states[key] = factory()
+        return self.states[key]
+
+    def replace(self, question: str, kinds: set[str], items: list[dict]) -> None:
+        """An analyzer's items of these kinds, rebuilt; they lead the question's other items."""
+        self.items[question] = items + [item for item in self.items[question] if item['kind'] not in kinds]
 
     def numbered(self) -> dict[str, list[dict]]:
         count, out = 0, {}
