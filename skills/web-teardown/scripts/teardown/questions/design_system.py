@@ -15,7 +15,7 @@ import re
 from typing import NamedTuple
 from urllib.parse import unquote, urljoin, urlsplit
 
-from .. import css, redact
+from .. import css
 from .security_headers import source
 from .stack import site
 
@@ -380,7 +380,6 @@ class Design:
                     if without_query(address) in self.font_files:
                         loaded[without_query(address)] = self.font_files[without_query(address)]
             hosts = {urlsplit(a).hostname or '' for face in faces for a in face['addresses']}
-            own = {self.same_site(host) for host in hosts}
             weights = unique(face['weight'] for face in faces)
             items.append(item('font', family, plural(len(faces), 'face'), faces[0]['source'], {
                 'weights': weights, 'formats': unique(f for face in faces for f in face['formats']) or None,
@@ -389,8 +388,7 @@ class Design:
                 'subsets': sum(face['subset'] for face in faces) or None,
                 'files': [base_name(address) for address in loaded] or None,
                 'loaded': False if not loaded and any(face['addresses'] for face in faces) else None, 'bytes': sum(f['size'] for f in loaded.values()) or None,
-                'host': ('first-party' if own == {True} else ', '.join(sorted(h for h in hosts if not self.same_site(h)))
-                         ) if hosts else None}))
+                'host': self.hosts_label(hosts)}))
         for key, found in self.font_files.items():
             if key not in declared:
                 host = urlsplit(key).hostname or ''
@@ -401,6 +399,11 @@ class Design:
             items.append(item('font-stack', 'font-family', ranked[0][0], None,
                               {'stacks': [f'{stack} x{count}' for stack, count in ranked[:PALETTE_TOP]]}))
         return items
+
+    def hosts_label(self, hosts: set[str]) -> str | None:
+        """`first-party` when every host is the page's own site, else the other hosts' names."""
+        others = sorted(host for host in hosts if not self.same_site(host))
+        return (', '.join(others) or 'first-party') if hosts else None
 
     def same_site(self, host: str) -> bool:
         return site(host) == self.own_site
