@@ -79,5 +79,65 @@ class SignInStepTest(SignIn):
         self.assertEqual(sorted(storage['session']), ['oidc.user'])
 
 
+class CaptureStorageTest(Teardown):
+    """capture keeps each page's cookie jar and storage dumps in the private folder, values and all."""
+
+    def test_a_page_keeps_its_local_and_session_storage(self):
+        script = self.root / 'storage-script.json'
+        script.write_text(json.dumps({'storage local': [{'data': {'auth_token': 'SECRET-STORED-TOKEN'}}],
+                                      'storage session': [{'data': {'flash': 'SECRET-FLASH'}}]}))
+        self.env.update(STUB_HAR=str(AUTH / 'oauth/first.har'), STUB_HTML=str(AUTH / 'oauth/rendered.html'),
+                        STUB_SCRIPT=str(script), STUB_URL=LOGIN_URL)
+        run = self.start(url='https://shop.example/account')
+        code, out, err = self.run_cmd('capture')
+        self.assertEqual(code, 0, out + err)
+        storage = json.loads((run / 'capture/p01/storage.json').read_text())
+        self.assertEqual(storage, {'local': {'auth_token': 'SECRET-STORED-TOKEN'}, 'session': {'flash': 'SECRET-FLASH'}})
+        pages = json.loads((run / 'capture/pages.json').read_text())
+        self.assertIn('storage.json', pages[0]['files'])
+        self.assertNotIn('SECRET-STORED-TOKEN', out)
+
+
+class SignInOptionTest(SignIn):
+    """`start --sign-in`: a visible browser on the run's fresh profile, the owner signs in, `end` deletes the session."""
+
+    def test_start_with_sign_in_opens_a_visible_browser_and_plans_the_sign_in_journey(self):
+        self.install_tools()
+        code, out, err = self.run_cmd('start', 'https://shop.example/', '--sign-in', '--journey', 'checkout')
+        self.assertEqual(code, 0, out + err)
+        run = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        notes = self.notes(run)
+        self.assertEqual((notes['sign_in'], notes['headed'], notes['signed_in']), (True, True, False))
+        self.assertEqual(notes['planned_journeys'], ['sign-in', 'checkout'])
+        self.assertIn('the owner signs in', out)
+        self.assertIn('never types or reads the password', out)
+        self.assertIn('test account', out)
+
+    def test_a_run_without_the_option_says_nothing_of_signing_in(self):
+        run = self.start()
+        self.assertEqual((self.notes(run)['sign_in'], self.notes(run)['headed']), (False, False))
+
+    def test_the_run_is_signed_in_once_the_owner_step_leaves_a_session(self):
+        run = self.sign_in('--sign-in')
+        self.assertTrue(self.notes(run)['signed_in'])
+        self.assertEqual(self.run_cmd('analyze')[0], 0)
+        self.assertTrue(json.loads((run / 'evidence.json').read_text())['run']['signed_in'])
+
+    def test_an_agent_step_does_not_sign_the_run_in(self):
+        run = self.start('--sign-in')
+        self.assertEqual(self.run_cmd('journey', 'sign-in')[0], 0)
+        self.assertEqual(self.run_cmd('step', 'begin', 'look around')[0], 0)
+        self.assertEqual(self.run_cmd('step', 'end')[0], 0)
+        self.assertFalse(self.notes(run)['signed_in'])
+
+    def test_end_deletes_the_session(self):
+        run = self.sign_in('--sign-in')
+        (run / 'browser/profile/Default').mkdir(parents=True)
+        (run / 'browser/profile/Default/Cookies').write_text('SECRET-SESSION-ON-DISK')
+        self.assertEqual(self.run_cmd('end')[0], 0)
+        self.assertFalse((run / 'browser/profile').exists())
+        self.assertFalse((run / 'browser/sockets').exists())
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -89,6 +89,11 @@ def end() -> int:
             redact.scrub_request(logged)  # a sign-in the owner typed must not rest on disk
     (folder / 'requests.json').write_text(json.dumps(requests, indent=1, ensure_ascii=False) + '\n')
     record = json.loads((folder / 'step.json').read_text())
+    before = json.loads((folder / 'before.json').read_text())
+    gained_session = set(after.get('cookies', [])) - set(before.get('cookies', [])) \
+        or any(set(after.get(area) or []) - set(before.get(area) or []) for area in ('local', 'session'))
+    if notes.get('sign_in') and record['by'] == 'owner' and gained_session:
+        notes['signed_in'] = True  # the owner's step left a cookie or a storage key behind
     record['ended'] = datetime.now().isoformat(timespec='seconds')
     (folder / 'step.json').write_text(json.dumps(record, indent=1, ensure_ascii=False) + '\n')
     notes['open_step'] = None

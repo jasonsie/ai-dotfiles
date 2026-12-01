@@ -49,10 +49,12 @@ def save_notes(run: Path, data: dict) -> None:
 
 def start(url: str, report_dir: str | None, pages: list[str] | None, mobile: bool = False,
           journeys: list[str] | None = None, headed: bool = False, extra_checks: bool = False,
-          crawl_budget: int = 50) -> int:
+          crawl_budget: int = 50, sign_in: bool = False) -> int:
     parsed = urlparse(url)
     if parsed.scheme not in ('http', 'https') or not parsed.hostname:
         raise Refusal(f'not a web address: {url}')
+    headed = headed or sign_in  # the owner signs in in a window
+    journeys = ['sign-in', *(journeys or [])] if sign_in and 'sign-in' not in (journeys or []) else journeys
     problems = tools.problems()
     if problems:
         raise Refusal('the tools are not ready (' + '; '.join(problems) + '): run `web-teardown tools install`')
@@ -78,7 +80,7 @@ def start(url: str, report_dir: str | None, pages: list[str] | None, mobile: boo
     save_notes(run, {
         'version': 1, 'run': name, 'url': url, 'host': parsed.netloc, 'pages': pages or [url],
         'report_dir': str(report), 'started': datetime.now().isoformat(timespec='seconds'),
-        'status': 'in progress', 'signed_in': False, 'extra_checks': extra_checks, 'mobile': mobile, 'headed': headed,
+        'status': 'in progress', 'sign_in': sign_in, 'signed_in': False, 'extra_checks': extra_checks, 'mobile': mobile, 'headed': headed,
         'planned_journeys': journeys or [], 'crawl_budget': crawl_budget,
         'tools': {**installed.get('npm', {}), 'browser': installed.get('browser')},
     })
@@ -91,6 +93,9 @@ def start(url: str, report_dir: str | None, pages: list[str] | None, mobile: boo
     print(f'report folder: {report}')
     if journeys:
         print('journeys to walk after the capture: ' + '; '.join(journeys))
+    if sign_in:
+        print('sign-in: the owner signs in in the browser window, on the same fresh profile the run records; the agent '
+              'never types or reads the password. Ask the owner for a test account rather than their own.')
     print(f"extra checks: {'on, by the owner' if extra_checks else 'off'}")
     repo = next((p for p in (report, *report.parents) if (p / '.git').exists()), None)
     if repo is not None:

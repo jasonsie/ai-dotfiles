@@ -57,7 +57,7 @@ def capture(given: list[str], announce: bool = True) -> int:
 
 
 def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
-    """A page's first load with its traffic recorded, then its rendered HTML, cookies, React tree and speed."""
+    """A page's first load with its traffic recorded, then its rendered HTML, cookies, storage, React tree and speed."""
     problems = []
     browser.run(run, ['open', 'about:blank'])  # launches the browser with nothing loaded yet
     if mobile:
@@ -86,6 +86,7 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
         (folder / 'cookies.json').write_text(json.dumps(cookies, indent=1, ensure_ascii=False) + '\n')
     except (ValueError, KeyError, TypeError):
         problems.append("no cookie jar read")
+    (folder / 'storage.json').write_text(json.dumps(browser.storage(run), indent=1, ensure_ascii=False) + '\n')  # values: private
     for name, command, key in (('react-tree.txt', ['react', 'tree'], 'tree'),
                                ('suspense.md', ['react', 'suspense'], 'report')):
         try:
