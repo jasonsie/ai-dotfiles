@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import Refusal, analyze, browser, capture, cleanup, runs, tools
+from . import Refusal, analyze, browser, capture, cleanup, runs, tools, unpack
 
 
 def parser() -> argparse.ArgumentParser:
@@ -27,6 +27,9 @@ def parser() -> argparse.ArgumentParser:
         'pages', nargs='*', help="pages to capture, added to the run's pages (default: the run's pages)")
     steps.add_parser('analyze', help='numbered evidence from the capture, secrets removed').add_argument(
         '--run', help='a kept run to analyze again (default: the run in progress)')
+    unpacking = steps.add_parser('unpack', help='split one served bundle into modules with wakaru (private)')
+    unpacking.add_argument('script', help="the script's address, as the evidence names it")
+    unpacking.add_argument('--run', help='a kept run (default: the run in progress)')
     steps.add_parser('end', help="close the browser, delete its profile, end the run")
     steps.add_parser('sweep', help='delete runs older than 14 days and browsers left by ended runs')
     wipe = steps.add_parser('wipe', help='delete the private data (everything, or one site), after an OK')
@@ -46,6 +49,8 @@ def main(argv: list[str]) -> int:
             return capture.capture(args.pages)
         if args.command == 'analyze':
             return analyze.analyze(args.run)
+        if args.command == 'unpack':
+            return unpack.unpack(args.script, args.run)
         if args.command == 'end':
             return runs.end()
         if args.command == 'sweep':

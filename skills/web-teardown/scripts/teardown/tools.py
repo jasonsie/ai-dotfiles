@@ -13,7 +13,7 @@ from .paths import human, size, tools_root
 
 PINS_FILE = Path(__file__).resolve().parent.parent / 'pins.json'
 RECEIPT = 'installed.json'
-SIZES = {'agent-browser': 'about 20 MB'}
+SIZES = {'agent-browser': 'about 20 MB', 'wakaru': 'a few MB'}
 BROWSER_NOTE = 'Chrome for Testing, through agent-browser install (about 190 MB download, 380 MB on disk)'
 EXECUTABLES = ('Google Chrome for Testing', 'chrome')  # the macOS app's binary; the Linux binary
 
@@ -28,7 +28,18 @@ def receipt() -> dict:
 
 
 def binary(name: str = 'agent-browser') -> Path:
-    return tools_root() / 'node_modules/.bin' / name
+    """A package's command: its .bin link, else the bin its package.json declares (npm links neither
+    when two installed packages claim one command, as wakaru and @wakaru/cli do)."""
+    link = tools_root() / 'node_modules/.bin' / name
+    if link.exists():
+        return link
+    package = tools_root() / 'node_modules' / name
+    try:
+        declared = json.loads((package / 'package.json').read_text()).get('bin')
+    except (OSError, ValueError):
+        return link
+    target = declared.get(name) if isinstance(declared, dict) else declared
+    return package / target if target else link
 
 
 def browser_executable() -> Path | None:

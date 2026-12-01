@@ -7,13 +7,21 @@ analyzer's only input: capture/pages.json lists the pages, capture/<page>/ holds
 """
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urljoin, urlparse
 
 from . import Refusal, browser, runs
 from .paths import private_folder
+from .questions.code import map_reference, scripts
 from .questions.rendering import DEVICE
+
+MAPS_PER_PAGE = 10
+MAP_LIMIT = 20_000_000  # characters; a larger map is noted, not kept
+FETCH = ('(async () => {{ try {{ const r = await fetch({url}, {{credentials: "include"}}); const t = await r.text(); '
+         'return {{status: r.status, size: t.length, text: t.length < {limit} ? t : null}}; }} '
+         'catch (e) {{ return {{status: 0, error: String(e)}}; }} }})()')
 
 
 def capture(given: list[str]) -> int:
@@ -81,10 +89,59 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
         (folder / 'vitals.json').write_text(json.dumps(speed, indent=1) + '\n')
     except (ValueError, KeyError, TypeError):
         problems.append('no page-speed reading')
+    problems += source_maps(run, folder)
     final = last_line(browser.run(run, ['get', 'url']).stdout)
     files = sorted(p.name for p in folder.iterdir())
     return {'final_url': final or url, 'loads': ['first'], 'device': DEVICE if mobile else 'desktop',
             'files': files, 'problems': problems}
+
+
+def source_maps(run: Path, folder: Path) -> list[str]:
+    """Each source map the page's scripts point to, fetched once from the page (its session, its
+    origin) and kept in the private folder: a published map is a public discovery file (R1)."""
+    try:
+        entries = json.loads((folder / 'first.har').read_text())['log']['entries']
+    except (OSError, ValueError, KeyError):
+        return []
+    index, seen, problems = [], set(), []
+    for entry in scripts(entries):
+        reference = map_reference(entry)
+        if not reference or len(index) >= MAPS_PER_PAGE:
+            continue
+        script = entry['request']['url']
+        address = reference if reference.startswith('data:') else urljoin(script, reference)
+        if address in seen:
+            continue
+        seen.add(address)
+        record = {'script': script, 'map': address if not address.startswith('data:') else 'inline'}
+        text, problem = fetch_map(run, address)
+        if text is None:
+            record['problem'] = problem
+        else:
+            name = f'maps/{len(index) + 1:02d}.map'
+            (folder / 'maps').mkdir(exist_ok=True)
+            (folder / name).write_text(text)
+            record.update(file=name, bytes=len(text))
+        index.append(record)
+    if index:
+        (folder / 'maps.json').write_text(json.dumps(index, indent=1) + '\n')
+    return problems
+
+
+def fetch_map(run: Path, address: str) -> tuple[str | None, str]:
+    if address.startswith('data:'):
+        header, _, body = address.partition(',')
+        return (base64.b64decode(body).decode('utf-8', 'replace') if ';base64' in header else unquote(body)), ''
+    answer = browser.run(run, ['--json', 'eval', FETCH.format(url=json.dumps(address), limit=MAP_LIMIT)], timeout=60)
+    try:
+        result = json.loads(answer.stdout)['data']['result']
+    except (ValueError, KeyError, TypeError):
+        return None, 'the page could not fetch it'
+    if result.get('status') != 200:
+        return None, f"answered {result.get('status') or result.get('error', 'nothing')}"
+    if result.get('text') is None:
+        return None, f"too large to keep ({result.get('size')} characters)"
+    return result['text'], ''
 
 
 def last_line(text: str) -> str:
