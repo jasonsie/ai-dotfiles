@@ -22,6 +22,22 @@ TOKEN_JSON_KEYS = {'access_token', 'refresh_token', 'id_token', 'token', 'jwt', 
                    'refreshtoken', 'idtoken', 'bearer'}
 SIGN_IN_JOURNEY = re.compile(r'sign[- _]?(?:in|up)|log[- _]?in|auth|sso|register', re.I)
 AUTH_PATH = re.compile(r'/(?:auth|login|signin|sign-in|session|token|oauth|sso)(?:/|$|\.)', re.I)
+CHALLENGE_STEP = re.compile(r'challenge|captcha|bot|verif|human|robot|turnstile', re.I)
+ONE_TIME = re.compile(r'otp|totp|one[-_]?time|mfa|2fa|verification[-_]?code', re.I)
+AUTOCOMPLETE = {'username', 'current-password', 'new-password', 'one-time-code', 'email', 'off', 'webauthn'}
+BLOCK_STATUSES = {403, 429, 503}
+BOT_CHECKS = (  # (vendor, request address, response header name, cookie name, page text): each a pattern or None
+    ('Cloudflare', r'/cdn-cgi/challenge-platform/', r'^cf-mitigated$', None, r'Just a moment|cf-chl-|challenge-platform'),
+    ('Cloudflare Turnstile', r'challenges\.cloudflare\.com/turnstile', None, None, None),
+    ('DataDome', r'(?:captcha-delivery|datadome)\.(?:com|co)', r'^x-datadome', r'^datadome$', r'captcha-delivery\.com'),
+    ('HUMAN (PerimeterX)', r'(?:px-cdn|px-cloud|px-client|perimeterx)\.net', r'^x-px', r'^_px', r'px-captcha'),
+    ('Akamai Bot Manager', None, None, r'^(?:_abck|bm_sz|ak_bmsc|bm_sv)$', None),
+    ('Imperva', None, r'^x-iinfo$', r'^(?:incap_ses_|visid_incap_|reese84)', r'Incapsula incident'),
+    ('Google reCAPTCHA', r'(?:google|gstatic)\.com/recaptcha|recaptcha\.net', None, None, None),
+    ('hCaptcha', r'hcaptcha\.com', None, None, None),
+    ('Kasada', None, r'^x-kpsdk', None, None),
+    ('AWS WAF', r'awswaf\.com', r'^x-amzn-waf-action$', None, None),
+)
 SCHEMES = {'bearer', 'basic', 'digest', 'token', 'negotiate', 'dpop', 'hawk', 'mac', 'apikey', 'aws4-hmac-sha256'}
 TOKEN_HEADERS = ('authorization', 'x-auth-token', 'x-access-token', 'x-session-token', 'x-session-id', 'x-user-token')
 OPEN_PARAMS = {'response_type', 'response_mode', 'scope', 'code_challenge_method', 'grant_type', 'prompt', 'access_type',
@@ -116,3 +132,25 @@ def fields_of(text: str | None) -> dict:
         return {str(k): v for k, v in parsed.items()} if isinstance(parsed, dict) else {}
     except ValueError:
         return dict(parse_qsl(text, keep_blank_values=True)) if '=' in text else {}
+
+
+def bot_checks(entries: list[dict], rendered: str | None, cookie_names: list[str]) -> list[dict]:
+    """Each bot check or CAPTCHA a first load shows: which, by what signals, and whether it blocked the load.
+    A check blocks when the document was refused and a header or the page's own text says the check did it."""
+    document = next((e for e in entries if e.get('_resourceType') == 'Document'), entries[0] if entries else None)
+    status = document['response'].get('status') if document else None
+    page_text = f"{(document or {}).get('response', {}).get('content', {}).get('text') or ''}\n{rendered or ''}"
+    headers = sorted({h['name'].lower() for e in entries for h in e['response'].get('headers', [])})
+    found = []
+    for vendor, address, header, cookie, text in BOT_CHECKS:
+        signals = [f'header {name}' for name in headers if header and re.search(header, name)]
+        signals += [f'cookie {name}' for name in cookie_names if cookie and re.search(cookie, name)]
+        matches = (re.search(address, e['request']['url']) for e in entries) if address else ()
+        signals += [f'request to {m.group(0)}' for m in matches if m][:1]
+        signals += ['challenge page text'] if text and re.search(text, page_text, re.I) else []
+        if signals:
+            blocked = status in BLOCK_STATUSES and any(x.startswith('header') or x == 'challenge page text' for x in signals)
+            found.append({'vendor': vendor, 'blocked': blocked, 'status': status, 'signals': signals})
+    if status in (403, 429) and not any(f['blocked'] for f in found):
+        found.append({'vendor': 'unknown', 'blocked': True, 'status': status, 'signals': [f'status {status}']})
+    return found

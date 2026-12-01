@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections import Counter
 import re
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .. import redact
 from . import auth_signals as sig
@@ -15,7 +15,7 @@ from .api import TELEMETRY_HOSTS
 from .stack import site
 
 KINDS = {'session', 'session-cookie', 'token-storage', 'bearer-header', 'jwt', 'protocol', 'identity-provider', 'token-request',
-         'refresh', 'csrf'}
+         'refresh', 'csrf', 'form', 'hop', 'bot-check'}
 REFRESH_PATH = re.compile(r'/(?:refresh(?:[-_]?token)?|token/refresh|renew(?:[-_]?token)?|silent[-_]?refresh|extend[-_]?session'
                           r'|session/refresh)/?$', re.I)
 STATIC = {'script', 'stylesheet', 'image', 'font', 'media', 'manifest', 'texttrack'}
@@ -36,6 +36,7 @@ def label(signals, seen) -> str:
 
 def items(signals) -> list[dict]:
     found = session_items(signals) + protocol_items(signals) + refresh_items(signals) + csrf_items(signals)
+    found += form_items(signals) + hop_items(signals) + bot_items(signals)
     for name, (token, where) in signals.jwts.items():
         value, flags = sig.jwt_shape(token)
         found.append(item('jwt', name, value, flags, where))
@@ -189,3 +190,78 @@ def csrf_items(signals) -> list[dict]:
     carried = f"{counts['with a token']} of {counts['state-changing requests']} state-changing requests carried one"
     value = (f"token in {', '.join(i['name'] for i in out)}; " if out else 'no CSRF token seen; ') + carried
     return [item('csrf', 'protection', value, {**counts, 'session cookie samesite': samesite or None}, FIRST_LOAD), *out]
+
+
+def form_items(signals) -> list[dict]:
+    """The sign-in forms (a password or a one-time-code field) by their fields' names and types; no value is read."""
+    out: dict = {}
+    for form, where in signals.forms:
+        fields = form['fields']
+        password = any(f['type'].lower() == 'password' for f in fields)
+        one_time = any(f['autocomplete'] == 'one-time-code' or sig.ONE_TIME.search(f['name']) for f in fields)
+        if not (password or one_time):
+            continue
+        action = urlsplit(form['action'])
+        name = f"{form['method']} {'' if site(action.hostname or '') in signals.own else action.hostname or ''}{action.path}"
+        out.setdefault(name, item('form', name, ', '.join(f"{f['name']} ({f['type']})" for f in fields), {
+            'password field': password, 'one-time code field': one_time or None,
+            'autocomplete': list(dict.fromkeys(f['autocomplete'] for f in fields if f['autocomplete'] in sig.AUTOCOMPLETE)) or None,
+            'hidden': [f['name'] for f in fields if f['type'].lower() == 'hidden'] or None}, where))
+    return list(out.values())
+
+
+def describe_hop(seen) -> tuple[str, dict]:
+    """What a request in a sign-in does, and the names (never values) that show it."""
+    parts = urlsplit(seen.url)
+    query = [name for name, _ in parse_qsl(parts.query, keep_blank_values=True)]
+    grant = seen.fields.get('grant_type') if seen.method == 'POST' else None
+    extra: dict = {}
+    if 'response_type' in query and 'client_id' in query:
+        what = 'authorization request'
+    elif grant == 'refresh_token' or REFRESH_PATH.search(parts.path):
+        what = 'token refresh'
+    elif grant:
+        what = f"token request ({grant if grant in sig.GRANTS else 'other'})"
+    elif seen.method == 'POST' and any(redact.password_name(name) for name in seen.fields):
+        what = 'credentials submitted'
+    elif seen.method == 'GET' and ({'code', 'state'} <= set(query) or {'access_token', 'id_token'} & set(query)):
+        what, extra = 'authorization callback', {'params': query}
+    elif seen.location:
+        what = 'redirect'
+    elif seen.resource.lower() == 'document':
+        what = 'page load'
+    else:
+        what = 'API call'
+    return what, extra
+
+
+def hop_items(signals) -> list[dict]:
+    """The requests of the sign-in journeys in order, for a sequence diagram: who was asked, what it was for, where it sent the browser."""
+    providers = {host for _, host, _, _, _ in authorizations(signals)}
+    providers |= {seen.host for seen in signals.requests if seen.method == 'POST' and 'grant_type' in seen.fields}
+    out = []
+    for seen in signals.requests:
+        if seen.journey not in signals.sign_in_journeys or seen.resource.lower() in STATIC or seen.method == 'OPTIONS' \
+                or TELEMETRY_HOSTS.search(seen.host):
+            continue
+        what, extra = describe_hop(seen)
+        target = 'site' if site(seen.host) in signals.own else \
+            f"identity provider ({sig.provider(seen.host) or seen.host})" if seen.host in providers else seen.host
+        out.append(item('hop', f'{len(out) + 1}. {seen.method} {seen.host}{urlsplit(seen.url).path}', what, {
+            'to': target, 'status': seen.status, 'step': seen.load, 'fields': list(seen.fields) if seen.method != 'GET' else None,
+            'redirect': sig.shown(urljoin(seen.url, seen.location)) if seen.location else None, **extra}, seen.source))
+    return out[:40]
+
+
+def bot_items(signals) -> list[dict]:
+    """Each bot check or CAPTCHA a first load showed, and whether it blocked the browser."""
+    merged: dict = {}
+    for page, found in signals.bot:
+        group = merged.setdefault(found['vendor'], {'page': page, 'blocked': False, 'status': None, 'signals': []})
+        group['blocked'] |= found['blocked']
+        group['status'] = found['status'] if found['blocked'] else group['status']
+        group['signals'] += [x for x in found['signals'] if x not in group['signals']]
+    return [item('bot-check', vendor, f"blocked the first load (status {g['status']})" if g['blocked'] else 'on the page, not triggered',
+                 {'blocked': g['blocked'], 'status': g['status'], 'signals': g['signals'],
+                  **({'cleared in the browser by the owner': True} if g['blocked'] and signals.cleared else {})},
+                 {'load': 'first', 'file': 'first.har'}, g['page']) for vendor, g in merged.items()]

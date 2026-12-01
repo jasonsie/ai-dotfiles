@@ -196,7 +196,8 @@ class AuthenticationTest(SignIn):
 
     def test_a_jwt_is_cut_to_its_header_and_claim_names_with_value_types(self):
         jwts = self.kind(self.analyzed(), 'jwt')
-        self.assertEqual(sorted(jwts), ['Authorization header', 'cookie auth_jwt', 'localStorage access_token', 'sessionStorage oidc.user'])
+        self.assertEqual(sorted(jwts), ['Authorization header', 'cookie auth_jwt', 'localStorage access_token',
+                                        'response body token (POST /api/auth/login)', 'sessionStorage oidc.user'])
         access = jwts['localStorage access_token']
         self.assertEqual(access['value'], 'header {alg: string, typ: string, kid: string}; claims {sub: string, email: string, iss: string, '
                          'aud: string, iat: number, exp: number, roles: [string], https://shop.example/claims/tenant: string}')
@@ -253,11 +254,88 @@ class AuthenticationTest(SignIn):
         self.assertEqual((cookie['httponly'], cookie['samesite'], cookie['secure']), (False, 'Strict', True))
         protection = csrf['protection']
         self.assertEqual(protection['value'], 'token in header X-CSRF-Token, cookie __Host-csrf, meta csrf-token, form field _csrf; '
-                         '1 of 4 state-changing requests carried one')
+                         '1 of 5 state-changing requests carried one')
         flags = protection['flags']
         self.assertEqual((flags['state-changing requests'], flags['with a token'], flags['with a bearer token instead'], flags['neither']),
-                         (4, 1, 1, 2))
+                         (5, 1, 1, 3))
         self.assertEqual(flags['session cookie samesite'], ['session=Lax', 'auth_jwt=Strict'])
+
+    def test_the_sign_in_form_by_its_field_names_and_types(self):
+        form = self.kind(self.analyzed(), 'form')['POST shop.eu.auth0.com/u/login']
+        self.assertEqual(form['value'], 'state (hidden), _csrf (hidden), username (email), password (password), action (submit)')
+        flags = form['flags']
+        self.assertEqual((flags['password field'], flags['autocomplete'], flags['hidden']),
+                         (True, ['username', 'current-password'], ['state', '_csrf']))
+        self.assertEqual(form['source'], {'load': 'first', 'file': 'rendered.html'})
+
+    def test_the_sign_in_sequence_hop_by_hop(self):
+        hops = [i for i in self.analyzed() if i['kind'] == 'hop']
+        self.assertEqual([(h['name'], h['value']) for h in hops], [
+            ('1. GET shop.eu.auth0.com/u/login', 'page load'),
+            ('2. POST shop.eu.auth0.com/u/login', 'credentials submitted'),
+            ('3. GET shop.eu.auth0.com/authorize/resume', 'redirect'),
+            ('4. GET shop.example/callback', 'authorization callback'),
+            ('5. GET shop.example/account', 'page load'),
+            ('6. POST shop.eu.auth0.com/oauth/token', 'token request (authorization_code)'),
+            ('7. GET api.shop.example/v1/me', 'API call'),
+            ('8. POST api.shop.example/v1/profile', 'API call'),
+            ('9. POST api.shop.example/v1/orders', 'API call'),
+            ('10. POST shop.eu.auth0.com/oauth/token', 'token refresh'),
+            ('11. POST shop.example/api/auth/refresh', 'token refresh')])
+        submit = hops[1]['flags']
+        self.assertEqual((submit['to'], submit['status'], submit['fields']),
+                         ('identity provider (Auth0)', 302, ['username', 'password', 'state', 'action']))
+        self.assertEqual(submit['redirect'], 'https://shop.eu.auth0.com/authorize/resume?state=<redacted>')
+        callback = hops[3]['flags']
+        self.assertEqual((callback['to'], callback['params'], callback['redirect']),
+                         ('site', ['code', 'state'], 'https://shop.example/account'))
+        self.assertEqual(hops[0]['flags']['step'], 'journey step j01/s01')
+        self.assertEqual(hops[6]['flags']['step'], 'journey step j01/s02')
+
+
+class BotCheckTest(Teardown):
+    """A site that blocks the browser: the run records the block, or the owner clears it in the visible window."""
+
+    def capture(self, fixture, *start_args):
+        self.env.update(STUB_HAR=str(AUTH / fixture / 'first.har'), STUB_HTML=str(AUTH / fixture / 'rendered.html'),
+                        STUB_URL='https://shop.example/')
+        run = self.start(*start_args, url='https://shop.example/')
+        code, out, err = self.run_cmd('capture')
+        return run, code, out + err
+
+    def bot_checks(self, run):
+        self.assertEqual(self.run_cmd('analyze')[0], 0)
+        items = json.loads((run / 'evidence.json').read_text())['questions']['authentication']
+        return {i['name']: i for i in items if i['kind'] == 'bot-check'}
+
+    def test_a_blocked_first_load_is_recorded_and_the_owner_is_offered_the_window(self):
+        run, code, out = self.capture('blocked')
+        self.assertIn('blocked the browser (Cloudflare, status 403)', out)
+        self.assertIn('--headed', out)
+        found = self.bot_checks(run)['Cloudflare']
+        self.assertEqual(found['value'], 'blocked the first load (status 403)')
+        self.assertEqual((found['flags']['blocked'], found['flags']['status']), (True, 403))
+        self.assertEqual(found['flags']['signals'], ['header cf-mitigated', 'request to /cdn-cgi/challenge-platform/', 'challenge page text'])
+        self.assertNotIn('cleared in the browser by the owner', found['flags'])
+
+    def test_a_challenge_the_owner_cleared_in_the_window_is_noted(self):
+        run, _, _ = self.capture('blocked', '--headed')
+        quiet = {'result': {'url': 'https://shop.example/', 'title': 'Just a moment...', 'origin': 1.0, 'text': 0, 'nav': [], 'local': [], 'session': []}}
+        script = self.root / 'owner-steps.json'
+        script.write_text(json.dumps({'state': [quiet, quiet], 'cookies': [{'cookies': []}, {'cookies': []}]}))
+        self.env['STUB_SCRIPT'] = str(script)
+        for args in (('journey', 'clear the challenge'), ('step', 'begin', 'clear the Cloudflare challenge', '--by', 'owner'), ('step', 'end')):
+            self.assertEqual(self.run_cmd(*args)[0], 0)
+        self.assertTrue(self.bot_checks(run)['Cloudflare']['flags']['cleared in the browser by the owner'])
+
+    def test_a_check_on_the_page_that_never_fired_is_not_a_block(self):
+        run, code, out = self.capture('captcha')
+        self.assertEqual(code, 0, out)
+        self.assertNotIn('blocked', out)
+        found = self.bot_checks(run)
+        self.assertEqual(sorted(found), ['Cloudflare Turnstile', 'Google reCAPTCHA'])
+        self.assertEqual(found['Google reCAPTCHA']['value'], 'on the page, not triggered')
+        self.assertFalse(found['Google reCAPTCHA']['flags']['blocked'])
 
 
 if __name__ == '__main__':

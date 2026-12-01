@@ -14,6 +14,7 @@ from urllib.parse import unquote, urljoin, urlparse
 
 from . import Refusal, browser, fingerprints, redact, runs
 from .paths import private_folder
+from .questions.auth_signals import bot_checks
 from .questions.code import map_reference, scripts
 from .questions.rendering import DEVICE
 
@@ -120,11 +121,24 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
             (folder / 'globals.json').write_text(json.dumps(found, indent=1, ensure_ascii=False) + '\n')
         except (ValueError, KeyError, TypeError):
             problems.append('no JavaScript globals read')
-    problems += source_maps(run, folder)
+    problems += source_maps(run, folder) + blocked_by_bot_check(folder)
     final = last_line(browser.run(run, ['get', 'url']).stdout)
     files = sorted(p.name for p in folder.iterdir())
     return {'final_url': final or url, 'loads': ['first'], 'device': DEVICE if mobile else 'desktop',
             'files': files, 'problems': problems}
+
+
+def blocked_by_bot_check(folder: Path) -> list[str]:
+    """A note for each bot check that refused the first load: the owner may clear it in the visible browser."""
+    try:
+        entries = json.loads((folder / 'first.har').read_text())['log']['entries']
+        jar = json.loads((folder / 'cookies.json').read_text()) if (folder / 'cookies.json').is_file() else []
+    except (OSError, ValueError, KeyError):
+        return []
+    rendered = (folder / 'rendered.html').read_text(errors='replace') if (folder / 'rendered.html').is_file() else None
+    return [f"the site blocked the browser ({found['vendor']}, status {found['status']}): the owner can clear the check in "
+            'the visible browser (start --headed, then a step taken --by owner), or the report records the block'
+            for found in bot_checks(entries, rendered, [str(cookie.get('name', '')) for cookie in jar]) if found['blocked']]
 
 
 def source_maps(run: Path, folder: Path) -> list[str]:

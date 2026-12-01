@@ -110,6 +110,8 @@ def state(run) -> tuple[dict, list]:
         found = json.loads(browser.run(run, ['--json', 'eval', STATE]).stdout)['data']['result'] or {}
     except (ValueError, KeyError, TypeError):
         found = {}
+    if not isinstance(found, dict):
+        found = {}
     try:
         jar = json.loads(browser.run(run, ['--json', 'cookies']).stdout)['data']['cookies']
         found['cookies'] = sorted({str(cookie.get('name')) for cookie in jar})  # names only: values are secrets

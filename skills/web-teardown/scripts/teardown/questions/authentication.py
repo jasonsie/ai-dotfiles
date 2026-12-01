@@ -112,6 +112,8 @@ class Signals:
     links: list = field(default_factory=list)
     metas: list = field(default_factory=list)
     forms: list = field(default_factory=list)
+    bot: list = field(default_factory=list)  # (page, a bot check the first load showed)
+    cleared: bool = False  # the owner took a step that clears a challenge in the browser
 
     def add_page(self, page: dict, capture: dict) -> None:
         self.own.add(site(urlsplit(page['url']).hostname or ''))  # the address asked for: a redirect may leave the site
@@ -124,6 +126,9 @@ class Signals:
         self.links += [(urljoin(base, href), where) for href in markup.links]
         self.metas += [(name, where) for name in markup.metas if sig.CSRF_NAME.search(name)]
         self.forms += [({**form, 'action': urljoin(base, form['action'])}, where) for form in markup.forms]
+        entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
+        self.bot += [(page['page'], found) for found in sig.bot_checks(
+            entries, capture.get('rendered'), [str(c.get('name', '')) for c in capture.get('cookies') or []])]
 
     def add_run(self, run: Path, notes: dict) -> None:
         self.signed_in = bool(notes.get('signed_in'))
@@ -137,6 +142,8 @@ class Signals:
                                if isinstance(item, dict)])
             self.add_jar(read('cookies.json') or [], {'load': load, 'file': 'cookies.json'}, '')
             self.add_storage(read('storage.json') or {}, {'load': load, 'file': 'storage.json'}, '')
+            record = read('step.json') or {}
+            self.cleared |= record.get('by') == 'owner' and bool(sig.CHALLENGE_STEP.search(record.get('label', '')))
 
     def add_requests(self, requests: list[Seen]) -> None:
         self.requests += requests
