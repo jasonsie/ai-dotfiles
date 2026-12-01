@@ -984,6 +984,53 @@ class JourneyTest(Teardown):
         self.assertEqual(add['flags']['title'], 'Search → Cart')
 
 
+class RoutingTest(Teardown):
+    """Routing: manifests, the route table, kinds of address, navigation types and chunks per route."""
+
+    def items(self, journey=False):
+        folder = FIXTURES / 'routing'
+        self.env.update(STUB_HAR=str(folder / 'first.har'), STUB_HTML=str(folder / 'rendered.html'),
+                        STUB_URL='https://shop.example/', STUB_PAGE_LOG=str(folder / 'page-log.json'))
+        run = self.start(url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        if journey:
+            self.env['STUB_SCRIPT'] = str(FIXTURES / 'journey/script.json')
+            for args in (('journey', 'search to cart'), ('step', 'begin', 'search for shoes'), ('step', 'end'),
+                         ('step', 'begin', 'add to cart'), ('step', 'end')):
+                self.assertEqual(self.run_cmd(*args)[0], 0)
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        items = json.loads((run / 'evidence.json').read_text())['questions']['routing']
+        return {(i['kind'], i['name']): i for i in items}
+
+    def test_manifests_make_the_route_table_with_chunks_prerendering_and_data(self):
+        found = self.items()
+        self.assertEqual(found[('manifest', 'Next.js build manifest')]['value'], '4 routes')
+        self.assertEqual(found[('manifest', 'Next.js SSG manifest')]['value'], '2 routes')
+        self.assertEqual(found[('manifest', 'Next.js data requests')]['value'], '1 requests')
+        product = found[('route', '/product/[id]')]['flags']
+        self.assertEqual((product['kind'], product['chunks'], product['observed'], product['data']), ('/product/*', 3, True, True))
+        self.assertTrue(found[('route', '/about')]['flags']['prerendered'])
+        self.assertTrue(found[('route', '/blog/[...slug]')]['flags']['observed'], 'a catch-all serves every address below it')
+        self.assertNotIn(('route', '/_app'), found)
+
+    def test_addresses_group_into_kinds_with_numbers_and_slugs_alike(self):
+        kinds = {name: item for (kind, name), item in self.items().items() if kind == 'address-kind'}
+        self.assertEqual(kinds['/product/*']['value'], '3 addresses')
+        self.assertEqual(kinds['/docs/*']['value'], '5 addresses', 'five literal siblings are one kind')
+        self.assertEqual(kinds['/search?q=*']['value'], '2 addresses')
+        self.assertEqual(kinds['/blog/*']['value'], '2 addresses', 'a two-word leaf beside slugs is a slug')
+        self.assertIn('/blog/archive', kinds)
+        self.assertLessEqual({'/blog/*', '/blog/*/*/hello', '/u/*', '/item/*', '/about', '/en-us/about', '/'}, set(kinds))
+        self.assertFalse(any('other.example' in name for name in kinds))
+
+    def test_navigation_types_and_the_scripts_a_client_side_step_loaded(self):
+        found = self.items(journey=True)
+        self.assertEqual(found[('navigation', 'history calls on load')]['value'], 'replaceState 1')
+        self.assertEqual(found[('navigation', 'journey steps')]['value'], 'client-side 1, full load 1')
+        self.assertIn('search.js', found[('chunks', 'j01/s01 search for shoes')]['value'])
+
+
 class FixtureSite:
     """A local site with known headers and cookies, whose page renders after a fetch."""
 
