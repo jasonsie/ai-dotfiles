@@ -7,6 +7,7 @@ once, even with a 404, is not asked again.
 """
 from __future__ import annotations
 
+from html import unescape
 import json
 from pathlib import Path
 import re
@@ -15,7 +16,7 @@ from urllib.parse import urljoin, urlsplit
 from . import checks
 from .paths import private_folder
 
-SITEMAP_FILES = 3  # sitemap.xml and the Sitemap lines of robots.txt, first-party ones, up to this many
+SITEMAP_FILES = 5  # sitemaps read: sitemap.xml, robots.txt's Sitemap lines and an index's children, first-party only
 
 
 def fetch_once(run: Path, page_address: str) -> None:
@@ -46,5 +47,12 @@ def fetch_once(run: Path, page_address: str) -> None:
         address = urljoin(origin, value)
         if urlsplit(address).netloc == parts.netloc and address not in addresses:
             addresses.append(address)
-    for number, address in enumerate(addresses[:SITEMAP_FILES], 1):
-        ask('sitemap.xml' if number == 1 else f'sitemap-{number}.xml', address)
+    for number, address in enumerate(addresses, 1):
+        if number > SITEMAP_FILES:
+            break
+        body = ask('sitemap.xml' if number == 1 else f'sitemap-{number}.xml', address)
+        if '<sitemapindex' in body:  # the children join the queue behind the files already named
+            for child in re.findall(r'<loc>\s*(.*?)\s*</loc>', body, re.S):
+                child = urljoin(origin, unescape(child))
+                if urlsplit(child).netloc == parts.netloc and child not in addresses:
+                    addresses.append(child)

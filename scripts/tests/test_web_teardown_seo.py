@@ -16,9 +16,9 @@ SEO_SECRETS = ('SECRET-SEO-TOKEN', 'SECRET-SEO-SIG', 'SECRET-SEO-ROBOTS', 'SECRE
 class SeoTest(Teardown):
     """The SEO answer: each page's tags in both views, and the public discovery files."""
 
-    def captured(self, name='shop', url='https://shop.example/mugs', *start_args, pages=()):
+    def captured(self, name='shop', url='https://shop.example/mugs', *start_args, pages=(), files='discovery'):
         self.env.update(STUB_HAR=str(SEO / f'{name}.har'), STUB_HTML=str(SEO / f'{name}.html'), STUB_URL=url,
-                        STUB_FETCH=str(SEO / 'discovery.json'))
+                        STUB_FETCH=str(SEO / f'{files}.json'))
         run = self.start(*start_args, url=url)
         for page in pages:
             self.assertEqual(self.run_cmd('capture', page)[0], 0)
@@ -120,6 +120,16 @@ class SeoTest(Teardown):
             'status': 200, 'format': 'urlset', 'addresses': 6, 'lastmod': 5, 'kinds': ['/mugs/*', '/about?session=*'],
             'examples': ['https://shop.example/mugs/1', 'https://shop.example/about?session=<redacted>']})
         self.assertNotIn('SECRET-SEO-SITEMAP', everything)
+
+    def test_a_sitemap_index_is_followed_to_the_first_party_sitemaps_it_names(self):
+        run = self.captured(files='discovery-index')
+        items, everything = self.analyzed(run)
+        index = self.discovery(items, 'sitemap_index.xml')
+        self.assertEqual(index['value'], 'sitemapindex: 3 sitemaps')
+        self.assertEqual(self.discovery(items, 'sitemaps/products.xml')['value'], 'urlset: 2 addresses')
+        self.assertEqual(self.discovery(items, 'sitemaps/pages.xml')['value'], 'urlset: 1 addresses')
+        self.assertEqual(self.fetched('https://cdn.shop.example/sitemaps/other.xml'), 0, 'another origin is not asked')
+        self.assertNotIn('SECRET-SEO-CHILD', everything)
 
     def test_a_file_the_site_does_not_serve_is_an_absence(self):
         items, _ = self.analyzed(self.captured('shell', 'https://app.example/private/home'))
