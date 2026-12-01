@@ -29,6 +29,7 @@ yourself instead.
 | Review a branch against standards and the spec | `spec-review` |
 | Write or update a PR body | `pr` |
 | Look back over a session, improve the environment | `retro` *(you type)* |
+| A correction or a setup from this session to keep as a rule or skill | `learn` *(you type)* |
 | A repository you haven't worked in | `onboard` |
 | Incoming issues to turn into briefs | `triage` *(you type)* |
 | Something broken, throwing, failing or slow | `diagnosing-bugs` |
@@ -181,6 +182,9 @@ isn't there, the line still names the one to use.
 - `spec-review` checks the branch against the repo's standards and its spec; a CLI's own
   `code-review` hunts correctness bugs, and its `simplify` applies quality cleanups. A
   review for the person runs `spec-review`.
+- `learn` saves one lesson from the session as a rule or skill, written after the person's
+  yes; `retro` lists environment fixes by severity and writes nothing. Antigravity's built-in
+  `/learn` shares the name; this setup's skill works the same way in all four CLIs.
 - `grilling` (and `grill-with-docs`) over a host's `anthropic-skills:grill-me`: one
   question per message, each with a recommended answer, decisions recorded.
 - `research` over a host's `anthropic-skills:deep-research` when the findings should land
