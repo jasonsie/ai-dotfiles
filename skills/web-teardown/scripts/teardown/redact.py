@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import re
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from urllib.parse import parse_qsl, unquote_plus, urlencode, urlsplit, urlunsplit
 
 SECRET = '<redacted>'
 SECRET_HEADERS = {'authorization', 'proxy-authorization', 'cookie', 'set-cookie', 'api-key', 'x-api-key',
@@ -152,3 +152,86 @@ def stand_in_text(text: str) -> str:
     except ValueError:
         pass
     return '0' if text.isdigit() else stand_in(text)
+
+
+# What a person types and a recording must not keep: no password rests on disk, even in the private
+# folder (R3, the spike's finding). Names only decide; a value is blanked, the field's name stays.
+PASSWORD_NAME = re.compile(r'password|passwd|passcode|passphrase|pwd|(?:^|[-_.\[ ])(?:pass|pin|otp|totp|cvv|cvc)(?:$|[-_.\] ])'
+                           r'|(?:mfa|verification|security|one[-_]?time)[-_]?(?:code|token|password)|card[-_]?number', re.I)
+MULTIPART_FIELD = re.compile(r'(Content-Disposition:[^\r\n]*?name="([^"]*)"[^\r\n]*\r?\n(?:[^\r\n]+\r?\n)*\r?\n)(.*?)(\r?\n--)',
+                             re.S)
+BODY_KEYS = ('postData', 'body', 'requestBody', 'data')  # where a request log may keep what was sent
+
+
+def password_name(name: str) -> bool:
+    return bool(PASSWORD_NAME.search(name))
+
+
+def scrub_pairs(text: str, separator: str = '&') -> str:
+    """A form-encoded string with the value of each password-like field blanked."""
+    def one(pair: str) -> str:
+        name, equals, _ = pair.partition('=')
+        return f'{name}={SECRET}' if equals and password_name(unquote_plus(name)) else pair
+
+    return separator.join(one(pair) for pair in text.split(separator))
+
+
+def scrub_json(value):
+    if isinstance(value, dict):
+        return {key: SECRET if password_name(str(key)) else scrub_json(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [scrub_json(item) for item in value]
+    return value
+
+
+def scrub_body(text: str) -> str:
+    """A request body as JSON, multipart or form-encoded text, its password-like fields blanked."""
+    try:
+        parsed = json.loads(text)
+        if isinstance(parsed, (dict, list)):
+            return json.dumps(scrub_json(parsed), ensure_ascii=False)
+    except ValueError:
+        pass
+    if 'Content-Disposition' in text:
+        return MULTIPART_FIELD.sub(lambda m: m.group(1) + (SECRET if password_name(m.group(2)) else m.group(3)) + m.group(4), text)
+    return scrub_pairs(text)
+
+
+def scrub_address(address: str) -> str:
+    """The address with password-like query or fragment parameters blanked (credentials as such: see url())."""
+    head, hash_, fragment = address.partition('#')
+    base, mark, query = head.partition('?')
+    return base + mark + scrub_pairs(query) + hash_ + (scrub_pairs(fragment) if '=' in fragment else fragment)
+
+
+def scrub_request(request: dict) -> None:
+    """One HAR entry's request, or one request-log item, in place."""
+    post = request.get('postData')
+    if isinstance(post, dict):
+        if isinstance(post.get('text'), str):
+            post['text'] = scrub_body(post['text'])
+        for param in post.get('params') or []:
+            if password_name(str(param.get('name', ''))):
+                param['value'] = SECRET
+    for key in BODY_KEYS:
+        if isinstance(request.get(key), str):
+            request[key] = scrub_body(request[key])
+        elif isinstance(request.get(key), (dict, list)) and key != 'postData':
+            request[key] = scrub_json(request[key])
+    for query in request.get('queryString') or []:
+        if password_name(str(query.get('name', ''))):
+            query['value'] = SECRET
+    if isinstance(request.get('url'), str):
+        request['url'] = scrub_address(request['url'])
+
+
+def scrub_har(path) -> bool:
+    """A recorded HAR with every request's typed passwords blanked; False when it cannot be read."""
+    try:
+        data = json.loads(path.read_text())
+        for entry in data['log']['entries']:
+            scrub_request(entry['request'])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    path.write_text(json.dumps(data, ensure_ascii=False))
+    return True

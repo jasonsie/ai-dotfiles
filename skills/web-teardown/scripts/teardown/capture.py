@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
 
-from . import Refusal, browser, fingerprints, runs
+from . import Refusal, browser, fingerprints, redact, runs
 from .paths import private_folder
 from .questions.code import map_reference, scripts
 from .questions.rendering import DEVICE
@@ -70,7 +70,10 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
         problems.append('the network never went quiet; the recording holds what had loaded')
     har = folder / 'first.har'
     browser.run(run, ['network', 'har', 'stop', str(har)])
-    if not har.is_file():
+    if har.is_file() and not redact.scrub_har(har):  # a sign-in typed during the load must not rest on disk
+        har.unlink()
+        problems.append('the recording could not be read to remove typed passwords, so it was deleted')
+    elif not har.is_file():
         problems.append('no traffic was recorded')
     snapshot = browser.run(run, ['--json', 'eval', 'document.documentElement.outerHTML'])
     try:
