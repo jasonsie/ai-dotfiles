@@ -8,12 +8,14 @@ headers and meta tags that name a language. Across the run: where the locale sit
 from __future__ import annotations
 
 from html.parser import HTMLParser
+import json
 import re
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .. import redact
 from ..addresses import LOCALE
-from .security_headers import header_map, main_document
+from .code import scripts
+from .security_headers import header_map, main_document, source
 from .stack import site
 
 QUESTION = 'internationalization'
@@ -26,6 +28,18 @@ LANGUAGES = frozenset(  # ISO 639-1: a two-letter path segment is a language onl
 LOCALE_PARAMETERS = ('lang', 'locale', 'hl', 'lng', 'language', 'lc', 'culture', 'setlang', 'ui_locales')
 DETAILED_PAGES = 3  # pages whose hreflang alternates are listed one by one; later pages only add their summary
 LINK_ALTERNATE = re.compile(r'<([^>]*)>([^<]*)')
+BUNDLE_FOLDERS = {'locales', 'locale', 'i18n', 'l10n', 'translations', 'translation'}  # a JSON file here is a bundle
+LOCALE_FOLDERS = BUNDLE_FOLDERS | {'lang', 'langs', 'languages', 'messages', 'intl', 'strings'}  # and here with a locale
+IDENTIFIER = re.compile(r'[A-Za-z0-9_.-]{1,40}')
+ICU = re.compile(r'\{\s*\w+\s*,\s*(?:plural|select|selectordinal)\b')
+I18N_LIBRARIES = (  # (name, marker the minified code keeps)
+    ('i18next', r'i18next::'), ('react-i18next', r'react-i18next::'), ('react-intl', r'\[React Intl\]'),
+    ('vue-i18n', r'__VUE_I18N_(?:FULL_INSTALL|LEGACY_API)__'), ('next-intl', r'NextIntlClientProvider'),
+    ('Angular i18n', r'\$localize\b'), ('LinguiJS', r'@lingui/'),
+)
+INTL = re.compile(r'\bIntl\.(NumberFormat|DateTimeFormat|PluralRules|RelativeTimeFormat|ListFormat|Collator|'
+                  r'DisplayNames|Segmenter|Locale)\b|\.(toLocaleString|toLocaleDateString|toLocaleTimeString)\(')
+CURRENCY = re.compile(r'currency\s*:\s*["\']([A-Z]{3})["\']')
 
 
 def locale_of(text: str) -> str | None:
@@ -72,6 +86,7 @@ class Seen:
     def __init__(self):
         self.detailed_pages = 0
         self.routes: dict[str, dict] = {}
+        self.named: set[tuple[str, str]] = set()  # (kind, name) of items filed once for the run
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
@@ -86,6 +101,11 @@ def analyze(page: dict, capture: dict, evidence) -> None:
 
     def add(kind, name, present=True, **item):
         evidence.add(QUESTION, kind=kind, page=page['page'], name=name, present=present, **item)
+
+    def add_once(kind, name, **item):
+        if (kind, name) not in seen.named:
+            seen.named.add((kind, name))
+            add(kind, name, **item)
 
     in_rendered, in_server = {'load': 'first', 'file': 'rendered.html'}, {'load': 'first', 'file': 'server HTML (HAR)'}
     language = rendered.lang or server.lang
@@ -126,6 +146,16 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     if links:
         add('switcher', 'language links', value=', '.join(links), flags={'locales': links, 'count': len(links)},
             source=in_rendered)
+    config = next_config(server_html)
+    if config:
+        add_once('config', 'Next.js i18n routing', value=f"locales {', '.join(config['locales'])}; default {config['default']}",
+                 flags={'locales': config['locales'], 'default': config['default'], 'namespaces': config['namespaces'],
+                        'locale': config['locale']}, source=in_server)
+    for entry in entries:
+        found = bundle(entry, own)
+        if found:
+            add_once('bundle', found.pop('name'), **found)
+    code_signals(add_once, entries, evidence)
     note_routes(seen, own, address, entries, alternates, rendered.anchors, page['url'])
     evidence.replace(QUESTION, {'locale-route'}, route_items(seen))
 
@@ -214,3 +244,100 @@ def route_items(seen: Seen) -> list[dict]:
         items.append({'kind': 'locale-route', 'page': '', 'name': mechanism, 'present': True, 'value': value,
                       'flags': flags, 'source': {'load': 'first', 'file': 'addresses on the pages'}})
     return items
+
+
+def next_config(html: str) -> dict | None:
+    """Next.js i18n routing, from the page data its server renders: the locales, the default, the namespaces."""
+    found = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', html, re.S)
+    try:
+        data = json.loads(found.group(1)) if found else {}
+    except ValueError:
+        return None
+    if not data.get('locales'):
+        return None
+    namespaces = ((data.get('props') or {}).get('pageProps') or {}).get('_nextI18Next', {}).get('ns') or []
+    return {'locales': [str(x) for x in data['locales']], 'default': data.get('defaultLocale'),
+            'locale': data.get('locale'), 'namespaces': [str(x) for x in namespaces]}
+
+
+def bundle(entry: dict, own: str) -> dict | None:
+    """A translation bundle: a JSON response from a locale folder or named for a locale. Counts and names, no text."""
+    mime = entry['response'].get('content', {}).get('mimeType', '')
+    request = urlsplit(entry['request']['url'])
+    segments = [s for s in request.path.split('/') if s]
+    stem = segments[-1].rsplit('.', 1)[0] if segments else ''
+    if 'json' not in mime and not request.path.endswith('.json') or not segments:
+        return None
+    folders = {s.lower() for s in segments[:-1]}
+    locale = next((s for s in reversed(segments[:-1] + [stem]) if locale_of(s)), None)
+    if not (folders & BUNDLE_FOLDERS or (folders & LOCALE_FOLDERS or locale_of(stem)) and locale):
+        return None
+    flags = {'locale': locale, 'namespace': stem if stem != locale else None}
+    name = short(entry['request']['url'], own)
+    try:
+        data = json.loads(entry['response']['content'].get('text') or '')
+    except ValueError:
+        return {'name': name, 'value': 'not read', 'flags': flags, 'source': source(entry)}
+    leaves = list(leaf_strings(data))
+    top = list(data) if isinstance(data, dict) else []
+    keys_are_text = not all(IDENTIFIER.fullmatch(str(key)) for key in top)  # gettext style: the keys are the sentences
+    placeholders = {'{{name}}': sum(len(re.findall(r'\{\{[^}]+\}\}', t)) for t in leaves),
+                    'ICU message': sum(len(ICU.findall(t)) for t in leaves)}
+    flags.update(keys=len(leaves), depth=depth(data), keys_are_text=keys_are_text,
+                 placeholders=[f'{style} {count}' for style, count in placeholders.items() if count])
+    grouped = bool(top) and not keys_are_text and any(isinstance(v, (dict, list)) for v in data.values())
+    if grouped:
+        flags['groups'] = [str(key) for key in top[:8]]
+    return {'name': name, 'value': f'{len(leaves)} keys in {len(top)} groups' if grouped else f'{len(leaves)} keys',
+            'flags': flags, 'source': source(entry)}
+
+
+def leaf_strings(data):
+    if isinstance(data, dict):
+        for value in data.values():
+            yield from leaf_strings(value)
+    elif isinstance(data, list):
+        for value in data:
+            yield from leaf_strings(value)
+    elif isinstance(data, str):
+        yield data
+
+
+def depth(data) -> int:
+    if isinstance(data, dict) and data:
+        return 1 + max(depth(v) for v in data.values())
+    return 0
+
+
+def short(address: str, own: str) -> str:
+    """An address as its path when it is on the site; in full elsewhere; redacted either way."""
+    parts = urlsplit(redact.url(address))
+    return (parts.path or '/') + (f'?{parts.query}' if parts.query else '') if site(parts.hostname or '') == own else redact.url(address)
+
+
+def code_signals(add_once, entries: list[dict], evidence) -> None:
+    """I18n libraries and Intl use in the scripts the page loaded; localization technologies the fingerprints found."""
+    calls: dict[str, dict] = {}
+    for entry in scripts(entries):
+        text = entry['response'].get('content', {}).get('text') or ''
+        where = lambda offset: {**source(entry), 'line': text.count('\n', 0, offset) + 1}  # noqa: E731
+        for name, marker in I18N_LIBRARIES:
+            hit = re.search(marker, text)
+            if hit:
+                add_once('library', name, value='present', source=where(hit.start()))
+        for hit in INTL.finditer(text):
+            name = f'Intl.{hit.group(1)}' if hit.group(1) else hit.group(2)
+            found = calls.setdefault(name, {'calls': 0, 'scripts': set(), 'currencies': [], 'where': where(hit.start())})
+            found['calls'] += 1
+            found['scripts'].add(entry['request']['url'])
+        numbers = calls.get('Intl.NumberFormat')
+        if numbers and entry['request']['url'] in numbers['scripts']:
+            numbers['currencies'] += [c for c in dict.fromkeys(CURRENCY.findall(text)) if c not in numbers['currencies']]
+    for name, found in calls.items():
+        count = len(found['scripts'])
+        flags = {'calls': found['calls'], 'currencies': found['currencies']}
+        add_once('intl-use', name, value=f"{count} script{'s' if count != 1 else ''}", flags=flags, source=found['where'])
+    for item in evidence.items['stack-and-hosting']:
+        if item['kind'] == 'technology' and 'Localization' in (item.get('flags') or {}).get('categories', []):
+            add_once('library', item['name'], value=item['value'], flags={'categories': item['flags']['categories']},
+                     source=item.get('source'))

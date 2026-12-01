@@ -110,3 +110,45 @@ class LanguageTest(I18nTest):
         self.assertEqual(found[('meta', 'og:locale')]['value'], 'en_US')
         self.assertEqual(found[('meta', 'og:locale:alternate')]['value'], 'fr_FR')
 
+
+class CodeSignalsTest(I18nTest):
+    """Translation bundles, the framework's i18n config, i18n libraries and Intl use in the served code."""
+
+    def test_translation_bundles_are_found_by_path_and_read_by_count_never_by_text(self):
+        found = self.analyzed()
+        english = found[('bundle', '/locales/en-US/common.json')]
+        self.assertEqual(english['value'], '4 keys in 3 groups')
+        self.assertEqual((english['flags']['locale'], english['flags']['namespace'], english['flags']['depth']),
+                         ('en-US', 'common', 2))
+        self.assertEqual(english['flags']['groups'], ['nav', 'cta', 'items'])
+        self.assertEqual(english['flags']['placeholders'], ['{{name}} 1', 'ICU message 1'])
+        self.assertEqual(found[('bundle', '/locales/fr-FR/common.json')]['value'], '3 keys in 2 groups')
+        gettext = found[('bundle', '/static/messages/fr.json')]
+        self.assertEqual((gettext['flags']['locale'], gettext['flags']['keys_are_text']), ('fr', True))
+        self.assertNotIn('groups', gettext['flags'], 'keys that are sentences are not named')
+        self.assertFalse([name for kind, name in found if kind == 'bundle' and 'api' in name], '/api/cart is no bundle')
+
+    def test_the_next_js_i18n_config_comes_from_the_page_data(self):
+        config = self.analyzed()[('config', 'Next.js i18n routing')]
+        self.assertEqual(config['value'], 'locales en-US, fr-FR, de; default en-US')
+        self.assertEqual(config['flags']['namespaces'], ['common', 'cart'])
+        self.assertEqual(config['source']['file'], 'server HTML (HAR)')
+
+    def test_i18n_libraries_come_from_the_code_and_the_fingerprints(self):
+        found = self.analyzed()
+        self.assertEqual(found[('library', 'i18next')]['source']['line'], 2)
+        self.assertEqual(found[('library', 'i18next')]['source']['request'],
+                         'GET https://shop.example/_next/static/chunks/main.js')
+        kit = found[('library', 'Locale Kit')]
+        self.assertEqual((kit['value'], kit['flags']['categories']), ('3.1.0', ['Localization']))
+
+    def test_intl_use_in_the_served_code_is_counted_with_the_currencies_it_names(self):
+        found = self.analyzed()
+        numbers = found[('intl-use', 'Intl.NumberFormat')]
+        self.assertEqual((numbers['value'], numbers['flags']['calls'], numbers['flags']['currencies']),
+                         ('1 script', 2, ['USD', 'EUR']))
+        self.assertEqual(found[('intl-use', 'Intl.DateTimeFormat')]['flags']['calls'], 1)
+        self.assertIn(('intl-use', 'Intl.PluralRules'), found)
+        self.assertEqual({found[('intl-use', 'toLocaleDateString')]['flags']['calls'],
+                          found[('intl-use', 'toLocaleString')]['flags']['calls']}, {1})
+        self.assertNotIn(('intl-use', 'toLocaleTimeString'), found)
