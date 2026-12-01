@@ -7,6 +7,8 @@
   web-teardown capture [<page> ...]                              the baseline pass on each named page
   web-teardown analyze                                           numbered evidence, secrets removed
   web-teardown end                                               close the browser, delete its profile
+  web-teardown sweep                                             delete runs older than 14 days
+  web-teardown wipe [<host>] [--yes]                             delete the private data, after an OK
 
 The skill beside this script (SKILL.md) says when each one runs. Private data lives under
 ~/.local/state/web-teardown/ (owner-only), the tools under ~/.local/share/web-teardown/tools/,

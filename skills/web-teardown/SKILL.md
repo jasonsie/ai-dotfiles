@@ -51,6 +51,20 @@ tools check ─▶ opening question ─▶ start ─▶ capture ─▶ analyze �
 7. **End.** `web-teardown end`, then tell the owner where the report is. Done when it says the
    run ended.
 
+## Deleting teardown data
+
+A run's raw capture stays in the private folder for 14 days, for follow-up questions; every
+`start` sweeps away older runs and any browser session a crashed run left. When the owner asks to
+delete teardown data, or a run touched an account they care about, offer the wipe:
+
+1. Run `web-teardown wipe` (everything) or `web-teardown wipe <host>` (one site). It lists what it
+   would delete and exits 2; it deletes nothing yet.
+2. Show the owner that list, the report folders it keeps, and its note on transcripts. Wait for
+   their OK.
+3. Rerun with `--yes`. Done when it says what it deleted.
+
+The owner can run the same commands in any terminal.
+
 ## What this version answers
 
 | Question | Reference |

@@ -57,6 +57,9 @@ def start(url: str, report_dir: str | None, pages: list[str] | None) -> int:
     running = current()
     if running is not None:
         raise Refusal(f'run {running.name} is in progress; finish it with `web-teardown end` first')
+    from . import cleanup  # cleanup needs runs; import here to keep the two modules apart
+
+    cleanup.sweep(quiet=True)
     host = slug(parsed.netloc)
     today = date.today().isoformat()
     runs = private_folder(state_root() / 'runs')
