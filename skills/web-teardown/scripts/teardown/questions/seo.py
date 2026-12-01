@@ -107,7 +107,7 @@ def analyze_run(run: Path, evidence) -> None:
         evidence.add(QUESTION, kind='hint', page=page['page'], name='indexability', present=True,
                      value='not indexable: ' + '; '.join(reasons) if reasons else 'indexable',
                      flags={'robots_txt': 'unknown' if blocked is None else 'blocked' if blocked else 'allowed'},
-                     source={'load': 'computed', 'file': 'from the items above and robots.txt'})
+                     source={'load': 'first', 'file': 'computed from the items above and robots.txt'})
 
 
 NOINDEX = re.compile(r'\b(noindex|none)\b', re.I)
@@ -160,7 +160,7 @@ class Robots:
         groups = len(self.groups)
         line = (f"{groups} user-agent group{'s' * (groups != 1)}; {len(disallowed)} Disallow and "
                 f"{sum(kind == 'allow' for kind, _ in rules)} Allow rules")
-        return line, {'groups': agents, 'crawl_delay': self.crawl_delay,
+        return line, {'agents': agents, 'crawl_delay': self.crawl_delay,
                       'blocked_agents': [a for a in agents if ('disallow', '/') in self.rules(a)],
                       'sitemaps': [redact.url(a) for a in self.sitemaps],
                       'examples': list(dict.fromkeys(redact.url(v) for v in disallowed if v != '/'))[:6]}

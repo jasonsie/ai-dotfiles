@@ -110,7 +110,7 @@ class SeoTest(Teardown):
         self.assertEqual(robots['page'], '')
         self.assertEqual(robots['value'], '2 user-agent groups; 4 Disallow and 1 Allow rules')
         self.assertEqual(robots['flags'], {
-            'status': 200, 'groups': ['*', 'GPTBot'], 'blocked_agents': ['GPTBot'], 'crawl_delay': True,
+            'status': 200, 'agents': ['*', 'GPTBot'], 'blocked_agents': ['GPTBot'], 'crawl_delay': True,
             'sitemaps': ['https://shop.example/sitemap.xml'], 'examples': ['/private/', '/cart?token=<redacted>', '/*.json$']})
         self.assertNotIn('SECRET-SEO-ROBOTS', everything)
 
