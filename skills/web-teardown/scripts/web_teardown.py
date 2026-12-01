@@ -3,11 +3,12 @@
 
   web-teardown tools install [--yes] | check | remove [--yes]    the pinned tools, in their own folder
   web-teardown start <url> [--report-dir DIR] [--page URL ...]   a run: its private folder and notes
-                    [--journey NAME ...] [--headed] [--mobile]
+                    [--journey NAME ...] [--headed] [--mobile] [--extra-checks]
   web-teardown ab <agent-browser args ...>                       the pinned browser, kept in the run's folder
   web-teardown capture [<page> ...]                              the baseline pass on each named page
   web-teardown journey <name>                                    open a journey; its steps follow
   web-teardown step begin <label> [--by owner] | end             one step, with the requests it caused
+  web-teardown checks                                            the extra checks, only after the owner's yes
   web-teardown analyze                                           numbered evidence, secrets removed
   web-teardown unpack <script>                                   one served bundle as modules (wakaru), private
   web-teardown end                                               close the browser, delete its profile

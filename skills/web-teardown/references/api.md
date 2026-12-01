@@ -26,6 +26,13 @@ input and message in the evidence is cut to its shape: keys and types, never val
   counts each way and up to four message shapes.
 - `event-stream`: each server-sent event stream, its event types with counts and data shapes.
 - `telemetry`: analytics, error and speed beacons by host, kept apart from the API.
+- `schema` (extra checks only): what one standard introspection request to each GraphQL endpoint
+  returned: the schema in brief (types by kind, query, mutation and subscription fields), or
+  `introspection off` with the server's reason. A refusal is a finding: say introspection is off
+  and leave it there.
+- `api-docs` (extra checks only): how many common API-doc addresses were tried and each document
+  found (OpenAPI or Swagger, title, version, path count) or documentation page; link the ones
+  found, as public addresses.
 - `api-path`: addresses found in the served code (see "Code-level questions" in the skill),
   which include calls the run never triggered.
 

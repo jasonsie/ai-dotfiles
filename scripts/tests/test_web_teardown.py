@@ -115,6 +115,12 @@ elif plain[:1] == ['eval'] and '--stdin' in plain:
 elif plain[:1] == ['eval'] and '__wt' in plain[1]:
     found = json.loads(Path(os.environ['STUB_PAGE_LOG']).read_text()) if os.environ.get('STUB_PAGE_LOG') else None
     print(json.dumps({'success': True, 'data': {'result': found}, 'error': None}))
+elif plain[:1] == ['eval'] and 'fetch(' in plain[1] and os.environ.get('STUB_FETCH'):  # answers by address
+    import re
+    wanted = json.loads(re.search(r'fetch\((".*?")', plain[1]).group(1))
+    table = json.loads(Path(os.environ['STUB_FETCH']).read_text())
+    answer = table.get(wanted, {'status': 404, 'type': 'text/html', 'text': 'not found'})
+    print(json.dumps({'success': True, 'data': {'result': answer}, 'error': None}))
 elif plain[:1] == ['eval'] and 'fetch(' in plain[1]:
     found = Path(os.environ['STUB_MAP']).read_text() if os.environ.get('STUB_MAP') else None
     print(json.dumps({'success': True, 'data': {'result': {'status': 200 if found else 404, 'text': found}}, 'error': None}))
@@ -1031,17 +1037,71 @@ class RoutingTest(Teardown):
         self.assertIn('search.js', found[('chunks', 'j01/s01 search for shoes')]['value'])
 
 
+class ExtraChecksTest(Teardown):
+    """The extra checks: gated in code; one schema request per GraphQL endpoint; each API-doc address once."""
+
+    def checked(self, answers):
+        self.env.update(STUB_HAR=str(FIXTURES / 'api/first.har'), STUB_HTML=str(FIXTURES / 'bare/rendered.html'),
+                        STUB_URL='https://shop.example/', STUB_FETCH=str(FIXTURES / 'checks' / answers))
+        run = self.start('--extra-checks', url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        for args in (('checks',), ('checks',), ('analyze',)):
+            code, out, err = self.run_cmd(*args)
+            self.assertEqual(code, 0, out + err)
+        return run, json.loads((run / 'evidence.json').read_text())['questions']['api']
+
+    def fetched(self, address):
+        return sum(1 for call in self.calls('agent-browser') if 'eval' in call[1] and f'fetch({json.dumps(address)}' in call[1][-1])
+
+    def test_the_checks_refuse_unless_the_owner_said_yes(self):
+        self.env.update(STUB_HAR=str(FIXTURES / 'api/first.har'), STUB_HTML=str(FIXTURES / 'bare/rendered.html'))
+        run = self.start(url='https://shop.example/')
+        self.assertFalse(self.notes(run)['extra_checks'])
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        code, _, err = self.run_cmd('checks')
+        self.assertEqual(code, 2)
+        self.assertIn('--extra-checks', err)
+        self.assertEqual(self.fetched('https://shop.example/graphql'), 0)
+
+    def test_one_schema_request_per_endpoint_and_each_doc_address_once(self):
+        run, items = self.checked('fetch-on.json')
+        self.assertTrue(self.notes(run)['extra_checks'])
+        self.assertEqual(self.fetched('https://shop.example/graphql'), 1, 'checks run twice, one request')
+        for origin in ('https://shop.example', 'https://api.shop.example'):
+            self.assertEqual(self.fetched(origin + '/openapi.json'), 1)
+            self.assertEqual(self.fetched(origin + '/swagger.json'), 1)
+        schema = next(i for i in items if i['kind'] == 'schema')
+        self.assertEqual(schema['value'], 'introspection on: 5 types; 3 query fields, 1 mutation fields, 0 subscription fields')
+        self.assertEqual(schema['flags']['query fields'], ['cart', 'product', 'viewer'])
+        docs = {i['name']: i['value'] for i in items if i['kind'] == 'api-docs'}
+        self.assertTrue(docs['addresses tried'].endswith('tried, 1 found'))
+        self.assertEqual(docs['https://shop.example/openapi.json'], "OpenAPI 3.0.3 'Shop API' 1.4: 3 paths")
+
+    def test_a_refused_schema_request_is_recorded_not_worked_around(self):
+        _, items = self.checked('fetch-off.json')
+        schema = next(i for i in items if i['kind'] == 'schema')
+        self.assertEqual(schema['value'], 'introspection off: GraphQL introspection is not allowed')
+        self.assertEqual(self.fetched('https://shop.example/graphql'), 1)
+
+
 class FixtureSite:
     """A local site with known headers and cookies, whose page renders after a fetch."""
 
     PAGE = (b'<!DOCTYPE html><html><head><title>Fixture shop</title></head><body><div id="app">server</div>'
             b'<script>fetch("/api/cart?token=SECRET-E2E-TOKEN", {headers: {Authorization: "Bearer SECRET-E2E-BEARER"}})'
             b'.then(r => r.json()).then(d => { document.getElementById("app").textContent = "rendered " + d.items; });'
+            b'fetch("/graphql", {method: "POST", headers: {"content-type": "application/json"}, '
+            b'body: JSON.stringify({query: "query Cart { cart { items } }"})});'
             b'</script><button id="add" onclick="history.pushState({}, \'\', \'/cart\'); '
             b'fetch(\'/api/add\', {method: \'POST\'})">Add</button></body></html>')
 
+    SCHEMA = {'data': {'__schema': {'queryType': {'name': 'Query'}, 'mutationType': None, 'subscriptionType': None,
+                                    'types': [{'kind': 'OBJECT', 'name': 'Query', 'fields': [{'name': 'cart'}]}]}}}
+    DOC = {'openapi': '3.1.0', 'info': {'title': 'Fixture API', 'version': '1'}, 'paths': {'/api/cart': {}}}
+
     def __init__(self):
-        page = self.PAGE
+        page, site = self.PAGE, self
+        self.introspection = True
 
         class Handler(BaseHTTPRequestHandler):
             def do_GET(self):
@@ -1055,6 +1115,11 @@ class FixtureSite:
                     self.send_header('Set-Cookie', 'session=SECRET-E2E-SESSION; Path=/; HttpOnly; SameSite=Strict')
                     self.end_headers()
                     self.wfile.write(page)
+                elif self.path == '/openapi.json':
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'application/json')
+                    self.end_headers()
+                    self.wfile.write(json.dumps(site.DOC).encode())
                 elif self.path.startswith('/api/cart'):
                     self.send_response(200)
                     self.send_header('Content-Type', 'application/json')
@@ -1066,10 +1131,17 @@ class FixtureSite:
                     self.end_headers()
 
             def do_POST(self):
-                self.send_response(200 if self.path == '/api/add' else 404)
+                body = self.rfile.read(int(self.headers.get('Content-Length') or 0)).decode()
+                if self.path == '/graphql' and '__schema' in body:
+                    answer = site.SCHEMA if site.introspection else {'errors': [{'message': 'introspection is disabled'}]}
+                elif self.path == '/graphql':
+                    answer = {'data': {'cart': {'items': 3}}}
+                else:
+                    answer = {'ok': self.path == '/api/add'}
+                self.send_response(200 if self.path in ('/graphql', '/api/add') else 404)
                 self.send_header('Content-Type', 'application/json')
                 self.end_headers()
-                self.wfile.write(b'{"ok": true}')
+                self.wfile.write(json.dumps(answer).encode())
 
             def log_message(self, *args):
                 pass
@@ -1132,6 +1204,20 @@ class EndToEndTest(Teardown):
         step = next(i for i in flows if i['kind'] == 'step')
         self.assertEqual(step['flags']['navigation'], 'client-side (pushState)')
         self.assertIn('POST /api/add', step['flags']['api'])
+
+    def test_extra_checks_on_a_local_site_with_introspection_on_and_off(self):
+        for introspection, expected in ((True, 'introspection on'), (False, 'introspection off')):
+            self.site.introspection = introspection
+            self.assertEqual(self.run_cmd('start', self.site.url + '/', '--extra-checks')[0], 0)
+            run = self.state / 'runs' / (self.state / 'current').read_text().strip()
+            for args in (('capture',), ('checks',), ('analyze',)):
+                code, out, err = self.run_cmd(*args)
+                self.assertEqual(code, 0, out + err)
+            items = json.loads((run / 'evidence.json').read_text())['questions']['api']
+            self.assertTrue(next(i for i in items if i['kind'] == 'schema')['value'].startswith(expected))
+            docs = [i for i in items if i['kind'] == 'api-docs' and i['name'].endswith('/openapi.json')]
+            self.assertEqual(docs[0]['value'], "OpenAPI 3.1.0 'Fixture API' 1: 1 paths")
+            self.assertEqual(self.run_cmd('end')[0], 0)
 
     def test_wipe_leaves_nothing_behind(self):
         began = datetime.now().timestamp() - 1
