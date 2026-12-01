@@ -11,7 +11,7 @@ from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .. import redact
 from . import auth_signals as sig
-from .api import TELEMETRY_HOSTS, TELEMETRY_PATHS
+from .api import TELEMETRY_HOSTS, TELEMETRY_PATHS, template
 from .stack import site
 
 KINDS = {'session', 'session-cookie', 'token-storage', 'bearer-header', 'jwt', 'protocol', 'identity-provider', 'token-request',
@@ -31,7 +31,7 @@ def item(kind: str, name: str, value, flags: dict, source: dict, page: str = '')
 
 def label(signals, seen) -> str:
     """Method and path, with the host unless it is the site's own."""
-    return f"{seen.method} {'' if site(seen.host) in signals.own else seen.host}{urlsplit(seen.url).path}"
+    return f"{seen.method} {'' if site(seen.host) in signals.own else seen.host}{template(urlsplit(seen.url).path)}"
 
 
 def is_beacon(seen) -> bool:
@@ -208,7 +208,7 @@ def form_items(signals) -> list[dict]:
         if not (password or one_time):
             continue
         action = urlsplit(form['action'])
-        name = f"{form['method']} {'' if site(action.hostname or '') in signals.own else action.hostname or ''}{action.path}"
+        name = f"{form['method']} {'' if site(action.hostname or '') in signals.own else action.hostname or ''}{template(action.path)}"
         out.setdefault(name, item('form', name, ', '.join(f"{f['name']} ({f['type']})" for f in fields), {
             'password field': password, 'one-time code field': one_time or None,
             'autocomplete': list(dict.fromkeys(f['autocomplete'] for f in fields if f['autocomplete'] in sig.AUTOCOMPLETE)) or None,
@@ -253,7 +253,7 @@ def hop_items(signals) -> list[dict]:
         what, extra = describe_hop(seen)
         target = 'site' if site(seen.host) in signals.own else \
             f"identity provider ({sig.provider(seen.host) or seen.host})" if seen.host in providers else seen.host
-        out.append(item('hop', f'{len(out) + 1}. {seen.method} {seen.host}{urlsplit(seen.url).path}', what, {
+        out.append(item('hop', f'{len(out) + 1}. {seen.method} {seen.host}{template(urlsplit(seen.url).path)}', what, {
             'to': target, 'status': seen.status, 'step': seen.load, 'fields': list(seen.fields) if seen.method != 'GET' else None,
             'redirect': sig.shown(urljoin(seen.url, seen.location)) if seen.location else None, **extra}, seen.source))
     return out[:40]

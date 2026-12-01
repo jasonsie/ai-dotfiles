@@ -283,7 +283,8 @@ class AuthenticationTest(SignIn):
             ('8. POST api.shop.example/v1/profile', 'API call'),
             ('9. POST api.shop.example/v1/orders', 'API call'),
             ('10. POST shop.eu.auth0.com/oauth/token', 'token refresh'),
-            ('11. POST shop.example/api/auth/refresh', 'token refresh')])
+            ('11. POST shop.example/api/auth/refresh', 'token refresh'),
+            ('12. GET shop.example/auth/verify/{token}', 'redirect')])  # a magic link's token is not a path anyone may keep
         submit = hops[1]['flags']
         self.assertEqual((submit['to'], submit['status'], submit['fields']),
                          ('identity provider (Auth0)', 302, ['username', 'password', 'state', 'action']))

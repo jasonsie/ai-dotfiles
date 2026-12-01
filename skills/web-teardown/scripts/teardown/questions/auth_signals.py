@@ -10,6 +10,7 @@ import re
 from urllib.parse import parse_qsl, quote, urlsplit
 
 from .. import redact
+from .api import template
 
 JWT = re.compile(r'eyJ[A-Za-z0-9_-]{4,}\.eyJ[A-Za-z0-9_-]{2,}\.[A-Za-z0-9_-]*')
 ALGORITHMS = {'HS256', 'HS384', 'HS512', 'RS256', 'RS384', 'RS512', 'ES256', 'ES384', 'ES512', 'ES256K', 'PS256', 'PS384',
@@ -111,7 +112,8 @@ def jwt_shape(token: dict) -> tuple[str, dict]:
 
 
 def shown(address: str) -> str:
-    """An address with no query value but a protocol constant's: client ids, states, codes and challenges are <redacted>."""
+    """An address with no query value but a protocol constant's (client ids, states, codes and challenges are
+    <redacted>) and its path's ids and tokens as {id} and {token}."""
     parts = urlsplit(address)
 
     def names(text: str) -> str:
@@ -119,7 +121,8 @@ def shown(address: str) -> str:
         return '&'.join(f"{key}={quote(value, safe='+:/') if key in OPEN_PARAMS else redact.SECRET}" for key, value in pairs)
 
     host = parts.hostname or ''
-    out = f"{parts.scheme}://{host}{f':{parts.port}' if parts.port else ''}{parts.path}" if host else parts.path
+    path = template(parts.path)  # a magic link or reset address carries its token in the path
+    out = f"{parts.scheme}://{host}{f':{parts.port}' if parts.port else ''}{path}" if host else path
     return out + (f'?{names(parts.query)}' if parts.query else '') + (f'#{names(parts.fragment)}' if '=' in parts.fragment else '')
 
 
