@@ -100,9 +100,10 @@ The owner can run the same commands in any terminal.
 | API | [references/api.md](references/api.md) |
 | Routing | [references/routing.md](references/routing.md) |
 | Security headers | [references/security-headers.md](references/security-headers.md) |
+| SEO | [references/seo.md](references/seo.md) |
 | Accessibility | [references/accessibility.md](references/accessibility.md) |
 
-The other questions (authentication, data flow, caching, SEO,
+The other questions (authentication, data flow, caching,
 internationalization, design system) arrive in later versions; the summary lists them as not
 covered yet.
 
