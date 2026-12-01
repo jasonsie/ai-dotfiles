@@ -17,6 +17,7 @@
   --color-surface: #101418;
   --color-text: #eee;
 }
+.inter_abc-module__x1y2z3__variable { --fontvar: Inter; }
 body { background: var(--color-surface); color: var(--color-text); font-family: Inter, system-ui, sans-serif; padding: var(--space-2); }
 a { color: var(--color-primary); border-color: #0A5; }
 a:hover { color: var(--color-primary-dark); background: rgba(0, 170, 85, .1); }

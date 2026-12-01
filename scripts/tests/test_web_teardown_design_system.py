@@ -74,9 +74,9 @@ class DesignSystemTest(Teardown):
         items = self.items(stylesheets=['tokens.css'])
         tokens = {i['name']: i for i in items if i['kind'] == 'token'}
         summary = tokens['custom properties']
-        self.assertEqual(summary['value'], '10 tokens (13 declarations), 6 used')
-        self.assertEqual((summary['flags']['framework-internal'], summary['flags']['ungrouped']), (2, 3))
-        self.assertEqual(summary['flags']['undeclared-uses'], 1)
+        self.assertEqual(summary['value'], '11 tokens (14 declarations), 6 used')
+        self.assertEqual((summary['flags']['framework-internal'], summary['flags']['ungrouped']), (2, 4))
+        self.assertEqual((summary['flags']['undeclared-uses'], summary['flags']['groups']), (1, 2))
         self.assertEqual(summary['flags']['themes'], ['[data-theme="dark"]', 'prefers-color-scheme: dark'])
         self.assertEqual(tokens['--color-*']['value'], '4 tokens')
         self.assertEqual(tokens['--color-*']['flags']['names'],
@@ -120,6 +120,8 @@ class DesignSystemTest(Teardown):
         self.assertEqual((icons['flags']['host'], icons['flags']['files'], icons['flags']['bytes']),
                          ('fonts.gstatic.example', ['materialicons.woff2'], 128000))
         self.assertEqual(faces['Unloaded Sans']['flags']['loaded'], False)
+        self.assertEqual(faces['Inter Fallback']['flags'], {'weights': ['400'], 'local': True},
+                         'a face of local() fonts loads no file, so it is not "unloaded"')
         undeclared = next(i for i in items if i['kind'] == 'font-file')
         self.assertEqual((undeclared['name'], undeclared['value']), ('extra.woff2', 'first-party, 9000 bytes'))
         stack = next(i for i in items if i['kind'] == 'font-stack')

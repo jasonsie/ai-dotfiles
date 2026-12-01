@@ -5,5 +5,6 @@
 @font-face { font-family: 'Material Icons'; font-style: normal; font-weight: 400;
   src: url(https://fonts.gstatic.example/icons/materialicons.woff2) format('woff2'); }
 @font-face { font-family: Unloaded Sans; src: url(/static/fonts/unloaded.woff2) format("woff2"); }
+@font-face { font-family: "Inter Fallback"; src: local("Arial"); size-adjust: 107%; }
 .material-icons { font-family: 'Material Icons'; }
 h1, h2 { font-family: Georgia, serif; }

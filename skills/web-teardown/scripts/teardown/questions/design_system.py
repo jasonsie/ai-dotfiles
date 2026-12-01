@@ -25,6 +25,8 @@ KINDS = {'token', 'palette', 'breakpoints', 'media-feature', 'font', 'font-stack
 LIST_LIMIT = 12  # names or examples kept in one cell
 INTERNAL_TOKENS = '--tw-'  # Tailwind's per-utility plumbing, not the site's tokens
 ROOT_SELECTORS = {':root', 'html', ':host', '*', 'body'}
+THEME_WORDS = re.compile(r'dark|light|theme|mode|contrast|color-scheme', re.I)  # a class that scopes one font is no theme
+GROUP_LIMIT = 12  # token groups listed, largest first
 VAR_USE = re.compile(r'var\(\s*(--[\w-]+)')
 PALETTE_TOP = 5
 FONT_URL = re.compile(r'url\(\s*([\'"]?)(.*?)\1\s*\)', re.I)
@@ -240,7 +242,7 @@ class Design:
             if not name.startswith(INTERNAL_TOKENS):
                 self.add_colors(name, value, where)
             if name == 'font-family' and rule.selector != '@font-face':
-                self.stacks[' '.join(value.replace('!important', '').split())[:100]] += 1
+                self.stacks[shorten(' '.join(value.replace('!important', '').split()))] += 1
             if name.startswith('--'):
                 token = self.tokens.setdefault(name, {'declared': 0, 'source': where})
                 token['declared'] += 1
@@ -290,6 +292,7 @@ class Design:
             'family': declared.get('font-family', '').strip('\'" ') or 'unnamed', 'source': where,
             'weight': declared.get('font-weight', '400'), 'display': declared.get('font-display'),
             'formats': [f.lower() for f in formats if f], 'subset': 'unicode-range' in declared,
+            'local': not addresses and 'local(' in declared.get('src', ''),
             'addresses': [a for a in addresses if not a.startswith('data:')]})
 
     def items(self) -> list[dict]:
@@ -380,11 +383,12 @@ class Design:
             own = {self.same_site(host) for host in hosts}
             weights = unique(face['weight'] for face in faces)
             items.append(item('font', family, plural(len(faces), 'face'), faces[0]['source'], {
-                'weights': weights, 'formats': unique(f for face in faces for f in face['formats']),
+                'weights': weights, 'formats': unique(f for face in faces for f in face['formats']) or None,
+                'local': True if all(face['local'] for face in faces) else None,
                 'display': unique(face['display'] for face in faces if face['display']) or None,
                 'subsets': sum(face['subset'] for face in faces) or None,
                 'files': [base_name(address) for address in loaded] or None,
-                'loaded': False if not loaded else None, 'bytes': sum(f['size'] for f in loaded.values()) or None,
+                'loaded': False if not loaded and any(face['addresses'] for face in faces) else None, 'bytes': sum(f['size'] for f in loaded.values()) or None,
                 'host': ('first-party' if own == {True} else ', '.join(sorted(h for h in hosts if not self.same_site(h)))
                          ) if hosts else None}))
         for key, found in self.font_files.items():
@@ -439,8 +443,8 @@ class Design:
                       f'{len(self.used & set(own))} used', first, {
                           'framework-internal': len(self.tokens) - len(own) or None,
                           'ungrouped': sum(len(names) for names in groups.values()) - sum(map(len, grouped.values())),
-                          'undeclared-uses': len(undeclared) or None, 'themes': self.themes[:LIST_LIMIT] or None})]
-        for prefix, names in sorted(grouped.items(), key=lambda pair: (-len(pair[1]), pair[0])):
+                          'undeclared-uses': len(undeclared) or None, 'groups': len(grouped), 'themes': self.themes[:LIST_LIMIT] or None})]
+        for prefix, names in sorted(grouped.items(), key=lambda pair: (-len(pair[1]), pair[0]))[:GROUP_LIMIT]:
             items.append(item('token', f'--{prefix}-*', f'{len(names)} tokens', own[names[0]]['source'], {
                 'names': sorted(names)[:LIST_LIMIT], 'used': len(self.used & set(names))}))
         return items
@@ -506,6 +510,10 @@ def pixel_key(width: str) -> float:
     return float(width[:-2])
 
 
+def shorten(text: str, limit: int = 100) -> str:
+    return text if len(text) <= limit else text[:limit - 1] + '…'
+
+
 def plural(count: int, noun: str) -> str:
     return f'{count} {noun}' if count == 1 else f'{count} {noun}s'
 
@@ -516,7 +524,8 @@ def theme_of(rule: css.Rule) -> str | None:
     if scheme:
         return re.search(r'prefers-(?:color-scheme|contrast)\s*:\s*[\w-]+', scheme).group()
     selector = rule.selector
-    if selector and not selector.startswith('@') and selector not in ROOT_SELECTORS and not rule.context:
+    if (selector and not selector.startswith('@') and selector not in ROOT_SELECTORS and not rule.context
+            and THEME_WORDS.search(selector)):
         return selector[:60]
     return None
 
