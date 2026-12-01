@@ -19,6 +19,7 @@ from .questions.rendering import DEVICE
 
 MAPS_PER_PAGE = 10
 MAP_LIMIT = 20_000_000  # characters; a larger map is noted, not kept
+WORKER_SCRIPT_LIMIT = 200_000  # characters of a service worker's script kept to look for its handlers
 FETCH = ('(async () => {{ try {{ const r = await fetch({url}, {{credentials: "include"}}); const t = await r.text(); '
          'return {{status: r.status, size: t.length, text: t.length < {limit} ? t : null}}; }} '
          'catch (e) {{ return {{status: 0, error: String(e)}}; }} }})()')
@@ -27,6 +28,18 @@ GLOBALS = ('/* web-teardown globals */ (() => {{ const found = {{}}; for (const 
            'if (value === null || value === undefined) break; value = value[key]; }} }} catch (e) {{ value = undefined; }} '
            'if (value !== null && value !== undefined) found[chain] = ["string", "number", "boolean"].includes(typeof value) '
            '? String(value).slice(0, 200) : true; }} return found; }})()')  # an object stands in as true, as in Wappalyzer
+CACHE_STATE = (  # what the browser kept after the second load: how each resource arrived, service workers, Cache Storage
+    '(async () => { const resources = [...performance.getEntriesByType("navigation"), '
+    '...performance.getEntriesByType("resource")].slice(0, 400).map(e => ({name: e.name, type: e.initiatorType, '
+    'transfer: e.transferSize, encoded: e.encodedBodySize, decoded: e.decodedBodySize, status: e.responseStatus, '
+    'delivery: e.deliveryType})); const workers = []; const stores = []; try { if (navigator.serviceWorker) { '
+    'const registrations = await navigator.serviceWorker.getRegistrations(); if (registrations.length) await '
+    'Promise.race([navigator.serviceWorker.ready, new Promise(done => setTimeout(done, 3000))]); '
+    'for (const r of registrations) { const w = r.active || r.waiting || r.installing; '
+    'workers.push({scope: r.scope, script: w ? w.scriptURL : null, state: w ? w.state : null}); } } } catch (e) {} '
+    'try { if (typeof caches !== "undefined") for (const name of await caches.keys()) '
+    'stores.push({name, entries: (await (await caches.open(name)).keys()).length}); } catch (e) {} '
+    'return {resources, workers, caches: stores}; })()')
 
 
 def capture(given: list[str], announce: bool = True) -> int:
@@ -118,9 +131,35 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
             problems.append('no JavaScript globals read')
     problems += source_maps(run, folder)
     final = last_line(browser.run(run, ['get', 'url']).stdout)
+    problems += second_load(run, folder, url)
     files = sorted(p.name for p in folder.iterdir())
-    return {'final_url': final or url, 'loads': ['first'], 'device': DEVICE if mobile else 'desktop',
+    return {'final_url': final or url, 'loads': ['first'] + (['second'] if 'second.har' in files else []), 'device': DEVICE if mobile else 'desktop',
             'files': files, 'problems': problems}
+
+
+def second_load(run: Path, folder: Path, url: str) -> list[str]:
+    """The page again, as a returning visitor opens it (from a blank tab, not a reload), with its traffic
+    recorded, then how each resource arrived, the service workers and the caches the page kept."""
+    problems = []
+    browser.run(run, ['open', 'about:blank'])
+    browser.run(run, ['network', 'har', 'start'])
+    browser.run(run, ['open', url], timeout=120)
+    browser.run(run, ['wait', '--load', 'networkidle'], timeout=45)
+    browser.run(run, ['network', 'har', 'stop', str(folder / 'second.har')])
+    if not (folder / 'second.har').is_file():
+        problems.append('no second load was recorded')
+    answer = browser.run(run, ['--json', 'eval', CACHE_STATE], timeout=60)
+    try:
+        state = json.loads(answer.stdout)['data']['result']
+        if not isinstance(state, dict) or 'resources' not in state:
+            raise ValueError
+        for worker in state.get('workers') or []:  # the browser fetched the script itself; the HAR does not hold it
+            text, _ = fetch_map(run, worker['script']) if worker.get('script') else (None, '')
+            worker['script_text'] = (text or '')[:WORKER_SCRIPT_LIMIT]
+        (folder / 'cache-state.json').write_text(json.dumps(state, indent=1, ensure_ascii=False) + '\n')
+    except (ValueError, KeyError, TypeError):
+        problems.append('no cache state read')
+    return problems
 
 
 def source_maps(run: Path, folder: Path) -> list[str]:
