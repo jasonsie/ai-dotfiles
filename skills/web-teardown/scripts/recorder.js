@@ -9,6 +9,7 @@
   const SAMPLES = 3;
   const SAMPLE_CHARACTERS = 2048;
   const now = () => Math.round(performance.now());
+  const absolute = (url) => { try { return new URL(String(url), location.href).href; } catch (e) { return String(url); } };
   const sample = (list, data) => {
     if (list.length < SAMPLES) {
       list.push(typeof data === 'string' ? data.slice(0, SAMPLE_CHARACTERS) : `<${Object.prototype.toString.call(data).slice(8, -1)}>`);
@@ -24,7 +25,7 @@
   }
   addEventListener('popstate', () => log.nav.push({ type: 'popstate', url: location.href, at: now() }));
 
-  const SKELETON_DEPTH = 4;
+  const SKELETON_DEPTH = 5;
   const SKELETON_KEYS = 50;
   const STORED_KEYS = 200;
   const JSON_LIMIT = 1_000_000;
@@ -38,7 +39,7 @@
     if (value === null) return null;
     if (typeof value === 'string') {
       const inner = depth < SKELETON_DEPTH ? parsed(value) : undefined;
-      return inner === undefined ? '' : skeleton(inner, depth + 1);
+      return inner === undefined ? '' : skeleton(inner, depth);  // a string of JSON is one level, not two
     }
     if (typeof value === 'number') return 0;
     if (typeof value === 'boolean') return false;
@@ -74,7 +75,7 @@
   if (NativeWebSocket) {
     const Recorded = function (url, protocols) {
       const socket = protocols === undefined ? new NativeWebSocket(url) : new NativeWebSocket(url, protocols);
-      const entry = { url: String(url), protocols: [].concat(protocols ?? []), protocol: '', sent: 0, received: 0,
+      const entry = { url: absolute(url), protocols: [].concat(protocols ?? []), protocol: '', sent: 0, received: 0,
                       samples: { sent: [], received: [] }, at: now() };
       log.ws.push(entry);
       const send = socket.send;
@@ -92,7 +93,7 @@
   if (NativeEventSource) {
     const Recorded = function (url, options) {
       const source = new NativeEventSource(url, options);
-      const entry = { url: String(url), credentials: Boolean(options && options.withCredentials), events: {}, samples: [], at: now() };
+      const entry = { url: absolute(url), credentials: Boolean(options && options.withCredentials), events: {}, samples: [], at: now() };
       log.sse.push(entry);
       const count = (event) => { entry.events[event.type] = (entry.events[event.type] || 0) + 1; sample(entry.samples, event.data); };
       const counted = new Set(['message', 'open', 'error']);
