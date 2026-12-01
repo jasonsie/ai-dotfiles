@@ -721,6 +721,68 @@ class AccessibilityTest(Teardown):
         self.assertEqual(structure['aria']['flags']['roles'], ['dialog'])
 
 
+class StackTest(Teardown):
+    """Stack and hosting: fingerprints over headers, cookies, meta, scripts, HTML, URL and globals."""
+
+    def questions(self):
+        folder = FIXTURES / 'stack'
+        self.env.update(STUB_HAR=str(folder / 'first.har'), STUB_HTML=str(folder / 'rendered.html'),
+                        STUB_URL='https://shop.example/', STUB_COOKIES=str(folder / 'cookies.json'),
+                        STUB_GLOBALS=str(folder / 'globals.json'))
+        run = self.start(url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        text = (run / 'evidence.json').read_text()
+        for secret in SECRETS:
+            self.assertNotIn(secret, text + out)
+        return run, json.loads(text)['questions']['stack-and-hosting']
+
+    def test_capture_reads_once_the_globals_the_fingerprints_name(self):
+        run, _ = self.questions()
+        self.assertEqual(json.loads((run / 'capture/p01/globals.json').read_text()), {'WidgetKit.version': '2.4.1'})
+        self.assertEqual(len([call for call in self.calls('agent-browser') if '--stdin' in call[1]]), 1)
+
+    def test_technologies_carry_version_categories_and_the_signal_matched(self):
+        _, items = self.questions()
+        found = {i['name']: i for i in items if i['kind'] == 'technology'}
+        server = found['Acme Server']
+        self.assertEqual((server['value'], server['flags']['categories'], server['flags']['signals']),
+                         ('2.1', ['Web servers'], ['header server']))
+        self.assertEqual(server['source']['request'], 'GET https://shop.example/')
+        self.assertEqual(found['Acme CMS']['value'], '5.2')
+        self.assertEqual(found['Acme Lang']['flags']['signals'], ['implied by Acme CMS'])
+        self.assertEqual(found['Acme Lang']['flags']['confidence'], 50)
+        self.assertEqual((found['Widget Kit']['value'], found['Widget Kit']['flags']['signals']),
+                         ('2.4.1', ['global WidgetKit.version']))
+        self.assertEqual(found['Pro App']['value'], 'Pro')
+        self.assertEqual(found['Crumb Sessions']['flags']['signals'], ['cookie crumb_sid'])
+        self.assertEqual(found['Glob Cookie']['flags']['signals'], ['cookie _gx_123'])
+        self.assertEqual(found['Path Shop']['flags']['signals'], ['url'])
+        self.assertEqual(found['Root Marker']['flags']['signals'], ['html'])
+        self.assertEqual(found['Maybe Thing']['flags']['confidence'], 50)
+        self.assertLessEqual({'script https://cdn.beacon.example/b.js', 'request host collect.beacon.example'},
+                             set(found['Beacon Analytics']['flags']['signals']))
+        self.assertLessEqual({'Needs Shop Plugin', 'Cart Addon'}, set(found))
+        for absent in ('Old Widget', 'Orphan Plugin', 'Dom Only', 'Missing Platform'):
+            self.assertNotIn(absent, found, 'excluded, a requirement unmet, a DOM rule, no match')
+
+    def test_third_party_hosts_are_grouped_by_service_where_known(self):
+        _, items = self.questions()
+        hosts = {i['name']: i for i in items if i['kind'] == 'third-party'}
+        self.assertEqual(set(hosts), {'cdn.beacon.example', 'collect.beacon.example', 'fonts.unknown.example'})
+        self.assertEqual(hosts['collect.beacon.example']['value'], 'Beacon Analytics')
+        self.assertEqual(hosts['collect.beacon.example']['flags']['requests'], 2)
+        self.assertEqual(hosts['fonts.unknown.example']['value'], 'unknown service')
+
+    def test_hosting_markers_name_the_server_and_the_edge(self):
+        _, items = self.questions()
+        hosting = {i['name']: i['value'] for i in items if i['kind'] == 'hosting'}
+        self.assertEqual(hosting['server'], 'AcmeServer/2.1')
+        self.assertEqual(hosting['via'], '1.1 varnish')
+        self.assertEqual(hosting['cf-ray'], 'Cloudflare, edge SJC')
+
+
 class FixtureSite:
     """A local site with known headers and cookies, whose page renders after a fetch."""
 
@@ -785,6 +847,7 @@ class EndToEndTest(Teardown):
         code, out, err = self.run_cmd('capture')
         self.assertEqual(code, 0, out + err)
         self.assertIn('rendered 3', (run / 'capture/p01/rendered.html').read_text())
+        self.assertTrue((run / 'capture/p01/globals.json').is_file())
         entries = json.loads((run / 'capture/p01/first.har').read_text())['log']['entries']
         document = next(e for e in entries if e.get('_resourceType') == 'Document')
         self.assertIn('frame-ancestors', json.dumps(document['response']['headers']))

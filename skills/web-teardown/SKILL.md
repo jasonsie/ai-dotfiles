@@ -78,12 +78,13 @@ The owner can run the same commands in any terminal.
 
 | Question | Reference |
 |---|---|
+| Stack and hosting | [references/stack-and-hosting.md](references/stack-and-hosting.md) |
 | Rendering | [references/rendering.md](references/rendering.md) |
 | Security headers | [references/security-headers.md](references/security-headers.md) |
 | Accessibility | [references/accessibility.md](references/accessibility.md) |
 
-The other questions (stack and hosting, flows, authentication, API, routing, data flow, caching,
-SEO, internationalization, design system) arrive in later versions; the summary lists them as not
+The other questions (flows, authentication, API, routing, data flow, caching, SEO,
+internationalization, design system) arrive in later versions; the summary lists them as not
 covered yet.
 
 `web-teardown start --mobile` loads every page as a phone would; offer it when the owner asks how

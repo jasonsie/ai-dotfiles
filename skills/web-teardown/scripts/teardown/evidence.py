@@ -73,6 +73,8 @@ def flags(found: dict | None) -> str:
     for key, value in found.items():
         if value is True:
             words.append(key)
+        elif isinstance(value, list):
+            words.append(f"{key}=[{'; '.join(map(str, value))}]")
         elif value is not None and value is not False:  # a count of 0 is a finding too
             words.append(f'{key}={value}')
     return ', '.join(words)
