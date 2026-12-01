@@ -12,9 +12,9 @@ from pathlib import Path
 from . import Refusal, redact, runs
 from .evidence import Evidence
 from .paths import state_root
-from .questions import accessibility, code, rendering, security_headers, stack
+from .questions import accessibility, api, code, rendering, security_headers, stack
 
-ANALYZERS = (rendering, security_headers, accessibility, stack, code)
+ANALYZERS = (rendering, security_headers, accessibility, stack, api, code)
 
 
 def analyze(run_name: str | None) -> int:
