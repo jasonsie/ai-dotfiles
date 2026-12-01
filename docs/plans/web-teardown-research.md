@@ -26,7 +26,7 @@ same skill runs the same steps in every CLI.
 
 | Tool | Version, license | Fit for this job | Gaps |
 |---|---|---|---|
-| [agent-browser](https://github.com/vercel-labs/agent-browser) (Vercel Labs) | 0.45.0, Apache-2.0 | HAR export with text bodies (`network har start`/`stop`, `--content text\|all\|none`); request log with filters; routes, including the documented no-JavaScript render check (block scripts, then snapshot); `cookies`, `storage local\|session`, `eval`, `console`, `errors`, `trace`, `profiler`; `vitals` with hydration timing; `react tree\|inspect\|renders\|suspense` after `--enable react-devtools`; `pushstate` for client-side navigation; `--capture flow`, which records each command with the requests it caused, keeps JSON embedded in server-rendered HTML (`__NEXT_DATA__`, JSON-LD, `window.x = {...}`), lists every write and redacts secrets; `state save\|load`, `--profile`, `--cdp`, `--auto-connect`; containment through `--allowed-domains`, `--action-policy`, `--confirm-actions`, `--content-boundaries`, `--max-output`; a skill matched to the installed version (`agent-browser skills get core`) | 0.x, so commands may change between versions; `--allowed-domains` is refused together with `--profile`, `--auto-connect`, `--cdp` and `state load` |
+| [agent-browser](https://github.com/vercel-labs/agent-browser) (Vercel Labs) | 0.45.0, Apache-2.0 | HAR export with text bodies (`network har start`/`stop`, `--content text\|all\|none`); request log with filters; routes, including the documented no-JavaScript render check (block scripts, then snapshot); `cookies`, `storage local\|session`, `eval`, `console`, `errors`, `trace`, `profiler`; `vitals` with hydration timing; `react tree\|inspect\|renders\|suspense` after `--enable react-devtools`; `pushstate` for client-side navigation; `--capture flow`, which records each command with the requests it caused, keeps JSON embedded in server-rendered HTML (`__NEXT_DATA__`, JSON-LD, `window.x = {...}`), lists every write and redacts secrets; `state save\|load`, `--profile`, `--cdp`, `--auto-connect`; containment through `--allowed-domains`, `--action-policy`, `--confirm-actions`, `--content-boundaries`, `--max-output`; a skill matched to the installed version (`agent-browser skills get core`) | 0.x, so commands may change between versions; `--allowed-domains` is refused together with `--profile`, `--auto-connect`, `--cdp` and `state load`; WebSocket connections appear in neither the HAR nor the request log; flow capture cannot run beside HAR recording and gives request counts only (spike, section 7) |
 | [playwright-cli](https://github.com/microsoft/playwright-cli) (`@playwright/cli`) | 0.1.25, Apache-2.0 | `requests`, `request-headers`, `response-headers`, `response-body`; `cookie-*`, `localstorage-*`, `sessionstorage-*`; `state-save`/`state-load`; `tracing-start`/`stop`; `route`; `run-code`; `attach --cdp=chrome` | its README lists no HAR export, React or vitals commands, and no flow capture |
 | [chrome-devtools-mcp](https://github.com/ChromeDevTools/chrome-devtools-mcp), with its `chrome-devtools` CLI | 1.14.0, Apache-2.0 | `list_network_requests`/`get_network_request` (with `Set-Cookie` directives, the last three navigations, service-worker requests); `evaluate_script` in a page or a service worker; `set_logpoints`, placed through source maps; performance traces with insights (`DocumentLatency`, `LCPBreakdown`); `lighthouse_audit`; a virtual WebAuthn authenticator; skills such as `cookie-debugging` | its tool reference lists no HAR export; every page command takes a page id |
 | [Playwright MCP](https://github.com/microsoft/playwright-mcp) | 0.0.86, Apache-2.0 | `--init-script`, `--storage-state`, `--extension` (attach to a signed-in Chrome), `--redact-url-params`, `--secrets`, `--save-session` | an MCP server to register in each CLI; the playwright-cli README itself argues a CLI spends fewer tokens than MCP's schemas and snapshots |
@@ -66,6 +66,9 @@ authority installed, more than a browser-only capture needs).
 - No skill was found that explains a site's architecture: GitHub searches for "reverse engineer
   website architecture", "web app teardown skill" and "website tech stack analysis agent skill"
   returned nothing on 2026-12-01.
+- agent-browser ships a `derive-client` skill that turns a recorded HAR into a standalone API
+  client: prior art for the API answer, whose list of telemetry and noise endpoints is worth
+  reusing (found in the spike).
 - agent-browser, chrome-devtools-mcp, playwright-cli and wakaru each ship a skill matched to
   their version, so a skill built on them can point at theirs for command syntax instead of
   copying it.
@@ -94,8 +97,24 @@ separately cited; the fixture tests will check each one the analyzer uses.
 - **Our code:** one Python analyzer, standard library only: a capture folder in, redacted
   evidence per question out, which the agent turns into the report.
 
-## 7. To verify in a spike
+## 7. Spike results
 
-- Whether agent-browser's HAR carries WebSocket frames.
-- Whether `react tree` and `react renders` work on a third-party production build.
-- The start-up cost of `npx agent-browser@<pin>` against a global install.
+agent-browser 0.45.0 against react.dev and a public WebSocket echo server, on 2026-12-01
+(#145; the full table is in its comment on #143).
+
+- **Install:** npm into a private folder takes 2 seconds (20 MB, a native binary); a command
+  answers in about 10 ms, so `npx` is not needed. Chrome for Testing (191 MB download, 377 MB
+  on disk) installs under `~/.agent-browser/browsers/`, which no setting redirects; moved into
+  the tools folder, it runs through `AGENT_BROWSER_EXECUTABLE_PATH`.
+- **HAR:** text bodies are embedded; there are no pages or initiators. WebSocket connections
+  appear in neither the HAR nor the request log; an init script that wraps `WebSocket` records
+  them.
+- **React on a production build:** the tree, Suspense boundaries and render counts with their
+  causes work; render durations and hydration timing need a profiling build.
+- **Redirection:** with the profile, sockets, downloads, flows and screenshots in one folder,
+  nothing about the site lands elsewhere. The socket folder keeps the last address visited
+  after `close`. Chrome for Testing's crash reports, if any, would sit outside the folder.
+- **Init scripts** run before the page's own scripts and log `pushState`, `replaceState` and
+  `popstate`.
+- **Journeys:** flow capture gives request counts only and excludes HAR recording; the request
+  log, cleared before each step, lists the step's requests beside the HAR.
