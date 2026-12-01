@@ -1,0 +1,59 @@
+"""analyze: a run's capture turned into numbered evidence, secrets removed.
+
+It reads only the run's capture folder, so a capture can be analyzed again, by a newer analyzer
+too, while it is kept. The JSON evidence stays in the run folder for the agent; the Markdown goes
+to the report folder, beside the report the agent writes from it.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from . import Refusal, redact, runs
+from .evidence import Evidence
+from .paths import state_root
+from .questions import security_headers
+
+ANALYZERS = (security_headers,)
+
+
+def analyze(run_name: str | None) -> int:
+    run = state_root() / 'runs' / run_name if run_name else runs.require_current()
+    if not (run / 'run.json').is_file():
+        raise Refusal(f'no run named {run_name}')
+    pages_path = run / 'capture/pages.json'
+    if not pages_path.is_file():
+        raise Refusal('nothing captured yet: run `web-teardown capture` first')
+    notes = runs.notes(run)
+    pages = json.loads(pages_path.read_text())
+    evidence = Evidence()
+    for page in pages:
+        folder = run / 'capture' / page['page']
+        rendered = folder / 'rendered.html'
+        files = {'har': load_json(folder / 'first.har'), 'cookies': load_json(folder / 'cookies.json'),
+                 'rendered': rendered.read_text(errors='replace') if rendered.is_file() else None}
+        for analyzer in ANALYZERS:
+            analyzer.analyze(page, files, evidence)
+    summary = {
+        'run': notes['run'], 'url': redact.url(notes['url']), 'host': notes['host'], 'started': notes['started'],
+        'signed_in': notes.get('signed_in', False), 'extra_checks': notes.get('extra_checks', False),
+        'tools': notes.get('tools', {}),
+        'pages': [{'page': p['page'], 'url': redact.url(p['url']),
+                   'final_url': redact.url(p.get('final_url') or p['url']),
+                   'problems': [redact.text(problem) for problem in p.get('problems', [])]} for p in pages],
+    }
+    report = Path(notes['report_dir'])
+    questions = evidence.write(run / 'evidence.json', report / 'evidence.md', summary)
+    total = sum(len(items) for items in questions.values())
+    print(f"evidence: {total} items ({', '.join(f'{key} {len(items)}' for key, items in questions.items())})")
+    print(f"  for the agent: {run / 'evidence.json'}")
+    print(f"  for the report: {report / 'evidence.md'}")
+    print('next: write report.md in the report folder from this evidence, as the skill says')
+    return 0
+
+
+def load_json(path: Path) -> dict | None:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None

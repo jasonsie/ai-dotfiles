@@ -26,7 +26,7 @@ PINS = json.loads((SKILL / 'scripts/pins.json').read_text())
 FIXTURES = Path(__file__).parent / 'fixtures/web-teardown'
 REAL_HOME = str(Path.home())
 BROWSER = 'chrome-158.0.8127.88'
-SECRETS = ('SECRET-SESSION-VALUE-123', 'SECRET-TRACKING-456', 'SECRET-QUERY-TOKEN-789', 'SECRET-BEARER-ABC',
+SECRETS = ('SECRET-SESSION-VALUE-123', 'SECRET-GA-VALUE', 'SECRET-TRACKING-456', 'SECRET-QUERY-TOKEN-789', 'SECRET-BEARER-ABC',
            'SECRET-CSRF-DEF', 'SECRET-BODY-VALUE', 'SECRET-E2E-SESSION', 'SECRET-E2E-TOKEN', 'SECRET-E2E-BEARER')
 
 
@@ -92,6 +92,9 @@ elif plain[:1] == ['eval']:
     print(json.dumps({'success': True, 'data': {'result': html}, 'error': None}))
 elif plain[:2] == ['get', 'url']:
     print(os.environ.get('STUB_URL', 'about:blank'))
+elif plain[:1] == ['cookies']:
+    jar = json.loads(Path(os.environ['STUB_COOKIES']).read_text()) if os.environ.get('STUB_COOKIES') else []
+    print(json.dumps({'success': True, 'data': {'cookies': jar}, 'error': None}))
 else:
     print('Done')
 '''
@@ -314,6 +317,7 @@ class CaptureTest(Teardown):
         entries = json.loads((page / 'first.har').read_text())['log']['entries']
         self.assertEqual(entries[0]['request']['url'], 'https://shop.example/')
         self.assertIn('rendered cart', (page / 'rendered.html').read_text())
+        self.assertTrue((page / 'cookies.json').is_file())
         pages = json.loads((run / 'capture/pages.json').read_text())
         self.assertEqual([(p['page'], p['url']) for p in pages], [('p01', 'https://shop.example/')])
         steps = [' '.join(call[1]) for call in self.calls('agent-browser')]
@@ -336,6 +340,79 @@ class CaptureTest(Teardown):
         code, _, err = self.run_cmd('capture')
         self.assertEqual(code, 2)
         self.assertIn('web-teardown start', err)
+
+
+class AnalyzeTest(Teardown):
+    """`analyze`: numbered evidence from a capture, with nothing secret leaving the private folder."""
+
+    def captured(self, fixture='security-headers', url='https://shop.example/'):
+        """A run whose capture holds the fixture's traffic and rendered page; the run folder."""
+        self.env.update(STUB_HAR=str(FIXTURES / fixture / 'first.har'), STUB_HTML=str(FIXTURES / fixture / 'rendered.html'),
+                        STUB_URL=url)
+        if (FIXTURES / fixture / 'cookies.json').is_file():
+            self.env['STUB_COOKIES'] = str(FIXTURES / fixture / 'cookies.json')
+        run = self.start(url=url)
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        return run
+
+    def analyzed(self, run):
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        evidence = json.loads((run / 'evidence.json').read_text())
+        markdown = (Path(self.notes(run)['report_dir']) / 'evidence.md').read_text()
+        return evidence, markdown, out
+
+    def item(self, items, kind, name):
+        found = [i for i in items if i['kind'] == kind and i['name'] == name]
+        self.assertEqual(len(found), 1, f'{kind} {name}: {found}')
+        return found[0]
+
+    def test_security_headers_become_numbered_evidence(self):
+        evidence, markdown, _ = self.analyzed(self.captured())
+        items = evidence['questions']['security-headers']
+        self.assertEqual([i['id'] for i in items], [f'E{n}' for n in range(1, len(items) + 1)])
+        self.assertIn("frame-ancestors 'none'", self.item(items, 'header', 'content-security-policy')['value'])
+        self.assertIn('preload', self.item(items, 'header', 'strict-transport-security')['value'])
+        self.assertFalse(self.item(items, 'header', 'x-frame-options')['present'])
+        self.assertFalse(self.item(items, 'header', 'cross-origin-embedder-policy')['present'])
+        self.assertEqual(self.item(items, 'meta', 'content-security-policy')['value'], 'upgrade-insecure-requests')
+        session = self.item(items, 'cookie', 'session')
+        self.assertEqual(session['value'], '<redacted>')
+        self.assertEqual({k: session['flags'][k] for k in ('secure', 'httponly', 'samesite', 'persistent')},
+                         {'secure': True, 'httponly': True, 'samesite': 'Lax', 'persistent': False})
+        self.assertTrue(self.item(items, 'cookie', 'prefs')['flags']['persistent'])
+        analytics = self.item(items, 'cookie', '_ga')  # only in the browser's cookie jar
+        self.assertEqual((analytics['flags']['persistent'], analytics['flags']['httponly']), (True, False))
+        self.assertEqual(self.item(items, 'cookie', '__Host-csrf')['flags']['prefix'], '__Host-')
+        cors = self.item(items, 'cors', 'api.shop.example')
+        self.assertEqual((cors['value'], cors['flags']['credentials']), ('https://shop.example', True))
+        self.assertIn('| E1 |', markdown)
+        self.assertIn('## Security headers', markdown)
+
+    def test_no_secret_leaves_the_private_folder(self):
+        run = self.captured()
+        _, markdown, out = self.analyzed(run)
+        text = (run / 'evidence.json').read_text() + markdown + out
+        for secret in SECRETS:
+            self.assertNotIn(secret, text)
+        self.assertIn('token=<redacted>', text)
+        self.assertIn('page=2', text, 'a query value that is not a credential stays')
+
+    def test_a_site_without_them_shows_each_absence(self):
+        evidence, _, _ = self.analyzed(self.captured('bare', 'http://bare.example/'))
+        items = evidence['questions']['security-headers']
+        headers = [i for i in items if i['kind'] == 'header']
+        self.assertTrue(headers)
+        self.assertFalse(any(i['present'] for i in headers))
+        self.assertFalse([i for i in items if i['kind'] == 'cookie'])
+
+    def test_analyze_needs_a_capture(self):
+        self.install_tools()
+        self.assertEqual(self.run_cmd('analyze')[0], 2)
+        self.start()
+        code, _, err = self.run_cmd('analyze')
+        self.assertEqual(code, 2)
+        self.assertIn('web-teardown capture', err)
 
 
 class FixtureSite:
@@ -405,6 +482,17 @@ class EndToEndTest(Teardown):
         entries = json.loads((run / 'capture/p01/first.har').read_text())['log']['entries']
         document = next(e for e in entries if e.get('_resourceType') == 'Document')
         self.assertIn('frame-ancestors', json.dumps(document['response']['headers']))
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        evidence = (run / 'evidence.json').read_text()
+        markdown = (Path(json.loads((run / 'run.json').read_text())['report_dir']) / 'evidence.md').read_text()
+        items = json.loads(evidence)['questions']['security-headers']
+        csp = next(i for i in items if i['kind'] == 'header' and i['name'] == 'content-security-policy')
+        self.assertIn("frame-ancestors 'none'", csp['value'])
+        session = next(i for i in items if i['kind'] == 'cookie' and i['name'] == 'session')
+        self.assertTrue(session['flags']['httponly'])
+        for secret in SECRETS:
+            self.assertNotIn(secret, evidence + markdown + out)
         self.assertEqual(self.run_cmd('end')[0], 0)
         self.assertFalse((run / 'browser/profile').exists())
 

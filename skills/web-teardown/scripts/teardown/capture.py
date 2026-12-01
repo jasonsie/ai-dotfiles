@@ -1,7 +1,8 @@
 """The baseline pass: the same loads and snapshots on every page a run names.
 
 For each page: a first load with its traffic recorded as HAR (text bodies embedded), then the
-rendered page's HTML. Later passes add loads and audits beside these. The capture folder is the
+rendered page's HTML and the browser's cookie jar, which carries each cookie's flags: the HAR holds
+no Set-Cookie headers. Later passes add loads and audits beside these. The capture folder is the
 analyzer's only input: capture/pages.json lists the pages, capture/<page>/ holds each page's files.
 """
 from __future__ import annotations
@@ -58,6 +59,12 @@ def first_load(run: Path, folder: Path, url: str) -> dict:
         (folder / 'rendered.html').write_text(json.loads(snapshot.stdout)['data']['result'])
     except (ValueError, KeyError, TypeError):
         problems.append('no rendered snapshot')
+    jar = browser.run(run, ['--json', 'cookies'])
+    try:
+        cookies = json.loads(jar.stdout)['data']['cookies']
+        (folder / 'cookies.json').write_text(json.dumps(cookies, indent=1, ensure_ascii=False) + '\n')
+    except (ValueError, KeyError, TypeError):
+        problems.append("no cookie jar read")
     final = last_line(browser.run(run, ['get', 'url']).stdout)
     files = sorted(p.name for p in folder.iterdir())
     return {'final_url': final or url, 'loads': ['first'], 'files': files, 'problems': problems}

@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import Refusal, browser, capture, runs, tools
+from . import Refusal, analyze, browser, capture, runs, tools
 
 
 def parser() -> argparse.ArgumentParser:
@@ -24,6 +24,8 @@ def parser() -> argparse.ArgumentParser:
     steps.add_parser('ab', help='the pinned agent-browser, kept in the run folder (args pass through)')
     steps.add_parser('capture', help='the baseline pass on each named page').add_argument(
         'pages', nargs='*', help="pages to capture, added to the run's pages (default: the run's pages)")
+    steps.add_parser('analyze', help='numbered evidence from the capture, secrets removed').add_argument(
+        '--run', help='a kept run to analyze again (default: the run in progress)')
     steps.add_parser('end', help="close the browser, delete its profile, end the run")
     return top
 
@@ -37,6 +39,8 @@ def main(argv: list[str]) -> int:
             return runs.start(args.url, args.report_dir, args.page)
         if args.command == 'capture':
             return capture.capture(args.pages)
+        if args.command == 'analyze':
+            return analyze.analyze(args.run)
         if args.command == 'end':
             return runs.end()
         if args.command == 'tools':
