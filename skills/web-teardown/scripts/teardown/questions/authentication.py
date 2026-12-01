@@ -9,9 +9,11 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass, field
+from html import unescape
+from html.parser import HTMLParser
 import json
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .. import redact
 from . import auth_signals as sig
@@ -19,7 +21,7 @@ from .security_headers import jar_flags
 from .stack import site
 
 QUESTION = 'authentication'
-KINDS = {'session', 'session-cookie', 'token-storage', 'bearer-header', 'jwt'}
+KINDS = {'session', 'session-cookie', 'token-storage', 'bearer-header', 'jwt', 'protocol', 'identity-provider', 'token-request'}
 
 
 @dataclass
@@ -62,6 +64,19 @@ def from_log(item: dict, load: str) -> Seen:
                 item.get('resourceType', ''), load)
 
 
+class Links(HTMLParser):
+    """The addresses a rendered page links to."""
+
+    def __init__(self):
+        super().__init__()
+        self.found = []
+
+    def handle_starttag(self, tag, attrs):
+        href = dict(attrs).get('href')
+        if tag == 'a' and href:
+            self.found.append(unescape(href))
+
+
 @dataclass
 class Signals:
     """What the run's pages and steps show, added up; its items are rebuilt after each addition."""
@@ -71,6 +86,7 @@ class Signals:
     cookies: dict = field(default_factory=dict)
     storage: dict = field(default_factory=dict)
     jwts: dict = field(default_factory=dict)
+    links: list = field(default_factory=list)
 
     def add_page(self, page: dict, capture: dict) -> None:
         self.own.add(site(urlsplit(page['url']).hostname or ''))  # the address asked for: a redirect may leave the site
@@ -78,6 +94,10 @@ class Signals:
         where = {'load': 'first', 'file': 'cookies.json'}
         self.add_jar(capture.get('cookies') or [], where, page['page'])
         self.add_storage(capture.get('storage') or {}, {'load': 'first', 'file': 'storage.json'}, page['page'])
+        markup = Links()
+        markup.feed(capture.get('rendered') or '')
+        base = page.get('final_url') or page['url']
+        self.links += [(urljoin(base, href), {'load': 'first', 'file': 'rendered.html'}) for href in markup.found]
 
     def add_run(self, run: Path, notes: dict) -> None:
         self.signed_in = bool(notes.get('signed_in'))
@@ -133,11 +153,77 @@ class Signals:
         return parsed if isinstance(parsed, (dict, list)) else None
 
     def items(self) -> list[dict]:
-        found = self.session_items()
+        found = self.session_items() + self.protocol_items()
         for name, (token, where) in self.jwts.items():
             value, flags = sig.jwt_shape(token)
             found.append({'kind': 'jwt', 'page': '', 'name': name, 'present': True, 'value': value, 'flags': flags, 'source': where})
         return found
+
+    def authorizations(self) -> list[tuple[dict, str, str, dict, bool]]:
+        """Each authorization request (an address with response_type and client_id), sent or linked to, as
+        (its parameters, its host, its path, where it was seen, whether a link on a page)."""
+        found = []
+        for address, where, linked in [(seen.url, seen.source, False) for seen in self.requests] + \
+                [(address, where, True) for address, where in self.links]:
+            parts = urlsplit(address)
+            query = dict(parse_qsl(parts.query, keep_blank_values=True))
+            if 'response_type' in query and 'client_id' in query:
+                found.append((query, parts.hostname or '', parts.path, where, linked))
+        return found
+
+    def token_requests(self) -> list[tuple[Seen, dict]]:
+        return [(seen, fields) for seen in self.requests if seen.method == 'POST'
+                for fields in [sig.fields_of(seen.post)] if 'grant_type' in fields]
+
+    def protocol_items(self) -> list[dict]:
+        out, roles, flows = [], {}, {}
+        for query, host, path, where, linked in self.authorizations():
+            scope = query.get('scope', '').split()
+            types = set(query['response_type'].split())
+            flow = 'authorization code' if types == {'code'} else 'hybrid' if 'code' in types else 'implicit' \
+                if types <= {'token', 'id_token'} else 'other'
+            challenge = 'code_challenge' in query
+            method = (query.get('code_challenge_method') if query.get('code_challenge_method') in ('S256', 'plain') else 'plain') \
+                if challenge else None if linked or 'code' not in types else 'none'
+            name = f"{'OpenID Connect' if 'openid' in scope else 'OAuth 2.0'} via {sig.provider(host, path) or host}"
+            roles.setdefault(host, []).append('link on the page' if linked else 'authorization endpoint')
+            pkce = f' with PKCE ({method})' if challenge else ', no PKCE' if method == 'none' else ''
+            redirect = urlsplit(query.get('redirect_uri', ''))
+            mode, prompts = query.get('response_mode'), [p for p in query.get('prompt', '').split() if p in ('none', 'login', 'consent', 'select_account')]
+            flows.setdefault((name, flow, method), {
+                'kind': 'protocol', 'page': '', 'name': name, 'present': True,
+                'value': f'{flow} flow{pkce}, sign-in at {host}',
+                'flags': {'provider': host, 'flow': flow, 'pkce': method, 'scope': scope or None, 'state': 'state' in query,
+                          'nonce': 'nonce' in query, 'client id': 'sent', 'audience': 'audience' in query or 'resource' in query,
+                          'redirect': f'{redirect.hostname or redirect.scheme + ":"}{redirect.path}' if redirect.path else None,
+                          'response mode': mode if mode in ('query', 'fragment', 'form_post', 'web_message') else None,
+                          'prompt': prompts or None, 'seen': 'link on the page' if linked else None},
+                'source': where})
+        out += flows.values()
+        tokens = {}
+        for seen, fields in self.token_requests():
+            grant = fields['grant_type'] if fields['grant_type'] in sig.GRANTS else 'other'
+            if grant == 'refresh_token':
+                continue
+            label = f"{seen.method} {seen.host}{urlsplit(seen.url).path}"
+            roles.setdefault(seen.host, []).append('token endpoint')
+            assertion = 'client_assertion' in fields
+            client = 'private_key_jwt' if assertion else 'client_secret_post' if 'client_secret' in fields \
+                else 'client_secret_basic' if seen.headers.get('authorization', '').lower().startswith('basic ') else 'none (public client)'
+            shape = redact.body_shape(seen.response)
+            found = tokens.setdefault((label, grant), {
+                'kind': 'token-request', 'page': '', 'name': label, 'present': True,
+                'value': f'grant_type {grant}' + (f' → {shape}' if shape else ''),
+                'flags': {'grant': grant, 'pkce verifier sent': 'code_verifier' in fields, 'client authentication': client,
+                          'fields': list(fields), 'calls': 0}, 'source': seen.source})
+            found['flags']['calls'] += 1
+        out += tokens.values()
+        for host, kinds in roles.items():
+            service = sig.provider(host)
+            out.append({'kind': 'identity-provider', 'page': '', 'name': host, 'present': True,
+                        'value': 'first-party' if site(host) in self.own else service or 'unknown',
+                        'flags': {'role': list(dict.fromkeys(kinds))}, 'source': {'load': 'first', 'file': 'first.har'}})
+        return out
 
     def bearer(self) -> list[dict]:
         """Each token-carrying request header: its scheme, what it holds, and the hosts it goes to."""

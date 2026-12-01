@@ -205,6 +205,35 @@ class AuthenticationTest(SignIn):
         self.assertEqual(jwts['sessionStorage oidc.user']['flags']['lifetime'], '1 day')
         self.assertEqual(jwts['cookie auth_jwt']['flags']['lifetime'], '15 min')
 
+    def test_the_sign_in_protocol_its_pkce_and_its_identity_provider(self):
+        items = self.analyzed()
+        protocols = self.kind(items, 'protocol')
+        self.assertEqual(sorted(protocols), ['OpenID Connect via Auth0', 'OpenID Connect via Google'])
+        auth0 = protocols['OpenID Connect via Auth0']
+        self.assertEqual(auth0['value'], 'authorization code flow with PKCE (S256), sign-in at shop.eu.auth0.com')
+        flags = auth0['flags']
+        self.assertEqual((flags['provider'], flags['flow'], flags['pkce'], flags['redirect']),
+                         ('shop.eu.auth0.com', 'authorization code', 'S256', 'shop.example/callback'))
+        self.assertEqual(flags['scope'], ['openid', 'profile', 'email', 'offline_access'])
+        self.assertEqual((flags['state'], flags['nonce'], flags['client id'], flags['audience']), (True, True, 'sent', True))
+        self.assertNotIn('code_challenge=SECRET', auth0['source']['request'])
+        self.assertIn('response_type=code', auth0['source']['request'])
+        google = protocols['OpenID Connect via Google']
+        self.assertEqual(google['value'], 'authorization code flow, sign-in at accounts.google.com')
+        self.assertEqual((google['flags']['seen'], google['flags'].get('pkce')), ('link on the page', None))
+        providers = self.kind(items, 'identity-provider')
+        self.assertEqual((providers['shop.eu.auth0.com']['value'], providers['shop.eu.auth0.com']['flags']['role']),
+                         ('Auth0', ['authorization endpoint', 'token endpoint']))
+        self.assertEqual((providers['accounts.google.com']['value'], providers['accounts.google.com']['flags']['role']),
+                         ('Google', ['link on the page']))
+
+    def test_the_token_request_names_its_grant_and_how_the_client_proves_itself(self):
+        token = self.kind(self.analyzed(), 'token-request')['POST shop.eu.auth0.com/oauth/token']
+        flags = token['flags']
+        self.assertEqual((flags['grant'], flags['pkce verifier sent'], flags['client authentication']),
+                         ('authorization_code', True, 'none (public client)'))
+        self.assertEqual(flags['fields'], ['grant_type', 'client_id', 'code', 'code_verifier', 'redirect_uri'])
+
 
 if __name__ == '__main__':
     unittest.main()
