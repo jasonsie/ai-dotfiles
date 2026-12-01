@@ -104,11 +104,11 @@ def plan(home, selected, workspace, owned, uninstall=False, live=None, cloud=Fal
     commands = {str(home / BIN / name): str(live / target) for name, target in COMMANDS.items()
                 if name not in local}
     others = set(commands) if owns_commands(selected, uninstall) else set()
-    extension_links = {}  # {link: (CLI, the file it links in this repo)} for each selected CLI that loads an extension
+    extension_links = {}  # {link: (CLI, the file it links in this repo)} for each extension a selected CLI loads
     for cli in selected:
-        extension = adapters.get(cli).extension
-        folder = installer.path(home, cli, 'extensions') if extension else None
-        if folder:
+        extensions = adapters.get(cli).extensions
+        folder = installer.path(home, cli, 'extensions') if extensions else None
+        for extension in extensions if folder else ():
             extension_links[str(folder / extension.name)] = (cli, extension.target)
             others.add(str(folder / extension.name))
             others.update(str(folder / name) for name in extension.retired)
