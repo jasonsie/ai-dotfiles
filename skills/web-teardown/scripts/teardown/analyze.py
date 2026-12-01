@@ -12,10 +12,10 @@ from pathlib import Path
 from . import Refusal, openapi, redact, runs
 from .evidence import Evidence
 from .paths import state_root
-from .questions import accessibility, api, code, flows, rendering, security_headers, stack
+from .questions import accessibility, api, code, flows, rendering, routing, security_headers, stack
 
 ANALYZERS = (rendering, security_headers, accessibility, stack, api, code)
-RUN_ANALYZERS = (flows,)  # read the whole run, not one page: the journeys
+RUN_ANALYZERS = (flows, routing)  # read the whole run, not one page: journeys, the route table
 
 
 def analyze(run_name: str | None) -> int:

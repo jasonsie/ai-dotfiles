@@ -87,10 +87,11 @@ The owner can run the same commands in any terminal.
 | Flows | [references/flows.md](references/flows.md) |
 | Rendering | [references/rendering.md](references/rendering.md) |
 | API | [references/api.md](references/api.md) |
+| Routing | [references/routing.md](references/routing.md) |
 | Security headers | [references/security-headers.md](references/security-headers.md) |
 | Accessibility | [references/accessibility.md](references/accessibility.md) |
 
-The other questions (authentication, routing, data flow, caching, SEO,
+The other questions (authentication, data flow, caching, SEO,
 internationalization, design system) arrive in later versions; the summary lists them as not
 covered yet.
 
