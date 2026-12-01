@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
 
-from . import Refusal, browser, fingerprints, redact, runs
+from . import Refusal, browser, discovery, fingerprints, redact, runs
 from .paths import private_folder
 from .questions.auth_signals import bot_checks
 from .questions.code import map_reference, scripts
@@ -48,6 +48,8 @@ def capture(given: list[str], announce: bool = True) -> int:
         record = {'page': page, 'url': url, **first_load(run, private_folder(folder / page), url,
                                                           data.get('mobile', False))}
         index[page] = record
+        if 'first.har' in record['files']:
+            discovery.fetch_once(run, record['final_url'])
         index_path.write_text(json.dumps([index[k] for k in sorted(index)], indent=2, ensure_ascii=False) + '\n')
         failed += 'first.har' not in record['files']
         notes = '; '.join(record['problems']) or 'ok'
