@@ -75,6 +75,24 @@ class ScrubTest(Teardown):
         self.assertIn('passwd', [q['name'] for q in entries[4]['request']['queryString']])
 
 
+class AddressTest(Teardown):
+    """A page that ends at an identity provider's authorization address: what that address carries never shows."""
+
+    def test_the_run_summary_redacts_the_protocol_values_in_a_final_address(self):
+        address = ('https://login.example/authorize?response_type=code&client_id=SECRET-FINAL-CLIENT&code_challenge=SECRET-FINAL-CHALLENGE'
+                   '&code_challenge_method=S256&code_verifier=SECRET-FINAL-VERIFIER&login_hint=SECRET-FINAL-HINT%40example.com'
+                   '&client-request-id=SECRET-FINAL-REQUEST&SAMLRequest=SECRET-FINAL-SAML&RelayState=SECRET-FINAL-RELAY')
+        self.env.update(STUB_HAR=str(FIXTURES / 'bare/first.har'), STUB_HTML=str(FIXTURES / 'bare/rendered.html'), STUB_URL=address)
+        run = self.start(url='https://shop.example/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        written = (run / 'evidence.json').read_text() + (Path(self.notes(run)['report_dir']) / 'evidence.md').read_text() + out
+        self.assertNotIn('SECRET-FINAL', written)
+        self.assertIn('response_type=code', written, 'the protocol constants stay')
+        self.assertIn('code_challenge_method=S256', written)
+
+
 class SignInStepTest(SignIn):
     """What a step keeps of the owner's sign-in: its requests without the password, its jar and storage."""
 

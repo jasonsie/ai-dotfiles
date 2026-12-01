@@ -48,7 +48,7 @@ GRANTS = {'authorization_code', 'refresh_token', 'client_credentials', 'password
           'urn:ietf:params:oauth:grant-type:jwt-bearer'}
 PROVIDERS = (  # (host pattern, service)
     (r'(?:^|\.)auth0\.com$', 'Auth0'), (r'^accounts\.google\.com$', 'Google'),
-    (r'^login\.(?:microsoftonline|live)\.com$', 'Microsoft Entra ID'), (r'(?:^|\.)okta(?:preview)?\.com$', 'Okta'),
+    (r'^login\.microsoftonline\.com$', 'Microsoft Entra ID'), (r'^login\.live\.com$', 'Microsoft account'), (r'(?:^|\.)okta(?:preview)?\.com$', 'Okta'),
     (r'\.amazoncognito\.com$|^cognito-idp\.', 'Amazon Cognito'), (r'(?:^|\.)clerk\.(?:accounts\.dev|com)$|^clerk\.', 'Clerk'),
     (r'^github\.com$', 'GitHub'), (r'^(?:www\.)?facebook\.com$', 'Facebook'), (r'^appleid\.apple\.com$', 'Apple'),
     (r'^(?:www\.)?linkedin\.com$', 'LinkedIn'), (r'^discord\.com$', 'Discord'), (r'^(?:www\.|api\.)?(?:twitter|x)\.com$', 'X'),

@@ -14,7 +14,9 @@ NAMES_NOT_VALUES = {'www-authenticate', 'access-control-allow-headers', 'access-
                     'access-control-request-headers', 'vary'}  # their values name headers; they hold none
 URL_IN_TEXT = re.compile(r'https?://[^\s\'"<>]+')
 SECRET_PARAMS = re.compile(r'(access_|id_|refresh_)?token|code|state|nonce|_?csrf|xsrf|api_?key|key|signature|sig'
-                           r'|password|passwd|pass|secret|session(id)?|auth|jwt|ticket', re.I)
+                           r'|password|passwd|pass|secret|session(id)?|auth|jwt|ticket'
+                           r'|client_id|client[-_]request[-_]id|code_(?:challenge|verifier)|login_hint|id_token_hint|assertion|client_assertion'
+                           r'|saml(?:request|response)|relaystate', re.I)  # an OAuth or SAML sign-in address's own values
 SECRET_PARAM_WORDS = re.compile(  # a compound name ending or starting in one of them: x-algolia-api-key, auth_code
     r'(?:^|[-_.])(?:api[-_]?key|apikey|token|secret|password|signature|csrf|xsrf|session(?:id)?|auth|jwt)(?:$|[-_.])', re.I)
 
