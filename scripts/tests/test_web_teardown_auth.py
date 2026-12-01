@@ -339,6 +339,14 @@ class BotCheckTest(Teardown):
         self.assertEqual(found['Google reCAPTCHA']['value'], 'on the page, not triggered')
         self.assertFalse(found['Google reCAPTCHA']['flags']['blocked'])
 
+    def test_a_page_with_a_token_and_no_writes_says_so(self):
+        run, _, _ = self.capture('captcha')
+        self.assertEqual(self.run_cmd('analyze')[0], 0)
+        evidence = (run / 'evidence.json').read_text()
+        self.assertNotIn('SECRET-CAPTCHA-CSRF', evidence)
+        csrf = next(i for i in json.loads(evidence)['questions']['authentication'] if i['name'] == 'protection')
+        self.assertEqual(csrf['value'], 'token in form field _csrf; no state-changing requests seen')
+
 
 def e2e_jwt():
     part = lambda value: base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b'=').decode()  # noqa: E731
