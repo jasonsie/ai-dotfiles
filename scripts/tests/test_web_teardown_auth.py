@@ -6,12 +6,14 @@ values, JWT claims and signatures) that no file the run writes for the report, a
 Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_auth.py' -v
 """
 import base64
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import threading
 import unittest
 
-from test_web_teardown import FIXTURES, Teardown
+from test_web_teardown import FIXTURES, TOOLS, Teardown
 
 AUTH = FIXTURES / 'auth'
 LOGIN_URL = 'https://shop.eu.auth0.com/u/login?state=SECRET-LOGIN-STATE'
@@ -336,6 +338,151 @@ class BotCheckTest(Teardown):
         self.assertEqual(sorted(found), ['Cloudflare Turnstile', 'Google reCAPTCHA'])
         self.assertEqual(found['Google reCAPTCHA']['value'], 'on the page, not triggered')
         self.assertFalse(found['Google reCAPTCHA']['flags']['blocked'])
+
+
+def e2e_jwt():
+    part = lambda value: base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b'=').decode()  # noqa: E731
+    claims = {'sub': 'SECRET-E2E-JWT-SUB', 'iat': 1796100000, 'exp': 1796103600}
+    return '.'.join((part({'alg': 'HS256', 'typ': 'JWT'}), part(claims), 'SECRET-E2E-JWT-SIGNATURE'))
+
+
+E2E_JWT = e2e_jwt()
+E2E_SECRETS = ('SECRET-E2E-PASSWORD', 'SECRET-E2E-AUTOPW', 'SECRET-E2E-SESSION-ID', 'SECRET-E2E-JWT-SUB', 'SECRET-E2E-JWT-SIGNATURE',
+               'SECRET-E2E-FORM-CSRF', 'SECRET-E2E-META-CSRF', 'SECRET-E2E-CSRF-COOKIE', E2E_JWT, E2E_JWT.split('.')[1])
+
+
+class SignInSite:
+    """A local site with a sign-in form: a session cookie, a CSRF token, a JWT kept in localStorage, a refresh call."""
+
+    ACCOUNT = ('<!DOCTYPE html><html><head><title>Account</title><meta name="csrf-token" content="SECRET-E2E-META-CSRF"></head><body>'
+               'account<script>localStorage.setItem("access_token", "%s"); sessionStorage.setItem("flash", "welcome");'
+               'const auth = {Authorization: "Bearer %s"};'
+               'fetch("/api/me", {headers: auth});'
+               'fetch("/api/profile", {method: "POST", headers: {...auth, "Content-Type": "application/json", '
+               '"X-CSRF-Token": document.querySelector("meta[name=csrf-token]").content}, body: JSON.stringify({name: "x"})});'
+               'fetch("/auth/refresh", {method: "POST"});</script></body></html>') % (E2E_JWT, E2E_JWT)
+    LOGIN = ('<!DOCTYPE html><html><head><title>Sign in</title></head><body><form method="post" action="/login">'
+             '<input type="hidden" name="_csrf" value="SECRET-E2E-FORM-CSRF"><input id="email" name="email" autocomplete="username">'
+             '<input id="password" type="password" name="password" autocomplete="current-password">'
+             '<button id="go" type="submit">Sign in</button></form></body></html>')
+    AUTO = ('<!DOCTYPE html><html><body><form method="post" action="/login"><input name="email" value="owner@example.com">'
+            '<input type="password" name="password" value="SECRET-E2E-AUTOPW"></form><script>document.forms[0].submit()</script></body></html>')
+
+    def __init__(self):
+        class Handler(BaseHTTPRequestHandler):
+            def reply(self, status, body=b'', kind='text/html; charset=utf-8', headers=()):
+                self.send_response(status)
+                self.send_header('Content-Type', kind)
+                for name, value in headers:
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                if self.path == '/login':
+                    self.reply(200, SignInSite.LOGIN.encode(), headers=[('Set-Cookie', 'csrf=SECRET-E2E-CSRF-COOKIE; Path=/; SameSite=Strict')])
+                elif self.path == '/autologin':
+                    self.reply(200, SignInSite.AUTO.encode())
+                elif self.path == '/account' and 'session=' in (self.headers.get('Cookie') or ''):
+                    self.reply(200, SignInSite.ACCOUNT.encode())
+                elif self.path == '/account':
+                    self.reply(302, headers=[('Location', '/login')])
+                elif self.path == '/api/me':
+                    self.reply(200, b'{"id": 1}', 'application/json')
+                else:
+                    self.reply(404)
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get('Content-Length') or 0))
+                if self.path == '/login':
+                    self.reply(302, headers=[('Location', '/account'), ('Set-Cookie', 'session=SECRET-E2E-SESSION-ID; Path=/; HttpOnly; SameSite=Lax')])
+                elif self.path in ('/api/profile', '/auth/refresh'):
+                    self.reply(200, b'{"ok": true}', 'application/json')
+                else:
+                    self.reply(404)
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.httpd.server_address[1]}'
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+@unittest.skipUnless(TOOLS, 'needs the pinned tools: web-teardown tools install, or WEB_TEARDOWN_TEST_TOOLS')
+class SignInEndToEndTest(Teardown):
+    """A real run with the pinned agent-browser against a local sign-in form, the test playing the owner."""
+
+    def setUp(self):
+        super().setUp()
+        self.tools.parent.mkdir(parents=True)
+        self.tools.symlink_to(TOOLS, target_is_directory=True)
+        self.site = SignInSite()
+        self.addCleanup(self.site.close)
+
+    def run_ok(self, *args):
+        code, out, err = self.run_cmd(*args)
+        self.assertEqual(code, 0, out + err)
+        return out + err
+
+    def run_folder(self):
+        return self.state / 'runs' / (self.state / 'current').read_text().strip()
+
+    def set_headed(self, on):
+        """The tests run the owner's browser without a window: only the notes say it is headed, which is what an owner step needs."""
+        path = self.run_folder() / 'run.json'
+        notes = json.loads(path.read_text())
+        notes['headed'] = on
+        path.write_text(json.dumps(notes))
+
+    def test_a_typed_password_never_rests_in_the_raw_har(self):
+        self.run_ok('start', self.site.url + '/autologin')
+        self.addCleanup(self.run_cmd, 'end')
+        self.run_ok('capture')
+        raw = (self.run_folder() / 'capture/p01/first.har').read_text()
+        self.assertIn('/login', raw, 'the HAR recorded the form post')
+        self.assertNotIn('SECRET-E2E-AUTOPW', raw)
+        self.assertIn('password=%3Credacted%3E' if 'password=%3C' in raw else 'password=<redacted>', raw)
+
+    def test_the_owner_signs_in_and_the_answer_names_everything_but_a_value(self):
+        self.run_ok('start', self.site.url + '/login', '--sign-in')
+        run = self.run_folder()
+        self.addCleanup(self.run_cmd, 'end')
+        self.set_headed(False)
+        self.run_ok('capture')
+        self.run_ok('journey', 'sign-in')
+        self.set_headed(True)
+        self.run_ok('step', 'begin', 'the owner signs in', '--by', 'owner')
+        self.set_headed(False)
+        for args in (('open', self.site.url + '/login'), ('fill', '#email', 'owner@example.com'), ('fill', '#password', 'SECRET-E2E-PASSWORD'),
+                     ('click', '#go'), ('wait', '--url', '**/account'), ('wait', '--load', 'networkidle')):
+            self.run_ok('ab', *args)
+        self.run_ok('step', 'end')
+        self.run_ok('capture', self.site.url + '/account')  # a page only the signed-in browser can open
+        self.assertTrue(json.loads((run / 'run.json').read_text())['signed_in'])
+        self.assertNotIn('SECRET-E2E-PASSWORD', (run / 'capture/journeys/j01/s01/requests.json').read_text())
+        out = self.run_ok('analyze')
+        evidence = (run / 'evidence.json').read_text()
+        markdown = (Path(json.loads((run / 'run.json').read_text())['report_dir']) / 'evidence.md').read_text()
+        for secret in E2E_SECRETS:
+            self.assertNotIn(secret, evidence + markdown + out)
+        items = json.loads(evidence)['questions']['authentication']
+        found = lambda kind: {i['name']: i for i in items if i['kind'] == kind}  # noqa: E731
+        self.assertTrue(found('session-cookie')['session']['flags']['httponly'])
+        self.assertEqual(found('token-storage')['localStorage access_token']['value'], 'JWT')
+        self.assertEqual(found('bearer-header')['Authorization']['value'], 'Bearer (JWT)')
+        self.assertEqual(found('jwt')['localStorage access_token']['flags']['alg'], 'HS256')
+        self.assertIn('header X-CSRF-Token', found('csrf'))
+        self.assertIn('meta csrf-token', found('csrf'))
+        self.assertTrue(found('form')['POST /login']['flags']['password field'])
+        self.assertIn('POST /auth/refresh', found('refresh'))
+        self.assertIn('credentials submitted', [i['value'] for i in items if i['kind'] == 'hop'])
+        self.assertEqual(self.run_cmd('end')[0], 0)
+        self.assertFalse((run / 'browser/profile').exists(), 'the session ends with the run')
 
 
 if __name__ == '__main__':
