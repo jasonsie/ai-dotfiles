@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Link skills, the ai-dotfiles and daily-log commands, and Pi's hooks extension; writes unless --dry-run.
+"""Link skills, the ai-dotfiles and daily-log commands, and Pi's extensions; writes unless --dry-run.
 
 Every folder under skills/ or features/ that has a SKILL.md, or sits in a bundle folder (skills/git/)
 one level down, is linked by name into the skill folder of each CLI that config/ai-clis.json switches on. A folder several CLIs read
@@ -7,9 +7,10 @@ one level down, is linked by name into the skill folder of each CLI that config/
 switched-off CLIs read loses its links. scripts/ai-dotfiles and the daily-log skill's
 script are linked as ~/.local/bin/ai-dotfiles and ~/.local/bin/daily-log, so both commands
 work from any folder; shell files are never edited, and a hint is printed when that folder
-is not on PATH. Pi has no hooks, so while it is on and set up it gets scripts/agent_hooks.ts,
-which sends each event to the door (`ai-dotfiles hook`), in its extensions folder; the
-daily-log-only extension it used to link is removed.
+is not on PATH. While Pi is on and set up, each extension its adapter declares is linked into its
+extensions folder: scripts/agent_hooks.ts, which sends each event to the door (`ai-dotfiles hook`),
+since Pi has no hooks, and scripts/statusline.ts, its footer; the daily-log-only extension it used
+to link is removed.
 
 With --cloud (a cloud session's VM, set up by scripts/cloud/setup.sh) it leaves out the skills
 config/cloud.json keeps local, and any command named after one (daily-log).
@@ -104,11 +105,11 @@ def plan(home, selected, workspace, owned, uninstall=False, live=None, cloud=Fal
     commands = {str(home / BIN / name): str(live / target) for name, target in COMMANDS.items()
                 if name not in local}
     others = set(commands) if owns_commands(selected, uninstall) else set()
-    extension_links = {}  # {link: (CLI, the file it links in this repo)} for each selected CLI that loads an extension
+    extension_links = {}  # {link: (CLI, the file it links in this repo)} for each extension a selected CLI loads
     for cli in selected:
-        extension = adapters.get(cli).extension
-        folder = installer.path(home, cli, 'extensions') if extension else None
-        if folder:
+        extensions = adapters.get(cli).extensions
+        folder = installer.path(home, cli, 'extensions') if extensions else None
+        for extension in extensions if folder else ():
             extension_links[str(folder / extension.name)] = (cli, extension.target)
             others.add(str(folder / extension.name))
             others.update(str(folder / name) for name in extension.retired)
@@ -159,8 +160,8 @@ def install(home, selected, workspace=WORKSPACE, apply=False, uninstall=False, p
     return len(changes)
 
 
-SUMMARY = "skills/<name>/ → each CLI's skill folder (links); also scripts/ai-dotfiles and the daily-log command → ~/.local/bin, and Pi's hooks extension"
-UNDO = "links in the receipt: skills, Pi's hooks extension, and the ai-dotfiles and daily-log commands (those with --target=all only)"
+SUMMARY = "skills/<name>/ → each CLI's skill folder (links); also scripts/ai-dotfiles and the daily-log command → ~/.local/bin, and Pi's extensions (hooks, footer)"
+UNDO = "links in the receipt: skills, Pi's extensions, and the ai-dotfiles and daily-log commands (those with --target=all only)"
 
 
 def execute(options):
