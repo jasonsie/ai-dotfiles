@@ -92,6 +92,18 @@ class LanguageTest(I18nTest):
         switcher = self.analyzed()[('switcher', 'language links')]
         self.assertEqual(switcher['flags']['locales'], ['fr-FR', 'de'])
 
+    def test_a_language_select_is_a_switcher_too(self):
+        picker = self.analyzed()[('switcher', 'language select')]
+        self.assertEqual((picker['flags']['count'], picker['flags']['id']), (3, 'lang-picker'))
+
+    def test_a_long_alternate_list_is_summarized_with_only_the_odd_ones_listed(self):
+        found = self.analyzed(I18N / 'many', 'https://many.example/', 'https://many.example/')
+        self.assertEqual([name for kind, name in found if kind == 'hreflang'], ['cs'], 'rendered only')
+        alternates = found[('hreflang-set', 'alternates')]['flags']
+        self.assertEqual((alternates['count'], alternates['rendered_only']), (16, ['cs']))
+        self.assertEqual(len(alternates['locales']), 16)
+        self.assertEqual(found[('locale-route', 'path')]['flags']['locale_count'], 15)
+
     def test_locale_routes_by_path(self):
         route = self.analyzed()[('locale-route', 'path')]
         self.assertEqual(route['value'], '/{locale}/…')

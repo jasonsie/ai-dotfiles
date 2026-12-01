@@ -29,6 +29,9 @@ LANGUAGES = frozenset(  # ISO 639-1: a two-letter path segment is a language onl
     'su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu'.split())
 LOCALE_PARAMETERS = ('lang', 'locale', 'hl', 'lng', 'language', 'lc', 'culture', 'setlang', 'ui_locales')
 DETAILED_PAGES = 3  # pages whose hreflang alternates are listed one by one; later pages only add their summary
+DETAIL_LIMIT = 12  # alternates listed one by one; a longer list gets its summary and the alternates that differ
+LISTED = 20  # codes a flag lists before it only counts
+LANGUAGE_SELECT = re.compile(r'lang|locale', re.I)
 LINK_ALTERNATE = re.compile(r'<([^>]*)>([^<]*)')
 BUNDLE_FOLDERS = {'locales', 'locale', 'i18n', 'l10n', 'translations', 'translation'}  # a JSON file here is a bundle
 LOCALE_FOLDERS = BUNDLE_FOLDERS | {'lang', 'langs', 'languages', 'messages', 'intl', 'strings'}  # and here with a locale
@@ -76,7 +79,14 @@ class Markup(HTMLParser):
         self.metas: list[tuple[str, str]] = []
         self.seen_root = False
         self.times = 0
+        self.selects: list[dict] = []
+        self.select: dict | None = None
         self.feed(html or '')
+
+    def handle_endtag(self, tag):
+        if tag == 'select' and self.select is not None:
+            self.selects.append(self.select)
+            self.select = None
 
     def handle_starttag(self, tag, attrs):
         found = {key.lower(): value or '' for key, value in attrs}
@@ -91,6 +101,11 @@ class Markup(HTMLParser):
             self.anchors.append(found)
         elif tag == 'time':
             self.times += 1
+        elif tag == 'select':
+            self.select = {'id': found.get('id'), 'label': ' '.join(found.get(k, '') for k in ('name', 'id', 'class')),
+                           'values': []}
+        elif tag == 'option' and self.select is not None:
+            self.select['values'].append(found.get('value', ''))
         elif tag == 'meta':
             key = found.get('property') or found.get('name') or found.get('http-equiv')
             if key and found.get('content'):
@@ -147,27 +162,40 @@ def analyze(page: dict, capture: dict, evidence) -> None:
             add('meta', key, value=', '.join(values), source=in_rendered)
     alternates = hreflang_alternates(server, rendered, headers.get('link', []), address)
     declared = [(code, found['href']) for code, found in alternates.items()]
+    common = Counter(tuple(f['sources']) for f in alternates.values()).most_common(1)
     if alternates and seen.detailed_pages < DETAILED_PAGES:
         seen.detailed_pages += 1
         for found in alternates.values():
+            if len(alternates) > DETAIL_LIMIT and tuple(found['sources']) == common[0][0]:
+                continue  # a long list is the same everywhere; only what differs is worth a row
             add('hreflang', found['code'], value=found['href'], flags={'sources': found['sources']},
                 source=in_rendered if 'rendered html' in found['sources'] else declared_address)
     only = lambda label: [f['code'] for f in alternates.values() if f['sources'] == [label]]  # noqa: E731
     add('hreflang-set', 'alternates', present=bool(alternates),
         value=f'{len(alternates)} alternates' if alternates else None,
-        flags={'count': len(alternates), 'x_default': 'x-default' in alternates,
+        flags={'count': len(alternates), 'locales': [f['code'] for f in alternates.values()][:LISTED],
+               'x_default': 'x-default' in alternates,
                'self_reference': any(same_address(found['href'], address) for found in alternates.values()),
                'rendered_only': only('rendered html'), 'header_only': only('link header')} if alternates else {},
         source=in_rendered)
     links = list(dict.fromkeys(a['hreflang'] for a in rendered.anchors if a.get('hreflang')))
     if links:
-        add('switcher', 'language links', value=', '.join(links), flags={'locales': links, 'count': len(links)},
-            source=in_rendered)
+        add('switcher', 'language links', value=', '.join(links[:LISTED]),
+            flags={'locales': links[:LISTED], 'count': len(links)}, source=in_rendered)
+    picker = max((s for s in rendered.selects if LANGUAGE_SELECT.search(s['label'])
+                  and sum(1 for v in s['values'] if locale_of(v)) >= 3), key=lambda s: len(s['values']), default=None)
+    if picker:
+        languages = [v for v in picker['values'] if locale_of(v)]
+        add('switcher', 'language select', value=f'{len(languages)} languages in a select',
+            flags={'count': len(languages), 'id': picker['id'], 'locales': languages[:LISTED]}, source=in_rendered)
     config = next_config(server_html)
     if config:
-        add_once('config', 'Next.js i18n routing', value=f"locales {', '.join(config['locales'])}; default {config['default']}",
-                 flags={'locales': config['locales'], 'default': config['default'], 'namespaces': config['namespaces'],
-                        'locale': config['locale']}, source=in_server)
+        listed = config['locales'][:LISTED // 2]
+        more = f" and {len(config['locales']) - len(listed)} more" if len(config['locales']) > len(listed) else ''
+        add_once('config', 'Next.js i18n routing', value=f"locales {', '.join(listed)}{more}; default {config['default']}",
+                 flags={'locales': config['locales'][:LISTED], 'locale_count': len(config['locales']),
+                        'default': config['default'], 'namespaces': config['namespaces'], 'locale': config['locale']},
+                 source=in_server)
     for entry in entries:
         found = bundle(entry, own)
         if found:
@@ -259,7 +287,7 @@ def route_items(seen: Seen) -> list[dict]:
         value = {'path': '/{locale}/…', 'subdomain': '{locale}.' + found.get('own', ''),
                  'query': '?{}={{locale}}'.format(found.get('parameter', 'lang')),
                  'domain': 'one domain per language'}[mechanism]
-        flags = {'locales': locales}
+        flags = {'locales': locales[:LISTED], 'locale_count': len(locales)}
         if mechanism == 'domain':
             flags['domains'] = sorted(found['domains'])
         else:
@@ -358,7 +386,7 @@ def code_signals(add_once, entries: list[dict], evidence) -> None:
             numbers['currencies'] += [c for c in dict.fromkeys(CURRENCY.findall(text)) if c not in numbers['currencies']]
     for name, found in calls.items():
         count = len(found['scripts'])
-        flags = {'calls': found['calls'], 'currencies': found['currencies']}
+        flags = {'calls': found['calls'], **({'currencies': found['currencies']} if name == 'Intl.NumberFormat' else {})}
         add_once('intl-use', name, value=f"{count} script{'s' if count != 1 else ''}", flags=flags, source=found['where'])
     for item in evidence.items['stack-and-hosting']:
         if item['kind'] == 'technology' and 'Localization' in (item.get('flags') or {}).get('categories', []):
