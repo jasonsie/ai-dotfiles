@@ -52,8 +52,10 @@ decisions in the order they were made; a later one can amend an earlier one, and
   version (`agent-browser skills get core`); ours does not copy it. Why: twelve of the thirteen
   questions get observed evidence from one tool; SEO comes from the page's HTML, robots.txt and
   the sitemap. Accepted cost: a 0.x tool whose commands may change, so the pin moves on
-  purpose. To verify in a spike: whether its HAR carries WebSocket frames, and whether the
-  React commands work on a third-party production build. Rejected: chrome-devtools CLI beside
+  purpose. The spike (#145) found that its HAR carries no WebSocket frames (an init script
+  records them instead), and that the React tree, Suspense boundaries and render counts work
+  on a third-party production build, while render durations and hydration timing need a
+  profiling build. Rejected: chrome-devtools CLI beside
   it (a second pin and an unproven attach to one browser, for Lighthouse scores and logpoints
   the questions do not need); chrome-devtools CLI alone (no HAR export, no click-to-requests
   capture, no React tree); our own Playwright driver (rebuilds the sign-in handoff, React
