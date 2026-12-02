@@ -3,14 +3,17 @@
 
 Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_per_template.py' -v
 """
+from collections import Counter
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import threading
 import unittest
 
-from test_web_teardown import FIXTURES, PINS, Teardown
+from test_web_teardown import FIXTURES, PINS, TOOLS, Teardown
 
 PER_TEMPLATE = FIXTURES / 'per-template'
-SECRETS = ('SECRET-PT-SESSION', 'SECRET-PT-TOKEN')
+SECRETS = ('SECRET-PT-SESSION', 'SECRET-PT-TOKEN', 'SECRET-PT-E2E')
 SHOP = 'https://shop.example'
 
 
@@ -241,6 +244,76 @@ class CrawlReuseTest(Analyzed):
         second = [i for i in evidence['questions']['caching'] if i['kind'] == 'second-load']
         self.assertEqual({i['page'] for i in second}, {'p01'})
         self.assertTrue(all(i['present'] for i in second))
+
+
+class CatalogSite:
+    """A local shop of one product template and one other page, counting what it is asked for."""
+
+    def __init__(self):
+        self.asked = Counter()
+        site = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                site.asked[self.path] += 1
+                if self.path == '/robots.txt':
+                    kind, body = 'text/plain', 'User-agent: *\nDisallow:\n'
+                elif self.path == '/sitemap.xml':
+                    found = [f'/product/{n}' for n in range(1, 9)] + ['/about']
+                    kind, body = 'application/xml', ('<urlset>' + ''.join(f'<url><loc>{site.url}{path}</loc></url>'
+                                                                          for path in found) + '</urlset>')
+                elif self.path.startswith(('/product/', '/about')):
+                    kind, body = 'text/html; charset=utf-8', (f'<!DOCTYPE html><html lang="en"><head><title>{self.path}'
+                                                              '</title></head><body><main><h1>Shop</h1></main></body></html>')
+                else:
+                    self.send_response(404)
+                    self.end_headers()
+                    return
+                self.send_response(200)
+                self.send_header('Content-Type', kind)
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.send_header('Set-Cookie', 'session=SECRET-PT-E2E; Path=/; HttpOnly')
+                self.end_headers()
+                self.wfile.write(body.encode())
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.httpd.server_address[1]}'
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+@unittest.skipUnless(TOOLS, 'needs the pinned tools: web-teardown tools install, or WEB_TEARDOWN_TEST_TOOLS')
+class PerTemplateEndToEndTest(Analyzed):
+    """A real run with the pinned agent-browser and Chrome for Testing, against a local shop."""
+
+    def setUp(self):
+        Teardown.setUp(self)
+        self.tools.parent.mkdir(parents=True)
+        self.tools.symlink_to(TOOLS, target_is_directory=True)
+        self.site = CatalogSite()
+        self.addCleanup(self.site.close)
+
+    def test_a_crawled_catalog_reads_per_template_and_asks_the_site_once(self):
+        pages = [f'{self.site.url}/product/{n}' for n in (1, 2, 3)]
+        self.command('start', pages[0], '--extra-checks', *[arg for page in pages for arg in ('--page', page)])
+        run = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        self.addCleanup(self.run_cmd, 'end')
+        self.command('capture')
+        self.command('crawl')
+        evidence, markdown = self.analyze(run)
+        self.assertEqual((self.site.asked['/robots.txt'], self.site.asked['/sitemap.xml']), (1, 1))
+        self.assertEqual(self.site.asked['/product/1'] - self.site.asked['/about'], 1,
+                         'a crawled page skips the return visit')
+        nosniff = [i for i in evidence['questions']['security-headers'] if i['name'] == 'x-content-type-options']
+        self.assertEqual([(i.get('template'), i.get('pages')) for i in nosniff], [('/product/*', 3), (None, None)])
+        self.assertIn('| /product/* | p01 p02 p03 |', markdown)
+        self.assertEqual(evidence['run']['tools']['fingerprints'], PINS['fingerprints']['commit'])
 
 
 if __name__ == '__main__':
