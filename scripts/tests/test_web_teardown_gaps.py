@@ -4,12 +4,15 @@ Recordings are built here, entry by entry, so each expected value is written bes
 
 Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_gaps.py' -v
 """
+import gzip
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import threading
 import unittest
 
-from test_web_teardown import FIXTURES, Teardown
+from test_web_teardown import FIXTURES, TOOLS, Teardown
 
 SHOP = 'https://shop.example'
 SECRETS = ('SECRET-GAPS-QUERY', 'SECRET-GAPS-BODY')
@@ -488,6 +491,84 @@ class KnownHostTest(Gaps):
         self.assertEqual({host: item['value'] for host, item in found.items()}, self.HOSTS)
         self.assertEqual(found['unpkg.com']['flags']['named-by'], 'its host name')
         self.assertNotIn('named-by', found['notunpkg.com']['flags'])
+
+
+class GapsSite:
+    """A local single-page app: a compressed, long-cached bundle, an image without alternative text, and
+    the front page for every address."""
+
+    PAGE = (b'<!DOCTYPE html><html lang="en"><head><title>Gaps</title></head><body><main ng-version="22.1.0">'
+            b'<h1>Mugs</h1><img src="/mug.svg"><a href="/about">about</a></main>'
+            b'<script src="/main-CLPOnGin.js"></script></body></html>')
+    SCRIPT = b'window.next={version:"15.2.0"};const routes=[{path:"cart",component:Cart}];function Cart(){}\n' \
+        + b'// SECRET-GAPS-BODY filler\n' * 200
+    SVG = b'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>'
+
+    def __init__(self):
+        site = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                kind, body, extra = 'text/html; charset=utf-8', site.PAGE, [('Cache-Control', 'no-cache')]
+                if self.path == '/main-CLPOnGin.js':
+                    kind, body = 'text/javascript', gzip.compress(site.SCRIPT)
+                    extra = [('Content-Encoding', 'gzip'), ('Cache-Control', 'public, max-age=31536000, immutable')]
+                elif self.path == '/mug.svg':
+                    kind, body = 'image/svg+xml', site.SVG
+                self.send_response(200)
+                for name, value in [('Content-Type', kind), ('Content-Length', str(len(body))), *extra]:
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(body)
+
+            do_POST = do_GET
+
+            def log_message(self, *args):
+                pass
+
+        self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.server.server_address[1]}'
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@unittest.skipUnless(TOOLS, 'the pinned tools are not installed')
+class GapsEndToEndTest(Gaps):
+    def setUp(self):
+        super().setUp()
+        self.tools.parent.mkdir(parents=True)
+        self.tools.symlink_to(TOOLS, target_is_directory=True)
+        self.site = GapsSite()
+        self.addCleanup(self.site.close)
+
+    def test_a_real_browser_run_shows_the_new_facts(self):
+        self.command('start', self.site.url + '/', '--extra-checks')
+        self.run_folder = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        self.addCleanup(self.run_cmd, 'end')
+        self.command('capture')
+        self.command('checks')
+        evidence = self.analyzed()
+        rows = {row['url'].rsplit('/', 1)[-1]: row for row in
+                json.loads((self.run_folder / 'anatomy/p01/timeline.json').read_text())['requests']}
+        script = rows['main-CLPOnGin.js']
+        self.assertEqual(script['decoded'], len(GapsSite.SCRIPT))
+        self.assertLess(script['size'], script['decoded'])
+        self.assertEqual(script['second_visit'], 'from cache')
+        timeline = self.artifact('timeline.md')
+        self.assertIn('red bars block rendering', timeline, 'this load was traced')
+        self.assertTrue(any('Second visit' in block[1] for block in self.blocks(timeline, 'pie')))
+        stack = evidence['stack-and-hosting']
+        self.assertEqual({i['name']: i['value'] for i in stack if i['kind'] == 'framework'},
+                         {'Angular': '22.1.0', 'Next.js': '15.2.0'})
+        routing = {i['kind']: i for i in evidence['routing']}
+        self.assertEqual(routing['unknown-path']['flags']['answer'], 'spa-fallback')
+        self.assertEqual(routing['route-definition']['value'], 'component Cart')
+        self.assertEqual(next(i for i in evidence['caching'] if i['kind'] == 'asset-naming')['flags']['hashed'], 1)
+        self.assertIn('xychart-beta', (self.report / 'anatomy/accessibility.md').read_text())
+        self.assertIn('mindmap', (self.report / 'anatomy/routes.md').read_text())
 
 
 if __name__ == '__main__':
