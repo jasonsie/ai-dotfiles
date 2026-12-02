@@ -287,8 +287,8 @@ def more(script: dict, key: str) -> str:
 SECTIONS = (
     ('bootstrap', 'Bootstrap', ('Line', 'Call', 'Options', 'Basis'),
      lambda b: (b['line'], b['call'], '; '.join(b['options']), b['basis'])),
-    ('features', 'Framework features in the shipped code', ('Line', 'Feature', 'Basis'),
-     lambda f: (f['line'], f['name'], f['basis'])),
+    ('features', 'Framework features in the shipped code', ('Line', 'Feature', 'State', 'Basis'),
+     lambda f: (f['line'], f['name'], f['state'], f['basis'])),
     ('routes', 'Routes loaded on demand', ('Line', 'Path', 'How', 'Module'),
      lambda r: (r['line'], '(a computed path)' if r['path'] is None else r['path'] or "'' (the root)", r['load'], r['chunk'])),
     ('deferred', 'Deferred blocks and lazy components', ('Line', 'How', 'Modules'),

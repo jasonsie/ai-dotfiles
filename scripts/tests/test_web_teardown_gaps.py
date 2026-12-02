@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import unittest
 
-from test_web_teardown import Teardown
+from test_web_teardown import FIXTURES, Teardown
 
 SHOP = 'https://shop.example'
 SECRETS = ('SECRET-GAPS-QUERY', 'SECRET-GAPS-BODY')
@@ -310,6 +310,41 @@ class EncodedDataWindowTest(Gaps):
         self.assertIn('all of them lie inside', out)
         self.assertIn('not names in the code', out)
         self.assertNotIn('<redacted>', out)
+
+
+class HydrationProofTest(Gaps):
+    MAIN = (FIXTURES / 'anatomy/angular/main-QC4S.js')
+    CONTRACT = '<script id="ng-event-dispatch-contract">window.__jsaction_bootstrap=function(){};</script>'
+    STATE = ('<script id="ng-state" type="application/json">{"__nghData__":[],"2931":{"b":{"secret":"SECRET-GAPS-BODY"},'
+             '"h":{},"s":200,"st":"OK","u":"https://shop.example/api/list","rt":"json"}}</script>')
+    BLOCK = '<div ngb="d0" jsaction="click:;keydown:;">server</div>'
+
+    def boot(self, body):
+        html = f'<html><body>{body}<app-root ngh="0"></app-root><script src="main.js" type="module"></script></body></html>'
+        self.captured(har(entry(SHOP + '/', 'Document', html), entry(SHOP + '/main.js', text=self.MAIN.read_text(), at=10)),
+                      html)
+        evidence = self.analyzed()
+        scripts = json.loads((self.run_folder / 'anatomy/p01/scripts.json').read_text())['scripts']
+        main = next(s for s in scripts if s['name'] == 'main.js')
+        [bootstrap] = [i for i in evidence['rendering'] if i['kind'] == 'bootstrap']
+        return bootstrap['value'], {f['name']: f['state'] for f in main['features']}
+
+    def test_defaults_only_ship_until_the_page_proves_them_on(self):
+        value, features = self.boot('')
+        self.assertIn('provideClientHydration() with its defaults: withHttpTransferCache() (ships), '
+                      'withIncrementalHydration() (ships), withEventReplay() (ships)', value)
+        self.assertEqual({features[name] for name in ('withEventReplay', 'withIncrementalHydration',
+                                                      'withHttpTransferCache')}, {'ships'})
+        self.assertIn('| withEventReplay | ships |', self.artifact('scripts.md'))
+
+    def test_each_feature_is_on_only_with_its_own_proof_in_the_page(self):
+        value, features = self.boot(self.CONTRACT + self.BLOCK + self.STATE)
+        self.assertEqual((features['withEventReplay'], features['withHttpTransferCache'],
+                          features['withIncrementalHydration'], features['withViewTransitions']),
+                         ("on: the HTML's dispatch contract", 'on: 1 HTTP response in the state payload',
+                          'on: 1 ngb block in the server HTML', 'ships'))
+        self.assertIn("withEventReplay() (on: the HTML's dispatch contract)", value)
+        self.assertIn('withIncrementalHydration() (on: 1 ngb block in the server HTML)', value)
 
 
 if __name__ == '__main__':

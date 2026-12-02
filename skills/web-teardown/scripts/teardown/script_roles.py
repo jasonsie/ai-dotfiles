@@ -10,7 +10,7 @@ import bisect
 import re
 from urllib.parse import urljoin, urlsplit
 
-from . import boot, redact
+from . import boot, proof, redact
 from .dom import Node
 from .loading import DATA_TYPES
 from .questions.code import LIBRARIES, scripts as script_entries
@@ -64,12 +64,13 @@ def roles(base: str, entries: list[dict], server: Node, rendered: Node) -> list[
     scripts = scripts_of(base, entries, server)
     loaders = relations(base, scripts, server, rendered)
     instructions = defer_names(scripts)
+    proven = proof.hydration(server)
     requests = [e for e in entries if e.get('_resourceType') in REQUESTS]
     found = []
     for script in scripts:
         facts = {
-            'bootstrap': [{**item, 'line': script.line(at)} for at, item in boot.bootstraps(script.text)],
-            'features': [{**item, 'line': script.line(at)} for at, item in boot.features(script.text)],
+            'bootstrap': [{**item, 'line': script.line(at)} for at, item in boot.bootstraps(script.text, proven)],
+            'features': [{**item, 'line': script.line(at)} for at, item in boot.features(script.text, proven)],
             'routes': [{**item, 'chunk': target(script, item['chunk']), 'line': script.line(at)}
                        for at, item in boot.routes(script.text)],
             'deferred': [{**item, 'loads': [target(script, spec) for spec in item['loads']], 'line': script.line(at)}

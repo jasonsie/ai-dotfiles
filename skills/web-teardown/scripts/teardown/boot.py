@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 
+from . import proof
 from .brackets import balanced
 from .regions import public_words
 
@@ -56,7 +57,7 @@ def calls_of(name: str, text: str):
         yield hit.start(), bracketed(text, hit.end() - 1, '(', ')')[1:-1]
 
 
-def bootstraps(text: str) -> list[tuple[int, dict]]:
+def bootstraps(text: str, proven: dict[str, str]) -> list[tuple[int, dict]]:
     found = []
     for hit in NAMED.finditer(text):
         before = text[max(0, hit.start() - 9):hit.start()]
@@ -70,7 +71,7 @@ def bootstraps(text: str) -> list[tuple[int, dict]]:
         found.append((hit.start(), {'call': name, 'basis': 'observed: called by name',
                                     'options': options(name, arguments, after, text)}))
     if not any(item['call'] == 'bootstrapApplication' for _, item in found):
-        found += minified_angular(text)
+        found += minified_angular(text, proven)
     return found
 
 
@@ -144,17 +145,17 @@ def chain(after: str) -> list[str]:
     return ([f'use ×{used}'] if used else []) + ([f'mount {mounted}'] if mounted else [])
 
 
-def minified_angular(text: str) -> list[tuple[int, dict]]:
+def minified_angular(text: str, proven: dict[str, str]) -> list[tuple[int, dict]]:
     for hit in MAIN_TS.finditer(text):
         providers = provider_list(hit.group(1), text)
         if providers and 'ɵ' in text:
-            return [(hit.start(), {'call': 'bootstrapApplication', 'options': minified_providers(text),
+            return [(hit.start(), {'call': 'bootstrapApplication', 'options': minified_providers(text, proven),
                                    'basis': 'inferred: minified; the CLI main.ts shape x(App, config).catch(console.error) '
                                             'with a providers config'})]
     return []
 
 
-def minified_providers(text: str) -> list[str]:
+def minified_providers(text: str, proven: dict[str, str]) -> list[str]:
     """provideRouter and provideClientHydration found by the shape of their own bodies."""
     found = []
     router = re.search(r'function ([\w$]+)\(([\w$]+),\.\.\.[\w$]+\)\{return [\w$]+\(\[\{provide:[\w$]+,multi:!0,useValue:\2\}', text)
@@ -174,7 +175,7 @@ def minified_providers(text: str) -> list[str]:
                 if arguments.strip():
                     found.append('provideClientHydration(…)')
                 else:
-                    defaults = hydration_defaults(body, text)
+                    defaults = [f"{name}() ({proof.state(name, proven)})" for name in hydration_defaults(body, text)]
                     found.append('provideClientHydration()' + (f" with its defaults: {', '.join(defaults)}" if defaults else ''))
                 break
     return found
@@ -185,10 +186,10 @@ def hydration_defaults(body: str, text: str) -> list[str]:
     the feature that turns it off, which minifying keeps (an enum member)."""
     found = []
     for off, function in re.findall(r'\.No(HttpTransferCache|IncrementalHydration)\)(?:\|\|[\w$]+)?\?\[\]:([\w$]+)\(', body):
-        found.append(f'with{off}()')
+        found.append(f'with{off}')
         inner = declaration(function, text)
         if any(f'NgEventReplay' in declaration(called, text) for called in re.findall(r'(?<![\w$.])([\w$]+)\(\)', inner)):
-            found.append('withEventReplay()')
+            found.append('withEventReplay')
     return found
 
 
@@ -210,14 +211,15 @@ def router_features(text: str) -> dict[str, str]:
     return found
 
 
-def features(text: str) -> list[tuple[int, dict]]:
-    """Angular's usage marks: each says the feature's code ships in this bundle. Shipping is not the
-    same as being switched on; the bootstrap's options say what is."""
+def features(text: str, proven: dict[str, str]) -> list[tuple[int, dict]]:
+    """Angular's usage marks: each says the feature's code ships in this bundle, and the page's proof
+    whether it is on."""
     found = []
     for mark, name in MARKS:
         hit = re.search(rf'["\'`]{mark}["\'`]', text)
         if hit:
-            found.append((hit.start(), {'name': name, 'basis': f'inferred: the shipped code keeps its usage mark {mark}'}))
+            found.append((hit.start(), {'name': name, 'state': proof.state(name, proven),
+                                       'basis': f'inferred: the shipped code keeps its usage mark {mark}'}))
     return found
 
 
