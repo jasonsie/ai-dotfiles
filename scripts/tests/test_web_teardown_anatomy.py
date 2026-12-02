@@ -5,12 +5,14 @@ the rendered page, the scripts, and traffic.json, from which a test builds the H
 
 Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_anatomy.py' -v
 """
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
+import threading
 import unittest
 from urllib.parse import urljoin
 
-from test_web_teardown import FIXTURES, SECRETS, Teardown
+from test_web_teardown import FIXTURES, SECRETS, TOOLS, Teardown
 
 ANATOMY = FIXTURES / 'anatomy'
 ANATOMY_SECRETS = ('SECRET-ANATOMY', 'SECRETANATOMY', 'jane@secret-anatomy.example')
@@ -354,6 +356,90 @@ class ServerAgainstRenderedTest(Anatomy):
         only = next(i for i in items if i['kind'] == 'client-only' and i['page'] == 'p01')
         self.assertIn('docs-cookie-popup', only['value'])
         self.assertNotIn('We use cookies', json.dumps(self.evidence))
+
+
+class AnatomySite:
+    """A local server-rendered page whose module scripts load a chunk, fetch, and add a banner."""
+
+    FILES = {
+        '/': ('text/html; charset=utf-8',
+              '<!DOCTYPE html><html><head><title>Anatomy</title>'
+              '<script>document.documentElement.className = localStorage.getItem("theme") || "dark-theme"</script>'
+              '<style>h1{margin:0}</style><link rel="modulepreload" href="/chunk-home.js"></head><body>'
+              '<app-root ng-server-context="ssg" ng-version="22.0.0" ngh="0"><main><h1>Heading from the server</h1></main>'
+              '</app-root><script type="module" src="/main.js"></script></body></html>'),
+        '/main.js': ('text/javascript',
+                     'function provideClientHydration(){}\nfunction withEventReplay(){}\nfunction bootstrapApplication(){}\n'
+                     'bootstrapApplication(null, {providers: [provideClientHydration(withEventReplay())]});\n'
+                     'const routes = [{path: "", loadComponent: () => import("./chunk-home.js")}];\n'
+                     'await routes[0].loadComponent();\n'
+                     'const found = await (await fetch("/api/items?token=SECRET-E2E-TOKEN")).json();\n'
+                     'const banner = document.createElement("app-banner");\n'
+                     'banner.textContent = "Banner added after scripts ran, listing " + found.count + " items";\n'
+                     'document.querySelector("app-root").append(banner);\n'),
+        '/chunk-home.js': ('text/javascript', 'export default 1;\n'),
+        '/api/items': ('application/json', '{"count": 3}'),
+    }
+
+    def __init__(self):
+        files = self.FILES
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                found = files.get(self.path.split('?', 1)[0])
+                self.send_response(200 if found else 404)
+                if found:
+                    self.send_header('Content-Type', found[0])
+                    self.send_header('Cache-Control', 'max-age=60')
+                self.end_headers()
+                self.wfile.write(found[1].encode() if found else b'')
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.httpd.server_address[1]}'
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+@unittest.skipUnless(TOOLS, 'needs the pinned tools: web-teardown tools install, or WEB_TEARDOWN_TEST_TOOLS')
+class AnatomyEndToEndTest(Anatomy):
+    """A real run with the pinned agent-browser and Chrome for Testing, against a local site."""
+
+    def setUp(self):
+        super().setUp()
+        self.tools.parent.mkdir(parents=True)
+        self.tools.symlink_to(TOOLS, target_is_directory=True)
+        self.site_served = AnatomySite()
+        self.addCleanup(self.site_served.close)
+
+    def test_the_anatomy_of_a_real_page(self):
+        origin = self.site_served.url
+        code, out, err = self.run_cmd('start', origin + '/')
+        self.assertEqual(code, 0, out + err)
+        self.run = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        self.addCleanup(self.run_cmd, 'end')
+        code, out, err = self.run_cmd('capture')
+        self.assertEqual(code, 0, out + err)
+        self.analyzed()
+        document = self.json_of('document')
+        self.assertEqual(document['response']['cache']['cache-control'], 'max-age=60')
+        self.assertIn(('ng-server-context', 'ssg'), [(m['name'], m['value']) for m in document['markers']])
+        self.assertIn(origin + '/chunk-home.js', [i.get('url') for i in document['loading'] if i['element'] == 'modulepreload'])
+        scripts = {s['name']: s for s in self.json_of('scripts')['scripts']}
+        self.assertEqual(scripts['main.js']['bootstrap'][0]['options'], ['provideClientHydration(withEventReplay())'])
+        self.assertEqual(scripts['chunk-home.js']['loaded_by'],
+                         ['modulepreload in the server HTML, line 1', 'dynamic import() in main.js line 5'])
+        self.assertIn(('fetch', '/api/items?token=<redacted>', 7),
+                      [(c['call'], c['address'], c['line']) for c in scripts['main.js']['calls']])
+        [banner] = self.json_of('diff')['regions']
+        self.assertEqual((banner['region'], banner['change']), ('app-root > app-banner', 'client only'))
+        self.assertEqual(banner['sample'], 'Banner added after scripts ran, listing 3 items')
+        self.assertEqual(self.run_cmd('end')[0], 0)
 
 
 if __name__ == '__main__':
