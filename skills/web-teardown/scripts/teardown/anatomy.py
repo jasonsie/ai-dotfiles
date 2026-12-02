@@ -132,7 +132,7 @@ def diff_markdown(diff: dict, quote: bool) -> str:
         lines += ['No page text is quoted: this run signed in.', '']
     if not diff['regions']:
         return '\n'.join(lines + ['No region exists or grows only after scripts run.', ''])
-    rows = [(r['region'], r['change'], 'none' if r['server_chars'] is None else r['server_chars'], r['rendered_chars'],
+    rows = [(r['region'] + (f" ×{r['count']}" if 'count' in r else ''), r['change'], 'none' if r['server_chars'] is None else r['server_chars'], r['rendered_chars'],
              r['added_chars'], r['sample']) for r in diff['regions']]
     return '\n'.join(lines + table(('Region', 'Change', 'Server text', 'Rendered text', 'New', 'Sample of the new text'), rows)) + '\n'
 
@@ -278,7 +278,8 @@ def scripts_markdown(roles: dict) -> str:
         lines += [f"## {script['name']}", '']
         if script['url']:
             lines.append(f"- Address: {script['url']}")
-        wire = '' if script['transfer_bytes'] is None else f", {size(script['transfer_bytes'])} on the wire"
+        sent = script['transfer_bytes']
+        wire = '' if sent is None else ', from the cache' if sent == 0 else f", {size(sent)} on the wire"
         lines += [f"- Size: {size(script['bytes'])}{wire}", f"- Loaded by: {'; '.join(script['loaded_by'])}",
                   f"- Framework runtime and libraries: {', '.join(script['runtime']) or 'none recognised'}"]
         if script['components']:

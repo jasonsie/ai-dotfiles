@@ -26,6 +26,12 @@ def additions(server_body: Node, rendered_body: Node, tree: list[Region], quote:
         return ' '.join(pieces)
 
     def record(path: str, change: str, region_server: int | None, region_rendered: int, added: str):
+        alike = next((one for one in found if (one['region'], one['change']) == (path, change)), None)
+        if alike is not None:
+            alike['count'] = alike.get('count', 1) + 1
+            alike['rendered_chars'] += region_rendered
+            alike['added_chars'] += len(added)
+            return
         sample = public_words(added)
         sample = sample if len(sample) <= SAMPLE else sample[:SAMPLE] + '…'
         found.append({'region': path, 'change': change, 'server_chars': region_server, 'rendered_chars': region_rendered,
@@ -37,7 +43,7 @@ def additions(server_body: Node, rendered_body: Node, tree: list[Region], quote:
             return
         if not region.servers:
             added = new_text(region.rendereds, skip_regions=False)
-            moved = not added and region.rendered_chars
+            moved = not added and region.rendered_chars >= GREW  # a few letters are found anywhere
             record(path, 'moved: its text was already in the server HTML' if moved else 'client only',
                    None, region.rendered_chars, added)
             return

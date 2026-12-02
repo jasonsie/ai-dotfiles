@@ -360,6 +360,18 @@ class ServerAgainstRenderedTest(Anatomy):
         self.assertIn('We use cookies', changes['adev-root > docs-cookie-popup']['sample'])
         self.assertIn('Type in the box', self.markdown_of('diff'))
 
+    def test_alike_additions_count_once_and_a_short_one_is_not_called_moved(self):
+        url = self.site('angular')
+        rendered = self.root / 'alike.html'
+        rendered.write_text((ANATOMY / 'angular/rendered.html').read_text().replace(
+            'Footer links', 'Footer links' + '<docs-link><docs-icon>link</docs-icon></docs-link>' * 2))
+        self.env['STUB_HTML'] = str(rendered)
+        self.run = self.start(url=url)
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        self.analyzed()
+        found = [r for r in self.json_of('diff')['regions'] if r['region'] == 'adev-root > footer > docs-link']
+        self.assertEqual([(r['change'], r.get('count')) for r in found], [('client only', 2)])
+
     def test_a_client_only_shell_grows_from_nothing(self):
         self.captured('shell')
         changes = self.changes()
