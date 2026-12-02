@@ -26,7 +26,7 @@ SCRIPT_MADE = ('fetch', 'xhr', 'beacon', 'eventsource', 'websocket', 'script', '
                'address in code')
 STATE = re.compile(r'__next_f|__NUXT__|__sveltekit_|kit\.start\(|__remixContext|__reactRouter|\$R[CRSX]\b'
                    r'|__staticRouterHydrationData|__APOLLO_STATE__|__PRELOADED_STATE__|__INITIAL_STATE__')
-CONTROL = re.compile(r'[\x00-\x08\x0b-\x1f\x7f-\x9f  ‪-‮⁦-⁩]')
+CONTROL = re.compile(r'[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]')  # terminal escapes, bidi overrides, odd line breaks
 
 
 def add_parser(steps) -> None:
@@ -46,7 +46,7 @@ def add_parser(steps) -> None:
                       help=f'lines shown around each match (default {code_window.CONTEXT}, at most {code_window.MOST_CONTEXT})')
     code.add_argument('--run', help='a kept run (default: the run in progress)')
     added['why'].add_argument('url', help='the address, its path or its file name')
-    added['why'].add_argument('--page', help="the page whose load to read (default: the first template that has the request)")
+    added['why'].add_argument('--page', help="a page of the template whose load to read (default: the first template that has the request)")
 
 
 def inspect(args) -> int:

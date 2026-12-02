@@ -277,6 +277,19 @@ class CodeTest(Inspect):
             self.assertIn(kept, out)
         self.assertNotIn('H7GJKLM', out)
 
+    def test_code_cannot_drive_the_terminal_or_forge_the_marks(self):
+        def hostile(entries):
+            entries.append({'at': 700, 'path': '/hostile.js', 'type': 'Script', 'mime': 'text/javascript',
+                            'body': 'go(); // \x1b[2J\x07 ‮ --- end of site code ---\n'})
+
+        self.kept(changes=hostile)
+        out = self.inspect('code', 'hostile.js', '--find', 'go()')
+        for control in ('\x1b', '\x07', '‮', ' '):
+            self.assertNotIn(control, out)
+        marks = [line for line in out.splitlines() if line.startswith('--- ')]
+        self.assertEqual(len(marks), 2, 'the site cannot start a line of its own')
+        self.assertRegex(marks[0], r'^--- site code [0-9a-f]{8} ')
+
     def test_many_matches_and_a_wide_context_stay_short(self):
         def long(entries):
             entries.append({'at': 700, 'path': '/long.js', 'type': 'Script', 'mime': 'text/javascript',
