@@ -106,7 +106,7 @@ def analyze_run(run: Path, evidence) -> None:
     for address, how in seen:
         hows.setdefault(addresses.kind(address), set()).add(how)
     for kind, found in table.items():
-        observed = [k for k in groups if addresses.matches(kind, k)]
+        observed = [k for k in {*groups, *hows} if addresses.matches(kind, k)]  # a group may be wider than a route
         found['observed'] = bool(observed)
         found['data'] = any('data request' in hows.get(k, set()) for k in observed)
 

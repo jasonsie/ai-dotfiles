@@ -95,5 +95,39 @@ class TemplateEvidenceTest(Analyzed):
         self.assertEqual([(d['page'], d['value']) for d in report_only['differs']], [('p03', "default-src 'none'")])
 
 
+class AddressKindTest(Analyzed):
+    """Identifier-like segments name one thing among many, as numbers and slugs do."""
+
+    def kinds(self, paths):
+        """The kinds of address the routing answer files for a page that links to these paths."""
+        html = self.root / 'links.html'
+        html.write_text('<html><body>' + ''.join(f'<a href="{path}">x</a>' for path in paths) + '</body></html>')
+        self.env['STUB_HTML'] = str(html)
+        evidence, _ = self.analyze(self.captured('/product/1'))
+        return {i['name']: i['value'] for i in evidence['questions']['routing'] if i['kind'] == 'address-kind'
+                and i['name'] != '/product/*'}
+
+    def test_pascal_camel_and_constant_case_segments_are_variables(self):
+        kinds = self.kinds(['/lib/combobox/COMBOBOX_POPUP', '/lib/combobox/Combobox', '/lib/combobox/LISTBOX',
+                            '/lib/router/provideRouter', '/lib/router/RouterOutlet', '/pricing', '/en-US/About',
+                            '/guides/getting_started'])
+        self.assertEqual(kinds, {'/lib/combobox/*': '3 addresses', '/lib/router/*': '2 addresses',
+                                 '/pricing': '1 address', '/en-us/*': '1 address',
+                                 '/guides/getting_started': '1 address'})
+
+    def test_the_angular_api_reference_is_a_handful_of_kinds(self):
+        paths = (PER_TEMPLATE / 'angular-api.txt').read_text().split()
+        self.assertGreater(len(paths), 100)
+        kinds = self.kinds(paths)
+        self.assertLessEqual(len(kinds), 8, kinds)
+        self.assertEqual(sum(int(value.split()[0]) for value in kinds.values()), len(paths))
+        self.assertIn('/api/*/*', kinds)
+
+    def test_sections_under_a_locale_stay_apart(self):
+        kinds = self.kinds([f'/en/{section}/Item{n}' for section in ('products', 'blog', 'careers', 'help', 'events')
+                            for n in (1, 2)])
+        self.assertEqual(sorted(kinds), ['/en/blog/*', '/en/careers/*', '/en/events/*', '/en/help/*', '/en/products/*'])
+
+
 if __name__ == '__main__':
     unittest.main()

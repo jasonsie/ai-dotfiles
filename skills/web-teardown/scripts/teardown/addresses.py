@@ -1,7 +1,7 @@
 """Kinds of address: addresses that share a template, with numbers and slugs counted alike.
 
 /product/123 and /product/blue-shoes-42 are one kind, /product/*; /blog/how-we-moved-to-rust is
-/blog/*. A query keeps its parameter names, not their values. The routing answer groups the
+/blog/*; /api/router/RouterOutlet, a code identifier, is /api/router/*. A query keeps its parameter names, not their values. The routing answer groups the
 addresses it sees this way, and the crawl opens one page per kind.
 """
 from __future__ import annotations
@@ -13,12 +13,13 @@ from urllib.parse import parse_qsl, unquote, urlsplit
 NUMBER = re.compile(r'\d+(?:[.,]\d+)?')
 HEXISH = re.compile(r'[0-9a-f]{8,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}', re.I)
 LOCALE = re.compile(r'[a-z]{2}(?:[-_][A-Za-z]{2,4})?')  # en, en-us, zh-Hant, pt_BR: a dimension, not an item
+IDENTIFIER = re.compile(r'[A-Za-z][A-Za-z0-9_]+')  # with a capital: RouterOutlet, provideRouter, LISTBOX
 ROUTE_PARAMETER = re.compile(r'\[\[?\.{0,3}[^\]]+\]\]?|:[^/]+|\$[^/]*|\*+|\{[^}]+\}')  # [id] [...all] :id $id * {id}
 SIBLINGS = 5  # this many literal leaves under one parent (below the first level) are items of one kind
 
 
 def variable(segment: str) -> bool:
-    """A path segment that names one thing among many: a number, an id, a hash or a slug."""
+    """A path segment that names one thing among many: a number, an id, a hash, a slug or a code identifier."""
     text = unquote(segment)
     if not text:
         return False
@@ -26,6 +27,8 @@ def variable(segment: str) -> bool:
         return True
     if LOCALE.fullmatch(text):
         return False
+    if IDENTIFIER.fullmatch(text) and text != text.lower():
+        return True
     words = [word for word in re.split(r'[-_.~]', text) if word]
     digits, letters = any(c.isdigit() for c in text), any(c.isalpha() for c in text)
     return (digits and letters and (len(text) > 6 or len(words) > 1)) or len(words) >= 3 or len(text) >= 25
@@ -42,7 +45,7 @@ def kind(address: str) -> str:
 def group(addresses: Iterable[str]) -> dict[str, list[str]]:
     """Kinds with their addresses, after a sibling pass: five or more literal leaves under one parent
     below the first level (/docs/intro, /docs/setup, ...) are one kind too, and so is a hyphenated
-    leaf beside a kind of slugs."""
+    leaf beside a kind of slugs. So are five or more sections that each hold such a kind (see sections)."""
     kinds: dict[str, list[str]] = {}
     for address in addresses:
         found = kinds.setdefault(kind(address), [])
@@ -62,10 +65,31 @@ def group(addresses: Iterable[str]) -> dict[str, list[str]]:
             keys = [k for k in keys if re.search(r'[-_]', k.partition('?')[0].rpartition('/')[2])] if len(keys) < SIBLINGS else keys
         elif len(keys) < SIBLINGS:
             continue
-        merged = kinds.setdefault(star, [])
-        for key in keys:
-            merged += [a for a in kinds.pop(key) if a not in merged]
+        fold(kinds, keys, star)
+    sections(kinds)
     return kinds
+
+
+def sections(kinds: dict[str, list[str]]) -> None:
+    """/api/core/*, /api/router/* and three more are one kind, /api/*/*: sections that differ only in
+    their names, below the first level (the second under a locale, whose sections are the site's own)."""
+    alike: dict[tuple[tuple[str, ...], int, str], list[str]] = {}
+    for key in kinds:
+        path, _, query = key.partition('?')
+        segments = path.split('/')[1:]
+        fixed = 2 if LOCALE.fullmatch(segments[0]) else 1
+        if segments[-1] == '*' and len(segments) > fixed + 1:
+            alike.setdefault((tuple(segments[:fixed]), len(segments), query), []).append(key)
+    for (head, length, query), keys in alike.items():
+        if len(keys) >= SIBLINGS:
+            fold(kinds, keys, '/' + '/'.join([*head, *'*' * (length - len(head))]) + (f'?{query}' if query else ''))
+
+
+def fold(kinds: dict[str, list[str]], keys: list[str], into: str) -> None:
+    merged = kinds.setdefault(into, [])
+    for key in keys:
+        if key != into:
+            merged += [a for a in kinds.pop(key) if a not in merged]
 
 
 def templates(pages: Iterable[tuple[str, str]]) -> dict[str, list[str]]:

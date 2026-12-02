@@ -15,8 +15,10 @@ by route.
   prerendered, served by data requests, and observed (an address the run saw matches it).
 - `route-string`: a path in a route table of the served code, with its file and line.
 - `address-kind`: addresses the run saw (pages, links on them, History API calls, journey steps,
-  data requests), grouped into kinds: numbers, ids, hashes and slugs are `*`, query values drop
-  and their names stay. Five or more one-word pages under one parent count as one kind too.
+  data requests), grouped into kinds: numbers, ids, hashes, slugs and code identifiers (`Toolbar`,
+  `provideRouter`, `LISTBOX`) are `*`, query values drop and their names stay. Five or more one-word
+  pages under one parent count as one kind too, and so do five or more sections of pages below the
+  first level (`/api/core/*`, `/api/router/*`, … become `/api/*/*`).
 - `navigation`: History API calls during each first load (a router settling its address), and
   how the journey steps moved: `full load`, `client-side`, `address change` or `none`.
 - `chunks`: the scripts a client-side journey step loaded, which is code splitting seen at work.
