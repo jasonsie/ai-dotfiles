@@ -241,9 +241,9 @@ timeline):
 | 543 | `GET /assets/others/versions.json` | 568 B wire | address in `main-QC4SN65M.js:2703` |
 | 545 | `chunk-EyoA5RtY.js` | 10 KB | dynamic import, `main-QC4SN65M.js:2703`: the progress bar |
 | 1,591 | 4 chunks, then `chunk-CcHudHHV.js` | 36 KB + 644 KB | dynamic imports in `chunk-CLPOnGin.js:1`: the home page's deferred blocks; the last is the code block with the Shiki highlighter |
-| 1,729 | `chunk-YpXBul_U.js` | 207 KB | dynamic import in `chunk-CcHudHHV.js:12`: the hero's WebGL animation |
+| 1,729 | `chunk-YpXBul_U.js` | 207 KB | dynamic import in `chunk-CcHudHHV.js:12`: Shiki's regex engine (Oniguruma as base64 WebAssembly) |
 
-`inspect why https://angular.dev/chunk-YpXBul_U.js` walks that last chain back: WebGL chunk ←
+`inspect why https://angular.dev/chunk-YpXBul_U.js` walks that last chain back: regex-engine chunk ←
 code-block chunk (static import) ← signals-demo chunk (dynamic import) ← home chunk (modulepreload,
 `/:108`) ← the document. The highlighter is named by its code, not by a fingerprint: `inspect code
 chunk-CcHudHHV.js --find shiki` finds `__shiki_resolved` at line 3.
@@ -285,8 +285,8 @@ sequenceDiagram
     Note over B: bootstrapApplication, hydrate 18 components in place, replay early events
     B->>E: GET /assets/others/versions.json (fresh, no transfer cache)
     Note over B: deferred blocks fire about 1.4 s later
-    B->>E: code-block chunk with Shiki (644 KB) + WebGL chunk (207 KB)
-    Note over B: signals demo, WebGL hero and cookie banner appear (client only)
+    B->>E: code-block chunk with Shiki (644 KB) + its WebAssembly regex engine (207 KB)
+    Note over B: signals demo and cookie banner appear (client only)
 ```
 
 The region tree and the waterfall are in `anatomy/p01/document.md` and `anatomy/p01/timeline.md`.
@@ -311,9 +311,9 @@ only on the client.
   serves a finished page with its critical CSS inlined.
 - **Interactivity costs a large bundle:** 1.35 MB of JavaScript (285 KB on the wire) must download
   and run before handlers attach. Event replay covers the gap: an early click is kept and replayed.
-- **Heavy features stay off the critical path:** about 850 KB of highlighter and WebGL code loads
+- **Heavy features stay off the critical path:** about 850 KB of syntax-highlighting code (Shiki and its WebAssembly regex engine) loads
   only after the first paint, from deferred blocks.
-- **Crawlers and visitors without JavaScript** get the whole page except the demo, the animation
+- **Crawlers and visitors without JavaScript** get the whole page except the demo
   and the cookie banner (E437).
 - **Freshness is split on purpose:** pages are as fresh as the last deploy plus up to an hour of
   CDN cache; the version list is fetched live.
@@ -326,6 +326,6 @@ E11, E14, E17–E19, E71–E76, E189, E437; `anatomy/p01/document.md`, `scripts.
 ### Open points
 
 - The deferred blocks' triggers (idle, viewport, interaction) are read from timing, not from code.
-- The WebGL library is not named by the artifacts; the code search for it came back redacted.
+- A library hidden in an encoded blob (here, Oniguruma as base64 WebAssembly) is named only by reading the blob's imports; a string match on the encoded text misleads.
 - Client-side navigation was not walked; a journey would show the router fetching each route's
   chunk instead of a new document.
