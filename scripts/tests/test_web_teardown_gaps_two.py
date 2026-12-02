@@ -5,10 +5,12 @@ written beside what produces it.
 
 Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_gaps_two.py' -v
 """
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import threading
 import unittest
 
-from test_web_teardown import FIXTURES
+from test_web_teardown import FIXTURES, TOOLS
 from test_web_teardown_gaps import SHOP, Gaps, entry, har
 
 SECRETS = ('SECRET-TWO-QUERY', 'SECRET-TWO-BODY', 'SECRET-TWO-BEARER', 'SECRET-TWO-KEY', 'SECRET-TWO-COOKIE')
@@ -512,6 +514,123 @@ class KeyboardTest(GapsTwo):
         self.load()
         self.assertEqual(self.presses(), 0)
         self.assertNotIn('keyboard', {item['kind'] for item in self.evidence.get('accessibility', [])})
+
+
+class TwoSites:
+    """A local site on 127.0.0.1 with its own small HTTP client, and another site on localhost that serves a
+    script and an API to it."""
+
+    PAGE = ('<!DOCTYPE html><html lang="en"><head><title>Two</title><link rel="stylesheet" href="/styles.css"></head>'
+            '<body><a href="#main">skip</a><main id="main"><h1>Two</h1><input id="q" aria-label="search">'
+            '<button id="add">Add</button></main><script src="OTHER/tag.js"></script>'
+            '<script src="/vendor/axios.min.js"></script><script src="/app.js"></script></body></html>')
+    TRAP = ('<!DOCTYPE html><html lang="en"><head><title>Trap</title></head><body><main><h1>Pay</h1>'
+            '<a href="/">home</a><input id="card" aria-label="card"><input id="code" aria-label="code"></main><script>'
+            'for (const [from, to] of [["card", "code"], ["code", "card"]]) document.getElementById(from)'
+            '.addEventListener("keydown", e => { if (e.key === "Tab") { e.preventDefault(); '
+            'document.getElementById(to).focus(); } });</script></body></html>')
+    CLIENT = ('window.client={get:function(u){return fetch(u,{headers:{Authorization:"Bearer SECRET-TWO-BEARER",'
+              'Accept:"application/json"}})},post:function(u){return fetch(u,{method:"POST"})}};')
+    APP = ('function loadItems(){return client.get("/api/items")}\nloadItems();\n'
+           'fetch("OTHER/api/stats",{headers:{"X-Client":"web"}});\n'
+           'document.getElementById("add").addEventListener("click",function addItem(){client.post("/api/add")});\n')
+    STYLES = ':root{--mat-sys-primary:#005cbb}body{font-size:16px;padding:8px}h1{font-size:2rem;margin:16px 0}'
+    TAG = 'const s=document.createElement("script");s.src="OTHER/late.js";document.head.append(s);'
+
+    def __init__(self):
+        site = self
+        isolating = [('Cross-Origin-Opener-Policy', 'same-origin'), ('Cross-Origin-Embedder-Policy', 'credentialless')]
+        shared = [('Access-Control-Allow-Origin', '*'), ('Access-Control-Allow-Credentials', 'true'),
+                  ('Access-Control-Allow-Headers', 'x-client')]
+
+        class Handler(BaseHTTPRequestHandler):
+            def answer(self, kind, text, status=200, extra=()):
+                body = text.replace('OTHER', site.other).encode()
+                self.send_response(status)
+                for name, value in [('Content-Type', kind), ('Content-Length', str(len(body))), *extra]:
+                    self.send_header(name, value)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_GET(self):
+                path = self.path.split('?')[0]
+                if self.headers.get('Host', '').startswith('localhost'):
+                    if path == '/api/stats':
+                        return self.answer('application/json', '{"visits": 3}', extra=shared)
+                    script = site.TAG if path == '/tag.js' else 'window.late = 1;'
+                    return self.answer('text/javascript', script, extra=shared)
+                found = {'/': ('text/html', site.PAGE), '/trap': ('text/html', site.TRAP),
+                         '/robots.txt': ('text/html', site.PAGE), '/app.js': ('text/javascript', site.APP),
+                         '/vendor/axios.min.js': ('text/javascript', site.CLIENT), '/styles.css': ('text/css', site.STYLES),
+                         '/api/items': ('application/json', '[{"id": 1}]'),
+                         '/api/add': ('application/json', '{"ok": true}')}.get(path)
+                if not found:
+                    return self.answer('text/plain', 'gone', 404)
+                self.answer(*found, extra=isolating if found[0] == 'text/html' else ())
+
+            do_POST = do_GET
+
+            def do_OPTIONS(self):
+                self.answer('text/plain', '', 204, shared)
+
+            def log_message(self, *args):
+                pass
+
+        self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.server.server_address[1]}'
+        self.other = f'http://localhost:{self.server.server_address[1]}'
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+@unittest.skipUnless(TOOLS, 'the pinned tools are not installed')
+class GapsTwoEndToEndTest(GapsTwo):
+    def setUp(self):
+        super().setUp()
+        self.tools.parent.mkdir(parents=True)
+        self.tools.symlink_to(TOOLS, target_is_directory=True)
+        self.site = TwoSites()
+        self.addCleanup(self.site.close)
+
+    def test_a_real_browser_run_shows_the_new_facts(self):
+        self.command('start', self.site.url + '/')
+        self.run_folder = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        self.addCleanup(self.run_cmd, 'end')
+        self.command('capture', self.site.url + '/', self.site.url + '/trap', '--keyboard')
+        self.command('journey', 'add')
+        self.command('ab', 'open', self.site.url + '/')
+        self.command('step', 'begin', 'press Add')
+        self.command('ab', 'click', '#add')
+        self.command('step', 'end')
+        self.evidence = self.analyzed()
+        endpoints = self.items('api', 'endpoint')
+        own = endpoints['GET /api/items']['flags']
+        self.assertRegex(own['trigger'], r'^fetch at /app\.js:1:\d+, through axios \(observed\)$')
+        self.assertEqual(own['credential-headers'], ['authorization'])
+        self.assertEqual((own['accept'], own['preflight']), ('application/json', 'no (same origin)'))
+        self.assertRegex(endpoints['GET localhost/api/stats']['flags']['preflight'], r'^(yes, recorded|needed for)')
+        step = next(iter(self.items('flows', 'step').values()))
+        self.assertRegex(step['flags']['triggers'][0], r'^POST /api/add: fetch at /app\.js:4:\d+, through axios')
+        self.assertEqual(self.items('seo', 'discovery')['robots.txt']['value'], 'not a robots file: the answer is HTML')
+        self.assertTrue(self.items('security-headers', 'isolation')['window.crossOriginIsolated']['value'].startswith('true'))
+        pinned = {name.rsplit('/', 1)[-1]: item['flags']['injected by script']
+                  for name, item in self.items('security-headers', 'sri').items()}
+        self.assertEqual(pinned, {'tag.js': False, 'late.js': True})
+        self.assertFalse(self.items('security-headers', 'cors')['localhost']['flags']['credentials'])
+        self.assertIn('--mat-sys-primary', self.command('inspect', 'code', 'styles.css', '--find', '--mat-sys'))
+        self.assertIn('accessibility of p01', self.command('inspect', 'a11y', 'p01'))
+        scales = [item for item in self.evidence['design-system'] if item['kind'] == 'type-scale']
+        self.assertEqual(scales[0]['value'], '2 sizes: 16px, 2rem')
+        order = json.loads((self.run_folder / 'capture/p01/keyboard.json').read_text())
+        self.assertEqual(order['presses'], 40)
+        pages = {item['page']: item for item in self.evidence['accessibility'] if item['kind'] == 'keyboard'}
+        self.assertEqual(pages['p01']['flags']['order'][:3], ['a', 'input[type=text]#q', 'button#add'])
+        traps = {item['page']: item for item in self.evidence['accessibility'] if item['kind'] == 'focus-trap'}
+        self.assertFalse(traps['p01']['present'], traps['p01'])
+        self.assertIn('goes round 2 elements: input[type=text]#card, input[type=text]#code', traps['p02']['value'])
 
 
 if __name__ == '__main__':
