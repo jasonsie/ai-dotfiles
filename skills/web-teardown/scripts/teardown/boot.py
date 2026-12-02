@@ -16,6 +16,9 @@ from .regions import public_words
 
 NAMED = re.compile(r'(?<![\w$"\'`])(bootstrapApplication|bootstrapModule|hydrateRoot|createRoot|createSSRApp|createApp'
                    r'|ReactDOM\.render|ReactDOM\.hydrate|kit\.start)\)?\s*\(')
+DOM_CONTAINER = re.compile(r'\s*(?:document\b|[\w$.]*getElementById\(|[\w$.]*querySelector\()')
+REACT = re.compile(r'rendererPackageName:\s*["\'`]react-dom|__REACT_DEVTOOLS_GLOBAL_HOOK__|react\.element|react\.transitional')
+VUE = re.compile(r'__VUE_|__vue_app__')
 PROVIDER = re.compile(r'\b((?:provide|with)[A-Z]\w*)\(')
 MAIN_TS = re.compile(r'(?<![\w$.])[\w$]+\([\w$]+,([\w$]+)\)\.catch\(\(?([\w$]+)\)?=>console\.error\(\2\)\)')
 MARKS = (('NgHydration', 'DOM hydration (provideClientHydration)'), ('NgEventReplay', 'withEventReplay'),
@@ -51,11 +54,23 @@ def bootstraps(text: str) -> list[tuple[int, dict]]:
         if before.endswith('function ') or after.lstrip().startswith('{'):
             continue  # the library declaring it, not the app calling it
         name, arguments = hit.group(1), whole[1:-1]
+        if not boots_a_page(name, arguments, after, text):
+            continue
         found.append((hit.start(), {'call': name, 'basis': 'observed: called by name',
                                     'options': options(name, arguments, after, text)}))
     if not any(item['call'] == 'bootstrapApplication' for _, item in found):
         found += minified_angular(text)
     return found
+
+
+def boots_a_page(name: str, arguments: str, after: str, text: str) -> bool:
+    """createRoot and createApp are common method names (a syntax highlighter has its own), so each
+    needs a container, a mount, or its framework's runtime beside it."""
+    if name.endswith('createRoot') or name.endswith('hydrateRoot'):
+        return not re.match(r'\s*["\'`]', arguments) and bool(DOM_CONTAINER.match(arguments) or REACT.search(text))
+    if name == 'createApp':
+        return bool(re.search(r'\.mount\(', after) or VUE.search(text))
+    return True
 
 
 def options(name: str, arguments: str, after: str, text: str) -> list[str]:
@@ -178,18 +193,13 @@ def router_features(text: str) -> dict[str, str]:
 
 
 def features(text: str) -> list[tuple[int, dict]]:
-    """Angular's usage marks: each says the feature's code ships in this bundle, and whether the
-    function holding the mark is ever called there."""
+    """Angular's usage marks: each says the feature's code ships in this bundle. Shipping is not the
+    same as being switched on; the bootstrap's options say what is."""
     found = []
     for mark, name in MARKS:
         hit = re.search(rf'["\'`]{mark}["\'`]', text)
         if hit:
-            holder = re.findall(r'function ([\w$]+)\(', text[max(0, hit.start() - 600):hit.start()])
-            called = any(calls_of(holder[-1], text)) if holder else None
-            basis = f'inferred: the shipped code keeps its usage mark {mark}'
-            if called is False:
-                basis += ', but nothing in this script calls the function that holds it'
-            found.append((hit.start(), {'name': name, 'called': called, 'basis': basis}))
+            found.append((hit.start(), {'name': name, 'basis': f'inferred: the shipped code keeps its usage mark {mark}'}))
     return found
 
 
