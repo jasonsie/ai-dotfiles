@@ -1,0 +1,223 @@
+"""Anatomy: per page template, how the document is built, for the report and for the agent.
+
+A page template is a kind of address among the captured pages; its first page stands for it. The
+Markdown goes to anatomy/<page>/ in the report folder, the same facts as JSON to anatomy/<page>/
+in the run's private folder. Both hold names, shapes, counts and flags: no script text, no
+attribute values that carry data, no body values.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from . import addresses, dom, loading, payloads, redact, regions, runs
+from .paths import private_folder
+from .questions.security_headers import header_map, main_document
+
+CACHE_HEADERS = ('cache-control', 'age', 'etag', 'last-modified', 'expires', 'vary', 'content-encoding',
+                 'x-nextjs-cache', 'x-nextjs-prerender', 'cdn-cache-control')
+EDGE_HEADERS = ('server', 'via', 'x-cache', 'x-cache-hits', 'x-served-by', 'x-vercel-cache', 'x-vercel-id',
+                'cf-cache-status', 'cf-ray', 'x-amz-cf-pop', 'x-timer')
+
+
+def analyze_run(run: Path, evidence) -> None:
+    pages_path = run / 'capture/pages.json'
+    if not pages_path.is_file():
+        return
+    report = Path(runs.notes(run)['report_dir'])
+    for template, members in templates(json.loads(pages_path.read_text())):
+        page = members[0]
+        document = document_anatomy(run, page)
+        if document is None:
+            continue
+        document = {'page': page['page'], 'template': redact.url(template) if '://' in template else template,
+                    'pages': [m['page'] for m in members], 'url': redact.url(page.get('final_url') or page['url']),
+                    **document}
+        write(run, report, page['page'], 'document', document, document_markdown(document))
+
+
+def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
+    """Each kind of address among the captured pages with its pages, in capture order."""
+    by_address: dict[str, list[dict]] = {}
+    for page in pages:
+        by_address.setdefault(page.get('final_url') or page['url'], []).append(page)
+    found = []
+    for kind, members in addresses.group(by_address).items():
+        found.append((kind, sorted((p for a in members for p in by_address[a]), key=lambda p: p['page'])))
+    return sorted(found, key=lambda pair: pair[1][0]['page'])
+
+
+def entries_of(run: Path, page: dict) -> list[dict]:
+    try:
+        return json.loads((run / 'capture' / page['page'] / 'first.har').read_text())['log']['entries']
+    except (OSError, ValueError, KeyError):
+        return []
+
+
+def document_anatomy(run: Path, page: dict) -> dict | None:
+    document = main_document(entries_of(run, page), page)
+    if document is None:
+        return None
+    url = document['request']['url']
+    server = dom.parse(document['response']['content'].get('text') or '')
+    elements = loading.loading_elements(server, url)
+    rendered = dom.parse(rendered_html(run, page))
+    sides = [body_of(server), body_of(rendered)]
+    return {'response': first_response(document), 'styles': styles(elements), 'loading': elements,
+            'markers': payloads.markers(server, rendered), 'payloads': payloads.payloads(server),
+            'body': {'server_chars': regions.chars(sides[0]), 'rendered_chars': regions.chars(sides[1]),
+                     'totals': regions.attributes(sides[:1]),
+                     'regions': [region.data() for region in regions.tree(*sides)]}}
+
+
+def rendered_html(run: Path, page: dict) -> str:
+    path = run / 'capture' / page['page'] / 'rendered.html'
+    return path.read_text(errors='replace') if path.is_file() else ''
+
+
+def body_of(document: dom.Node) -> dom.Node:
+    return next((node for node in document.elements() if node.tag == 'body'), document)
+
+
+def styles(elements: list[dict]) -> dict:
+    blocks = [e for e in elements if e['element'] == 'inline style' and e['loading'] != 'noscript fallback']
+    beasties = any('(Beasties)' in e.get('loading', '') for e in elements)
+    return {'inline_blocks': len(blocks), 'inline_bytes': sum(e['bytes'] for e in blocks),
+            'framework_blocks': sum('purpose' in e for e in blocks),
+            'critical_css': 'Beasties' if beasties else None}
+
+
+def first_response(document: dict) -> dict:
+    response = document['response']
+    headers = header_map(response.get('headers', []))
+
+    def shown(names):
+        return {name: '; '.join(redact.header(name, v) for v in headers[name]) for name in names if name in headers}
+
+    return {'status': response.get('status'), 'bytes': len((response['content'].get('text') or '').encode()),
+            'transfer_bytes': response['content'].get('size'), 'cache': shown(CACHE_HEADERS), 'edge': shown(EDGE_HEADERS)}
+
+
+def write(run: Path, report: Path, page: str, name: str, data: dict, markdown: str) -> None:
+    private = private_folder(run / 'anatomy' / page)
+    (private / f'{name}.json').write_text(json.dumps(data, indent=1, ensure_ascii=False) + '\n')
+    public = report / 'anatomy' / page
+    public.mkdir(parents=True, exist_ok=True)
+    (public / f'{name}.md').write_text(markdown)
+
+
+def document_markdown(document: dict) -> str:
+    response = document['response']
+    lines = [f"# Document anatomy: {document['page']} {document['url']}", '',
+             f"Page template `{document['template']}`, captured as {', '.join(document['pages'])}.", '',
+             '## First response', '',
+             f"Status {response['status']}; {size(response['bytes'])} of HTML, {size(response['transfer_bytes'])} on the wire.",
+             '']
+    lines += table(('Header', 'Value'), [(name, value) for part in ('cache', 'edge')
+                                        for name, value in response[part].items()])
+    lines += markers_markdown(document['markers']) + loading_markdown(document) + body_markdown(document['body'])
+    lines += payloads_markdown(document['payloads'])
+    return '\n'.join(lines) + '\n'
+
+
+def markers_markdown(found: list[dict]) -> list[str]:
+    lines = ['## Render context', '']
+    if not found:
+        return lines + ["No framework's render marker in the server's HTML.", '']
+    return lines + table(('Marker', 'Value', 'Line', 'Meaning'),
+                         [(m['name'], m['value'], m.get('line'), m['meaning']) for m in found])
+
+
+def payloads_markdown(found: list[dict]) -> list[str]:
+    lines = ['## Inline payloads', '']
+    if not found:
+        return lines + ['The server HTML carries no inline data.', '']
+    return lines + table(('Id', 'Line', 'Size', 'Shape (keys and types only)'),
+                         [(p['id'], p['line'], size(p['bytes']), p['shape']) for p in found])
+
+
+def loading_markdown(document: dict) -> list[str]:
+    styles_found = document['styles']
+    critical = f", critical CSS by {styles_found['critical_css']}" if styles_found['critical_css'] else ''
+    lines = ['## Loading, in document order', '',
+             f"{styles_found['inline_blocks']} inline style blocks ({size(styles_found['inline_bytes'])}, "
+             f"{styles_found['framework_blocks']} marked by a framework){critical}.", '']
+    rows = []
+    for item in document['loading']:
+        if item['element'] == 'meta' and rows and rows[-1][3] == 'meta':
+            rows[-1][5] += f", {item['name']}"
+            continue
+        what = item.get('url') or item.get('id') or item.get('name') or item.get('type') or ''
+        rows.append([item['order'], item['where'], item['line'], item['element'], item.get('loading', ''), what,
+                     size(item['bytes']) if 'bytes' in item else '', item.get('purpose', '')])
+    return lines + table(('#', 'Where', 'Line', 'Element', 'Loading', 'Name or address', 'Size', 'Purpose'), rows)
+
+
+def body_markdown(body: dict) -> list[str]:
+    lines = ['## Body: regions and components', '',
+             f"Text on screen: {body['server_chars']} characters in the server's HTML, {body['rendered_chars']} in the "
+             f"rendered page. Server HTML attributes: {marks(body['totals']) or 'none of hydration, encapsulation or event replay'}.",
+             '', '```text', 'body']
+    for depth, region in walk(body['regions']):
+        name = region['region'] + (f" ×{region['count']}" if 'count' in region else '')
+        lines.append(f"{'  ' * (depth + 1)}{name}: {text_sizes(region)}"
+                     + (f"  [{marks(region['attributes'])}]" if region['attributes'] else ''))
+    return lines + ['```', ''] + mermaid(body)
+
+
+def walk(found: list[dict], depth: int = 0):
+    for region in found:
+        yield depth, region
+        yield from walk(region.get('regions', []), depth + 1)
+
+
+def text_sizes(region: dict) -> str:
+    server, rendered = region['server_chars'], region['rendered_chars']
+    if server is None:
+        return f'client only / rendered {rendered}'
+    return f"server {server} / {'gone after scripts' if rendered is None else f'rendered {rendered}'}"
+
+
+def marks(attributes: dict) -> str:
+    return ' · '.join(f"{group}: " + ', '.join(f'{name} {value}' for name, value in found.items())
+                      for group, found in attributes.items())
+
+
+def mermaid(body: dict, limit: int = 40) -> list[str]:
+    """The region tree as a graph: the largest regions first, up to the limit, parents before children."""
+    weight = lambda region: max(region['server_chars'] or 0, region['rendered_chars'] or 0)  # noqa: E731
+    queue = [(region, 'body') for region in body['regions'] if weight(region)]
+    lines = ['```mermaid', 'flowchart LR',
+             f'  body["body<br/>server {body["server_chars"]} / rendered {body["rendered_chars"]}"]']
+    drawn, client = 0, []
+    while queue and drawn < limit:
+        queue.sort(key=lambda pair: -weight(pair[0]))
+        region, parent = queue.pop(0)
+        drawn += 1
+        node = f'r{drawn}'
+        name = region['region'] + (f" ×{region['count']}" if 'count' in region else '')
+        sizes = text_sizes(region)
+        lines.append(f'  {parent} --> {node}["{name.replace(chr(34), "#quot;")}<br/>{sizes}"]')
+        if region['server_chars'] is None:
+            client.append(node)
+        queue += [(child, node) for child in region.get('regions', []) if weight(child)]
+    if client:
+        lines += ['  classDef clientOnly stroke-dasharray: 5 5', f"  class {','.join(client)} clientOnly"]
+    lines.append('```')
+    left = sum(1 for _ in walk(body['regions'])) - drawn
+    return lines + (['', f'{left} smaller regions are left out of the graph; the tree above holds them.'] if left else []) + ['']
+
+
+def size(count: int | None) -> str:
+    if count is None or count < 0:
+        return 'unknown bytes'
+    return f'{count} B' if count < 1024 else f'{count / 1024:.1f} KB'
+
+
+def table(head: tuple, rows: list) -> list[str]:
+    lines = ['| ' + ' | '.join(head) + ' |', '|' + '---|' * len(head)]
+    return lines + ['| ' + ' | '.join(cell(value) for value in row) + ' |' for row in rows] + ['']
+
+
+def cell(value) -> str:
+    return str('' if value is None else value).replace('|', '\\|').replace('\n', ' ')
