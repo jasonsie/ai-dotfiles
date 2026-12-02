@@ -24,8 +24,12 @@ values. The section follows [report.md](report.md).
 - `endpoint`: a REST endpoint, as method and path with ids, UUIDs, hashes and long tokens as
   `{id}`, `{uuid}`, `{hash}`, `{token}`; the host shows when it is not the page's. Its value is
   the response shape; flags give the calls, statuses, query parameter names, pagination style
-  and request-body shape. It names no caller, credential or cache rule: those come from the
-  timeline and `inspect` (walkthrough steps 2 to 6).
+  and request-body shape. From its calls on first loads: `trigger` (file, line and column; a
+  caller behind a known library says `through <library>`), `cache-control` and `edge` (the CDN's
+  status and age), `credential-headers` (names only; the recording holds no `Cookie` header),
+  `accept`, `content-type` and `preflight` (`yes, recorded`; `needed for its … (inferred)` when
+  the request's method or headers call for one the recording does not hold; or `no`). Where
+  calls differ, `trigger` and `edge` list up to three.
 - `error-shape`: the body shape of each error status an endpoint returned, flagged when it is
   RFC 9457 problem details (`application/problem+json`).
 - `convention`: versioning (path, header, query, media type), pagination (page number, offset,
@@ -92,7 +96,8 @@ one line per host. Every fact gets its anchor ([report.md](report.md), "Anchors"
    paint, the main script's end), and what led there: the bootstrap, a route's resolver or
    component, a deferred block, a timer (`polling`), or a person's action (a journey `step`).
    Write it as a cause: "at bootstrap, from the version picker's resource", not "at 543 ms".
-5. **What it sends: credentials and headers.** The HAR holds request headers except `Cookie`;
+5. **What it sends: credentials and headers.** Start from the endpoint's `credential-headers`,
+   `accept`, `content-type` and `preflight`. The HAR holds request headers except `Cookie`;
    cookies come from `cookies.json` (see [authentication.md](authentication.md)). Per call, say
    which of these rides on it: a `bearer-header` to this host, an API key header or query name
    (`apikey`, `x-api-key`, `x-algolia-api-key`), cookies (same-site calls send them; a cross-site
@@ -100,8 +105,8 @@ one line per host. Every fact gets its anchor ([report.md](report.md), "Anchors"
    a CSRF header (`csrf` items), or nothing. A `CORS preflight` trigger in the timeline means a
    cross-origin call with a non-simple header or method. A public key in a browser call is
    normal for search and maps services; say what it can reach, never its value.
-6. **What it gets back: caching and shapes.** The response's cache column and headers in the
-   timeline (`cache-control`, `etag`, `age`, an edge's hit or miss) and the client's own cache
+6. **What it gets back: caching and shapes.** The endpoint's `cache-control` and `edge`, the
+   timeline's cache column (`etag`, `age`, an edge's hit or miss) and the client's own cache
    rule from step 3 (`staleTime`, `fetchPolicy`, a fetch `cache:` mode). Then the shape: the
    `endpoint` value and flags, `error-shape`, and `openapi.yaml`. For GraphQL, the operation's
    variables and data shapes and whether it was persisted. [caching.md](caching.md) owns the

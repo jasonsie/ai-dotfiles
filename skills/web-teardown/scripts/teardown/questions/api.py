@@ -15,6 +15,7 @@ import re
 from urllib.parse import parse_qsl, unquote, urlsplit
 
 from .. import redact
+from . import endpoint_facts
 from .security_headers import header_map, source
 from .stack import site
 
@@ -176,6 +177,7 @@ class Calls:
         own = urlsplit(page.get('final_url') or page['url']).hostname or ''
         handlers = {'GraphQL': self.graphql, 'tRPC': self.trpc, 'gRPC-web': self.grpc,
                     'server-sent events': self.stream_call}
+        load = endpoint_facts.Load(page, capture)
         for entry in (capture.get('har') or {}).get('log', {}).get('entries', []):
             if not is_call(entry):
                 continue
@@ -189,7 +191,8 @@ class Calls:
             counted['hosts'].add(host)
             label = '' if host == own else host
             if kind == 'REST':  # conventions are the site's own: a third party's API has its own
-                self.rest(entry, page, label, first_party=site(host) == site(own))
+                found = self.rest(entry, page, label, first_party=site(host) == site(own))
+                endpoint_facts.add(found['facts'], load.facts(entry))
             else:
                 handlers[kind](entry, page, label)
         log = capture.get('page_log') or {}
@@ -213,12 +216,12 @@ class Calls:
             if shaped not in found['shapes'] and len(found['shapes']) < 4:
                 found['shapes'].append(shaped)
 
-    def rest(self, entry: dict, page: dict, host: str, first_party: bool) -> None:
+    def rest(self, entry: dict, page: dict, host: str, first_party: bool) -> dict:
         request, response = entry['request'], entry['response']
         parts = urlsplit(request['url'])
         label = f"{request['method']} {host}{template(parts.path)}"
         found = self.record(self.endpoints, label, page, source(entry), calls=0, statuses=set(), query=set(),
-                            value=None, request=None, pagination=None)
+                            value=None, request=None, pagination=None, facts={})
         found['calls'] += 1
         status = response.get('status') or 0
         found['statuses'].add(status)
@@ -244,6 +247,7 @@ class Calls:
         if first_party:
             self.own = self.own or found
             self.conventions(parts, params, request, paging)
+        return found
 
     def conventions(self, parts, params: list[tuple[str, str]], request: dict, paging: str | None) -> None:
         if paging:
@@ -349,7 +353,7 @@ class Calls:
         for name, found in sorted(self.endpoints.items(), key=lambda pair: pair[0].split(' ', 1)[::-1]):
             add('endpoint', name, found, found['value'] or '(no JSON body)', calls=found['calls'],
                 statuses=sorted(found['statuses']), query=sorted(found['query']) or None, pagination=found['pagination'],
-                request=found['request'])
+                request=found['request'], **endpoint_facts.flags(found['facts']))
         for name, found in sorted(self.errors.items()):
             add('error-shape', name, found, found['value'], **{'problem+json': found['problem'] or None})
         if self.own:

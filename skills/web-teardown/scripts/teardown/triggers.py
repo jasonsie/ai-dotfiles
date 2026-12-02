@@ -9,11 +9,13 @@ inferred from where the address is written in the served document, stylesheets a
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import datetime
 from html.parser import HTMLParser
 import re
 from urllib.parse import urldefrag, urljoin, urlsplit
 
 from .callers import Callers
+from .questions.caching import resource_type
 from .questions.code import scripts
 from .questions.security_headers import header_map
 
@@ -129,6 +131,14 @@ def points_at(literal: str, target, bases: tuple[str, str], after_expression: bo
     return False
 
 
+def moment(entry: dict) -> float:
+    """When the request started; an entry without a start time (some recorders omit it) counts as the first."""
+    try:
+        return datetime.fromisoformat(entry['startedDateTime'].replace('Z', '+00:00')).timestamp()
+    except (KeyError, AttributeError, ValueError):
+        return 0.0
+
+
 def body(entry: dict) -> str:
     return entry['response'].get('content', {}).get('text') or ''
 
@@ -153,6 +163,14 @@ class Attribution:
             self.traced[key(request['method'], request['url'])].append(request)
         for call in calls:
             self.calls[(call.get('type'), *key(call.get('method') or 'GET', str(call.get('url'))))].append(call)
+
+    def ask(self, entry: dict) -> tuple[str, dict | None, dict, dict | None]:
+        """(resource type, the trace's request, trigger, where the address is written) of the next
+        recorded request; ask them in the order they started (see moment)."""
+        kind = resource_type(entry)
+        method, address = entry['request']['method'], entry['request']['url']
+        traced = None if method == 'OPTIONS' else self.traced_request(method, address)
+        return (kind, traced, *self.of(entry, kind, traced))
 
     def traced_request(self, method: str, address: str) -> dict | None:
         queue = self.traced.get(key(method, address))

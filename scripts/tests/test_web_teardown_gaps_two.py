@@ -350,5 +350,61 @@ class CallerTest(Called):
         self.assertIn('called from /main.js:1:24', self.command('inspect', 'timeline', 'p01'))
 
 
+class EndpointFactsTest(Called):
+    API = 'https://api.vendor.test/v1/items'
+
+    def endpoint(self, *entries, files=None):
+        app = 'function load(){return fetch("https://api.vendor.test/v1/items")}\n'
+        self.captured(har(entry(SHOP + '/', 'Document', PAGE), entry(SHOP + '/main.js', text=app, at=10), *entries), files={
+            'page-log.json': {'calls': [{'type': 'fetch', 'url': self.API, 'method': 'GET', 'at': 30,
+                                         'stack': [self.frame(SHOP + '/main.js', app, 'fetch(', 'load')]}]}, **(files or {})})
+        self.evidence = self.analyzed()
+        return self.items('api', 'endpoint')
+
+    def call(self, **more):
+        return asked(self.API, at=30, text='[{"id":1}]', headers=[
+            ('Accept', 'application/json'), ('Content-Type', 'application/json; charset=utf-8'),
+            ('Authorization', 'Bearer SECRET-TWO-BEARER'), ('X-Api-Key', 'SECRET-TWO-KEY'), (':authority', 'api.vendor.test'),
+            ('User-Agent', 'browser')], **more)
+
+    def test_an_endpoint_names_what_asked_for_it_how_it_is_cached_and_what_rode_on_it(self):
+        found = self.endpoint(self.cached())
+        flags = found['GET api.vendor.test/v1/items']['flags']
+        self.assertEqual(flags['trigger'], 'fetch at /main.js:1:24 (observed)')
+        self.assertEqual(flags['cache-control'], 'public, max-age=60')
+        self.assertEqual(flags['edge'], 'CDN HIT, age 7 s')
+        self.assertEqual(flags['credential-headers'], ['authorization', 'x-api-key'])
+        self.assertEqual((flags['accept'], flags['content-type']), ('application/json', 'application/json; charset=utf-8'))
+        self.assertEqual(flags['preflight'], 'needed for its headers, not in the recording (inferred)')
+
+    def cached(self):
+        found = self.call()
+        found['response']['headers'] = [{'name': name, 'value': value} for name, value in
+                                        (('cache-control', 'public, max-age=60'), ('x-cache', 'HIT'), ('age', '7'))]
+        return found
+
+    def test_a_recorded_preflight_is_named_as_such(self):
+        preflight = asked(self.API, 'Preflight', method='OPTIONS', at=20,
+                          headers=[('access-control-request-method', 'GET')])
+        found = self.endpoint(preflight, self.call())['GET api.vendor.test/v1/items']
+        self.assertEqual(found['flags']['preflight'], 'yes, recorded')
+        self.assertEqual(found['flags']['cache-control'], 'none sent')
+
+    def test_a_simple_request_needs_none_and_a_call_to_the_sites_own_origin_never_does(self):
+        simple = asked(self.API, at=30, headers=[('accept', '*/*'), ('referer', SHOP + '/'), ('origin', SHOP),
+                                                 ('sec-fetch-mode', 'cors')])
+        own = asked(SHOP + '/api/own', at=40, headers=[('authorization', 'Bearer SECRET-TWO-BEARER')])
+        found = self.endpoint(simple, own)
+        self.assertEqual(found['GET api.vendor.test/v1/items']['flags']['preflight'], 'no')
+        self.assertEqual(found['GET /api/own']['flags']['preflight'], 'no (same origin)')
+
+    def test_an_endpoint_called_through_a_library_is_triggered_by_the_apps_frame(self):
+        library = 'export default function(u){return fetch(u)}'
+        address = SHOP + '/npm/ky@1.7.2/dist/ky.min.js'
+        self.called(library, [self.frame(address, library, 'fetch(u)'), self.frame(SHOP + '/main.js', self.APP, 'client.get')])
+        flags = self.items('api', 'endpoint')['GET /api/items']['flags']
+        self.assertEqual(flags['trigger'], 'fetch at /main.js:1:24, through ky (observed)')
+
+
 if __name__ == '__main__':
     unittest.main()
