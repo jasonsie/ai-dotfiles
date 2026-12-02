@@ -60,7 +60,8 @@ def assigned(text: str):
     """The spans of strings assigned to, or passed beside, a secret-sounding name."""
     for name in (found for pattern in ASSIGNED for found in pattern.finditer(text)):
         start = name.end() + 1
-        value = BODY[text[name.end()]].match(text, start).group()
+        body = BODY[text[name.end()]].match(text, start)
+        value = body[0] if body else ''
         if len(value) < 4 or value.startswith(CLOSING) or not EXPRESSION.sub('', value):
             continue  # nothing to hide: too short, a closing quote, or only an expression and a scheme
         if ADDRESS.fullmatch(value) and not any(len(part) >= 20 and random_looking(part) for part in value.split('/')):
