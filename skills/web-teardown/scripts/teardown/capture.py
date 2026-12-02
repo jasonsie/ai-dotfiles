@@ -111,6 +111,7 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, traced: bool) ->
         (folder / 'rendered.html').write_text(json.loads(snapshot.stdout)['data']['result'])
     except (ValueError, KeyError, TypeError):
         problems.append('no rendered snapshot')
+    problems += page_log(run, folder)  # before vitals loads the page again and its recorder starts over
     jar = browser.run(run, ['--json', 'cookies'])
     try:
         cookies = json.loads(jar.stdout)['data']['cookies']
@@ -136,13 +137,6 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, traced: bool) ->
         (folder / 'a11y.json').write_text(json.dumps(audit, indent=1, ensure_ascii=False) + '\n')
     except (ValueError, KeyError, TypeError):
         problems.append('no accessibility audit')
-    recorded = browser.run(run, ['--json', 'eval', 'window.__wt ? window.__wt.snapshot() : null'])
-    try:
-        log = json.loads(recorded.stdout)['data']['result']
-        if log:
-            (folder / 'page-log.json').write_text(json.dumps(log, indent=1, ensure_ascii=False) + '\n')
-    except (ValueError, KeyError, TypeError):
-        problems.append("no page recorder log")
     chains = fingerprints.chains()
     if chains:
         answer = browser.run(run, ['--json', 'eval', '--stdin'], stdin=GLOBALS.format(chains=json.dumps(chains)))
@@ -157,6 +151,18 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, traced: bool) ->
     files = sorted(p.name for p in folder.iterdir())
     return {'final_url': final or url, 'loads': ['first'] + (['second'] if 'second.har' in files else []), 'device': DEVICE if mobile else 'desktop',
             'files': files, 'problems': problems}
+
+
+def page_log(run: Path, folder: Path) -> list[str]:
+    """What the page recorder logged on this document."""
+    recorded = browser.run(run, ['--json', 'eval', 'window.__wt ? window.__wt.snapshot() : null'])
+    try:
+        log = json.loads(recorded.stdout)['data']['result']
+        if log:
+            (folder / 'page-log.json').write_text(json.dumps(log, indent=1, ensure_ascii=False) + '\n')
+    except (ValueError, KeyError, TypeError):
+        return ["no page recorder log"]
+    return []
 
 
 def blocked_by_bot_check(folder: Path) -> list[str]:

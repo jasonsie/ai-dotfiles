@@ -68,6 +68,13 @@ class TraceCaptureTest(Teardown):
         self.assertEqual([p for p in self.state.rglob('*') if p.is_file() and 'traceEvents' in p.read_text(errors='replace')], [])
         self.assertFalse((run / 'capture/p01/trace-summary.json').exists())
 
+    def test_the_recorder_log_is_read_from_the_traced_load_before_a_later_step_reloads_the_page(self):
+        self.start(url=SHOP + '/')
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        steps = [' '.join(call[1]) for call in self.calls('agent-browser')]
+        read = next(i for i, step in enumerate(steps) if 'window.__wt.snapshot' in step)
+        self.assertLess(read, steps.index('--json vitals'), 'vitals loads the page again, which starts a new log')
+
     def test_only_a_templates_first_page_is_traced(self):
         pages = [SHOP + path for path in ('/', '/product/1', '/product/2', '/about')]
         run = self.start(*[word for page in pages for word in ('--page', page)], url=SHOP + '/')
@@ -282,7 +289,7 @@ PAGE = """<!DOCTYPE html>
 </body></html>
 """
 MAIN = """import {a} from './shared.js';
-const items = () => fetch('/api/items?token=SECRET-TIMELINE-TOKEN');
+const items = () => fetch(`/api/items?token=SECRET-TIMELINE-TOKEN&load=${Math.random()}`);
 await items();
 const xhr = new XMLHttpRequest(); xhr.open('GET', '/api/xhr'); xhr.send();
 navigator.sendBeacon('/api/beacon', 'SECRET-TIMELINE-BODY');
