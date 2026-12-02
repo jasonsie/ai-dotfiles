@@ -27,6 +27,9 @@ EDGES = (  # (header, who sends it, the edge location in its value)
 )
 SECOND_LEVEL = {'ac', 'co', 'com', 'edu', 'go', 'gov', 'ne', 'net', 'or', 'org'}  # example.co.uk is one site
 FILE_SIGNALS = {'cookies': 'cookies.json', 'meta': 'rendered.html', 'html': 'rendered.html', 'js': 'globals.json'}
+FRAMEWORK_GLOBALS = {'next.version': 'Next.js', 'React.version': 'React'}
+REACT_DOM = re.compile(r'version:["\'`](\d+\.\d+\.\d+[\w.-]{0,40})["\'`],rendererPackageName:["\'`]react-dom["\'`]')
+VERSION = re.compile(r'\d{1,4}(?:\.\d{1,6}){1,3}(?:-[\w.]{1,40})?')
 LABELS = {'headers': 'header {}', 'cookies': 'cookie {}', 'meta': 'meta {}', 'js': 'global {}', 'url': 'url',
           'html': 'html', 'xhr': 'request host {}', 'implied': 'implied by {}'}
 
@@ -81,6 +84,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         add('technology', name, value=tech['version'] or 'version unknown', source=where(tech['signals'][0]),
             flags={'categories': tech['categories'], 'confidence': tech['confidence'], 'signals': labels,
                    **({'weak': True} if tech['weak'] else {})})
+    framework_versions(add, tags, server_html, document, capture, entries)
     third_parties(add, entries, address, found, host_sources)
     where_document = source(document) if document else None
     for name in SERVER_HEADERS:
@@ -91,6 +95,31 @@ def analyze(page: dict, capture: dict, evidence) -> None:
             location = re.search(pattern, headers[name][0]) if pattern else None
             add('hosting', name, value=f'{provider}, edge {location.group(1)}' if location else provider,
                 source=where_document)
+
+
+def framework_versions(add, rendered, server_html: str, document: dict | None, capture: dict, entries: list[dict]) -> None:
+    """The framework's own version, where a marker of the rendered page or its code gives it."""
+    def framework(name: str, version: str, marker: str, where: dict | None) -> None:
+        found = VERSION.match(version)
+        if found:
+            add('framework', name, value=found.group(0), flags={'from': marker}, source=where)
+
+    server = Tags()
+    server.feed(server_html)
+    for tags, where in ((rendered, {'load': 'first', 'file': 'rendered.html'}),
+                        (server, source(document) if document else None)):
+        if tags.angular:
+            framework('Angular', tags.angular, 'the ng-version attribute', where)
+    for chain, name in FRAMEWORK_GLOBALS.items():
+        value = (capture.get('globals') or {}).get(chain)
+        if isinstance(value, str):
+            framework(name, value, f'window.{chain}', {'load': 'first', 'file': 'globals.json'})
+    for entry in scripts(entries):
+        text = entry['response'].get('content', {}).get('text') or ''
+        hit = REACT_DOM.search(text)
+        if hit:
+            framework('React', hit.group(1), "react-dom's own version in the served code",
+                      {**source(entry), 'line': text.count('\n', 0, hit.start()) + 1})
 
 
 def third_parties(add, entries: list[dict], address: str, found: dict, host_sources: dict) -> None:
@@ -136,9 +165,11 @@ class Tags(HTMLParser):
         super().__init__()
         self.meta: dict[str, list[str]] = {}
         self.scripts: list[str] = []
+        self.angular: str | None = None
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
+        self.angular = self.angular or attributes.get('ng-version')
         if tag == 'meta':
             key = attributes.get('name') or attributes.get('property')
             if key and attributes.get('content') is not None:

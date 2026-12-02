@@ -231,5 +231,61 @@ class RouteDefinitionTest(Gaps):
         self.assertNotIn('/{Ps.HOME}', table, 'a computed path is no address')
 
 
+class FrameworkVersionTest(Gaps):
+    def versions(self, **kwargs):
+        self.captured(**kwargs)
+        return {i['name']: (i['value'], i['flags']['from']) for i in self.analyzed()['stack-and-hosting']
+                if i['kind'] == 'framework'}
+
+    def test_the_angular_version_the_page_names_is_stack_evidence(self):
+        found = self.versions(first=har(entry(SHOP + '/', 'Document', '<app-root></app-root>')),
+                              html='<html><body><app-root ng-version="22.3.2+sha-1a2b3c">x</app-root></body></html>')
+        self.assertEqual(found, {'Angular': ('22.3.2', 'the ng-version attribute')})
+
+    def test_next_js_and_react_versions_come_from_their_own_markers(self):
+        known = self.root / 'globals.json'
+        known.write_text(json.dumps({'next.version': '15.1.0'}))
+        self.env['STUB_GLOBALS'] = str(known)
+        found = self.versions(first=har(entry(SHOP + '/', 'Document', '<html></html>'), entry(
+            SHOP + '/react.js', text='var a={bundleType:0,version:"19.1.0",rendererPackageName:"react-dom"};', at=10)))
+        self.assertEqual(found, {'Next.js': ('15.1.0', 'window.next.version'),
+                                 'React': ('19.1.0', "react-dom's own version in the served code")})
+
+
+class BundledLibraryTest(Gaps):
+    MARKED = {  # one line each of what each library's shipped code keeps
+        'Shiki': 'console.warn(`[Shiki] ${n} instances have been created.`)',
+        'Oniguruma (WebAssembly)': 'export{X as default,X as getWasmInstance,v as wasmBinaryPromise};',
+        'OGL': 'return console.warn(`Active uniform ${n} has not been supplied`)',
+        'three.js': 'window.__THREE__=r;',
+        'Monaco': 'const e=globalThis.MonacoEnvironment;',
+        'CodeMirror': 'throw new RangeError("Unrecognized extension value in extension set ("+e+").")',
+        'highlight.js': 'return{highlight:a,highlightAuto:b}',
+        'Prism': 'if(t.disableWorkerMessageHandler)return t;',
+        'Lottie': 'window.bodymovin=lt;',
+        'GSAP': '(w.gsapVersions||(w.gsapVersions=[])).push(v);',
+        'Chart.js': 'throw new Error("Canvas is already in use. Chart with ID \'"+e.id)',
+        'D3': 'throw new Error("too late; already scheduled");',
+        'Leaflet': 'k(e,"leaflet-pane leaflet-"+t)',
+        'Mapbox GL': 'e.classList.add("mapboxgl-canvas")',
+    }
+    PROSE = ('const font="Menlo,Monaco,Consolas";const docs="Use prism, gsap, lottie, d3, leaflet or three.js";'
+             'const css=".cm-editor{} .hljs-keyword{} .leaflet-pane{}";')
+
+    def test_libraries_inside_chunks_are_named_with_the_chunk_and_line(self):
+        chunks = [entry(f'{SHOP}/chunk-{n}.js', text=f'// {n}\n{code}', at=10 + n)
+                  for n, code in enumerate(self.MARKED.values())]
+        self.captured(har(entry(SHOP + '/', 'Document', '<html></html>'), *chunks))
+        found = {i['name']: (i['source']['request'].rsplit('/', 1)[-1], i['source']['line'])
+                 for i in self.analyzed()['stack-and-hosting'] if i['kind'] == 'library'}
+        self.assertEqual(found, {name: (f'chunk-{n}.js', 2) for n, name in enumerate(self.MARKED)})
+        scripts = self.artifact('scripts.md')
+        self.assertIn('Framework runtime and libraries: Shiki', scripts)
+
+    def test_a_mention_is_not_a_library(self):
+        self.captured(har(entry(SHOP + '/', 'Document', '<html></html>'), entry(SHOP + '/docs.js', text=self.PROSE, at=10)))
+        self.assertEqual([i for i in self.analyzed().get('stack-and-hosting', []) if i['kind'] == 'library'], [])
+
+
 if __name__ == '__main__':
     unittest.main()

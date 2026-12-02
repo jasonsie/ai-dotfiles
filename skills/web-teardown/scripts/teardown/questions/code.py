@@ -38,6 +38,21 @@ LIBRARIES = (  # (name, marker the minified code keeps, version pattern or None)
     ('i18next', r'i18next::', None),
     ('Next.js', r'__NEXT_DATA__|__next_f|next/dist', None),
     ('Nuxt', r'__NUXT__', None),
+    # inside chunks: what each library's shipped code keeps, so that a mention of its name is not enough
+    ('Shiki', r'__shiki_resolved|ShikiError\b|\[Shiki\]', None),
+    ('Oniguruma (WebAssembly)', r'\bgetWasmInstance\b[^}]{0,80}\bwasmBinary', None),
+    ('OGL', r'Active uniform \$\{[\w$.]{1,40}\} has not been supplied|uniform is missing a value parameter', None),
+    ('three.js', r'\b__THREE__\b|THREE\.WebGLRenderer', None),
+    ('Monaco', r'\bMonacoEnvironment\b', None),
+    ('CodeMirror', r'Unrecognized extension value in extension set|["\'`]CodeMirror-(?:scroll|linenumber)\b', None),
+    ('highlight.js', r'\bhighlightAuto\b|One of your code blocks includes unescaped HTML', None),
+    ('Prism', r'\bdisableWorkerMessageHandler\b', None),
+    ('Lottie', r'\bbodymovin\b', None),
+    ('GSAP', r'\bgsapVersions\b|\bGreenSockGlobals\b', None),
+    ('Chart.js', r'Canvas is already in use\. Chart with ID', None),
+    ('D3', r'too late; already (?:scheduled|started|running)', None),
+    ('Leaflet', r'["\'`]leaflet-(?:pane|zoom-animated)\b', None),
+    ('Mapbox GL', r'["\'`]mapboxgl-(?:canvas|ctrl|marker)\b', None),
 )
 ROUTE = re.compile(r'\bpath\s*:\s*["\'](/[^"\'\s]{0,120})["\']')
 API = re.compile(r'["\'`]((?:https?://[a-z0-9.-]+)?/(?:api|graphql|gql|rest|trpc|v\d+)\b[^"\'`\s]{0,120})["\'`]'

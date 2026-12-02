@@ -18,6 +18,7 @@ and the other companies' services each page calls. The section follows [report.m
 
 ## The evidence
 
+- `framework`: Angular's, Next.js's or React's own version, and the marker that gives it.
 - `technology`: a match from webappanalyzer's fingerprints, with its version when a rule captures
   one, its categories, a confidence (100 unless the rule says less) and the signals that matched:
   `header`, `cookie` (by name; the value never leaves the private folder), `meta`, `script`
