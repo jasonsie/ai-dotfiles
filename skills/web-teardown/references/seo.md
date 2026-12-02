@@ -1,71 +1,157 @@
 # SEO
 
-What a search engine or link preview can read from each page, and what the site tells crawlers
-in its public discovery files. Each page's tags are read twice: from the HTML the server sent
-(the view of a crawler that runs no JavaScript) and from the rendered page. Evidence holds tag
-text, never a body: addresses are redacted, structured data shows its types only.
+What a search engine or link preview can read from each page template, and what the site tells
+crawlers in its public discovery files. Each page's tags are read twice: from the HTML the server
+sent (the view of a crawler that runs no JavaScript) and from the rendered page. Evidence holds
+tag text, never a body: addresses are redacted, structured data shows its types only. The section
+follows [report.md](report.md).
+
+## Contents
+
+- The evidence
+- Walkthrough
+- Graphs
+- Why this and not the alternatives
+- What it means
+- Depth checklist
+- Open points
+- The verdict
 
 ## The evidence
 
-- `tag` (per page): `title`, `description`, `canonical`, `robots` (the robots meta tag; shown
-  only when present), `h1`, `open-graph` (the properties present, and the image address),
-  `twitter-card` (the card type), `structured-data` (JSON-LD types, nested ones included, and
-  how many blocks), and `hreflang` (language codes only; the internationalization answer owns the
-  analysis, here it is a signal to search engines). An item with `present` false says the tag
-  is missing from both views.
-- `js_off` flag on each tag: how the server's HTML compares with the rendered page.
-  `same`: both hold it alike. `different`: both hold it but not alike (`js_off_value` shows the
-  server's, or `only_rendered` and `only_js_off` list the members that one view lacks). `missing`:
-  only the rendered page holds it, so a crawler without JavaScript never sees it. `only`: the
-  server sent it and scripts removed it.
+- `tag` (per page template): `title`, `description`, `canonical`, `robots` (the robots meta tag;
+  shown only when present), `h1`, `open-graph` (the properties present, and the image address),
+  `twitter-card` (the card type), `structured-data` (JSON-LD types, nested ones included, and how
+  many blocks), and `hreflang` (language codes only; the internationalization answer owns the
+  analysis). An item with `present` false says the tag is missing from both views. A merged item
+  carries `pages` and `differs`: a tag that does **not** differ across a template's pages (the same
+  description on 14 pages) is a finding.
+- `js_off` flag on each tag: `same` (both views alike), `different` (`js_off_value` shows the
+  server's, or `only_rendered` and `only_js_off` list the members one view lacks), `missing`
+  (only the rendered page holds it), `only` (the server sent it and scripts removed it).
 - `header`: `x-robots-tag`, when the main document sends it.
-- `content`: the characters of text the server's HTML holds against the rendered page's
-  (`server_chars`, `rendered_chars`, `ratio`); the same measure as rendering's `text` item.
-- `discovery` (once per run, no page): `robots.txt` (user-agent groups, Disallow and Allow
-  counts, agents blocked from the whole site, `crawl_delay`, Sitemap lines, example Disallow
-  paths) and each sitemap read (`sitemap.xml`, the Sitemap lines of robots.txt, and the
-  first-party sitemaps an index names, five files at most): format, address count, `lastmod`
-  count, kinds of address and one example of each. A file the site did not serve is an absence
-  with its status.
-- `hint` `indexability` (per page): computed from robots.txt for every crawler, the robots meta
-  tag and X-Robots-Tag. Confirm or overrule it; it reads the rules for `*` only, so it does not
-  say what a named crawler is told.
+- `content`: characters of text in the server's HTML against the rendered page (`server_chars`,
+  `rendered_chars`, `ratio`).
+- `discovery` (once per run): `robots.txt` (user-agent groups, Disallow and Allow counts, agents
+  blocked from the whole site, `crawl_delay`, Sitemap lines, example Disallow paths) and each
+  sitemap read (format, address count, `lastmod` count, kinds of address, one example of each;
+  five files at most). A file the site did not serve is an absence with its status.
+- `hint` `indexability` (per page): from robots.txt for `*`, the robots meta tag and
+  X-Robots-Tag. Confirm or overrule it; it does not say what a named crawler is told.
+- Artifacts: `anatomy/<page>/document.md` (the head in order, with `<title>`, `canonical`, `base`
+  and their lines) and `diff.md` (the regions a crawler without scripts never sees). The raw
+  discovery files and their content types are in the private `capture/discovery/` (`index.json`).
 
-The discovery files are public: a normal run fetches each once from the page and keeps the
-raw files in the private folder, `capture/discovery/`. No extra-checks answer is needed.
+## Walkthrough
 
-## Reading it
+Walk it as a crawler does: discovery first, then each template's served file, then what scripts
+change. Every fact gets its anchor ([report.md](report.md), "Anchors").
 
-- **Without JavaScript.** Read `content` first. A ratio near 0 with `js_off: missing` on the
-  title, description, canonical and structured data means a crawler that does not run scripts
-  sees an empty page; one that does (Google does, after a delay) sees what the rendered view
-  shows. A high ratio with matching tags means the site is built to be read as served.
-- **Tags that only scripts add** are the usual gap: social cards (link previews never run
-  scripts), canonical links, JSON-LD. List them, with the view that holds each.
-- **Titles and descriptions:** a title much longer than about 60 characters, or a description
-  longer than about 160, is cut in results; an absent description is left to the engine.
-  Duplicate titles across pages show in the evidence of several pages.
-- **canonical:** compare it with the page's own address in the evidence summary. Pointing at
-  another page means this one asks not to be indexed as itself.
-- **robots meta and X-Robots-Tag:** `noindex` keeps a page out of results; `nofollow` stops link
-  following; `noarchive`, `nosnippet` limit what is shown. A page robots.txt blocks is never
-  fetched, so a `noindex` in it is never read: the hint says so.
-- **robots.txt:** rules for named crawlers (`GPTBot`, `CCBot`, `Google-Extended`) show the site's
-  stance on AI crawling; a `Disallow: /` on `*` blocks everything. `Crawl-delay` is ignored by
-  Google. Robots.txt is advice to crawlers, not access control; paths it lists are public.
-- **sitemap:** its size against the site, its kinds of address, and whether `lastmod` is given
-  say how deliberately the site feeds crawlers. A sitemap index is followed; more than five files
-  are not, and the first five may not cover the site.
-- A diagram rarely helps; a table of tag by view (server, rendered) often does.
+1. **Discovery files.** The `discovery` items. For robots.txt: the groups per user agent, what
+   `*` may not crawl, named AI crawlers (`GPTBot`, `CCBot`, `Google-Extended`, `ClaudeBot`) and
+   the Sitemap lines. **Check that the file is a robots file:** a status of 200 with zero groups
+   and zero rules often means the host answered with its app shell (a single-page fallback
+   rewrite serves `index.html` for every unknown path). Compare its type and size in
+   `capture/discovery/index.json`: `text/html` and tens of KB is the app shell, so crawlers get
+   no rules and no sitemap pointer. For each sitemap: format (`urlset` or index), address count,
+   `lastmod` coverage, and the kinds of address it lists against the templates the run captured
+   (`run.templates`). Kinds the sitemap lists and the run never opened are open points; kinds the
+   run found that the sitemap omits are pages only links can reveal.
+2. **The served file, per template.** `inspect anatomy <page>`, the head in order, and the `tag`
+   items. Write a row per template: title (length), description (length, and whether it repeats
+   across templates), canonical against the page's own address, robots meta and X-Robots-Tag,
+   `h1` count, Open Graph and Twitter properties with the image, JSON-LD types. Anchor each on
+   its head line (`/:57` canonical). A canonical pointing elsewhere asks the engine to index the
+   other page; a `<base href>` plus relative canonical resolves against the base.
+3. **What only scripts add.** `content` ratio and `inspect diff <page>`. Name each region that
+   is client-only or grows, and whether it carries indexable text (an article body, a price, a
+   list of links) or chrome (a cookie popup, a demo). Then each tag with `js_off` not `same`.
+   Link previews (Slack, X, iMessage) never run scripts: a social tag added by a script is never
+   seen by them. Google renders scripts in a second wave, later; other engines and AI crawlers
+   mostly do not.
+4. **Links a crawler can follow.** `document.md`, the regions: navigation rendered as `<a href>`
+   in the server HTML is crawlable; links that exist only after scripts, or navigation done by
+   click handlers with no `href`, are not. `scripts.md` "Routes loaded on demand" shows the
+   client router; say that crawlers follow the server's links, not the router.
+5. **Structured data.** JSON-LD types per template, or their absence. Name the type a template
+   would merit (`Article`, `Product`, `BreadcrumbList`, `TechArticle`, `FAQPage`) only as an
+   opportunity, not a fault.
+6. **Duplicates and conflicts.** Titles or descriptions shared across templates (merged items
+   with no `differs`), canonicals that disagree with sitemap addresses (trailing slash, host),
+   `noindex` on a page the sitemap lists, a robots.txt block on a page that carries `noindex`
+   (the block means the `noindex` is never read).
+
+## Graphs
+
+- **What a crawler receives** (`flowchart LR`, you draw it): robots.txt and sitemap feeding the
+  crawl queue; the served HTML per template with the tags it holds; a dashed branch for what
+  only scripts add. The section's required graph.
+
+  ```mermaid
+  flowchart LR
+      robots["robots.txt<br/>200, text/html: app shell"] -.->|"no rules, no Sitemap line"| crawler["Crawler"]
+      sitemap["sitemap.xml<br/>1636 addresses, all lastmod"] -->|"queue"| crawler
+      crawler -->|"GET a template"| html["Served HTML<br/>title, canonical, OG, h1"]
+      html -->|"68 to 99% of the text"| index["Indexed page"]
+      js["Scripts"] -.->|"demo regions, cookie popup"| index
+  ```
+
+- **A table of tag by view** (server, rendered) per template: not a graph, but the clearest
+  form for the tags.
+- **The route tree** (`mindmap`, from routing) with each kind's sitemap count, when coverage is
+  the point.
+
+## Why this and not the alternatives
+
+One row per model of how the site feeds crawlers. Fill the last column with this site's items.
+
+| Model | Proves it | Rules it out |
+|---|---|---|
+| Served HTML is complete | `content` ratio near 1; every tag `js_off: same` | tags `missing` from the served view; ratio near 0 |
+| Relies on Google's rendering | ratio near 0, tags `missing` in the served view, an empty root | a high ratio with matching tags |
+| Dynamic rendering for bots | served HTML differs by user agent (needs a second run as a crawler) | one served file for every agent |
+| Deliberate discovery | a real robots.txt with Sitemap lines; a sitemap with `lastmod` covering the templates | robots.txt missing or an app shell; no sitemap |
+| Rich results | JSON-LD of a type per template | `structured-data` absent everywhere |
+| Kept out of the index | `noindex` in meta or `X-Robots-Tag`; `Disallow: /` on `*` | `indexability: indexable` |
+
+## What it means
+
+- **For crawlers without scripts and link previews:** what they get per template, as a share of
+  the text and a list of tags.
+- **For Google:** what waits for the rendering wave, and any tag that changes between views.
+- **Discovery:** whether every template is reachable from the sitemap or server links; what an
+  app-shell robots.txt costs (no crawl rules, no sitemap pointer; engines fall back to
+  `/sitemap.xml` by convention).
+- **Snippets:** a description repeated on every page lets the engine write its own snippet.
+- **What to copy or avoid,** for example "copy: prerendered HTML with the canonical and social
+  tags in the head; avoid: one generic description for every page".
+
+## Depth checklist
+
+- [ ] robots.txt read and checked to be a robots file (type, size), with its groups and sitemaps.
+- [ ] Each sitemap: count, `lastmod`, kinds against the run's templates.
+- [ ] A row per template: title, description, canonical, robots, `h1`, social tags, JSON-LD.
+- [ ] What only scripts add, per template, with the regions from `inspect diff`.
+- [ ] Crawlable links: server-rendered `<a href>` or client-only navigation.
+- [ ] Duplicates and conflicts named, or how their absence was checked.
+- [ ] The crawler flowchart; a why-not table with this site's items in every row.
+
+On angular.dev, for instance: every template's tags are `js_off: same` and the served text runs
+from 68% (home, E437) to 99% (`/api`, E461) of the rendered text; the same 55-character
+description on every template (E431, E471 on 14 pages); canonicals match each page; no JSON-LD
+anywhere (E436); one `og:image` for every page (E434); `sitemap.xml` lists 1,636 addresses, all
+with `lastmod` (E487); robots.txt answered 200 with zero groups (E486), and `index.json` shows it
+as `text/html`, 102 KB: the app shell, not a robots file.
 
 ## Open points
 
-Say what the run could not see: only the pages captured were read, so a template the run never
-opened may differ; a crawler's own rendering, ranking and the content of Search Console are not
-observable; sitemaps beyond the fifth file and sitemaps on another origin are not read.
+Only the pages captured were read, so a template the run never opened may differ; a crawler's own
+rendering, ranking and Search Console are not observable; sitemaps past the fifth file or on
+another origin are not read; a site that serves crawlers differently needs a run as that crawler.
 
 ## The verdict
 
-One line, for example "server-rendered with full tags in the served HTML, a sitemap of 4,000
-addresses, AI crawlers disallowed", or "client-rendered: the served HTML holds no title,
-description or structured data; a crawler that runs no scripts sees an empty page".
+One line, for example "prerendered: full tags and 68–99% of the text in the served HTML, a
+sitemap of 1,636 addresses; robots.txt is the app shell; one description for every page; no
+structured data", or "client-rendered: the served HTML holds no title, description or structured
+data; a crawler that runs no scripts sees an empty page".
