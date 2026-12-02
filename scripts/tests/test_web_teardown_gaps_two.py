@@ -143,5 +143,24 @@ class LocalizeUseTest(GapsTwo):
         self.assertEqual(self.library('\n\nloadTranslations({});')['flags']['line'], 3)
 
 
+class IsolationTest(GapsTwo):
+    def isolation(self, value, headers=()):
+        known = self.root / 'globals.json'
+        known.write_text(json.dumps({'crossOriginIsolated': value}))
+        self.env['STUB_GLOBALS'] = str(known)
+        self.captured(har(entry(SHOP + '/', 'Document', PAGE, headers=headers)))
+        self.evidence = self.analyzed()
+        return self.items('security-headers', 'isolation')['window.crossOriginIsolated']
+
+    def test_an_isolated_page_is_reported_beside_the_headers_that_isolate_it(self):
+        found = self.isolation('true', headers=[('cross-origin-opener-policy', 'same-origin'),
+                                                ('cross-origin-embedder-policy', 'credentialless')])
+        self.assertEqual(found['value'], 'true: the page is cross-origin isolated')
+        self.assertEqual(found['flags'], {'opener-policy': 'same-origin', 'embedder-policy': 'credentialless'})
+
+    def test_a_page_that_is_not_isolated_says_so(self):
+        self.assertEqual(self.isolation('false')['value'], 'false: the page is not cross-origin isolated')
+
+
 if __name__ == '__main__':
     unittest.main()

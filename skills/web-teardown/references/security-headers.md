@@ -26,6 +26,8 @@ posture; it is not a security audit, and its verdict says so. The section follow
 - `cookie`: each cookie's flags (`Secure`, `HttpOnly`, `SameSite`, prefix, session or
   persistent); never the value. Cookies come from the browser's jar (`cookies.json`), since the
   HAR drops `Set-Cookie`. A jar that is empty on an anonymous run is a fact worth stating.
+- `isolation`: what `window.crossOriginIsolated` read in the browser, with the page's
+  `opener-policy` and `embedder-policy` headers.
 - `cors`: each host's `Access-Control-Allow-Origin` answer, and whether browsers let a credentialed
   request read it; `credentials-header` says why a credentials header that was sent does not count
   (a wildcard origin, or a value other than `true`).
@@ -77,8 +79,8 @@ actually loads. Every fact gets its anchor ([report.md](report.md), "Anchors").
    `includeSubDomains` a subdomain can still be reached over HTTP; without `preload` the very
    first visit is unprotected until the header is seen once.
 6. **Isolation.** COOP, COEP and CORP together. `COOP: same-origin` plus `COEP: require-corp` or
-   `credentialless` makes the page cross-origin isolated (`window.crossOriginIsolated` is true),
-   which unlocks `SharedArrayBuffer` and precise timers. Find what needs it:
+   `credentialless` makes the page cross-origin isolated (the `isolation` item says whether the
+   browser agreed), which unlocks `SharedArrayBuffer` and precise timers. Find what needs it:
    `inspect code <script> --find crossOriginIsolated` or `SharedArrayBuffer`. Isolation has a cost:
    `credentialless` strips cookies from no-CORS subresources of other origins; `require-corp`
    blocks any that send no CORP header.
