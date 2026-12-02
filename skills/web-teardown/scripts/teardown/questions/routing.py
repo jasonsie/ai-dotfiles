@@ -16,7 +16,7 @@ from pathlib import Path
 import re
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
-from .. import addresses, redact
+from .. import addresses, redact, run_graphs
 from . import flows
 from .security_headers import source
 
@@ -123,6 +123,12 @@ def analyze_run(run: Path, evidence) -> None:
             f"{len(members)} address{'es' if len(members) != 1 else ''}",
             examples=[flows.short(a, own) for a in members[:3]], seen=hows_here,
             crawled=bool(visited & set(members)) or None)
+    if own and groups:
+        unseen = sorted(kind for kind, found in table.items() if not found['observed'])
+        markdown, data = run_graphs.route_tree(own, {kind: len(members) for kind, members in groups.items()}, unseen)
+        written = run_graphs.write(run, 'routes', data, markdown)
+        add('route-tree', 'route tree', f'{len(groups)} kinds of address, drawn as a mindmap in {written}',
+            {'load': 'first', 'file': written})
     if crawled:
         add('crawl', 'crawl', f"{len(crawled['visited'])} pages, one per kind, of {crawled['kinds']} kinds found; "
             f"{crawled['stopped']}", {'load': 'crawl', 'file': 'crawl/log.json'}, budget=crawled['budget'],

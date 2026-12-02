@@ -43,6 +43,9 @@ the full graph is. Do not redraw them by hand.
 | Load waterfall | `gantt` | `anatomy/<page>/timeline.md`, "Waterfall" | when each request started and how long it took; render-blocking bars are marked `crit` (red) on a traced run |
 | Request graph | `flowchart LR` | `timeline.md`, "Request graph" | what asked for what: document → scripts → chunks → calls, each edge labelled with its trigger and line; dashed when inferred |
 | Bytes by type, bytes by party | `pie showData` | `timeline.md`, "Bytes": decoded sizes where known, as the titles say | where the weight is: scripts against fonts and images, first party against each third party |
+| Second-visit sources | `pie showData` | `timeline.md`, "Second visit" | how a returning visit was served: from cache, revalidated, fetched |
+| Route tree | `mindmap` | `anatomy/routes.md` | the site's address space: kinds of address by section with their counts, and declared routes nothing seen matches |
+| Findings by impact | `xychart-beta` | `anatomy/accessibility.md` | accessibility rules violated, by impact |
 | Region tree | `flowchart LR` | `anatomy/<page>/document.md`, "Body: regions and components" | the component tree with server text against rendered text; dashed boxes exist only after scripts |
 
 ## What you draw
@@ -57,12 +60,7 @@ states exist.
 | Sequence | `sequenceDiagram` | one mechanism in time: a first load, a hydration, a client navigation, a sign-in, a revalidation | the timeline's order, `scripts.md`'s calls, journey steps |
 | Data flow | `flowchart LR` | data from its source (API, inline payload, storage) through a store into components | payload shapes, calls with lines, `inspect code` |
 | States | `stateDiagram-v2` | a lifecycle: a cache entry, a session, a deferred block, a consent banner | headers, cookies' flags, storage, journey steps |
-| Route tree | `mindmap` | the site's address space: templates, kinds of address and their counts | `address-kind` items, the routes in `scripts.md` |
-| Second-visit sources | `pie showData` | how a returning visit was served: from cache, revalidated, fetched | the `second-load` item named `all` |
-| Counts by category | `xychart-beta` | findings per impact, sizes per template, requests per party | accessibility findings, timeline totals |
-
-The last three are planned as generated graphs; until the analyzer writes them, draw them from
-the items named.
+| Counts by category | `xychart-beta` | sizes per template, requests per party | timeline totals |
 
 ## Graphs per question
 

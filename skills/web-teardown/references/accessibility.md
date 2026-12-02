@@ -10,6 +10,8 @@ section, and treat a clean audit as a floor, not a pass.
 - `violation`: each rule the page breaks, with its impact (`minor`, `moderate`, `serious`,
   `critical`) and how many elements it flags. The elements themselves stay in the private
   folder: on a signed-in page they can hold the person's own data.
+- `by-impact`: the run's violated rules counted once each by impact, charted in
+  `anatomy/accessibility.md`.
 - `incomplete`: checks axe could not decide; a person would have to look.
 - `structure`: landmarks (`header`, `nav`, `main`, `aside`, `footer`, or their ARIA roles), the
   heading outline with skipped levels marked, images without `alt`, the page language, and the

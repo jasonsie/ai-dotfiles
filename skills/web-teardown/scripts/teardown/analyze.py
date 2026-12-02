@@ -17,7 +17,7 @@ from .questions import (accessibility, api, authentication, caching, code, data_
 
 ANALYZERS = (rendering, security_headers, accessibility, stack, api, code, data_flow, caching, seo,
              internationalization, design_system, authentication)  # the last four read stack and code items
-RUN_ANALYZERS = (flows, routing, checks, data_flow, caching, seo, authentication,  # the whole run: journeys, routes, checks, stores, caches, sign-in
+RUN_ANALYZERS = (flows, routing, checks, data_flow, caching, seo, authentication, accessibility,  # the whole run: journeys, routes, checks, stores, caches, sign-in, findings
                  timeline, anatomy)  # each template: its load, its document and scripts
 
 

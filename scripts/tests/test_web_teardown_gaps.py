@@ -164,5 +164,50 @@ class SecondVisitTest(Gaps):
         self.assertIn('No second load was recorded', self.artifact('timeline.md'))
 
 
+class RunGraphTest(Gaps):
+    def mindmap(self, name):
+        text = (self.report / 'anatomy' / name).read_text()
+        return re.search(r'^```mermaid\n(mindmap\n.*?)^```$', text, re.M | re.S).group(1).splitlines()
+
+    def test_the_route_tree_is_a_mindmap_of_the_kinds_of_address(self):
+        paths = ['/about', *(f'/docs/{word}' for word in ('alpha', 'beta', 'gamma', 'delta', 'epsilon')),
+                 '/blog/my-first-post', '/blog/the-second-post', '/blog/archive']
+        html = ''.join(f'<a href="{path}?token=SECRET-GAPS-QUERY">x</a>' for path in paths)
+        self.captured(har(entry(SHOP + '/', 'Document', html),
+                          entry(SHOP + '/app.js', text='const routes=[{path:"/admin/users"}]', at=10)), html)
+        evidence = self.analyzed()
+        self.assertEqual(self.mindmap('routes.md'), [
+            'mindmap',
+            '  root((shop.example))',
+            '    n1[page: /, 1 address]',
+            '    n2[pages: /docs/*?token=*, 5 addresses]',
+            '    n3[section: /blog, 3 addresses]',
+            '      n4[pages: /blog/*?token=*, 2 addresses]',
+            '      n5[page: /blog/archive?token=*, 1 address]',
+            '    n6[page: /about?token=*, 1 address]',
+            '    n7[declared, not seen: /admin/users]'])
+        [item] = [i for i in evidence['routing'] if i['kind'] == 'route-tree']
+        self.assertIn('anatomy/routes.md', item['value'])
+
+    def test_accessibility_findings_are_charted_by_impact_with_each_rule_counted_once(self):
+        audit = {'success': True, 'counts': {'violations': 3}, 'violations': [
+            {'id': 'image-alt', 'impact': 'critical', 'help': 'Images have alt text', 'nodeCount': 2,
+             'nodes': [{'html': '<img src="SECRET-GAPS-BODY">'}]},
+            {'id': 'color-contrast', 'impact': 'serious', 'help': 'Contrast', 'nodeCount': 4},
+            {'id': 'label', 'impact': 'serious', 'help': 'Labels', 'nodeCount': 1}],
+            'incomplete': [{'id': 'frame-title', 'impact': 'minor', 'nodeCount': 1}]}
+        self.captured(har(entry(SHOP + '/', 'Document', '<html></html>')), start=('--page', SHOP + '/', '--page', SHOP + '/b'))
+        for page in ('p01', 'p02'):
+            (self.run_folder / f'capture/{page}/a11y.json').write_text(json.dumps(audit))
+        evidence = self.analyzed()
+        text = (self.report / 'anatomy/accessibility.md').read_text()
+        [chart] = self.blocks(text, 'xychart-beta')
+        self.assertEqual(chart[1:], ['title "Accessibility findings by impact"', 'x-axis [critical, serious, moderate, minor]',
+                                     'y-axis "rules violated" 0 --> 2', 'bar [1, 2, 0, 0]'])
+        self.assertIn('| serious | 2 | 5 | color-contrast, label |', text, 'elements: the most flagged on one page, per rule')
+        [item] = [i for i in evidence['accessibility'] if i['kind'] == 'by-impact']
+        self.assertEqual(item['value'], 'critical 1, serious 2, moderate 0, minor 0; anatomy/accessibility.md')
+
+
 if __name__ == '__main__':
     unittest.main()

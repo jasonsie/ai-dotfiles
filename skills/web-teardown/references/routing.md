@@ -92,7 +92,7 @@ Every fact gets its anchor ([report.md](report.md), "Anchors").
 - **A client navigation** (`sequenceDiagram`, you draw it): click, router, `pushState`, chunk,
   data request, render. With no journey, draw it from the code and caption it inferred. This is
   the section's required graph.
-- **The route tree** (`mindmap`, you draw it from `address-kind` and the route table): templates
+- **The route tree** (`mindmap`, generated in `anatomy/routes.md` from the kinds of address): templates
   with counts; mark declared-but-unreached routes in the label.
 - **A deep link** (`flowchart LR`) when the server side matters: edge, then a file per route or a
   single fallback shell, then the client router.
