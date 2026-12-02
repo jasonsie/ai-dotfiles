@@ -26,7 +26,9 @@ posture; it is not a security audit, and its verdict says so. The section follow
 - `cookie`: each cookie's flags (`Secure`, `HttpOnly`, `SameSite`, prefix, session or
   persistent); never the value. Cookies come from the browser's jar (`cookies.json`), since the
   HAR drops `Set-Cookie`. A jar that is empty on an anonymous run is a fact worth stating.
-- `cors`: each host's `Access-Control-Allow-Origin` answer and whether it allows credentials.
+- `cors`: each host's `Access-Control-Allow-Origin` answer, and whether browsers let a credentialed
+  request read it; `credentials-header` says why a credentials header that was sent does not count
+  (a wildcard origin, or a value other than `true`).
 - From the other questions: the third parties are under stack and hosting; who injected each
   script is in `anatomy/<page>/scripts.md` ("loaded by") and the timeline's Trigger column.
 
@@ -84,7 +86,8 @@ actually loads. Every fact gets its anchor ([report.md](report.md), "Anchors").
    by script (no `HttpOnly`) that looks like a session is the finding; analytics cookies are
    readable by design. No cookies on an anonymous load: say so, and that a signed-in run would
    show the session cookie.
-8. **What others may read: CORS.** Per `cors` item: `*` without credentials is a public file;
+8. **What others may read: CORS.** Per `cors` item: `*` is a public file, whatever credentials
+   header rides beside it (`credentials-header` says it is ignored: a likely copy-paste setting);
    a named origin with `Access-Control-Allow-Credentials: true` is a credentialed API serving
    that front end. Flag a reflected origin (the run's own origin echoed back on a host that
    allows credentials) as a lead, not a finding: one origin cannot prove reflection.

@@ -44,9 +44,9 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         origins = headers.get('access-control-allow-origin')
         if origins and host not in seen_cors:
             seen_cors.add(host)
-            credentials = headers.get('access-control-allow-credentials', [''])[0].lower() == 'true'
+            sent = headers.get('access-control-allow-credentials', [''])[0]
             evidence.add(QUESTION, kind='cors', page=page['page'], name=host, present=True, value=origins[0],
-                         flags={'credentials': credentials}, source=source(entry))
+                         flags=credential_flags(origins[0], sent), source=source(entry))
     for jar_cookie in capture.get('cookies') or []:  # the jar's flags are what the browser kept
         domain = str(jar_cookie.get('domain', '')).lstrip('.')
         name = str(jar_cookie.get('name', ''))
@@ -54,6 +54,18 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     for (name, _), (cookie_flags, where) in cookies.items():
         evidence.add(QUESTION, kind='cookie', page=page['page'], name=name, present=True, value=redact.SECRET,
                      flags=cookie_flags, source=where)
+
+
+def credential_flags(origin: str, sent: str) -> dict:
+    """Whether a browser lets another origin read this answer to a credentialed request (Fetch's CORS
+    check), and why a credentials header it was sent does not count."""
+    if sent == 'true' and origin != '*':
+        return {'credentials': True}
+    if not sent:
+        return {'credentials': False}
+    why = ('ignored: with a wildcard origin browsers refuse a credentialed request; others may read the answer'
+           if sent == 'true' else 'ignored: browsers read only the exact value true')
+    return {'credentials': False, 'credentials-header': why}
 
 
 def jar_flags(cookie: dict, domain: str) -> dict:
