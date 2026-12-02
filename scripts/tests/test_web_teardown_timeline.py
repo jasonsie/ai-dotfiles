@@ -5,12 +5,14 @@ the browser. The end-to-end test needs the pinned tools and serves its own site.
 
 Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_timeline.py' -v
 """
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import threading
 import unittest
 
-from test_web_teardown import FIXTURES, Teardown
+from test_web_teardown import FIXTURES, TOOLS, Teardown
 
 FIXTURE = FIXTURES / 'timeline'
 SHOP = 'https://shop.example'
@@ -271,6 +273,92 @@ class InferenceTest(Timeline):
         self.assert_triggers({'/logo.svg': ('redirect', 'observed', '/old-logo.svg', None)})
         preflight = [r for r in self.timeline()['requests'] if r['method'] == 'OPTIONS']
         self.assertEqual(preflight[0]['trigger']['kind'], 'CORS preflight')
+
+
+PAGE = """<!DOCTYPE html>
+<html><head><link rel="modulepreload" href="/preloaded.js">
+</head><body>
+<script type="module" src="/main.js"></script>
+</body></html>
+"""
+MAIN = """import {a} from './shared.js';
+const items = () => fetch('/api/items?token=SECRET-TIMELINE-TOKEN');
+await items();
+const xhr = new XMLHttpRequest(); xhr.open('GET', '/api/xhr'); xhr.send();
+navigator.sendBeacon('/api/beacon', 'SECRET-TIMELINE-BODY');
+await import(`./lazy.js`);
+new EventSource('/api/events');
+new WebSocket(location.origin.replace('http', 'ws') + '/api/socket');
+"""
+SERVED = {'/': ('text/html', PAGE), '/main.js': ('text/javascript', MAIN),
+          '/shared.js': ('text/javascript', 'export const a = 1;'),
+          '/preloaded.js': ('text/javascript', 'export const p = 1;'),
+          '/lazy.js': ('text/javascript', 'export const l = 1;'),
+          '/api/items': ('application/json', '{"items": "SECRET-TIMELINE-BODY"}'),
+          '/api/xhr': ('application/json', '{}'), '/api/beacon': ('text/plain', 'ok'),
+          '/api/events': ('text/event-stream', 'retry: 600000\ndata: ready\n\n')}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.rfile.read(int(self.headers.get('Content-Length') or 0))
+        mime, text = SERVED.get(self.path.split('?')[0], ('text/plain', None))
+        self.send_response(200 if text is not None else 404)
+        self.send_header('Content-Type', mime)
+        self.end_headers()
+        self.wfile.write((text or '').encode())
+
+    do_POST = do_GET
+
+    def log_message(self, *args):
+        pass
+
+
+@unittest.skipUnless(TOOLS, 'needs the pinned tools: web-teardown tools install, or WEB_TEARDOWN_TEST_TOOLS')
+class TimelineEndToEndTest(Teardown):
+    """A real browser on a local site: the trace and the recorder agree on who asked for what."""
+
+    def setUp(self):
+        super().setUp()
+        self.tools.parent.mkdir(parents=True)
+        self.tools.symlink_to(TOOLS, target_is_directory=True)
+        server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.site = f'http://127.0.0.1:{server.server_address[1]}'
+
+    def test_each_script_made_request_is_attributed_to_its_line(self):
+        self.assertEqual(self.run_cmd('start', self.site + '/')[0], 0)
+        run = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        self.addCleanup(self.run_cmd, 'end')
+        outputs = []
+        for command in ('capture', 'analyze'):
+            code, out, err = self.run_cmd(command)
+            self.assertEqual(code, 0, out + err)
+            outputs.append(out + err)
+        self.assertEqual([p.name for p in self.state.rglob('*trace*.json')], ['trace-summary.json'])
+        found = json.loads((run / 'anatomy/p01/timeline.json').read_text())
+        self.assertTrue(found['traced'] and found['recorder'])
+        short = lambda address: address and re.sub(r'^\w+://[^/]+', '', address).split('?')[0]  # noqa: E731
+        triggers = {short(r['url']): (r['trigger']['kind'], r['trigger']['how'], short(r['trigger']['file']),
+                                      r['trigger']['line']) for r in found['requests']}
+        for address, expected in {
+                '/preloaded.js': ('preload', 'observed', '/', 2),
+                '/main.js': ('parser', 'observed', '/', 4),
+                '/shared.js': ('static import', 'observed', '/main.js', 1),
+                '/api/items': ('fetch', 'observed', '/main.js', 2),
+                '/api/xhr': ('xhr', 'observed', '/main.js', 4),
+                '/api/beacon': ('beacon', 'observed', '/main.js', 5),
+                '/lazy.js': ('dynamic import', 'inferred', '/main.js', 6),
+                '/api/events': ('eventsource', 'observed', '/main.js', 7),
+                '/api/socket': ('websocket', 'observed', '/main.js', 8)}.items():
+            self.assertEqual(triggers.get(address), expected, address)
+        self.assertIn('/main.js', [short(e['url']) for e in found['evaluations']])
+        written = outputs + [(run / 'evidence.json').read_text(), (run / 'anatomy/p01/timeline.json').read_text(),
+                             next(Path(self.notes(run)['report_dir']).glob('anatomy/p01/timeline.md')).read_text()]
+        for text in written:
+            self.assertNotIn('SECRET-TIMELINE', text)
 
 
 if __name__ == '__main__':

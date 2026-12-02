@@ -1,11 +1,12 @@
 // web-teardown's page recorder, registered before the page's own scripts (AGENT_BROWSER_INIT_SCRIPTS).
 // It logs History API navigations and WebSocket and EventSource traffic, which the HAR does not hold,
-// into window.__wt; the capture reads that log, with a snapshot of what the page keeps in the browser,
+// and where in the code each fetch, XHR, beacon, socket and event stream was asked for, into
+// window.__wt; the capture reads that log, with a snapshot of what the page keeps in the browser,
 // before the next full load replaces the document. A stored value never leaves the page: the snapshot
 // holds key names, lengths and the shape of a JSON value with every value replaced by a type stand-in.
 (() => {
   if (window.__wt) return;
-  const log = (window.__wt = { nav: [], ws: [], sse: [] });
+  const log = (window.__wt = { nav: [], ws: [], sse: [], calls: [] });
   const SAMPLES = 3;
   const SAMPLE_CHARACTERS = 2048;
   const now = () => Math.round(performance.now());
@@ -15,6 +16,63 @@
       list.push(typeof data === 'string' ? data.slice(0, SAMPLE_CHARACTERS) : `<${Object.prototype.toString.call(data).slice(8, -1)}>`);
     }
   };
+
+  const CALLS = 500;
+  const FRAMES = 6;
+  const FRAME = /((?:https?|blob):[^\s()]+?):(\d+):(\d+)\)?\s*$/;
+  // The frames below `wrapper`, so none of the recorder's own. A page may turn stack traces off.
+  const stackBelow = (wrapper) => {
+    const limit = Error.stackTraceLimit;
+    try {
+      Error.stackTraceLimit = FRAMES;
+      const holder = {};
+      Error.captureStackTrace(holder, wrapper);
+      return String(holder.stack).split('\n').map((line) => FRAME.exec(line)).filter(Boolean)
+        .map(([, file, line, column]) => ({ file, line: Number(line), column: Number(column) }));
+    } catch (e) {
+      return [];
+    } finally {
+      Error.stackTraceLimit = limit;
+    }
+  };
+  const called = (type, url, method, wrapper) => {
+    try {
+      if (log.calls.length >= CALLS) return;
+      log.calls.push({ type, url: absolute(url), method: String(method || 'GET').toUpperCase(), at: now(), stack: stackBelow(wrapper) });
+    } catch (e) { /* recording never breaks the page's call */ }
+  };
+
+  const nativeFetch = window.fetch;
+  if (nativeFetch) {
+    const recorded = function fetch(input, init) {
+      const request = typeof Request === 'function' && input instanceof Request ? input : null;
+      called('fetch', request ? request.url : input, (init && init.method) || (request && request.method), recorded);
+      return nativeFetch.apply(this, arguments);
+    };
+    window.fetch = recorded;
+  }
+  if (window.XMLHttpRequest) {
+    const asked = new WeakMap();
+    const { open, send: nativeSend } = XMLHttpRequest.prototype;
+    XMLHttpRequest.prototype.open = function (method, url) {
+      asked.set(this, { method, url: absolute(url) });
+      return open.apply(this, arguments);
+    };
+    const recorded = function send() {
+      const request = asked.get(this);
+      if (request) called('xhr', request.url, request.method, recorded);
+      return nativeSend.apply(this, arguments);
+    };
+    XMLHttpRequest.prototype.send = recorded;
+  }
+  if (window.Navigator && Navigator.prototype.sendBeacon) {
+    const nativeBeacon = Navigator.prototype.sendBeacon;
+    const recorded = function sendBeacon(url) {
+      called('beacon', url, 'POST', recorded);
+      return nativeBeacon.apply(this, arguments);
+    };
+    Navigator.prototype.sendBeacon = recorded;
+  }
 
   for (const name of ['pushState', 'replaceState']) {
     const original = history[name];
@@ -66,7 +124,7 @@
     value: async () => {
       let databases = [];
       try { databases = (await indexedDB.databases()).map(({ name, version }) => ({ name, version })); } catch (e) { /* none, or blocked */ }
-      return { nav: log.nav, ws: log.ws, sse: log.sse,
+      return { nav: log.nav, ws: log.ws, sse: log.sse, calls: log.calls,
                storage: { local: stored(() => localStorage), session: stored(() => sessionStorage), databases } };
     },
   });
@@ -78,6 +136,7 @@
       const entry = { url: absolute(url), protocols: [].concat(protocols ?? []), protocol: '', sent: 0, received: 0,
                       samples: { sent: [], received: [] }, at: now() };
       log.ws.push(entry);
+      called('websocket', url, 'GET', Recorded);
       const send = socket.send;
       socket.send = function (data) { entry.sent++; sample(entry.samples.sent, data); return send.apply(this, arguments); };
       socket.addEventListener('open', () => { entry.protocol = socket.protocol; });
@@ -95,6 +154,7 @@
       const source = new NativeEventSource(url, options);
       const entry = { url: absolute(url), credentials: Boolean(options && options.withCredentials), events: {}, samples: [], at: now() };
       log.sse.push(entry);
+      called('eventsource', url, 'GET', Recorded);
       const count = (event) => { entry.events[event.type] = (entry.events[event.type] || 0) + 1; sample(entry.samples, event.data); };
       const counted = new Set(['message', 'open', 'error']);
       source.addEventListener('message', count);
