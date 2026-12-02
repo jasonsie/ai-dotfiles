@@ -13,6 +13,7 @@ from typing import NamedTuple
 
 JOINED = 3000  # characters: a library's own strings no further apart than this belong to one stretch
 MARGIN = 600  # characters a stretch reaches past its first and last string
+OPERATORS = (8000, 6000)  # RxJS's: its operators are small closures with no string, between the modules with one
 MARKS = 2  # distinct strings a stretch needs: an app's own error handler may name one of them
 
 
@@ -21,12 +22,13 @@ class Library(NamedTuple):
     file: re.Pattern
     function: re.Pattern
     strings: re.Pattern
+    reach: tuple[int, int] = (JOINED, MARGIN)
 
 
-def library(name: str, package: str, function: str, strings: str) -> Library:
+def library(name: str, package: str, function: str, strings: str, reach: tuple[int, int] = (JOINED, MARGIN)) -> Library:
     """A library by its package's path on a CDN or a development server, or its own bundle's file name."""
     file = rf'(?:node_modules/|/npm/|/ajax/libs/|/deps/)(?:{package})(?![a-z])|(?:^|/)(?:{package})(?:@\d|(?:\.umd|\.esm)?\.min\.js$)'
-    return Library(name, re.compile(file, re.I), re.compile(function), re.compile(strings))
+    return Library(name, re.compile(file, re.I), re.compile(function), re.compile(strings), reach)
 
 
 LIBRARIES = (  # strings: the library's own, not the options and error codes an app writes when it uses it
@@ -43,7 +45,9 @@ LIBRARIES = (  # strings: the library's own, not the options and error codes an 
             r'GraphQL Error \(Code: |excludeOperationName|jsonSerializer'),
     # between a client and its caller stand the libraries a call runs through
     library('RxJS', r'rxjs', r'\._trySubscribe$|(?:^|\.)errorContext$',
-            r'_trySubscribe|_innerSubscribe|_checkFinalizedStatuses|useDeprecatedSynchronousErrorHandling'),
+            r'_trySubscribe|_innerSubscribe|_checkFinalizedStatuses|useDeprecatedSynchronousErrorHandling|currentObservers'
+            r'|onStoppedNotification|Unable to lift unknown Observable type|no elements in sequence'
+            r'|errors occurred during unsubscription|object unsubscribed', OPERATORS),
     library('zone.js', r'zone(?:\.js)?', r'ZoneDelegate|(?:^|\.)_?Zone\.run',
             r'__zone_symbol__|scheduleEventTask|invokeTask'),
 )
@@ -94,11 +98,12 @@ def stretches(text: str) -> list[tuple[int, int, str]]:
     """(from, to, library) of each part of a script that carries several of a library's own strings."""
     out = []
     for one in LIBRARIES:
+        joined, margin = one.reach
         group: list[re.Match] = []
         for hit in [*one.strings.finditer(text), None]:
-            if group and (hit is None or hit.start() - group[-1].start() > JOINED):
+            if group and (hit is None or hit.start() - group[-1].start() > joined):
                 if len({found.group() for found in group}) >= MARKS:
-                    out.append((group[0].start() - MARGIN, group[-1].end() + MARGIN, one.name))
+                    out.append((group[0].start() - margin, group[-1].end() + margin, one.name))
                 group = []
             if hit is not None:
                 group.append(hit)

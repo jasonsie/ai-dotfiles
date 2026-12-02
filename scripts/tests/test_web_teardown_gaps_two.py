@@ -341,6 +341,21 @@ class CallerTest(Called):
         self.assertIn('fetch in /main.js:1:24', out)
         self.assertNotIn('(axios)', out)
 
+    def test_rxjs_operators_between_its_own_strings_are_not_named_as_the_caller(self):
+        """RxJS's operators are small closures with no string of their own, laid between the modules that have."""
+        library = ('class O{_trySubscribe(t){}}' + ';' * 6000 + 'const e="Unable to lift unknown Observable type";'
+                   + ';' * 5000 + 'function fin(e){return S((t,n)=>{t.subscribe(n)})}' + ';' * 9000 + 'function own(){}')
+        out = self.called(library, [self.frame(self.CHUNK, library, 't.subscribe(n)'),
+                                    self.frame(self.CHUNK, library, 'function own', 'own')])
+        self.assertIn('(RxJS)', out)
+        self.assertIn(f"caller: /chunk-LIB.js:1:{library.index('function own') + 1}", out)
+
+    def test_a_call_with_no_caller_says_which_library_it_was_seen_in(self):
+        self.called(self.AXIOS, [self.frame(self.CHUNK, self.AXIOS, 'fetch(c.url)', 'a.send')])
+        trigger = self.items('api', 'endpoint')['GET /api/items']['flags']['trigger']
+        self.assertEqual(trigger, f"fetch at /chunk-LIB.js:1:{self.AXIOS.index('fetch(c.url)') + 1}, "
+                                  'inside axios, no caller recorded (observed)')
+
     def test_a_stack_wholly_inside_libraries_names_no_caller(self):
         out = self.called(self.AXIOS, [self.frame(self.CHUNK, self.AXIOS, 'fetch(c.url)', 'a.send')])
         self.assertIn('no caller: every recorded frame is inside a known library', out)

@@ -69,8 +69,9 @@ def described(found: dict | None, own: str) -> str:
     if not found or not found.get('file'):
         return 'not seen' if not found or not found.get('how') else f"{found['kind']} ({found['how']})"
     stack, caller = found.get('stack') or [], found.get('caller')
-    through = f", through {stack[0]['library']}" if caller and stack and stack[0].get('library') else ''
-    at = caller if through else found
+    inside = stack[0].get('library') if stack else None
+    through = '' if not inside else f', through {inside}' if caller else f', inside {inside}, no caller recorded'
+    at = caller if inside and caller else found
     address = redact.url(at['file'])
     address = address[len(own):] if address.startswith(own + '/') else address
     line = f":{at['line']}" + (f":{at['column']}" if at.get('column') else '') if at.get('line') else ''
