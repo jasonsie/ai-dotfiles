@@ -123,5 +123,25 @@ class DiscoveryAnswerTest(GapsTwo):
         self.assertEqual((found['flags']['status'], found['flags']['type']), (404, 'text/html'))
 
 
+class LocalizeUseTest(GapsTwo):
+    """`$localize` in the code is Angular's own fallback or a docs list as often as a translation."""
+
+    def library(self, text):
+        self.load(entry(SHOP + '/main.js', text=text))
+        return self.items('internationalization', 'library').get('Angular i18n')
+
+    def test_the_frameworks_fallback_and_an_api_list_are_not_use(self):
+        self.assertIsNone(self.library('function $0(){return typeof $localize<`u`&&$localize.locale||Ed}\n'
+                                       'const api=[{name:`$localize`,type:`constant`},{name:`loadTranslations`}];'))
+
+    def test_a_tagged_template_with_a_message_id_is_use_at_its_script_and_line(self):
+        found = self.library('const a=1;\nconst t=$localize`:greeting|shown on home@@home.hello:Hello`;')
+        self.assertEqual((found['flags']['script'], found['flags']['line']), ('/main.js', 2))
+        self.assertEqual(found['source']['line'], 2)
+
+    def test_loading_translations_is_use(self):
+        self.assertEqual(self.library('\n\nloadTranslations({});')['flags']['line'], 3)
+
+
 if __name__ == '__main__':
     unittest.main()

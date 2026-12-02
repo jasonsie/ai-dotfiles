@@ -38,7 +38,9 @@ a code, a count or a shape; translated text never enters the evidence. The secti
 - `bundle`: each translation file loaded: locale, namespace, key count, nesting depth, top-level
   groups and placeholder style (`{{name}}` i18next, ICU); `keys_are_text` for gettext style.
 - `library`: an i18n library found in the served code, or a Localization technology the
-  fingerprints matched. It is found by a name in the code: **shipped is not switched on** (below).
+  fingerprints matched. One found in the code names its `script` and `line`; it is found by a name
+  there, so **shipped is not switched on** (below). `Angular i18n` needs a use: `loadTranslations(`,
+  or a `$localize` tagged template with a message id (`:@@id:`).
 - `intl-use`: each `Intl` API and `toLocale*String` call in the served code, with currencies.
 - `format`: currencies and dates in the text the page shows, and the count of `<time>` elements.
 - `detection`: `redirect on first load` (status, `Vary: Accept-Language`, the language sent), and
@@ -80,7 +82,7 @@ Every fact gets its anchor ([report.md](report.md), "Anchors").
      (`inspect why <bundle>`); one bundle per namespace, often lazy per route.
    - **The server's templates**: the server HTML already holds the language's text, no bundle, no
      client library in use.
-   Check each library item: run `inspect code <script> --find <its marker>` and read the lines.
+   Check each library item: run `inspect code <its script> --find <its marker>` and read the lines.
    A framework's own fallback (Angular core's `$localize.locale||DEFAULT`) or a docs site's API
    list naming the library is not use. Use is a call: `i18next.init(`, `loadTranslations(`, a
    `$localize` tagged template with `:@@id:` meaning, `createI18n(`, `useTranslations(`.
@@ -158,10 +160,10 @@ Every fact gets its anchor ([report.md](report.md), "Anchors").
 
 On angular.dev, for instance: one locale, `<html lang="en">` in the served HTML (E496); no
 `content-language`, no `Vary: Accept-Language` (E497, E498), no hreflang (E499); the hint says
-not shown to be multilingual (E495). The `Angular i18n` item (E500) rests on `$localize` in the
-served code, and `inspect code main-QC4SN65M.js --find '$localize'` shows why that is not use:
-line 34 is Angular core's own `$localize.locale||` fallback, and lines 2007 and 2697 list
-`@angular/localize` as API reference data. The strings are English, compiled into one build.
+not shown to be multilingual (E495). No `Angular i18n` item: `inspect code main-QC4SN65M.js
+--find '$localize'` finds Angular core's own `$localize.locale||` fallback (line 34) and
+`@angular/localize` listed as API reference data (lines 2007 and 2697), neither of them use. The
+strings are English, compiled into one build.
 
 ## The verdict
 

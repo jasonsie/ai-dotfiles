@@ -217,7 +217,7 @@ class MultilingualHintTest(Analyzed):
         har.write_text(json.dumps({'log': {'entries': [
             {'_resourceType': 'Script', 'request': {'method': 'GET', 'url': SHOP + '/main.js', 'headers': []},
              'response': {'status': 200, 'headers': [], 'content': {'mimeType': 'application/javascript',
-                                                                    'text': 'const t = $localize`Hello`;'}}}]}}))
+                                                                    'text': 'const t = $localize`:@@greeting:Hello`;'}}}]}}))
         self.env.update(STUB_HAR=str(har), STUB_HTML=str(page))
         evidence, _ = self.analyze(self.captured('/'))
         return next(i['value'] for i in evidence['questions']['internationalization'] if i['name'] == 'candidate-approach')
