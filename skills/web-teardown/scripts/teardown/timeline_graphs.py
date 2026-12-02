@@ -93,6 +93,14 @@ def pie(title: str, slices: list[tuple[str, int]]) -> list[str]:
     return fenced(['pie showData', f'    title {title}'] + [f'    "{plain(name)}" : {value}' for name, value in slices])
 
 
+def second_visit(found: dict) -> list[str]:
+    sources = found['second_visit']
+    if sources is None:
+        return ['No second load was recorded, so what a returning visit reuses is unknown.', '']
+    total = sum(count for _, count in sources)
+    return pie(f'Second visit, {total} resources', sources) if sources else ['The second load reported no resources.', '']
+
+
 def label(address: str, document: str) -> str:
     """A file's name; its host too when it is not the document's own."""
     parts = urlsplit(address)

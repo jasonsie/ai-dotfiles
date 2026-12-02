@@ -102,8 +102,8 @@ second. Every fact gets its anchor ([report.md](report.md), "Anchors").
 - **The request path** (`flowchart LR`, you draw it): browser cache → service worker → edge →
   shield → origin, each node labelled with what it keeps and for how long, dashed for a layer the
   run did not see answer. This is the section's required graph.
-- **Second-visit sources** (`pie showData`, from `second-load` `all`; you draw it until the analyzer
-  does).
+- **Second-visit sources** (`pie showData`): in `anatomy/<page>/timeline.md`, "Second visit", with
+  each request's own source in that table's column and in `inspect timeline`.
 - **A cache entry's states** (`stateDiagram-v2`) when the document or the API revalidates: fresh,
   stale, revalidating, back to fresh on 304 or a new body. [graphs.md](graphs.md) has examples of
   all three.

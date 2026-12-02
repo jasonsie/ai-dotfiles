@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 
 from . import addresses, redact, runs, timeline_report
 from .paths import private_folder
-from .questions.caching import CDN_HEADERS, CDN_WORDS, resource_type
+from .questions.caching import CDN_HEADERS, CDN_WORDS, TIMED, arrivals, entries_of, resource_type
 from .questions.security_headers import header_map, main_document
 from .questions.stack import site
 from .triggers import Attribution, Served
@@ -31,7 +31,7 @@ def analyze_run(run: Path, evidence) -> None:
         first = members[0]
         folder = run / 'capture' / first['page']
         found = build(first, load(folder / 'first.har'), load(folder / 'trace-summary.json'), load(folder / 'page-log.json'),
-                      load(folder / 'cache-state.json'))
+                      load(folder / 'cache-state.json'), load(folder / 'second.har'))
         if found is None:
             continue
         found = {'page': first['page'], 'template': template, 'pages': [p['page'] for p in members], **found}
@@ -49,7 +49,8 @@ def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
     return addresses.page_templates(pages)
 
 
-def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, state: dict | None) -> dict | None:
+def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, state: dict | None,
+          second: dict | None) -> dict | None:
     entries = [e for e in (har or {}).get('log', {}).get('entries', [])
                if urlsplit(e['request']['url']).scheme in ('http', 'https')]
     document = main_document([e for e in entries if e['response'].get('status', 0) < 300] or entries, page)
@@ -63,6 +64,7 @@ def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, 
     evaluated = {e['url']: e['ms'] for e in (summary or {}).get('evaluations', [])}
     began = min(moment(e) for e in entries)
     measured = {r.get('name'): r.get('decoded') for r in (state or {}).get('resources') or []}
+    again = SecondVisit(entries_of(second), state)
     rows = []
     for entry in sorted(entries, key=moment):
         request, response = entry['request'], entry['response']
@@ -78,22 +80,49 @@ def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, 
             'transfer': (traced or {}).get('transfer'), 'cache': cache_status(response, traced),
             'render_blocking': (traced or {}).get('render_blocking'), 'priority': (traced or {}).get('priority'),
             'party': party(request['url']), 'evaluation_ms': evaluated.pop(request['url'], None),
-            'trigger': asked, 'named': written,
+            'trigger': asked, 'named': written, 'second_visit': again.of(request['url']),
         })
     for call in attribution.unrecorded_sockets():
         asked, written = attribution.called(call, call['url'])
         rows.append({'url': call['url'], 'method': 'GET', 'type': call['type'], 'status': None,
                      'start_ms': round(call.get('at') or 0), 'duration_ms': None, 'size': 0, 'decoded': None, 'transfer': None,
                      'cache': None, 'render_blocking': None, 'priority': None, 'party': party(call['url']),
-                     'evaluation_ms': None, 'trigger': asked, 'named': written})
+                     'evaluation_ms': None, 'trigger': asked, 'named': written, 'second_visit': None})
     rows.sort(key=lambda row: row['start_ms'])
     return redacted({
         'url': page.get('final_url') or page['url'], 'document': served.document,
         'traced': bool((summary or {}).get('requests')), 'recorder': 'calls' in (log or {}),
         'milestones': (summary or {}).get('paint', {}), 'long_tasks': (summary or {}).get('long_tasks', []),
         'evaluations': (summary or {}).get('evaluations', []),
+        'second_visit': again.sources(),
         'requests': [{'n': n, **row} for n, row in enumerate(rows, 1)],
     })
+
+
+class SecondVisit:
+    """How the second load got the first load's resources; nothing to say when there was none."""
+
+    def __init__(self, entries: list[dict], state: dict | None):
+        self.loaded = bool(entries)
+        found, timed = arrivals(entries, state) if entries else ([], False)
+        self.words = dict(TIMED if timed else (('revalidated', 'revalidated (304)'), ('other', 'requested again')))
+        self.how: dict[str, str] = {}
+        for address, _, how in found:
+            self.how.setdefault(address, self.words[how])
+        for entry in entries:  # what Resource Timing leaves out, such as a beacon, the recording still holds
+            status = entry['response']['status']
+            self.how.setdefault(entry['request']['url'], 'revalidated (304)' if status == 304 else 'requested again')
+        self.found = found
+
+    def of(self, address: str) -> str | None:
+        return self.how.get(address, 'not requested') if self.loaded else None
+
+    def sources(self) -> list[list] | None:
+        """[how, resources] counted over the whole second load."""
+        if not self.loaded:
+            return None
+        counts = Counter(how for _, _, how in self.found)
+        return [[word, counts[how]] for how, word in self.words.items() if counts[how]]
 
 
 def decoded_size(entry: dict, measured: dict) -> int | None:

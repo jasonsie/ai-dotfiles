@@ -32,6 +32,9 @@ CLIENT_CACHES = (  # (name shown, pattern for a library's name in the code and s
     ('Redux Persist', r'redux-persist'), ('Workbox', r'workbox'), ('localForage', r'localforage'),
     ('Dexie', r'dexie'), ('idb', r'\bidb\b'), ('PouchDB', r'pouchdb'))
 STACK_ITEMS = ('library', 'technology')
+TIMED = (('from-cache', 'from cache'), ('from-worker', 'from Cache Storage'), ('revalidated', 'revalidated (304)'),
+         ('fetched', 'fetched'), ('unmeasured', 'not measurable'))
+UNTIMED = (('revalidated', 'revalidated (304)'), ('other', 'other'))
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
@@ -174,25 +177,30 @@ def second_load(add, entries: list[dict], state: dict | None) -> None:
     if not entries:
         add('second-load', 'all', present=False, value=None)
         return
-    kinds = {e['request']['url']: resource_type(e) for e in entries}
-    timing = [r for r in (state or {}).get('resources') or [] if urlsplit(str(r.get('name'))).scheme in ('http', 'https')]
-    if timing:
-        arrivals = [(kinds.get(r['name']) or INITIATOR_TYPES.get(r.get('type'), 'other'), arrival(r)) for r in timing]
-        labels = (('from-cache', 'from cache'), ('from-worker', 'from Cache Storage'), ('revalidated', 'revalidated (304)'),
-                  ('fetched', 'fetched'), ('unmeasured', 'not measurable'))
-        where, basis = {'load': 'second', 'file': 'cache-state.json'}, 'resource timing'
-    else:
-        arrivals = [(resource_type(e), 'revalidated' if e['response']['status'] == 304 else 'other') for e in entries]
-        labels = (('revalidated', 'revalidated (304)'), ('other', 'other'))
-        where, basis = {'load': 'second', 'file': 'second.har'}, 'HAR statuses'
-    groups = {'all': Counter(how for _, how in arrivals)}
-    for kind, how in arrivals:
+    found, timed = arrivals(entries, state)
+    labels = TIMED if timed else UNTIMED
+    where = {'load': 'second', 'file': 'cache-state.json' if timed else 'second.har'}
+    basis = 'resource timing' if timed else 'HAR statuses'
+    groups = {'all': Counter(how for _, _, how in found)}
+    for _, kind, how in found:
         groups.setdefault(kind, Counter())[how] += 1
     for kind in ['all'] + sorted((k for k in groups if k != 'all'), key=type_rank):
         counts = groups[kind]
         add('second-load', kind, source=where,
             value=', '.join(f'{counts[key]} {text}' for key, text in labels if counts[key]),
             flags={**{key: counts[key] for key, _ in labels if counts[key]}, **({'basis': basis} if kind == 'all' else {})})
+
+
+def arrivals(entries: list[dict], state: dict | None) -> tuple[list[tuple[str, str, str]], bool]:
+    """(address, resource type, how it came) for each resource of the second load, and whether Resource
+    Timing told; without it the HAR's own statuses say only what answered 304."""
+    kinds = {e['request']['url']: resource_type(e) for e in entries}
+    timing = [r for r in (state or {}).get('resources') or [] if urlsplit(str(r.get('name'))).scheme in ('http', 'https')]
+    if timing:
+        return [(r['name'], kinds.get(r['name']) or INITIATOR_TYPES.get(r.get('type'), 'other'), arrival(r))
+                for r in timing], True
+    return [(e['request']['url'], resource_type(e), 'revalidated' if e['response']['status'] == 304 else 'other')
+            for e in entries], False
 
 
 def arrival(timing: dict) -> str:

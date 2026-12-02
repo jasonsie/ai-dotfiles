@@ -116,5 +116,53 @@ class TimelineSizeTest(Gaps):
         self.assertNotIn('red bars', text)
 
 
+class SecondVisitTest(Gaps):
+    def load(self):
+        first = [entry(SHOP + '/', 'Document', '<html></html>'), entry(SHOP + '/main.js', text='main()', at=10),
+                 entry(SHOP + '/hero.png', 'Image', wire=800, at=20),
+                 entry('https://fonts.vendor.test/a.woff2', 'Font', wire=700, at=30),
+                 entry(SHOP + '/collect?token=SECRET-GAPS-QUERY', 'Fetch', method='POST', wire=100, at=40),
+                 entry(SHOP + '/once.js', text='once()', at=50)]
+        timing = lambda url, transfer, size, delivery: {  # noqa: E731
+            'name': url, 'type': 'script', 'transfer': transfer, 'encoded': size, 'decoded': size, 'delivery': delivery}
+        self.captured(har(*first), files={
+            'second.har': har(*first[:5]),
+            'cache-state.json': {'workers': [], 'caches': [], 'resources': [
+                timing(SHOP + '/', 300, 13, ''), timing(SHOP + '/main.js', 0, 6, 'cache'),
+                timing(SHOP + '/hero.png', 120, 800, 'cache'), timing('https://fonts.vendor.test/a.woff2', 0, 0, '')]}})
+        return self.analyzed()
+
+    def test_each_request_says_how_the_second_visit_got_it(self):
+        self.load()
+        text = self.artifact('timeline.md')
+        rows = [line.split(' | ') for line in text.splitlines() if re.match(r'\| \d+ \|', line)]
+        column = next(line for line in text.splitlines() if line.startswith('| # |')).split(' | ').index('Second visit')
+        self.assertEqual([row[column] for row in rows],
+                         ['fetched', 'from cache', 'revalidated (304)', 'not measurable', 'requested again', 'not requested'])
+        found = json.loads((self.run_folder / 'anatomy/p01/timeline.json').read_text())['requests']
+        self.assertEqual(found[1]['second_visit'], 'from cache')
+
+    def test_the_second_visits_sources_are_a_pie_with_the_counts_the_caching_evidence_has(self):
+        evidence = self.load()
+        [pie] = [block for block in self.blocks(self.artifact('timeline.md'), 'pie') if 'Second visit' in block[1]]
+        self.assertEqual(pie[1:], ['title Second visit, 4 resources', '"from cache" : 1', '"revalidated (304)" : 1',
+                                   '"fetched" : 1', '"not measurable" : 1'])
+        total = next(i for i in evidence['caching'] if i['kind'] == 'second-load' and i['name'] == 'all')
+        self.assertEqual(total['value'], '1 from cache, 1 revalidated (304), 1 fetched, 1 not measurable')
+
+    def test_inspect_timeline_shows_the_second_visit_per_request(self):
+        self.load()
+        out = self.command('inspect', 'timeline', 'p01')
+        line = next(line for line in out.splitlines() if '/main.js' in line)
+        self.assertIn('second visit: from cache', line)
+
+    def test_without_a_second_load_the_timeline_says_so(self):
+        self.captured(har(entry(SHOP + '/', 'Document', '<html></html>')))
+        for name in ('second.har', 'cache-state.json'):
+            (self.run_folder / 'capture/p01' / name).unlink(missing_ok=True)
+        self.analyzed()
+        self.assertIn('No second load was recorded', self.artifact('timeline.md'))
+
+
 if __name__ == '__main__':
     unittest.main()

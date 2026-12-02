@@ -228,7 +228,8 @@ def timeline_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
         origin = asked['kind'] + (f" in {shown(asked['file'])}{place(asked)}" if asked['file'] else '')
         method = '' if row['method'] == 'GET' else row['method'] + ' '
         rows.append(f"  {row['n']:>3}  {row['start_ms']} ms  {row['type']}  {sizes(row)}  "
-                    f"{method}{shown(row['url'])} <- {origin}" + (f" ({asked['how']})" if asked['how'] else ''))
+                    f"{method}{shown(row['url'])} <- {origin}" + (f" ({asked['how']})" if asked['how'] else '')
+                    + (f"; second visit: {row['second_visit']}" if row.get('second_visit') else ''))
     return lines + some(rows, REQUESTS, 'requests', f'anatomy/{page}/timeline.md')
 
 
