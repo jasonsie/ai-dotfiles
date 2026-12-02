@@ -48,8 +48,8 @@ tools check ─▶ opening question ─▶ start ─▶ capture ─▶ analyze �
    - whether to sign in: default no. Say that the owner signs in themselves, in a browser window,
      and the agent never types or reads the password; suggest a test account;
    - the extra checks: default no. They go beyond what a visitor's browser does: one GraphQL
-     schema request per GraphQL endpoint seen, the common API-doc addresses tried once each, and
-     a crawl that opens one page of each kind of address (budget: default 50 pages), reading
+     schema request per GraphQL endpoint seen, the common API-doc addresses tried once each, one
+     request to a made-up path, and a crawl that opens one page of each kind of address (budget: default 50 pages), reading
      robots.txt without obeying it and taking no pauses.
      Say the risk: on a site the owner does not run they may breach its terms, trip rate limits
      or get the owner's address blocked. They run on any site, but only after a plain yes.

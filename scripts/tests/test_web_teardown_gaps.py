@@ -405,5 +405,53 @@ class HashedNameTest(Gaps):
         self.assertEqual(self.naming(self.PLAIN), {'long-lived': 9, 'long-lived-unhashed': 9})
 
 
+class UnknownPathTest(Gaps):
+    MADE_UP = SHOP + '/no-such-page-7f3k9q'
+    FRONT = '<html><head><script src="/app.js"></script></head><body><div id="root"></div></body></html>'
+    ARTICLE = '<html><body><h1>Spring mugs</h1><p>' + 'Mugs for every desk. ' * 20 + '</p></body></html>'
+
+    def checked(self, answer, front=FRONT):
+        table = self.root / 'fetch.json'
+        table.write_text(json.dumps({self.MADE_UP: answer}))
+        self.env['STUB_FETCH'] = str(table)
+        self.captured(har(entry(SHOP + '/', 'Document', front)), start=('--extra-checks',))
+        self.said = self.command('checks') + self.command('checks')
+        found = [i for i in self.analyzed()['routing'] if i['kind'] == 'unknown-path']
+        [item] = found
+        return item['value'], item['flags']['answer']
+
+    def test_a_404_is_a_real_one_and_is_asked_for_once(self):
+        value, answer = self.checked({'status': 404, 'type': 'text/html', 'text': '<h1>Not found SECRET-GAPS-BODY</h1>'})
+        self.assertEqual((value, answer), ('a real 404: status 404', 'real-404'))
+        asked = [call for call in self.calls('agent-browser') if 'no-such-page' in ' '.join(call[1])]
+        self.assertEqual(len(asked), 1, 'one request, however often checks runs')
+        self.assertIn('a real 404', self.said)
+
+    def test_the_front_pages_own_document_is_a_single_page_app_fallback(self):
+        self.assertEqual(self.checked({'status': 200, 'type': 'text/html; charset=utf-8', 'text': self.FRONT}),
+                         ("a single-page-app fallback: status 200 with the front page's own document", 'spa-fallback'))
+
+    def test_another_empty_shell_is_a_fallback_too(self):
+        shell = '<html><head><script src="/shell.js"></script></head><body><app-root></app-root></body></html>'
+        self.assertEqual(self.checked({'status': 200, 'type': 'text/html', 'text': shell}, front=self.ARTICLE),
+                         ('a single-page-app fallback: status 200 with an empty shell that scripts fill', 'spa-fallback'))
+
+    def test_a_page_of_its_own_with_status_200_is_a_soft_404(self):
+        page = '<html><body><h1>Page not found</h1><p>' + 'SECRET-GAPS-BODY try the menu. ' * 12 + '</p></body></html>'
+        self.assertEqual(self.checked({'status': 200, 'type': 'text/html', 'text': page}, front=self.ARTICLE),
+                         ('a soft 404: status 200 with a page of its own that says it was not found', 'soft-404'))
+
+    def test_a_redirect_names_where_it_led(self):
+        value, answer = self.checked({'status': 200, 'type': 'text/html', 'text': self.ARTICLE, 'redirected': True,
+                                      'url': SHOP + '/?token=SECRET-GAPS-QUERY'}, front=self.ARTICLE)
+        self.assertEqual((value, answer), ('redirects to /?token=<redacted>, which answers 200', 'redirect'))
+
+    def test_without_the_extra_checks_no_such_request_is_made(self):
+        self.captured(har(entry(SHOP + '/', 'Document', self.FRONT)))
+        code, out, err = self.run_cmd('checks')
+        self.assertNotEqual(code, 0)
+        self.assertEqual([call for call in self.calls('agent-browser') if 'no-such-page' in ' '.join(call[1])], [])
+
+
 if __name__ == '__main__':
     unittest.main()

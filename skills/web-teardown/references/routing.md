@@ -37,6 +37,8 @@ by route. The section follows
 - `navigation`: History API calls during each first load (a router settling its address), and
   how the journey steps moved: `full load`, `client-side`, `address change` or `none`.
 - `chunks`: the scripts a client-side journey step loaded, which is code splitting seen at work.
+- `unknown-path` (extra checks only): the answer to one made-up address: a real 404, a soft 404
+  (200 with a page), a single-page-app fallback (200 with the shell) or a redirect.
 - `crawl` (extra checks only): how many pages the crawl opened, one per kind, of how many kinds it
   found, why it stopped, and where its addresses came from (links, manifests, sitemaps,
   robots.txt). Address kinds it opened carry `crawled`; its pages feed every other answer.

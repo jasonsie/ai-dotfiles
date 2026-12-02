@@ -39,7 +39,7 @@ def parser() -> argparse.ArgumentParser:
     opening.add_argument('label', help='what the step does, such as "add the first result to the cart"')
     opening.add_argument('--by', choices=('agent', 'owner'), default='agent', help='who acts (default: agent)')
     phases.add_parser('end', help='the requests the step caused and the page after it')
-    steps.add_parser('checks', help='the extra checks, only when the owner said yes: schema requests, API docs')
+    steps.add_parser('checks', help='the extra checks, only when the owner said yes: schema requests, API docs, a made-up path')
     crawling = steps.add_parser('crawl', help='extra checks: one page of each kind of address, in the run\'s browser')
     crawling.add_argument('--budget', type=int, help="pages to open (default: the run's crawl budget)")
     crawling.add_argument('--stop', action='store_true', help='stop a crawl in progress before its next page')
