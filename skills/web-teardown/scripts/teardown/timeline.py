@@ -44,12 +44,7 @@ def analyze_run(run: Path, evidence) -> None:
 
 
 def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
-    """(kind of address, its pages in the run's order), by each template's first page."""
-    number = lambda page: int(page['page'].lstrip('p'))  # noqa: E731
-    groups = addresses.group(page['url'] for page in pages)
-    found = [(redact.url(kind) if '?' in kind else kind, sorted((p for p in pages if p['url'] in members), key=number))
-             for kind, members in groups.items()]
-    return sorted(found, key=lambda group: number(group[1][0]))
+    return addresses.page_templates(pages)
 
 
 def build(page: dict, har: dict | None, summary: dict | None, log: dict | None) -> dict | None:

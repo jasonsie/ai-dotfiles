@@ -125,3 +125,12 @@ def route_kind(pattern: str) -> str:
         out.append('*' if ROUTE_PARAMETER.fullmatch(segment) or variable(segment) else segment.lower())
     shaped = '/'.join(out)
     return shaped if shaped.startswith('/') else '/' + shaped
+
+
+def page_templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
+    """The run's page templates as (kind, its page records in capture order), by each one's first page:
+    the one grouping the timeline and the anatomy share. It reads the requested address, as capture does
+    when it picks the page that gets the trace."""
+    by_id = {page['page']: page for page in pages}
+    found = templates((page['page'], page['url']) for page in pages)
+    return [(name, [by_id[page] for page in members]) for name, members in found.items()]

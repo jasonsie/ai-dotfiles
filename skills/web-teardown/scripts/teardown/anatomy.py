@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from urllib.parse import urldefrag, urljoin, urlsplit
+from urllib.parse import urldefrag, urljoin
 
 from . import additions, addresses, dom, loading, payloads, redact, regions, runs, script_roles
 from .paths import private_folder
@@ -44,18 +44,7 @@ def analyze_run(run: Path, evidence) -> None:
 
 
 def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
-    """Each kind of address among the captured pages with its pages, in capture order. The same path on
-    another host than the first page's is a template of its own, named with its host."""
-    hosts: dict[str, dict[str, list[dict]]] = {}
-    for page in pages:
-        address = page.get('final_url') or page['url']
-        hosts.setdefault(urlsplit(address).netloc, {}).setdefault(address, []).append(page)
-    found = []
-    for number, (host, by_address) in enumerate(hosts.items()):
-        for kind, members in addresses.group(by_address).items():
-            found.append((kind if number == 0 else host + kind,
-                          sorted((p for a in members for p in by_address[a]), key=lambda p: p['page'])))
-    return sorted(found, key=lambda pair: pair[1][0]['page'])
+    return addresses.page_templates(pages)
 
 
 class Page:
