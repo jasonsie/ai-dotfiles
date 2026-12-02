@@ -207,5 +207,41 @@ class RunBlockTest(Analyzed):
         self.assertEqual(evidence['run']['tools']['fingerprints'], PINS['fingerprints']['commit'])
 
 
+class CrawlReuseTest(Analyzed):
+    """The crawl reads the discovery files the capture kept, and opens each new page once."""
+
+    def crawled(self):
+        self.env.update(STUB_HAR=str(FIXTURES / 'bare/first.har'), STUB_HTML=str(FIXTURES / 'routing/rendered.html'),
+                        STUB_URL='https://shop.example/', STUB_FETCH=str(FIXTURES / 'crawl/fetch.json'))
+        run = self.start('--extra-checks', '--crawl-budget', '3', url='https://shop.example/')
+        self.command('capture')
+        self.before = len(self.calls('agent-browser'))
+        self.command('crawl')
+        return run
+
+    def steps(self, calls):
+        return [' '.join(call[1]) for call in calls]
+
+    def test_the_discovery_files_are_asked_for_once(self):
+        run = self.crawled()
+        asked = [step for step in self.steps(self.calls('agent-browser')) if 'fetch("https://shop.example/' in step]
+        for name in ('robots.txt', 'sitemap.xml', 'sitemap-index.xml', 'sitemap-blog.xml'):
+            self.assertEqual(sum(f'/{name}"' in step for step in asked), 1, name)
+        log = json.loads((run / 'crawl/log.json').read_text())
+        self.assertEqual((log['sources']['robots.txt'], log['sources']['sitemap.xml']), (1, 3))
+
+    def test_crawled_pages_load_once_and_report_no_missing_second_load(self):
+        run = self.crawled()
+        steps = self.steps(self.calls('agent-browser')[self.before:])
+        self.assertEqual(sum(step == 'network har start' for step in steps), 3, 'one load per crawled page')
+        pages = json.loads((run / 'capture/pages.json').read_text())
+        self.assertEqual([p['loads'] for p in pages], [['first', 'second']] + [['first']] * 3)
+        self.assertEqual([p['problems'] for p in pages[1:]], [[]] * 3)
+        evidence, _ = self.analyze(run)
+        second = [i for i in evidence['questions']['caching'] if i['kind'] == 'second-load']
+        self.assertEqual({i['page'] for i in second}, {'p01'})
+        self.assertTrue(all(i['present'] for i in second))
+
+
 if __name__ == '__main__':
     unittest.main()

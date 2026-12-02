@@ -1,15 +1,16 @@
 """The crawl, the extra checks' second part (R20): one page of each kind of address, in the run's browser.
 
-Addresses come from the links on every captured page, the route manifests, sitemap.xml and
-robots.txt (its Allow and Disallow lines are addresses too: the owner chose no polite limits, so
-robots.txt is read, not obeyed, and there are no pauses). They are grouped into kinds as the
-routing answer groups them; each kind not yet captured gets one page, captured like any other, so
-crawled pages feed every answer. The crawl stops when no new kind turns up, when the page budget
+Addresses come from the links on every captured page, the route manifests, and the sitemap.xml and
+robots.txt the capture kept (its Allow and Disallow lines are addresses too: the owner chose no
+polite limits, so robots.txt is read, not obeyed, and there are no pauses). They are grouped into
+kinds as the routing answer groups them; each kind not yet captured gets one page, captured like any
+other but opened once, so crawled pages feed every answer but the second visit's. The crawl stops when no new kind turns up, when the page budget
 is spent, or when the owner says stop (Ctrl-C, or `crawl --stop` from another shell). Its log stays
 in the private folder: crawl/log.json.
 """
 from __future__ import annotations
 
+from html import unescape
 import json
 from pathlib import Path
 import re
@@ -21,7 +22,6 @@ from .questions import routing
 from .questions.stack import site
 
 DEFAULT_BUDGET = 50
-SITEMAPS = 5  # sitemap files read, an index's children included
 ADDRESSES = 5000  # addresses kept from sitemaps
 
 
@@ -38,7 +38,7 @@ def crawl(budget: int | None, stop: bool) -> int:
         raise Refusal('nothing captured yet: run `web-teardown capture` first; the crawl starts from its pages')
     budget = budget if budget is not None else notes.get('crawl_budget') or DEFAULT_BUDGET
     start = urlsplit(notes['url'])
-    origin, own = f'{start.scheme}://{start.netloc}', site(start.hostname or '')
+    own = site(start.hostname or '')
     log = {'budget': budget, 'sources': {}, 'visited': [], 'stopped': None}
     found: dict[str, str] = {}  # address -> where it was first seen
 
@@ -49,7 +49,7 @@ def crawl(budget: int | None, stop: bool) -> int:
             found[address] = source
             log['sources'][source] = log['sources'].get(source, 0) + 1
 
-    for address in discovery_files(run, origin):
+    for address in discovery_files(run):
         take(*address)
     try:
         while True:
@@ -72,7 +72,7 @@ def crawl(budget: int | None, stop: bool) -> int:
                 log['stopped'] = f'budget spent ({budget} pages)'
                 break
             address = kinds[waiting[0]][0]
-            capture.capture([address], announce=False)
+            capture.capture([address], announce=False, revisit=False)
             log['visited'].append({'kind': waiting[0], 'address': address, 'source': found[address]})
             log['kinds'] = len(kinds)
             (folder / 'log.json').write_text(json.dumps(log, indent=1, ensure_ascii=False) + '\n')
@@ -107,25 +107,24 @@ def page_addresses(run: Path, page: dict) -> list[str]:
     return found
 
 
-def discovery_files(run: Path, origin: str) -> list[tuple[str, str]]:
-    """Addresses from robots.txt (its Sitemap, Allow and Disallow lines) and the sitemaps it names."""
-    out, sitemaps = [], [origin + '/sitemap.xml']
-    robots = checks.fetch(run, origin + '/robots.txt', {'credentials': 'include'})
-    if robots.get('status') == 200:
-        for name, value in re.findall(r'^\s*(sitemap|allow|disallow)\s*:\s*(\S+)', robots.get('text') or '', re.I | re.M):
-            if name.lower() == 'sitemap':
-                sitemaps.append(urljoin(origin, value))
-            elif '*' not in value and '$' not in value:
-                out.append((urljoin(origin, value), 'robots.txt'))
-    read = 0
-    while sitemaps and read < SITEMAPS:
-        address = sitemaps.pop(0)
-        read += 1
-        answer = checks.fetch(run, address, {'credentials': 'include'})
-        text = (answer.get('text') or '') if answer.get('status') == 200 else ''
-        locations = [loc.strip() for loc in re.findall(r'<loc>\s*(.*?)\s*</loc>', text, re.S)]
-        if '<sitemapindex' in text:
-            sitemaps += locations
-        else:
-            out += [(loc, 'sitemap.xml') for loc in locations[:ADDRESSES]]
+def discovery_files(run: Path) -> list[tuple[str, str]]:
+    """Addresses from the discovery files the capture kept: robots.txt's Allow and Disallow lines, and
+    the sitemaps (an index's children are files of their own)."""
+    folder = run / 'capture/discovery'
+    try:
+        index = json.loads((folder / 'index.json').read_text())
+    except (OSError, ValueError):
+        return []
+    out = []
+    for kept in index:
+        if not kept['name']:
+            continue
+        body = (folder / kept['name']).read_text()
+        if urlsplit(kept['address']).path == '/robots.txt':
+            out += [(urljoin(kept['address'], value), 'robots.txt')
+                    for value in re.findall(r'^\s*(?:allow|disallow)\s*:\s*(\S+)', body, re.I | re.M)
+                    if '*' not in value and '$' not in value]
+        elif '<sitemapindex' not in body:
+            locations = re.findall(r'<loc>\s*(.*?)\s*</loc>', body, re.S)
+            out += [(unescape(loc), 'sitemap.xml') for loc in locations[:ADDRESSES]]
     return list(dict.fromkeys(out))
