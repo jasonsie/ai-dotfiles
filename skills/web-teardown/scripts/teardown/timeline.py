@@ -110,8 +110,7 @@ class SecondVisit:
         for address, _, how in found:
             self.how.setdefault(address, self.words[how])
         for entry in entries:  # what Resource Timing leaves out, such as a beacon, the recording still holds
-            status = entry['response']['status']
-            self.how.setdefault(entry['request']['url'], 'revalidated (304)' if status == 304 else 'requested again')
+            self.how.setdefault(entry['request']['url'], recorded(entry['response']))
         self.found = found
 
     def of(self, address: str) -> str | None:
@@ -123,6 +122,14 @@ class SecondVisit:
             return None
         counts = Counter(how for _, _, how in self.found)
         return [[word, counts[how]] for how, word in self.words.items() if counts[how]]
+
+
+def recorded(response: dict) -> str:
+    """What the second load's recording alone says of one request; it shows a cached answer as a 200."""
+    if response['status'] == 304:
+        return 'revalidated (304)'
+    sizes = (response.get('bodySize'), response.get('content', {}).get('size'))
+    return 'no bytes on the wire' if sizes == (0, 0) else 'requested again'
 
 
 def decoded_size(entry: dict, measured: dict) -> int | None:

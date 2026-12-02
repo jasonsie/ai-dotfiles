@@ -96,7 +96,8 @@ def analyze_run(run: Path, evidence) -> None:
         if item['kind'] == 'route-string':
             route(item['name'], 'code', item.get('source'))
     for item in evidence.items[QUESTION]:
-        if item['kind'] == 'route-definition' and not item['name'].startswith(('{', '(', "'")):
+        if item['kind'] == 'route-definition' and not item['name'].startswith(('{', '(', "'")) \
+                and not item['value'].startswith('redirects '):
             route('/' + item['name'].lstrip('/'), 'route definition in code', item.get('source'))
     moves, chunked = journeys(run, own, seen)
     crawled = json.loads((run / 'crawl/log.json').read_text()) if (run / 'crawl/log.json').is_file() else None
