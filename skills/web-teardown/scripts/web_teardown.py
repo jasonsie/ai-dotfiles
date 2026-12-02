@@ -12,6 +12,8 @@
   web-teardown crawl [--budget N] [--stop]                       extra checks: one page per kind of address
   web-teardown analyze                                           numbered evidence, secrets removed
   web-teardown unpack <script>                                   one served bundle as modules (wakaru), private
+  web-teardown inspect anatomy|timeline|diff <page>              one page template's analysis, short
+  web-teardown inspect why <url> | code <script> --find <text>   what asked for a request; code around a text
   web-teardown end                                               close the browser, delete its profile
   web-teardown sweep                                             delete runs older than 14 days
   web-teardown wipe [<host>] [--yes]                             delete the private data, after an OK
