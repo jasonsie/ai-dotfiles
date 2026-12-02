@@ -107,9 +107,9 @@ The owner can run the same commands in any terminal.
 | Caching | [references/caching.md](references/caching.md) |
 | Security headers | [references/security-headers.md](references/security-headers.md) |
 | SEO | [references/seo.md](references/seo.md) |
-| Accessibility | [references/accessibility.md](references/accessibility.md) |
 | Internationalization | [references/internationalization.md](references/internationalization.md) |
 | Design system | [references/design-system.md](references/design-system.md) |
+| Accessibility | [references/accessibility.md](references/accessibility.md) |
 
 `web-teardown start --mobile` loads every page as a phone would; offer it when the owner asks how
 the site serves phones.

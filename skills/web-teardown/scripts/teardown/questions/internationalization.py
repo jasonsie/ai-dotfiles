@@ -161,7 +161,6 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         if values:
             add('meta', key, value=', '.join(values), source=in_rendered)
     alternates = hreflang_alternates(server, rendered, headers.get('link', []), address)
-    declared = [(code, found['href']) for code, found in alternates.items()]
     common = Counter(tuple(f['sources']) for f in alternates.values()).most_common(1)
     if alternates and seen.detailed_pages < DETAILED_PAGES:
         seen.detailed_pages += 1
