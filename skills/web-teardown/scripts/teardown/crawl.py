@@ -94,7 +94,7 @@ def page_addresses(run: Path, page: dict) -> list[str]:
     base = page.get('final_url') or page['url']
     links = routing.Links()
     links.feed((folder / 'rendered.html').read_text() if (folder / 'rendered.html').is_file() else '')
-    found = [urljoin(base, href) for href in links.found]
+    found = links.addresses(base)
     try:
         entries = json.loads((folder / 'first.har').read_text())['log']['entries']
     except (OSError, ValueError, KeyError):

@@ -126,6 +126,14 @@ class AddressKindTest(Analyzed):
         self.assertEqual(sum(int(value.split()[0]) for value in kinds.values()), len(paths))
         self.assertIn('/api/*/*', kinds)
 
+    def test_links_resolve_against_the_pages_base_address(self):
+        html = self.root / 'based.html'
+        html.write_text('<html><head><base href="/"></head><body><a href="guide/aria">x</a></body></html>')
+        self.env['STUB_HTML'] = str(html)
+        evidence, _ = self.analyze(self.captured('/lib/toolbar/Toolbar'))
+        kinds = {i['name'] for i in evidence['questions']['routing'] if i['kind'] == 'address-kind'}
+        self.assertEqual(kinds, {'/lib/toolbar/*', '/guide/aria'})
+
     def test_sections_under_a_locale_stay_apart(self):
         kinds = self.kinds([f'/en/{section}/Item{n}' for section in ('products', 'blog', 'careers', 'help', 'events')
                             for n in (1, 2)])

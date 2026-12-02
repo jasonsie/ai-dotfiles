@@ -84,8 +84,7 @@ def analyze_run(run: Path, evidence) -> None:
                 seen.append((urljoin(address, parts.path), 'data request'))
         links = Links()
         links.feed((folder / 'rendered.html').read_text() if (folder / 'rendered.html').is_file() else '')
-        for href in links.found:
-            target = urljoin(address, href)
+        for target in links.addresses(address):
             if urlsplit(target).scheme in ('http', 'https') and urlsplit(target).hostname == own:
                 seen.append((target.split('#', 1)[0], 'link'))
         log = json.loads((folder / 'page-log.json').read_text()) if (folder / 'page-log.json').is_file() else {}
@@ -221,8 +220,16 @@ class Links(HTMLParser):
     def __init__(self):
         super().__init__()
         self.found: list[str] = []
+        self.base: str | None = None
 
     def handle_starttag(self, tag, attrs):
         href = dict(attrs).get('href')
         if tag == 'a' and href and not href.startswith(('#', 'mailto:', 'tel:', 'javascript:')):
             self.found.append(href)
+        elif tag == 'base' and href and self.base is None:
+            self.base = href
+
+    def addresses(self, page: str) -> list[str]:
+        """The links as the browser follows them: from the page's <base>, when it names one."""
+        base = urljoin(page, self.base or '')
+        return [urljoin(base, href) for href in self.found]
