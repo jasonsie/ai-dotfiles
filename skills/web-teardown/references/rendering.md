@@ -224,20 +224,21 @@ their styles. 18 elements carry `ngh` hydration annotations, 28 carry `jsaction`
 data, only the map hydration uses to match DOM nodes to components (E189).
 
 **2. What the browser does next, request by request** (`anatomy/p01/timeline.md`; triggers
-inferred, the run was not traced):
+inferred, the run was not traced; decoded script sizes from `scripts.md`, wire sizes from the
+timeline):
 
-| t (ms) | Request | Size (decoded) | Triggered by |
+| t (ms) | Request | Size, decoded unless marked wire | Triggered by |
 |---:|---|---:|---|
 | 0 | `GET /` | 100 KB | navigation |
-| 204 | Google Fonts CSS ×2 | 2 KB | `<link rel=stylesheet>`, `/:82-83` |
+| 204 | Google Fonts CSS ×2 | 1.9 KB wire | `<link rel=stylesheet>`, `/:82-83` |
 | 205 | `main-QC4SN65M.js` | 1.35 MB | `<script type=module>`, `/:107` |
 | 205 | `chunk-CLPOnGin.js`, `chunk-C5v0e6wx.js` | 37 KB | `<link rel=modulepreload>`, `/:108-109`: fetched beside main |
-| 230 | `styles-ZPOJIHJY.css` | 85 KB | the media-swapped stylesheet, `/:84` |
-| 287 | 5 font files | 522 KB | the font CSS |
+| 230 | `styles-ZPOJIHJY.css` | 10.8 KB wire | the media-swapped stylesheet, `/:84` |
+| 287 | 5 font files | 522 KB (WOFF2: wire and decoded alike) | the font CSS |
 | 515 | `googletagmanager.com/gtag/js` | 534 KB | address in `main-QC4SN65M.js:2702` |
-| 543 | `GET /assets/others/versions.json` | 1.5 KB | address in `main-QC4SN65M.js:2703` |
+| 543 | `GET /assets/others/versions.json` | 568 B wire | address in `main-QC4SN65M.js:2703` |
 | 545 | `chunk-EyoA5RtY.js` | 10 KB | dynamic import, `main-QC4SN65M.js:2703`: the progress bar |
-| 1,591 | 4 chunks, then `chunk-CcHudHHV.js` | 37 KB + 644 KB | dynamic imports in `chunk-CLPOnGin.js:1`: the home page's deferred blocks; the last is the code block with the Shiki highlighter |
+| 1,591 | 4 chunks, then `chunk-CcHudHHV.js` | 36 KB + 644 KB | dynamic imports in `chunk-CLPOnGin.js:1`: the home page's deferred blocks; the last is the code block with the Shiki highlighter |
 | 1,729 | `chunk-YpXBul_U.js` | 207 KB | dynamic import in `chunk-CcHudHHV.js:12`: the hero's WebGL animation |
 
 `inspect why https://angular.dev/chunk-YpXBul_U.js` walks that last chain back: WebGL chunk ←
