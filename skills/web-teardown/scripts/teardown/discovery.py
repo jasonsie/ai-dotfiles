@@ -34,10 +34,11 @@ def fetch_once(run: Path, page_address: str) -> None:
         answer = checks.fetch(run, address, {'credentials': 'include'})
         body = answer.get('text') or ''
         index[:] = [f for f in index if f['address'] != address]
-        index.append({'name': name if answer.get('status') == 200 else None, 'address': address,
+        kept = f'{len(index) + 1}-{name}' if any(f['name'] == name for f in index) else name  # another origin's
+        index.append({'name': kept if answer.get('status') == 200 else None, 'address': address,
                       'status': answer.get('status') or 0, 'type': answer.get('type') or '', 'bytes': len(body)})
         if answer.get('status') == 200:
-            (folder / name).write_text(body)
+            (folder / kept).write_text(body)
         index_path.write_text(json.dumps(index, indent=1) + '\n')
         return body if answer.get('status') == 200 else ''
 

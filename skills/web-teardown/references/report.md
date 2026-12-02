@@ -27,7 +27,14 @@ One `##` section per question the evidence answers, in the summary's order. Each
 
 - **Files:** links to `evidence.md`, and to `openapi.yaml` when the run wrote one, both beside the report.
 - **Run notes:** the run's name and date, its pages, signed in or not, extra checks on or off,
-  and the tool versions, all from the evidence's `run` block.
+  and the tool versions with the fingerprints' commit, all from the evidence's `run` block.
+
+## Evidence per page template
+
+Pages of one kind of address are one template (`run.templates`; another host's kinds carry its name). Items that repeat across its pages
+are one item: the reading most pages share, `pages` (how many it was read on), `on` (which, when not
+all) and `differs` (the pages that read otherwise, with what differs). An item with no `template`
+speaks for its own page only; a technology, library or bundle filed once for the run is one of those.
 
 ## Observed and inferred
 

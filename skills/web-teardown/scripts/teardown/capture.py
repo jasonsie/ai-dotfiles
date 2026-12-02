@@ -43,7 +43,8 @@ CACHE_STATE = (  # what the browser kept after the second load: how each resourc
     'return {resources, workers, caches: stores}; })()')
 
 
-def capture(given: list[str], announce: bool = True) -> int:
+def capture(given: list[str], announce: bool = True, revisit: bool = True) -> int:
+    """`revisit` loads each page a second time, as a returning visitor would; the crawl skips it."""
     run = runs.require_current()
     data = runs.notes(run)
     for url in given:
@@ -59,7 +60,7 @@ def capture(given: list[str], announce: bool = True) -> int:
     for url in given or data['pages']:
         page = f"p{data['pages'].index(url) + 1:02d}"
         record = {'page': page, 'url': url, **first_load(run, private_folder(folder / page), url,
-                                                          data.get('mobile', False))}
+                                                          data.get('mobile', False), revisit)}
         index[page] = record
         if 'first.har' in record['files']:
             discovery.fetch_once(run, record['final_url'])
@@ -72,7 +73,7 @@ def capture(given: list[str], announce: bool = True) -> int:
     return 1 if failed else 0
 
 
-def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
+def first_load(run: Path, folder: Path, url: str, mobile: bool, revisit: bool) -> dict:
     """A page's first load with its traffic recorded, then its rendered HTML, cookies, storage, React tree and speed."""
     problems = []
     browser.run(run, ['open', 'about:blank'])  # launches the browser with nothing loaded yet
@@ -138,10 +139,11 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
             problems.append('no JavaScript globals read')
     problems += source_maps(run, folder) + blocked_by_bot_check(folder)
     final = last_line(browser.run(run, ['get', 'url']).stdout)
-    problems += second_load(run, folder, url)
+    if revisit:
+        problems += second_load(run, folder, url)
     files = sorted(p.name for p in folder.iterdir())
     return {'final_url': final or url, 'loads': ['first'] + (['second'] if 'second.har' in files else []), 'device': DEVICE if mobile else 'desktop',
-            'files': files, 'problems': problems}
+            'files': files, 'problems': problems, **({} if revisit else {'revisit': False})}
 
 
 def blocked_by_bot_check(folder: Path) -> list[str]:

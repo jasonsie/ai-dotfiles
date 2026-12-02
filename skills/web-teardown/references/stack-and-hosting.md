@@ -9,7 +9,9 @@ and the other companies' services each page calls.
   one, its categories, a confidence (100 unless the rule says less) and the signals that matched:
   `header`, `cookie` (by name; the value never leaves the private folder), `meta`, `script`
   (a script address), `html`, `url`, `request host`, `global` (a JavaScript global the page set),
-  or `implied by` another technology.
+  or `implied by` another technology. `weak` (confidence 25): its only matches are script addresses
+  that fit its rule through the site's own host name, as `angular.dev` fits AngularJS's; leave it out
+  of the verdict unless something else shows it.
 - `library` and `source-map`: what the served JavaScript and its source maps show (see the code
   items under "Code-level questions" in the skill). A library item backs a fingerprint match or
   adds a version a fingerprint could not read.

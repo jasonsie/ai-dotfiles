@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import Refusal, checks, openapi, redact, runs
+from . import Refusal, addresses, checks, fingerprints, openapi, redact, runs, tools
 from .evidence import Evidence
 from .paths import state_root
 from .questions import (accessibility, api, authentication, caching, code, data_flow, design_system, flows,
@@ -49,12 +49,15 @@ def analyze(run_name: str | None) -> int:
     summary = {
         'run': notes['run'], 'url': redact.url(notes['url']), 'host': notes['host'], 'started': notes['started'],
         'signed_in': notes.get('signed_in', False), 'extra_checks': notes.get('extra_checks', False),
-        'tools': notes.get('tools', {}), 'planned_journeys': notes.get('planned_journeys', []),
+        'tools': {**notes.get('tools', {}), **fingerprints.matched_at(tools.receipt())}, 'planned_journeys': notes.get('planned_journeys', []),
         'journeys': [{'id': j['id'], 'name': j['name'], 'steps': j['steps']} for j in notes.get('journeys', [])],
         'pages': [{'page': p['page'], 'url': redact.url(p['url']),
                    'final_url': redact.url(p.get('final_url') or p['url']),
                    'problems': [redact.text(problem) for problem in p.get('problems', [])]} for p in pages],
     }
+    templates = addresses.templates((p['page'], p['final_url']) for p in summary['pages'])
+    summary['templates'] = [{'template': name, 'pages': ids} for name, ids in templates.items()]
+    evidence.merge(templates)
     report = Path(notes['report_dir'])
     questions = evidence.write(run / 'evidence.json', report / 'evidence.md', summary)
     total = sum(len(items) for items in questions.values())

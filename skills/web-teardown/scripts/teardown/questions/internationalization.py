@@ -486,6 +486,21 @@ def separators(amount: str) -> tuple[str | None, str | None]:
     return marks[-1], grouping
 
 
+def locales_seen(items: list[dict]) -> list[str]:
+    """The distinct locales the items name. A bare language beside a region of it (en, en-US) is the
+    same locale said twice."""
+    codes: list[str] = []
+    for item in items:
+        flags = item.get('flags') or {}
+        if item['kind'] in ('lang', 'meta') or (item['kind'], item['name']) == ('header', 'content-language'):
+            codes += str(item.get('value') or '').split(',') + [flags.get('server_html') or '']
+        elif item['kind'] == 'hreflang':
+            codes.append(item['name'])
+        codes += [flags.get('locale') or '', *(flags.get('locales') or [])]
+    found = {code.strip().replace('_', '-').lower() for code in codes} - {'', 'x-default'}
+    return sorted(code for code in found if '-' in code or not any(other.startswith(code + '-') for other in found))
+
+
 def summary(items: list[dict], routes: list[dict]) -> dict:
     """The approach the signals add up to, for the agent to confirm or overrule."""
     named = lambda kind: [i['name'] for i in items if i['kind'] == kind and i.get('present', True)]  # noqa: E731
@@ -502,7 +517,13 @@ def summary(items: list[dict], routes: list[dict]) -> dict:
         signals.append('an i18n library (' + ', '.join(dict.fromkeys(named('library'))) + ')')
     if named('detection') and 'redirect on first load' in named('detection'):
         signals.append('a locale redirect on first load')
-    value = 'multilingual: ' + '; '.join(signals) if signals else \
-        'single language: no hreflang, locale routes, translation bundles or i18n library seen'
+    locales = locales_seen(items + routes)
+    if len(locales) > 1:
+        value = 'multilingual: ' + ('; '.join(signals) or 'locales ' + ', '.join(locales[:LISTED]))
+    elif signals:
+        seen = f'one locale seen: {locales[0]}' if locales else 'no locale seen'
+        value = f"not shown to be multilingual ({seen}): {'; '.join(signals)}"
+    else:
+        value = 'single language: no hreflang, locale routes, translation bundles or i18n library seen'
     return {'kind': 'hint', 'page': '', 'name': 'candidate-approach', 'present': True, 'value': value,
             'source': {'load': 'first', 'file': 'computed from the items above'}}

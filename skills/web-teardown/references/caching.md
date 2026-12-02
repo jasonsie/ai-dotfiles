@@ -29,7 +29,8 @@ names: never an ETag, a body or a cached address.
   cross-origin resource whose host sends no `Timing-Allow-Origin` reports no sizes). Flags say the
   basis. With `resource timing`, the page's own record is read; the HAR cannot show this, since
   Chrome records a revalidated resource as a 200. With only `HAR statuses`, just literal 304s are
-  counted and the rest are `other`. Absent when no second load was recorded.
+  counted and the rest are `other`. Absent when no second load was recorded. A page the crawl opened
+  is loaded once and has none.
 - `service-worker`: each registration's scope (the name), its script and state, whether the script
   handles `fetch` and whether it is Workbox. Absent when none is registered.
 - `cache-storage`: the name of each Cache Storage cache the page can see and its entry count.
