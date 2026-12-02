@@ -1,0 +1,40 @@
+{
+ "origin": "https://app.example",
+ "entries": [
+  {
+   "path": "/",
+   "type": "Document",
+   "file": "server.html",
+   "mime": "text/html",
+   "headers": {
+    "cache-control": "private, no-store",
+    "x-vercel-cache": "MISS",
+    "server": "Vercel"
+   }
+  },
+  {
+   "path": "/assets/index.js",
+   "type": "Script",
+   "file": "index.js",
+   "mime": "application/javascript"
+  },
+  {
+   "path": "/assets/vendor.js",
+   "type": "Script",
+   "file": "vendor.js",
+   "mime": "application/javascript"
+  },
+  {
+   "path": "/assets/reports.js",
+   "type": "Script",
+   "file": "reports.js",
+   "mime": "application/javascript"
+  },
+  {
+   "path": "/api/me",
+   "type": "Fetch",
+   "mime": "application/json",
+   "body": "{}"
+  }
+ ]
+}

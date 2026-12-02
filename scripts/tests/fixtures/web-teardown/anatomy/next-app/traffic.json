@@ -1,0 +1,22 @@
+{
+ "origin": "https://docs.example",
+ "entries": [
+  {
+   "path": "/",
+   "type": "Document",
+   "file": "server.html",
+   "mime": "text/html",
+   "headers": {
+    "cache-control": "private, no-store",
+    "x-vercel-cache": "MISS",
+    "server": "Vercel"
+   }
+  },
+  {
+   "path": "/assets/app.js",
+   "type": "Script",
+   "file": "app.js",
+   "mime": "application/javascript"
+  }
+ ]
+}
