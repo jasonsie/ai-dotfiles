@@ -70,8 +70,8 @@ second. Every fact gets its anchor ([report.md](report.md), "Anchors").
 3. **The assets.** `cache-policy` per type and `asset-naming`. The standard pattern is a content
    hash in the name with `immutable` or a year's `max-age`: a new release ships new names, so old
    names can live forever. Check the hash with `inspect timeline` (the names) rather than trusting
-   `hashed-name` alone: the heuristic misses hashes made only of letters (`chunk-CLPOnGin.js`), so
-   `long-lived-unhashed` can count real hashes. Long lifetimes on names that never change can
+   `hashed-name` alone: the heuristic cannot tell an all-lowercase letter hash from a word, so
+   `long-lived-unhashed` can still count a real hash. Long lifetimes on names that never change can
    serve old files after a release; hashed names with short lifetimes waste the hash.
 4. **The API and data.** `cache-policy` named `fetch` or `xhr`, and the calls in `scripts.md`.
    `no-store` keeps data out of every cache; `private, max-age=N` is a per-user cache;

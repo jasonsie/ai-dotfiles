@@ -384,5 +384,26 @@ class DeferTriggerTest(Gaps):
         self.assertIn('on viewport 1', blocks['value'])
 
 
+class HashedNameTest(Gaps):
+    HASHED = ('chunk-CLPOnGin.js', 'chunk-QHZJXKVB.js', 'chunk-YpXBul_U.js', 'index-DTaWvBnE.css', 'main-C5v0e6wx.js',
+              'app.3f9a1c2b.js')
+    PLAIN = ('polyfills.js', 'vendor-ReactDOM.js', 'app-MainMenu.js', 'Inter-SemiBold.woff2', 'OpenSans-ExtraBold.woff2',
+             'theme-DarkMode.css', 'style-new-2024.css', 'bootstrap.min.js', 'chunk-vendors.js')
+
+    def naming(self, names):
+        kinds = {'js': 'Script', 'css': 'Stylesheet', 'woff2': 'Font'}
+        assets = [entry(f'{SHOP}/assets/{name}', kinds[name.rsplit('.', 1)[1]], at=10 + n,
+                        headers=[('Cache-Control', 'public, max-age=31536000, immutable')]) for n, name in enumerate(names)]
+        self.captured(har(entry(SHOP + '/', 'Document', '<html></html>'), *assets))
+        [item] = [i for i in self.analyzed()['caching'] if i['kind'] == 'asset-naming']
+        return item['flags']
+
+    def test_mixed_case_and_letter_only_hashes_count_as_content_hashes(self):
+        self.assertEqual(self.naming(self.HASHED), {'hashed': 6, 'long-lived': 6})
+
+    def test_words_in_a_file_name_do_not(self):
+        self.assertEqual(self.naming(self.PLAIN), {'long-lived': 9, 'long-lived-unhashed': 9})
+
+
 if __name__ == '__main__':
     unittest.main()

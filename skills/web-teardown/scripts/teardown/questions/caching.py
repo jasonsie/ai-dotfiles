@@ -18,6 +18,7 @@ from .security_headers import header_map
 
 QUESTION = 'caching'
 LONG_LIVED = 30 * 24 * 3600  # seconds; a cache lifetime of a month or more
+BUNDLER_ENDING = re.compile(r'-([A-Za-z0-9_-]{8})\.(?:m?js|css|woff2?)$')  # esbuild, Vite and Rollup
 TYPE_ORDER = ('document', 'stylesheet', 'script', 'font', 'image', 'fetch', 'xhr')
 POLICIES_SHOWN = 3
 INITIATOR_TYPES = {'navigation': 'document', 'script': 'script', 'link': 'stylesheet', 'img': 'image',
@@ -90,10 +91,25 @@ def seconds(setting: str | None) -> int | None:
 
 
 def hashed(address: str) -> bool:
-    """A file name with a part that looks like a content hash: eight or more letters and digits, both kinds."""
+    """A file name with a part that looks like a content hash: eight or more letters and digits, both kinds,
+    or the eight characters a bundler ends a name with, which may hold no digit (chunk-CLPOnGin.js)."""
     name = urlsplit(address).path.rsplit('/', 1)[-1]
-    return any(len(part) >= 8 and part.isalnum() and sum(c.isdigit() for c in part) >= 2
-               and sum(c.isalpha() for c in part) >= 2 for part in re.split(r'[.\-_~]', name))
+    ending = BUNDLER_ENDING.search(name)
+    return bool(ending and random_letters(ending.group(1))) or any(
+        len(part) >= 8 and part.isalnum() and sum(c.isdigit() for c in part) >= 2
+        and sum(c.isalpha() for c in part) >= 2 for part in re.split(r'[.\-_~]', name))
+
+
+def random_letters(ending: str) -> bool:
+    """Whether eight characters read as a hash and not as words: all capitals (esbuild's alphabet), or
+    mixed case that breaks into at least two pieces no word would (CLP·On, not React·DOM)."""
+    letters = ending.replace('-', '').replace('_', '')
+    if letters == ending and letters.isalpha() and letters.isupper():
+        return True
+    if not (any(map(str.isupper, letters)) and any(map(str.islower, letters))):
+        return False  # one case and no digit reads as a word, as in style-new-2024
+    pieces = re.findall(r'[A-Z]+(?![a-z])|[A-Z]?[a-z]+', letters)
+    return sum(not (len(piece) >= 3 and piece[1:].islower() and re.search('[aeiouyAEIOUY]', piece)) for piece in pieces) >= 2
 
 
 def long_lived(headers: dict[str, list[str]]) -> bool:
