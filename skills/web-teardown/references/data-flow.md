@@ -1,10 +1,22 @@
 # Data flow
 
-Where a page's data comes from, where the browser holds it, and how it reaches the screen: what the
-server put in the HTML, what the code fetches, which libraries hold the state and cache the
-answers, what survives a visit, what stays live, and what each step of a journey sets in motion.
-Every value in the evidence is a name or a shape: payload keys and types, store slice names,
-storage key names. A stored or served value never reaches the evidence.
+Where each piece of a page's data comes from, where the browser holds it, how it reaches the
+screen and what makes it new again: what the server put in the HTML, what the code fetches, which
+libraries hold the state and cache the answers, what survives a visit, what stays live, and what
+each step of a journey sets in motion. Every value in the evidence is a name or a shape: payload
+keys and types, store slice names, storage key names. A stored or served value never reaches the
+evidence. The section follows [report.md](report.md).
+
+## Contents
+
+- The evidence
+- Walkthrough
+- Holders and their markers
+- Graphs
+- Why this and not the alternatives
+- What it means
+- Depth checklist
+- The verdict
 
 ## The evidence
 
@@ -26,7 +38,7 @@ storage key names. A stored or served value never reaches the evidence.
   the shape of each JSON value (a string of JSON is opened: redux-persist stores each slice that
   way); `IndexedDB` by database name; `cookies` by name, split into `httpOnly` (only the server
   reads them) and script-readable. Taken after the first load, so state written later shows in a
-  journey step's `storage added`.
+  journey step's `storage added`. Empty storage writes no item.
 - `polling`: an endpoint called three or more times at an even pace during the load.
 - `channel`: each WebSocket and event stream the API answer found, with message counts and shapes.
 - `step-flow`: each journey step as action → requests → change. Flags: `requests` (API calls),
@@ -35,51 +47,170 @@ storage key names. A stored or served value never reaches the evidence.
   `removed`, and `served by`: `the network`, or `the page: no request, so its state or cache held
   the data`, which is an inference.
 - `hint` `candidate-flow`: one computed line over all of it. Confirm or overrule it; do not copy it.
+- In the anatomy: `document.md`, "Inline payloads" (id, line, size, shape); `diff.md`, the
+  regions that exist or grow only after scripts (each is fed by something the browser got);
+  `scripts.md`, "Calls" with lines.
 
-## Reading it
+## Walkthrough
 
-- **First paint:** the rendering answer says how much of the page the server sent; `hydration`
-  says which state came with it. A payload that holds a query cache or store is the server
-  handing the client its starting data.
-- **Where state lives:** a state library with `slices` names the store's parts. No `slices` does
-  not mean no store: names appear only from a persisted value or an embedded payload.
-- **Cache or store:** a cache library (TanStack Query, SWR, Apollo, urql) holds server data and
-  refetches it; a state library holds what the app decides. A site can use both.
-- **Persistence:** `persisted in` and `storage` show what survives a reload. A cookie that is not
-  `httpOnly` is state the page's script can read and write too.
-- **Real time:** `channel` and `polling` show what updates without a click. Polling slower than
-  the load window cannot show here; a journey step that waits a minute can (`repeated`).
-- **Steps:** a step with requests and a change is the network at work: say whether the answer
-  replaced state, was cached or was written to storage. A step with a change and no request is the
-  client's own state or cache (inferred); name the basis.
+Follow each piece of data from its source to the DOM. A piece is something the page shows or
+remembers that is not fixed markup: a list from an API, a signed-in name, a cart, a theme, a
+search history. Every fact gets its anchor ([report.md](report.md), "Anchors").
 
-## Drawing it
+1. **The pieces.** List them from four places: the inline payloads (`document.md`), the API calls
+   (the API section's inventory), the client-only and growing regions (`inspect diff <page>`), and
+   the `storage` and `channel` items. Start a table, one row per piece: source, holder, region it
+   lands in, how it is made new. The next steps fill the columns. Done when every payload, call,
+   storage key and channel has a row, or is named as not data (telemetry, a hydration map).
+2. **What the server handed over.** For each `hydration` item, say what it carries: app data
+   (page props, a store's starting state, a query cache) or only what hydration needs (Angular's
+   `__nghData__` maps DOM nodes to components). A payload carrying data is the server handing its
+   fetch results to the client so the client does not fetch again. Find its reader: `inspect code
+   <script> --find <payload id>` (`ng-state`, `__NEXT_DATA__`, `__APOLLO_STATE__`,
+   `dehydratedState`). Then check the claim in the timeline: a call whose answer is in the payload
+   should be missing from the first load.
+3. **What the browser fetched, and where the answer went.** For each call, read the lines after
+   the call site (`inspect code <script> --find <path segment> --context 5`): the answer is
+   assigned to a field, a signal (`signal(`, `.set(`, Angular `resource` or `httpResource`), a
+   store (`dispatch(`, `commit(`, a Pinia action), a client cache (`queryKey`, `setQueryData`,
+   `writeQuery`), or straight into a component's state (`useState`, `this.x =`). Name the holder
+   and its line. Minified names are lost; property names, option keys and strings survive, so
+   search for those.
+4. **Where it is held.** Per holder: component-local (lost on navigation), a service or store
+   for the app's life (`state-library` with its `slices`), a client cache keyed per request
+   (`client-cache`, its key and lifetime from the code), or storage (step 5). Say which holder
+   several regions share: one answer feeding three regions is one source of truth; three calls
+   for the same data are three.
+5. **What survives the visit.** The `storage` items: each key, its shape, who writes it (`inspect
+   code --find <key name>`, with its line) and who reads it before paint (an inline head script in
+   `document.md`). A key the code names but the run did not find is written later, by an action:
+   a journey step's `storage added` shows it. Cookies the page's script can read are state too;
+   `httpOnly` ones are the server's. IndexedDB means an offline store or a big client cache.
+6. **What stays live.** `channel` items (what each message updates, by its shape), `polling`
+   items (interval, endpoint), and refetch rules in the client cache's options
+   (`refetchInterval`, `refetchOnWindowFocus`, `revalidateOnFocus`). A slow poll does not show in a
+   page load; a journey step that waits shows it as `repeated`.
+7. **How each piece is made new.** Fill the last column: a reload (the HTML's cache lifetime and
+   the deploy), a client cache lifetime (`staleTime`, `dedupingInterval`, `fetchPolicy`), an
+   invalidation after a write (`invalidateQueries`, `invalidatesTags`, `refetchQueries`,
+   `cache.evict`, a resource's `reload()`), a push on a channel, a storage key's version suffix
+   (`-v1`), or never (data compiled into the bundle changes with a deploy). Cite the line.
+8. **What a journey sets in motion.** Per `step-flow` item: the calls it made, the writes, what
+   the answer replaced, and `served by`. A change with no request is the client's own state or
+   cache (inferred): name the holder from step 4 that would serve it.
 
-One Mermaid `flowchart LR` for the page, from where data starts to where it lands. Draw only
-nodes the evidence has, and put an E-number on each edge or node.
+## Holders and their markers
 
-1. Sources, on the left: `Server HTML` (when there is a `hydration` item), each API host or style
-   (from the API answer), each `channel`, and each `polling` endpoint.
-2. The browser in the middle, as a subgraph: client cache (`client-cache`), state store
-   (`state-library`, with its `slices`), and `Storage` (the `storage` items it persists to).
-3. The page on the right.
-4. Edges: `Server HTML -->|"__NEXT_DATA__ E12"| Cache`; `API -->|"GET /api/items E20"| Cache`;
-   `Channel -.->|"price events E27"| Store`; `Store -->|"persist:root E31"| Storage`;
-   `Cache --> Page`. Draw a step's reads as edges from the API, its writes back to it, and mark an
-   edge you inferred with a dashed line and the word `inferred`.
+What to look for in the HTML (`inspect anatomy`) and in code (`inspect code --find`). A marker in
+the HTML or storage is observed; one only in code ships, and is not proven on.
+
+| Holder | In the HTML | In storage | In code | Made new by |
+|---|---|---|---|---|
+| Angular transfer state | `<script id="ng-state">` with keys besides `__nghData__` | none | `withHttpTransferCache`, `transferCache:` per request, `TransferState` | the next server render; the client skips the replayed GETs once |
+| Angular signals and resources | none | none | `signal(`, `computed(`, `resource(`, `httpResource`, `.hasValue()` | a change in the request's inputs; `reload()` |
+| NgRx | none | a persisted key, if a meta-reducer writes one | `createReducer`, `createEffect`, `provideStore` | dispatched actions |
+| Next.js pages router | `__NEXT_DATA__`, `props.pageProps` | none | `getServerSideProps` output only | each navigation's `_next/data` request |
+| Next.js app router | `self.__next_f.push(` flight data | none | `revalidatePath`, `revalidateTag`, `router.refresh` | server re-render; the client router cache |
+| Nuxt | `__NUXT_DATA__` (a flattened array) | none | `useAsyncData`, `useFetch`, `useState` keys | `refresh()`, `refreshNuxtData`, navigation |
+| SvelteKit | `kit.start(…, { data })` | none | `load` functions, `invalidate(`, `invalidateAll` | `invalidate` on a dependency |
+| Remix, React Router 7 | `__remixContext`, `__reactRouterContext` with `loaderData` | none | `useLoaderData`, `useFetcher` | revalidation after every action |
+| TanStack Query | `dehydratedState` in a payload | `persistQueryClient` key | `queryKey`, `staleTime`, `invalidateQueries`, `setQueryData` | stale time, focus, invalidation |
+| SWR | `fallback` in props | none | `useSWR`, `mutate(` | focus, interval, `mutate` |
+| Apollo Client | `__APOLLO_STATE__` with `ROOT_QUERY` | `apollo-cache-persist` key | `InMemoryCache`, `fetchPolicy`, `cache.modify`, `refetchQueries` | fetch policy, mutation updates |
+| Redux, RTK Query | `__PRELOADED_STATE__`, `initialReduxState` | `persist:root` and per-slice keys | `configureStore`, `createSlice`, `createApi`, `invalidatesTags` | dispatched actions, tag invalidation |
+| Zustand, Pinia, Vuex | `__pinia` in Nuxt's payload | the persist plugin's key | `create(`, `defineStore`, `persist` | the store's own actions |
+| Offline or local-first | none | IndexedDB databases (`keyval-store`, `localforage`, `firestore`, a sync engine's) | `indexedDB.open`, `idb`, `Dexie`, a service worker's `caches.open` | a sync on reconnect |
+| Data in the bundle | none | none | a literal list or JSON module in a chunk | the next deploy |
+
+## Graphs
+
+- **The data flow** (`flowchart LR`, you draw it): sources on the left (server HTML, each API
+  host, each channel), the browser's holders in the middle as a subgraph (cache, store, signals,
+  storage), the regions on the right. Each edge names what travels and its anchor (`E12`,
+  `main.js:2703`); dashed for inferred. This is the section's required graph. Fifteen nodes or
+  fewer: group regions that read one holder.
+- **A cached piece's life** (`stateDiagram-v2`) when invalidation is the point: empty, loading,
+  fresh, stale, refetching, with the rule on each edge.
+- **A write** (`sequenceDiagram`) for a journey step that changes data: the click, the optimistic
+  update if any, the request, the answer, the invalidation and the refetch.
 
 ```mermaid
 flowchart LR
   html["Server HTML"] -->|"dehydratedState E12"| cache
   api["api.shop.example REST"] -->|"GET /v1/items E20"| cache
-  live["WebSocket Socket.IO"] -.->|"stock events E27"| store
+  live["WebSocket Socket.IO"] -.->|"stock events E27, inferred"| store
   subgraph browser
-    cache["TanStack Query"] --> page["Page"]
-    store["Redux: auth, cart"] --> page
+    cache["TanStack Query"] --> list["product list"]
+    store["Redux: auth, cart"] --> badge["cart badge"]
     store -->|"persist:root E31"| storage[("localStorage")]
   end
-  page -->|"POST /v1/cart-items E35"| api
+  badge -->|"POST /v1/cart-items E35"| api
 ```
+
+```mermaid
+stateDiagram-v2
+    [*] --> Loading: first mount, no cached answer
+    Loading --> Fresh: 200, stored under its queryKey
+    Fresh --> Stale: staleTime passes
+    Stale --> Refetching: window focus or remount
+    Refetching --> Fresh: new answer
+    Fresh --> Refetching: invalidateQueries after a write
+```
+
+## Why this and not the alternatives
+
+One row per model in the report; a site often mixes them, one per piece.
+
+| Model | Proves it | Rules it out |
+|---|---|---|
+| Server-rendered data only | the data's text is in the server HTML; no call fetches it; no payload carries it as JSON | a call at load whose answer fills the region |
+| Server-prefilled client cache or store | a payload with `dehydratedState`, `__APOLLO_STATE__`, `__PRELOADED_STATE__`, or transfer-state keys; the matching call missing from the first load | a payload with only a hydration map; the call made anyway |
+| Server components | flight data (`self.__next_f`), no JSON API call for the data, `?_rsc=` on navigation | JSON calls feeding the components |
+| Client fetch after load | no data payload; calls after the main script; regions that grow in `inspect diff` | the data in the server HTML |
+| Central store | a `state-library` item with `slices`, dispatches in code, regions on different routes reading one store | each component fetching its own |
+| Client cache library | a `client-cache` item, `queryKey` or `fetchPolicy` in code, a step `served by` the page | every revisit making the call again |
+| Persisted client state | `storage` items with a known writer, read before paint or at bootstrap | no storage after load or any step |
+| Live data | `channel` or `polling` items, `refetchInterval` in code | nothing updates without a click or reload |
+| Offline-first | IndexedDB databases, a service worker caching API answers, sync on reconnect | no IndexedDB, no service worker |
+| Static data in the bundle | the data's words found in a chunk with `inspect code --find`, no call | a call that returns it |
+
+## What it means
+
+- **First render:** which pieces arrive with the HTML, which wait for a call, and what the page
+  shows meanwhile (a fallback, a skeleton, nothing, a layout shift).
+- **Duplication:** data sent twice (in a payload and fetched again), or fetched by several
+  components; the bytes and calls it costs.
+- **Staleness:** per piece, how old it can be when seen, from step 7.
+- **Persistence and privacy:** what stays on the device after the visit (storage keys, IndexedDB,
+  script-readable cookies), and what a script injected on the page could read.
+- **Consistency:** one source of truth per piece, or several holders that can disagree after a
+  write.
+- **What to copy or avoid,** for example "fetch fresh, render from a bundled fallback until the
+  answer arrives".
+
+## Depth checklist
+
+- [ ] A table of every piece: source, holder, region, how it is made new, each with an anchor.
+- [ ] Each inline payload classified: app data or a hydration map, and its reader in code.
+- [ ] Each fetched answer followed to its holder, with the line that stores it.
+- [ ] Storage keys with their writer and reader lines; keys named in code but not found, marked
+      as written later, with the step or journey that would write them.
+- [ ] Live channels and polls with what they update; refetch rules from the code.
+- [ ] Invalidation per piece, cited.
+- [ ] Each journey step's reads and writes, and what served a step with no request.
+- [ ] A data-flow graph; a state diagram where a lifecycle matters.
+- [ ] A why-not table with this site's markers in every row.
+
+On angular.dev, for instance: the only payload is `ng-state` with `{__nghData__: [{}]}` (E189), a
+hydration map, so no app data rides in the HTML. The version list comes from `versions.json`
+through an `httpResource` at `main-QC4SN65M.js:2703`; a computed field reads
+`remoteVersions.hasValue() ? remoteVersions.value() : localVersions`, so the picker renders the
+list compiled into the bundle until the fetched one arrives, and fetches again on every load
+(`cache:'no-cache'`). The theme comes from `localStorage` before paint (the inline head script).
+The search dialog keeps `docs-search-history-v1` (`main-QC4SN65M.js:761`) and Algolia's client
+keeps `algolia-client-js-…` (`main-QC4SN65M.js:260`) in `localStorage`; the evidence has no
+`storage` item, so neither was written on load. A search journey would show them as
+`storage added`.
 
 ## The verdict
 
