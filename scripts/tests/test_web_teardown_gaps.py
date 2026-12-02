@@ -209,5 +209,27 @@ class RunGraphTest(Gaps):
         self.assertEqual(item['value'], 'critical 1, serious 2, moderate 0, minor 0; anatomy/accessibility.md')
 
 
+class RouteDefinitionTest(Gaps):
+    APP = ('const routes=[{path:"ai",loadComponent:()=>import("./chunk-AI.js")},\n'
+           '{path:Ps.HOME,loadChildren:()=>import("./chunk-HOME.js")},\n'
+           '{path:"old",redirectTo:"ai"},{path:"team",component:TeamPage,title:"SECRET-GAPS-BODY"}];\n'
+           'const icon={path:"M12 2L3 4",component:Icon};')
+
+    def test_routes_the_scripts_define_are_routing_evidence_with_file_and_line(self):
+        self.captured(har(entry(SHOP + '/', 'Document', '<html></html>'), entry(SHOP + '/app.js', text=self.APP, at=10),
+                          entry(SHOP + '/ai', 'Fetch', at=20)))
+        routing = self.analyzed()['routing']
+        defined = [(i['name'], i['value'], i['source']['line']) for i in routing if i['kind'] == 'route-definition']
+        self.assertEqual(defined, [
+            ('ai', 'loadComponent: https://shop.example/chunk-AI.js', 1),
+            ('{Ps.HOME}', 'loadChildren: https://shop.example/chunk-HOME.js', 2),
+            ('old', 'redirects to ai', 3),
+            ('team', 'component TeamPage', 3)])
+        self.assertTrue(all(i['source']['request'].endswith('/app.js') for i in routing if i['kind'] == 'route-definition'))
+        table = {i['name']: i for i in routing if i['kind'] == 'route'}
+        self.assertEqual((table['/team']['value'], table['/team']['flags']['kind']), ('route definition in code', '/team'))
+        self.assertNotIn('/{Ps.HOME}', table, 'a computed path is no address')
+
+
 if __name__ == '__main__':
     unittest.main()

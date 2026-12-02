@@ -7,9 +7,9 @@ import json
 import re
 
 from . import redact
+from .brackets import balanced
 from .dom import Node
 from .loading import DATA_TYPES
-from .questions.routing import balanced
 from .regions import attributes, public_words, word
 
 ASSIGNED = re.compile(r'\b(?:window|self|globalThis)\.(__[A-Za-z0-9_]{2,40}|[A-Z][A-Z0-9_]{3,40})\s*=\s*(?=[\[{])')

@@ -26,6 +26,9 @@ by route. The section follows
   where it came from (a manifest, `code`, or both), its kind, its chunk count, whether it is
   prerendered, served by data requests, and observed (an address the run saw matches it).
 - `route-string`: a path in a route table of the served code, with its file and line.
+- `route-definition`: a route object in a script (`loadComponent`, `loadChildren`, `lazy`, `component`,
+  `redirectTo`) with its path as written (it may be relative to a parent; `{Name}` is computed), file
+  and line.
 - `address-kind`: addresses the run saw (pages, links on them, History API calls, journey steps,
   data requests), grouped into kinds: numbers, ids, hashes, slugs and code identifiers (`Toolbar`,
   `provideRouter`, `LISTBOX`) are `*`, query values drop and their names stay. Five or more one-word

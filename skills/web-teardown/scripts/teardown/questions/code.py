@@ -8,8 +8,9 @@ packages it bundles; its sources stay in the private folder.
 from __future__ import annotations
 
 import re
+from urllib.parse import urljoin
 
-from .. import redact
+from .. import boot, redact
 from .security_headers import source
 
 LIBRARIES = (  # (name, marker the minified code keeps, version pattern or None)
@@ -84,6 +85,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         for hit in API.finditer(text):
             path = redact.url((hit.group(1) or hit.group(2)).split('?', 1)[0])
             add('api', 'api-path', path, value='an address the code calls', source=where(hit.start()))
+    route_definitions(page, entries, evidence)
     for item in capture.get('maps') or []:
         sources = (item.get('map') or {}).get('sources') or []
         packages, folders = bundled(sources)
@@ -94,6 +96,22 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         add('stack-and-hosting', 'source-map', redact.url(item['script']),
             value=f"{len(sources)} sources: {tree or 'no first-party folders'}; packages: {', '.join(packages) or 'none'}",
             flags={'sources': len(sources), 'packages': packages}, source={'load': 'first', 'file': item['file']})
+
+
+def route_definitions(page: dict, entries: list[dict], evidence) -> None:
+    """The routes the scripts declare, each once with where its code loads from or where it leads."""
+    known = {(i['name'], i['value']) for i in evidence.items['routing'] if i['kind'] == 'route-definition'}
+    for entry in scripts(entries):
+        text = entry['response'].get('content', {}).get('text') or ''
+        address = entry['request']['url']
+        lazy = [(at, {'path': item['path'], 'how': f"{item['load']}: {redact.url(urljoin(address, item['chunk']))}"})
+                for at, item in boot.routes(text)]
+        for at, item in sorted(lazy + boot.route_objects(text), key=lambda found: found[0]):
+            name = '(a computed path)' if item['path'] is None else item['path'] or "''"
+            if (name, item['how']) not in known and len(known) < SAMPLE:
+                known.add((name, item['how']))
+                evidence.add('routing', kind='route-definition', page=page['page'], name=name, present=True,
+                             value=item['how'], source={**source(entry), 'line': text.count('\n', 0, at) + 1})
 
 
 def bundled(sources: list[str]) -> tuple[list[str], list[tuple[str, int]]]:

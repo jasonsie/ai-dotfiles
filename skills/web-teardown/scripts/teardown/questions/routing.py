@@ -17,6 +17,7 @@ import re
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
 from .. import addresses, redact, run_graphs
+from ..brackets import balanced
 from . import flows
 from .security_headers import source
 
@@ -94,6 +95,9 @@ def analyze_run(run: Path, evidence) -> None:
     for item in evidence.items[QUESTION]:
         if item['kind'] == 'route-string':
             route(item['name'], 'code', item.get('source'))
+    for item in evidence.items[QUESTION]:
+        if item['kind'] == 'route-definition' and not item['name'].startswith(('{', '(', "'")):
+            route('/' + item['name'].lstrip('/'), 'route definition in code', item.get('source'))
     moves, chunked = journeys(run, own, seen)
     crawled = json.loads((run / 'crawl/log.json').read_text()) if (run / 'crawl/log.json').is_file() else None
     for members in (crawled or {}).get('found', {}).values():
@@ -158,25 +162,6 @@ def journeys(run: Path, own: str, seen: list) -> tuple[Counter, list[tuple[str, 
         if scripts and found['navigation'] != 'full load':
             chunked.append((f"{step['record']['step']} {step['record']['label']}", scripts))
     return moves, chunked
-
-
-def balanced(text: str, start: int, opening: str, closing: str) -> str:
-    """The bracketed text from `start` (at an opening bracket) to its match, skipping strings."""
-    depth, quote, escaped = 0, None, False
-    for index in range(start, len(text)):
-        char = text[index]
-        if quote:
-            escaped, quote = (not escaped and char == '\\'), (None if char == quote and not escaped else quote)
-            continue
-        if char in '"\'`':
-            quote = char
-        elif char == opening:
-            depth += 1
-        elif char == closing:
-            depth -= 1
-            if depth == 0:
-                return text[start:index + 1]
-    return text[start:]
 
 
 def next_routes(text: str) -> list[tuple[str, list[str]]]:

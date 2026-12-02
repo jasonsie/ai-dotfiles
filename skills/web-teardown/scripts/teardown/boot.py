@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from .questions.routing import balanced
+from .brackets import balanced
 from .regions import public_words
 
 NAMED = re.compile(r'(?<![\w$"\'`])(bootstrapApplication|bootstrapModule|hydrateRoot|createRoot|createSSRApp|createApp'
@@ -34,13 +34,16 @@ ROUTE_LOAD = re.compile(r'\b(loadComponent|loadChildren|lazy|component)\s*:\s*(?
                         r'import\(\s*(["\'`])([^"\'`]{1,200})\2')
 PATH = re.compile(r'\bpath\s*:\s*(["\'`])([^"\'`]{0,120})\1')
 COMPUTED_PATH = re.compile(r'\bpath\s*:\s*([A-Za-z_$][\w$.]{0,60})')
+ROUTE_OBJECT = re.compile(
+    r'\{[^{}]{0,80}?(?<![\w$])path\s*:\s*(["\'`])([\w\-./:*$\[\]]{0,120})\1\s*,[^{}]{0,120}?(?<![\w$])'
+    r'(?:redirectTo\s*:\s*(["\'`])([\w\-./:*]{0,120})\3|component\s*:\s*(?!function\b|async\b)([A-Za-z_$][\w$.]{0,60})(?![\w$.]|\s*\())')
 LAZY = re.compile(r'(?<![\w$])(?:React\.)?(lazy|defineAsyncComponent)\(\s*(?:async\s*)?\(\)\s*=>\s*import\(\s*(["\'`])([^"\'`]{1,200})\2')
 DEFER_NAMED = 'ɵɵdefer'
 IMPORT = re.compile(r'\bimport\(\s*(["\'`])([^"\'`$\s]{1,200})\1')
 
 
 def bracketed(text: str, at: int, opening: str, closing: str) -> str:
-    """routing.balanced, read no further than a call or list is long: a regex literal's quote or
+    """balanced, read no further than a call or list is long: a regex literal's quote or
     bracket in minified code must not send each reading to the end of the file."""
     return balanced(text[at:at + LONGEST], 0, opening, closing)
 
@@ -230,6 +233,15 @@ def routes(text: str) -> list[tuple[int, dict]]:
             continue
         shown = public_words(path.group(2)) if path else f'{{{computed.group(1)}}}' if computed else None
         found.append((hit.start(), {'path': shown, 'load': hit.group(1), 'chunk': hit.group(3)}))
+    return found
+
+
+def route_objects(text: str) -> list[tuple[int, dict]]:
+    """Route entries that load nothing on demand: a redirect, or a component the same script holds."""
+    found = []
+    for hit in ROUTE_OBJECT.finditer(text):
+        how = f'redirects to {public_words(hit.group(4))}' if hit.group(3) else f'component {public_words(hit.group(5))}'
+        found.append((hit.start(), {'path': public_words(hit.group(2)), 'how': how}))
     return found
 
 
