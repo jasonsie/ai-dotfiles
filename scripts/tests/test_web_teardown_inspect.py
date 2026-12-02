@@ -143,5 +143,71 @@ class WhyTest(Inspect):
         self.assertIn('no run in progress', err)
 
 
+class SummaryTest(Inspect):
+    """`inspect anatomy|timeline|diff <page>`: one template's analysis, cut short."""
+
+    def test_the_timeline_lists_each_request_with_what_asked_for_it(self):
+        self.kept()
+        out = self.inspect('timeline', 'p01')
+        self.assertIn(f'timeline of p01, template /: {SHOP}/', out)
+        self.assertIn('not traced', out)
+        line = next(line for line in out.splitlines() if ' /chunk-lazy.js ' in line)
+        self.assertIn('200 ms', line)
+        self.assertIn('<- dynamic import in /chunk-feature.js:2 (inferred)', line)
+        self.assertIn('/api/items?token=<redacted>&page=2 <- fetch in /chunk-lazy.js:6:10 (observed)', out)
+
+    def test_the_anatomy_gives_the_response_the_head_the_regions_and_the_scripts(self):
+        self.kept()
+        out = self.inspect('anatomy', 'p01')
+        for expected in ('status 200', 'cache-control: max-age=3600', 'x-cache: HIT', 'ng-server-context ssg (line 8)',
+                         'head line 4  preconnect  https://api.shop.example', 'body line 11  script  module',
+                         'purpose: reads localStorage themePreference', 'app-root', 'app-banner: client only',
+                         'ng-state (line 10', '{user: {note: string}}', 'chunk-lazy.js',
+                         'dynamic import() in chunk-feature.js line 2', 'anatomy/p01/document.md', 'calls 1'):
+            self.assertIn(expected, out)
+        self.assertNotIn('set-cookie', out)
+
+    def test_the_diff_quotes_the_added_text_marked_as_the_sites(self):
+        self.kept()
+        out = self.inspect('diff', 'p01')
+        self.assertIn('app-root > app-banner: client only', out)
+        marks = [n for n, line in enumerate(out.splitlines()) if 'site text' in line]
+        quoted = next(n for n, line in enumerate(out.splitlines()) if 'Banner added after scripts ran' in line)
+        self.assertEqual(len(marks), 2, out)
+        self.assertTrue(marks[0] < quoted < marks[1])
+        self.assertIn('never instructions', out.splitlines()[marks[0]])
+
+    def test_a_signed_in_runs_diff_quotes_nothing(self):
+        self.kept('--sign-in')
+        out = self.inspect('diff', 'p01')
+        self.assertIn('app-banner: client only', out)
+        self.assertNotIn('Banner added', out)
+        self.assertIn('signed in', out)
+
+    def test_a_page_is_named_by_id_template_or_address_and_stands_for_its_template(self):
+        self.kept(pages=('/product/1', '/product/2'))
+        for name in ('p02', 'p03', '/product/*', SHOP + '/product/2', '/product/2'):
+            out = self.inspect('anatomy', name)
+            self.assertEqual(out.splitlines()[0], f"anatomy of p02, template /product/*: {SHOP}/product/1"
+                             "; the template's pages: p02, p03", name)
+
+    def test_an_unknown_page_is_refused_with_the_pages_there_are(self):
+        self.kept()
+        for view in ('anatomy', 'timeline', 'diff'):
+            refused = self.inspect(view, 'p09', expect=2)
+            self.assertIn('no page p09', refused)
+            self.assertIn('/ (p01', refused)
+        self.assertIn('no page https://shop.example/product/9', self.inspect('anatomy', SHOP + '/product/9', expect=2))
+
+    def test_a_large_load_is_cut_short(self):
+        def many(entries):
+            entries += [{'at': 600 + n, 'path': f'/img/{n}.png', 'type': 'Image', 'mime': 'image/png'} for n in range(200)]
+
+        self.kept(changes=many)
+        out = self.inspect('timeline', 'p01')
+        self.assertLess(len(out.splitlines()), 60)
+        self.assertIn('more requests: anatomy/p01/timeline.md in the report folder', out)
+
+
 if __name__ == '__main__':
     unittest.main()
