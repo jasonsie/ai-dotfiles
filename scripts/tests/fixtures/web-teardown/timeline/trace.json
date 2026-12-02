@@ -12,6 +12,7 @@
 {"name": "ResourceSendRequest", "ph": "I", "ts": 5160000, "pid": 7, "tid": 70, "args": {"data": {"requestId": "7.6", "url": "https://shop.example/chunk-SHARED.js", "requestMethod": "GET", "resourceType": "Script", "priority": "High", "frame": "MAIN", "isLinkPreload": false, "initiator": {"type": "script", "fetchType": "script", "url": "https://shop.example/main.js", "lineNumber": 0, "columnNumber": 16}}}},
 {"name": "v8.evaluateModule", "ph": "X", "ts": 5190000, "pid": 7, "tid": 70, "args": {"data": {"url": "https://shop.example/main.js"}}, "dur": 54000},
 {"name": "EvaluateScript", "ph": "X", "ts": 5250000, "pid": 7, "tid": 70, "args": {"data": {"url": "https://shop.example/main.js"}}, "dur": 3000},
+{"name": "ThreadControllerImpl::RunTask", "ph": "X", "ts": 5005000, "pid": 7, "tid": 70, "args": {"data": {}}, "dur": 60000},
 {"name": "ThreadControllerImpl::RunTask", "ph": "X", "ts": 5189000, "pid": 7, "tid": 70, "args": {"data": {}}, "dur": 62000},
 {"name": "ThreadControllerImpl::RunTask", "ph": "X", "ts": 5260000, "pid": 7, "tid": 70, "args": {"data": {}}, "dur": 12000},
 {"name": "ThreadControllerImpl::RunTask", "ph": "X", "ts": 5189000, "pid": 99, "tid": 990, "args": {"data": {}}, "dur": 900000},

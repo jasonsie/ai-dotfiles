@@ -48,6 +48,7 @@ def summarize(events: list[dict]) -> dict:
     if document is None:
         return {'document': None, 'requests': [], 'evaluations': [], 'long_tasks': [], 'paint': {}}
     zero, frame = document['ts'], data(document).get('frame')
+    answered = answer_time(events, document)
     main = main_thread(events, document)
     since = lambda ts: round((ts - zero) / 1000, 1)  # noqa: E731
     answers, finishes = {}, {}
@@ -78,16 +79,20 @@ def summarize(events: list[dict]) -> dict:
             'evaluations': [{'url': url, 'ms': round(ms, 1)} for url, ms in
                             sorted(evaluations.items(), key=lambda pair: -pair[1])],
             'long_tasks': [{'start_ms': since(start), 'ms': round(length / 1000, 1)}
-                           for start, length in long_tasks(events, main) if start >= zero],
-            'paint': paint_times(events, document, frame)}
+                           for start, length in long_tasks(events, main) if start >= answered],
+            'paint': paint_times(events, document, frame, answered)}
 
 
-def paint_times(events: list[dict], document: dict, frame: str | None) -> dict[str, float]:
-    """The page's own milestones: in its frame, and not before its document answered, since until then
-    the blank tab it replaces is still the one painting."""
+def answer_time(events: list[dict], document: dict) -> int:
+    """When the page's document answered. Until then the blank tab it replaces still paints and runs
+    on the same thread, so nothing earlier is the page's own."""
+    return next((e['ts'] for e in events if e.get('name') == 'ResourceReceiveResponse'
+                 and data(e).get('requestId') == data(document).get('requestId')), document['ts'])
+
+
+def paint_times(events: list[dict], document: dict, frame: str | None, answered: int) -> dict[str, float]:
+    """The page's own milestones, in its frame."""
     asked = data(document).get('requestId')
-    answered = next((e['ts'] for e in events if e.get('name') == 'ResourceReceiveResponse'
-                     and data(e).get('requestId') == asked), document['ts'])
     found: dict[str, float] = {}
     for event in sorted(events, key=lambda e: e.get('ts', 0)):
         name = PAINT.get(event.get('name'))
