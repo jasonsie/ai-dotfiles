@@ -27,7 +27,8 @@ names: never an ETag, a body or a cached address. The section follows [report.md
 - `asset-naming`: of the scripts, stylesheets and fonts, how many carry a content hash and how many are
   cached for 30 days or more, plus `long-lived-unhashed`: files cached for long under a name that never
   changes. The hash is a heuristic: a name part of eight or more letters and digits, with at least two of
-  each. A framework's hash that happens to be all letters is missed.
+  each, or a bundler's eight-character ending in capitals or in mixed case no word has. An
+  all-lowercase letter hash is missed.
 - `cdn`: one item per cache-status header and load (`cf-cache-status`, `x-vercel-cache`,
   `x-nextjs-cache`, `x-cache`, `x-cache-status`, `x-proxy-cache`, `cdn-cache-status`, `cache-status`),
   with the words counted (`HIT ×4; DYNAMIC ×2`), and an `age` item per load when responses carry `Age`.
