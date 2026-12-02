@@ -109,9 +109,7 @@ The owner can run the same commands in any terminal.
 | SEO | [references/seo.md](references/seo.md) |
 | Accessibility | [references/accessibility.md](references/accessibility.md) |
 | Internationalization | [references/internationalization.md](references/internationalization.md) |
-
-The only question left (design system) arrives in a later version; the summary lists it as not
-covered yet.
+| Design system | [references/design-system.md](references/design-system.md) |
 
 `web-teardown start --mobile` loads every page as a phone would; offer it when the owner asks how
 the site serves phones.

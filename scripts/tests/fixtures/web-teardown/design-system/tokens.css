@@ -1,0 +1,30 @@
+/* design tokens; SECRET-CSS-COMMENT must not travel */
+:root {
+  --color-primary: #0a5;
+  --color-primary-dark: rgb(0, 102, 51);
+  --color-surface: hsl(210, 20%, 98%);
+  --color-text: #111;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --font-body: Inter, system-ui, sans-serif;
+  --radius: 6px;
+  --api-key: SECRET-TOKEN-VALUE;
+  --tw-ring-offset-width: 0px;
+  --tw-shadow: 0 0 #0000;
+}
+[data-theme="dark"] {
+  --color-surface: #101418;
+  --color-text: #eee;
+}
+.inter_abc-module__x1y2z3__variable { --fontvar: Inter; }
+body { background: var(--color-surface); color: var(--color-text); font-family: Inter, system-ui, sans-serif; padding: var(--space-2); }
+a { color: var(--color-primary); border-color: #0A5; }
+a:hover { color: var(--color-primary-dark); background: rgba(0, 170, 85, .1); }
+.banner::after { content: "SECRET-CONTENT-STRING {not: a rule}"; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg'></svg>"); }
+@media (min-width: 640px) { .card { padding: var(--space-3); } }
+@media (min-width: 48em) and (max-width: 1023px) { .card { margin: var(--space-unknown, 2px); } }
+@media (min-width: 1024px) { .card { color: #333; } }
+@media (width >= 1280px) { .card { color: #444; } }
+@media (prefers-color-scheme: dark) { :root { --color-surface: #000; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none; } }

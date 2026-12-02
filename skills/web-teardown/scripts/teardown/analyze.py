@@ -12,11 +12,11 @@ from pathlib import Path
 from . import Refusal, checks, openapi, redact, runs
 from .evidence import Evidence
 from .paths import state_root
-from .questions import (accessibility, api, authentication, caching, code, data_flow, flows, internationalization,
-                        rendering, routing, security_headers, seo, stack)
+from .questions import (accessibility, api, authentication, caching, code, data_flow, design_system, flows,
+                        internationalization, rendering, routing, security_headers, seo, stack)
 
 ANALYZERS = (rendering, security_headers, accessibility, stack, api, code, data_flow, caching, seo,
-             internationalization, authentication)  # data flow and internationalization read stack and code items
+             internationalization, design_system, authentication)  # the last four read stack and code items
 RUN_ANALYZERS = (flows, routing, checks, data_flow, caching, seo, authentication)  # the whole run: journeys, routes, checks, stores, caches, sign-in
 
 
