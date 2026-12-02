@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 import unittest
 
-from test_web_teardown import FIXTURES, Teardown
+from test_web_teardown import FIXTURES, PINS, Teardown
 
 PER_TEMPLATE = FIXTURES / 'per-template'
 SECRETS = ('SECRET-PT-SESSION', 'SECRET-PT-TOKEN')
@@ -127,6 +127,52 @@ class AddressKindTest(Analyzed):
         kinds = self.kinds([f'/en/{section}/Item{n}' for section in ('products', 'blog', 'careers', 'help', 'events')
                             for n in (1, 2)])
         self.assertEqual(sorted(kinds), ['/en/blog/*', '/en/careers/*', '/en/events/*', '/en/help/*', '/en/products/*'])
+
+
+class HostNameFingerprintTest(Analyzed):
+    """A rule that matches a script's address only through the site's own host name says little."""
+
+    SITE = 'https://hostish.example/'
+
+    def upstream(self):
+        root = super().upstream()
+        pin = PINS['fingerprints']
+        src = root / pin['repo'] / pin['commit'] / 'src/technologies'
+        (src / '_.json').write_text((PER_TEMPLATE / 'technologies.json').read_text())
+        return root
+
+    def technologies(self, *scripts):
+        entry = lambda kind, url, text: {  # noqa: E731
+            '_resourceType': kind, 'request': {'method': 'GET', 'url': url, 'headers': []},
+            'response': {'status': 200, 'headers': [], 'content': {'mimeType': 'text/html' if kind == 'Document'
+                                                                    else 'application/javascript', 'text': text}}}
+        html = ('<html><head><meta name="generator" content="Real 1">'
+                + ''.join(f'<script src="{url}"></script>' for url in scripts) + '</head></html>')
+        har, page = self.root / 'site.har', self.root / 'site.html'
+        har.write_text(json.dumps({'log': {'entries': [entry('Document', self.SITE, html),
+                                                       *(entry('Script', url, '') for url in scripts)]}}))
+        page.write_text(html)
+        self.env.update(STUB_HAR=str(har), STUB_HTML=str(page))
+        run = self.start(url=self.SITE)
+        self.command('capture')
+        evidence, _ = self.analyze(run)
+        return {i['name']: i for i in evidence['questions']['stack-and-hosting'] if i['kind'] == 'technology'}
+
+    def test_a_match_in_the_sites_own_host_name_alone_is_weak_and_rules_nothing_out(self):
+        found = self.technologies(self.SITE + 'chunk-AbC.js', self.SITE + 'js/pathlib.min.js',
+                                  'https://tags.vendor.example/tag.js')
+        hostish = found['Hostish JS']['flags']
+        self.assertEqual((hostish.get('weak'), hostish['confidence']), (True, 25))
+        self.assertIn('Real Framework', found, 'a weak match excludes no other technology')
+        for name in ('Real Framework', 'Path Lib', 'Vendor Tags'):
+            self.assertNotIn('weak', found[name]['flags'], name)
+        self.assertEqual(found['Vendor Tags']['flags']['confidence'], 100, "a vendor's host is its signature")
+
+    def test_a_later_script_that_matches_by_its_path_counts_in_full(self):
+        found = self.technologies(self.SITE + 'chunk-AbC.js', self.SITE + 'js/hostish-1.2.js')
+        hostish = found['Hostish JS']
+        self.assertEqual((hostish['value'], hostish['flags']['confidence']), ('1.2', 100))
+        self.assertNotIn('weak', hostish['flags'])
 
 
 if __name__ == '__main__':

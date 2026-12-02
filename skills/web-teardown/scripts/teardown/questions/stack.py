@@ -54,13 +54,14 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         host_sources.setdefault(urlsplit(entry['request']['url']).hostname or '', source(entry))
     host_sources.pop('', None)
     server_html = (document or {}).get('response', {}).get('content', {}).get('text') or ''
+    own = site(urlsplit(address).hostname or '')
     found = fingerprints.match({
         'url': [address], 'html': [trimmed(rendered), trimmed(server_html)], 'scriptSrc': list(script_sources),
         'xhr': list(host_sources), 'headers': headers, 'meta': tags.meta,
         'cookies': {c['name']: [str(c.get('value', ''))] for c in capture.get('cookies') or [] if c.get('name')},
         'js': {chain: [str(value).lower() if isinstance(value, bool) else str(value)]
                for chain, value in (capture.get('globals') or {}).items()},
-    }) if fingerprints.installed() else {}
+    }, own=lambda host: site(host) == own) if fingerprints.installed() else {}
 
     def where(signal, depth=0):
         kind, key = signal
@@ -78,7 +79,8 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         labels = [f'script {redact.url(key)}' if kind == 'scriptSrc' else LABELS.get(kind, kind).format(key)
                   for kind, key in tech['signals']]
         add('technology', name, value=tech['version'] or 'version unknown', source=where(tech['signals'][0]),
-            flags={'categories': tech['categories'], 'confidence': tech['confidence'], 'signals': labels})
+            flags={'categories': tech['categories'], 'confidence': tech['confidence'], 'signals': labels,
+                   **({'weak': True} if tech['weak'] else {})})
     third_parties(add, entries, address, found, host_sources)
     where_document = source(document) if document else None
     for name in SERVER_HEADERS:

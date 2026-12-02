@@ -4,10 +4,12 @@ The data is GPL-3.0 and stays out of this repo: `tools install` downloads it fro
 commit pins.json names. The matcher reads the rules a capture can feed: response headers, cookie
 names, meta tags, script URLs, the HTML, the page URL, request hosts (the `xhr` rules) and
 JavaScript globals, with versions, confidence, implies, excludes and requirements. DOM, CSS,
-script-content, DNS and the other rules are skipped.
+script-content, DNS and the other rules are skipped. A script rule that matches only through the
+page's own host name (a site on angular.dev meets AngularJS's) is a weak match.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from fnmatch import fnmatchcase
 from functools import lru_cache
 import json
@@ -16,6 +18,7 @@ from pathlib import Path
 import re
 import shutil
 from typing import NamedTuple
+from urllib.parse import urlsplit
 from urllib.request import urlopen
 
 from .paths import tools_root
@@ -27,6 +30,7 @@ LIST_RULES = ('url', 'html', 'scriptSrc', 'xhr')
 KEYED_RULES = ('headers', 'cookies', 'meta', 'js')  # keys compared case-insensitively, but for js
 QUOTED_SUBJECTS = ('scriptSrc', 'xhr')  # signals that name the subject they matched; the others name their key
 VERSION_GROUP_LIMIT = 10  # Wappalyzer's guard: a longer capture is prose, not a version
+WEAK_CONFIDENCE = 25
 
 
 class Rule(NamedTuple):
@@ -150,19 +154,29 @@ def rules() -> dict:
     return index
 
 
-def match(subjects: dict) -> dict[str, dict]:
-    """The technologies the subjects show: name -> version, confidence, categories and signals.
+def match(subjects: dict, own: Callable[[str], bool] = lambda host: False) -> dict[str, dict]:
+    """The technologies the subjects show: name -> version, confidence, categories, signals and whether
+    the match is weak. `own` says whether a host is the page's own site.
 
     subjects: url, html, scriptSrc, xhr -> lists of text; headers, cookies, meta, js -> {key: [values]}.
     A signal is (rule kind, the script URL or host it matched, or the key it read)."""
     index, found = rules(), {}
     for kind in LIST_RULES:
         for rule in index[kind]:
+            weak = None  # the first match the site's own name explains; a later subject may match by more
             for subject in subjects.get(kind, []):
                 hit = rule.regex.search(subject)
-                if hit:
-                    note(found, rule, hit, (kind, subject if kind in QUOTED_SUBJECTS else ''))
-                    break
+                if not hit:
+                    continue
+                signal = (kind, subject if kind in QUOTED_SUBJECTS else '')
+                if kind == 'scriptSrc' and by_own_host_name(rule, subject, own):
+                    weak = weak or (hit, signal)
+                    continue
+                note(found, rule, hit, signal)
+                break
+            else:
+                if weak:
+                    note(found, rule, *weak, solid=False)
     for kind in KEYED_RULES:
         present = subjects.get(kind, {})
         for key, values in present.items():
@@ -179,8 +193,18 @@ def match(subjects: dict) -> dict[str, dict]:
     return resolve(found)
 
 
-def note(found: dict, rule: Rule, hit: re.Match, signal: tuple[str, str], version: bool = True) -> None:
-    entry = found.setdefault(rule.technology, {'versions': [], 'confidence': 0, 'signals': []})
+def by_own_host_name(rule: Rule, address: str, own: Callable[[str], bool]) -> bool:
+    """Whether the rule matches the address only through its host name, and that host is the site's own.
+    Another company's host name (a vendor's tag or CDN) is what its rule is written to find."""
+    parts = urlsplit(address)
+    return bool(parts.hostname) and own(parts.hostname) and not rule.regex.search(
+        address.replace(parts.netloc, '_.invalid', 1))
+
+
+def note(found: dict, rule: Rule, hit: re.Match, signal: tuple[str, str], version: bool = True,
+         solid: bool = True) -> None:
+    entry = found.setdefault(rule.technology, {'versions': [], 'confidence': 0, 'signals': [], 'weak': True})
+    entry['weak'] = entry['weak'] and not solid
     if signal not in entry['signals']:
         entry['signals'].append(signal)
     entry['confidence'] = min(100, entry['confidence'] + rule.confidence)
@@ -205,7 +229,8 @@ def resolve_version(template: str, hit: re.Match) -> str:
 def resolve(found: dict) -> dict[str, dict]:
     """Implied technologies added, unmet requirements dropped, excluded ones removed."""
     technologies, categories = load()
-    direct = dict(found)
+    direct = {name: {**entry, 'confidence': min(entry['confidence'], WEAK_CONFIDENCE)} if entry['weak'] else entry
+              for name, entry in found.items()}
     while True:
         everything = implied(direct, technologies)
         unmet = [name for name in direct if not satisfied(name, everything, technologies)]
@@ -213,9 +238,10 @@ def resolve(found: dict) -> dict[str, dict]:
             break
         for name in unmet:
             del direct[name]
-    excluded = {options(x)[0] for name in everything for x in as_list(technologies[name].get('excludes'))}
+    excluded = {options(x)[0] for name in everything if not everything[name]['weak']
+                for x in as_list(technologies[name].get('excludes'))}
     return {name: {'version': max(entry['versions'], key=len) if entry['versions'] else '',
-                   'confidence': entry['confidence'], 'signals': entry['signals'],
+                   'confidence': entry['confidence'], 'signals': entry['signals'], 'weak': entry['weak'],
                    'categories': [categories.get(str(c), {}).get('name', str(c))
                                   for c in technologies[name].get('cats', [])]}
             for name, entry in everything.items() if name not in excluded}
@@ -234,7 +260,7 @@ def implied(direct: dict, technologies: dict) -> dict:
                     confidence = 100
                 everything[target] = {'versions': [fields['version']] if fields.get('version') else [],
                                       'confidence': min(everything[name]['confidence'], confidence),
-                                      'signals': [('implied', name)]}
+                                      'signals': [('implied', name)], 'weak': everything[name]['weak']}
                 queue.append(target)
     return everything
 
