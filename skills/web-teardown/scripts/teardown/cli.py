@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import Refusal, analyze, browser, capture, checks, cleanup, crawl, journeys, runs, tools, unpack
+from . import Refusal, analyze, browser, capture, checks, cleanup, crawl, inspect, journeys, runs, tools, unpack
 
 
 def parser() -> argparse.ArgumentParser:
@@ -46,6 +46,7 @@ def parser() -> argparse.ArgumentParser:
     unpacking = steps.add_parser('unpack', help='split one served bundle into modules with wakaru (private)')
     unpacking.add_argument('script', help="the script's address, as the evidence names it")
     unpacking.add_argument('--run', help='a kept run (default: the run in progress)')
+    inspect.add_parser(steps)
     steps.add_parser('end', help="close the browser, delete its profile, end the run")
     steps.add_parser('sweep', help='delete runs older than 14 days and browsers left by ended runs')
     wipe = steps.add_parser('wipe', help='delete the private data (everything, or one site), after an OK')
@@ -76,6 +77,8 @@ def main(argv: list[str]) -> int:
             return analyze.analyze(args.run)
         if args.command == 'unpack':
             return unpack.unpack(args.script, args.run)
+        if args.command == 'inspect':
+            return inspect.inspect(args)
         if args.command == 'end':
             return runs.end()
         if args.command == 'sweep':

@@ -32,13 +32,14 @@ def url(address: str) -> str:
     """The address with each credential-like query or fragment parameter's value redacted."""
     try:
         parts = urlsplit(address)
+        port = parts.port
     except ValueError:
         return SECRET
     query = redact_params(parts.query)
     fragment = redact_params(parts.fragment) if '=' in parts.fragment else parts.fragment
     netloc = parts.hostname or ''
-    if parts.port:
-        netloc += f':{parts.port}'
+    if port:
+        netloc += f':{port}'
     return urlunsplit((parts.scheme, netloc, parts.path, query, fragment))  # user:password@ dropped
 
 
