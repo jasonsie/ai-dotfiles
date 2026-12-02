@@ -162,5 +162,40 @@ class IsolationTest(GapsTwo):
         self.assertEqual(self.isolation('false')['value'], 'false: the page is not cross-origin isolated')
 
 
+class SubresourceIntegrityTest(GapsTwo):
+    SERVER = ('<!DOCTYPE html><html><head>'
+              '<link rel="stylesheet" href="https://fonts.vendor.test/a.css">'
+              '<script src="https://cdn.vendor.test/lib.js" integrity="sha384-abc" crossorigin="anonymous"></script>'
+              '<script src="/own.js"></script></head><body></body></html>')
+    RENDERED = SERVER.replace('</body>', '<script src="https://tags.vendor.test/tag.js?token=SECRET-TWO-QUERY"></script></body>')
+
+    def sri(self):
+        self.captured(har(
+            entry(SHOP + '/', 'Document', self.SERVER),
+            entry('https://fonts.vendor.test/a.css', 'Stylesheet', '@import "b.css";'),
+            entry('https://cdn.vendor.test/lib.js'), entry(SHOP + '/own.js'),
+            entry('https://tags.vendor.test/tag.js?token=SECRET-TWO-QUERY'),
+            entry('https://fonts.vendor.test/b.css', 'Stylesheet')), html=self.RENDERED)
+        self.evidence = self.analyzed()
+        return self.items('security-headers', 'sri')
+
+    def test_each_third_party_script_and_stylesheet_says_its_integrity_and_who_added_it(self):
+        found = self.sri()
+        self.assertEqual({name: (item['value'], item['flags']['integrity'], item['flags']['injected by script'])
+                          for name, item in found.items()}, {
+            'https://cdn.vendor.test/lib.js':
+                ("script with integrity, in the server's HTML", True, False),
+            'https://fonts.vendor.test/a.css':
+                ("stylesheet without integrity, in the server's HTML", False, False),
+            'https://tags.vendor.test/tag.js?token=<redacted>':
+                ('script without integrity, injected by a script (only the rendered page has its element)', False, True),
+            'https://fonts.vendor.test/b.css':
+                ('stylesheet without integrity, no element names it (an import, or an element removed since)', False, None),
+        })
+
+    def test_the_sites_own_files_are_not_listed(self):
+        self.assertNotIn(SHOP + '/own.js', self.sri())
+
+
 if __name__ == '__main__':
     unittest.main()

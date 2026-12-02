@@ -26,6 +26,9 @@ posture; it is not a security audit, and its verdict says so. The section follow
 - `cookie`: each cookie's flags (`Secure`, `HttpOnly`, `SameSite`, prefix, session or
   persistent); never the value. Cookies come from the browser's jar (`cookies.json`), since the
   HAR drops `Set-Cookie`. A jar that is empty on an anonymous run is a fact worth stating.
+- `sri`: each third-party script and stylesheet of the first load: whether it carries `integrity`,
+  and `injected by script` (true when only the rendered page has its element; empty when no element
+  names it, as for an import).
 - `isolation`: what `window.crossOriginIsolated` read in the browser, with the page's
   `opener-policy` and `embedder-policy` headers.
 - `cors`: each host's `Access-Control-Allow-Origin` answer, and whether browsers let a credentialed
@@ -63,11 +66,10 @@ actually loads. Every fact gets its anchor ([report.md](report.md), "Anchors").
    or `report-uri`; a `-Report-Only` policy only reports. With no CSP, write that the browser
    runs any script that reaches the page, from any host.
 3. **What it loads from others.** `inspect timeline <page>` filtered to other hosts, and
-   `scripts.md` "loaded by". For each third-party script: its host, who added it (a parser line
-   in the server HTML, or a script at a line, `inspect why <url>`), and whether it carries
-   `integrity` (Subresource Integrity, a hash the browser checks before running the file). Check
-   SRI with `inspect anatomy` (the server HTML's script tags) and, for an injected script, with
-   `inspect code <injector> --find integrity`. A tag manager loaded without SRI is the usual case,
+   `scripts.md` "loaded by". For each third-party script and stylesheet, its `sri` item: whether
+   it carries `integrity` (Subresource Integrity, a hash the browser checks before running the
+   file) and whether a script injected it; name who added it (a parser line in the server HTML,
+   or a script at a line, `inspect why <url>`). A tag manager loaded without SRI is the usual case,
    since its file changes; say that its whole supply chain then runs with the page's rights.
    Read the consent code beside it (`inspect code <script> --find consent`): a
    `gtag('consent','default',{…:'denied'})` before the tag loads means it sends cookieless pings
@@ -168,7 +170,7 @@ no Permissions-Policy (E332–E337); HSTS for a year without `includeSubDomains`
 (E333); COOP `same-origin` and COEP `credentialless` (E338, E339), which isolate the page, and
 `main-QC4SN65M.js:259` reads `window.crossOriginIsolated` in a `boot()` that checks COEP,
 likely the in-browser tutorial runtime (inferred); gtag injected by `main-QC4SN65M.js:2702`
-with no `integrity`, consent defaulted to denied with `wait_for_update:500` at
+with no `integrity` (its `sri` item), consent defaulted to denied with `wait_for_update:500` at
 `main-QC4SN65M.js:761`; no cookies on the anonymous load; Analytics answers CORS with the site's
 origin and credentials (E345).
 
