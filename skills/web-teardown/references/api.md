@@ -214,9 +214,10 @@ One row per model in the report; a site often has several, one per row that hold
 
 On angular.dev, for instance: one endpoint, `GET /assets/others/versions.json` (E120), on every
 template, returns `[{version: string, url: string}]` with `cache-control: max-age=3600` and a
-Fastly `HIT`. `inspect why versions.json` gives `main-QC4SN65M.js:2703` (inferred: the run predates
-the recorder), and `inspect code main-QC4SN65M.js --find versions.json` shows the call: an
-`httpResource` request with `transferCache:!1` and `cache:'no-cache'`, a `parse` that rejects a
+Fastly `HIT`. `inspect why versions.json` shows the fetch inside Angular HTTP with no caller
+recorded (observed: a resource is loaded by the framework's scheduler, so no app frame is on the
+stack) and the address written at `main-QC4SN65M.js:2703` (inferred); `inspect code
+main-QC4SN65M.js --find versions.json` shows the call: an `httpResource` request with `transferCache:!1` and `cache:'no-cache'`, a `parse` that rejects a
 non-array, and the bundled list while it has no value. The request's `Accept: application/json,
 text/plain, */*` fits `HttpClient`. No credential rides on it. The search dialog's Algolia client
 ships in `main-QC4SN65M.js:260` but made no call on load: shipped, not seen. Google Analytics

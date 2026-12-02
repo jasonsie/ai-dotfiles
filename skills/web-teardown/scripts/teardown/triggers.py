@@ -31,9 +31,6 @@ def trigger(kind: str, how: str | None, file: str | None = None, line: int | Non
     return {'kind': kind, 'how': how, 'file': file, 'line': line, 'column': column}
 
 
-def place(file: str, line: int | None, column: int | None) -> str:
-    return file + (f':{line}' + (f':{column}' if column else '') if line else '')
-
 
 class Served(HTMLParser):
     """The text the site served that can name an address: the document's tags and inline blocks, its
