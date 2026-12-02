@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import addresses, dom, loading, payloads, redact, regions, runs
+from . import addresses, dom, loading, payloads, redact, regions, runs, script_roles
 from .paths import private_folder
 from .questions.security_headers import header_map, main_document
 
@@ -26,14 +26,15 @@ def analyze_run(run: Path, evidence) -> None:
         return
     report = Path(runs.notes(run)['report_dir'])
     for template, members in templates(json.loads(pages_path.read_text())):
-        page = members[0]
-        document = document_anatomy(run, page)
-        if document is None:
+        first = load(run, members[0])
+        if first is None:
             continue
-        document = {'page': page['page'], 'template': redact.url(template) if '://' in template else template,
-                    'pages': [m['page'] for m in members], 'url': redact.url(page.get('final_url') or page['url']),
-                    **document}
-        write(run, report, page['page'], 'document', document, document_markdown(document))
+        head = {'page': members[0]['page'], 'template': template, 'pages': [m['page'] for m in members],
+                'url': redact.url(first.url)}
+        document = {**head, **document_anatomy(first)}
+        roles = {**head, 'scripts': script_roles.roles(first.url, first.entries, first.server, first.rendered)}
+        write(run, report, head['page'], 'document', document, document_markdown(document))
+        write(run, report, head['page'], 'scripts', roles, scripts_markdown(roles))
 
 
 def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
@@ -47,32 +48,37 @@ def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
     return sorted(found, key=lambda pair: pair[1][0]['page'])
 
 
-def entries_of(run: Path, page: dict) -> list[dict]:
+class Page:
+    """A captured page's first load: its entries, the main document, and the server and rendered trees."""
+
+    def __init__(self, url: str, entries: list[dict], document: dict, rendered: str):
+        self.url, self.entries, self.document = url, entries, document
+        self.server = dom.parse(document['response']['content'].get('text') or '')
+        self.rendered = dom.parse(rendered)
+
+
+def load(run: Path, page: dict) -> Page | None:
+    folder = run / 'capture' / page['page']
     try:
-        return json.loads((run / 'capture' / page['page'] / 'first.har').read_text())['log']['entries']
+        entries = json.loads((folder / 'first.har').read_text())['log']['entries']
     except (OSError, ValueError, KeyError):
-        return []
-
-
-def document_anatomy(run: Path, page: dict) -> dict | None:
-    document = main_document(entries_of(run, page), page)
+        return None
+    document = main_document(entries, page)
     if document is None:
         return None
-    url = document['request']['url']
-    server = dom.parse(document['response']['content'].get('text') or '')
-    elements = loading.loading_elements(server, url)
-    rendered = dom.parse(rendered_html(run, page))
-    sides = [body_of(server), body_of(rendered)]
-    return {'response': first_response(document), 'styles': styles(elements), 'loading': elements,
-            'markers': payloads.markers(server, rendered), 'payloads': payloads.payloads(server),
+    rendered = folder / 'rendered.html'
+    return Page(document['request']['url'], entries, document,
+                rendered.read_text(errors='replace') if rendered.is_file() else '')
+
+
+def document_anatomy(page: Page) -> dict:
+    elements = loading.loading_elements(page.server, page.url)
+    sides = [body_of(page.server), body_of(page.rendered)]
+    return {'response': first_response(page.document), 'styles': styles(elements), 'loading': elements,
+            'markers': payloads.markers(page.server, page.rendered), 'payloads': payloads.payloads(page.server),
             'body': {'server_chars': regions.chars(sides[0]), 'rendered_chars': regions.chars(sides[1]),
                      'totals': regions.attributes(sides[:1]),
                      'regions': [region.data() for region in regions.tree(*sides)]}}
-
-
-def rendered_html(run: Path, page: dict) -> str:
-    path = run / 'capture' / page['page'] / 'rendered.html'
-    return path.read_text(errors='replace') if path.is_file() else ''
 
 
 def body_of(document: dom.Node) -> dom.Node:
@@ -206,6 +212,44 @@ def mermaid(body: dict, limit: int = 40) -> list[str]:
     lines.append('```')
     left = sum(1 for _ in walk(body['regions'])) - drawn
     return lines + (['', f'{left} smaller regions are left out of the graph; the tree above holds them.'] if left else []) + ['']
+
+
+def scripts_markdown(roles: dict) -> str:
+    lines = [f"# Script roles: {roles['page']} {roles['url']}", '',
+             f"Page template `{roles['template']}`, captured as {', '.join(roles['pages'])}. Lines are the script's "
+             'as served; a minified file holds many statements per line.', '']
+    for script in roles['scripts']:
+        lines += [f"## {script['name']}", '']
+        if script['url']:
+            lines.append(f"- Address: {script['url']}")
+        wire = '' if script['transfer_bytes'] is None else f", {size(script['transfer_bytes'])} on the wire"
+        lines += [f"- Size: {size(script['bytes'])}{wire}", f"- Loaded by: {'; '.join(script['loaded_by'])}",
+                  f"- Framework runtime and libraries: {', '.join(script['runtime']) or 'none recognised'}"]
+        if script['components']:
+            lines.append(f"- Components it defines: {', '.join(script['components'])}" + more(script, 'components'))
+        lines.append('')
+        for key, title, head, row in SECTIONS:
+            if script[key]:
+                lines += [f'### {title}{more(script, key)}', ''] + table(head, [row(item) for item in script[key]])
+    return '\n'.join(lines) + '\n'
+
+
+def more(script: dict, key: str) -> str:
+    return f" (first {len(script[key])} of {script[f'{key}_total']})" if f'{key}_total' in script else ''
+
+
+SECTIONS = (
+    ('bootstrap', 'Bootstrap', ('Line', 'Call', 'Options', 'Basis'),
+     lambda b: (b['line'], b['call'], '; '.join(b['options']), b['basis'])),
+    ('features', 'Framework features in the shipped code', ('Line', 'Feature', 'Basis'),
+     lambda f: (f['line'], f['name'], f['basis'])),
+    ('routes', 'Routes loaded on demand', ('Line', 'Path', 'How', 'Module'),
+     lambda r: (r['line'], '(a computed path)' if r['path'] is None else r['path'] or "'' (the root)", r['load'], r['chunk'])),
+    ('deferred', 'Deferred blocks and lazy components', ('Line', 'How', 'Modules'),
+     lambda d: (d['line'], d['how'], ', '.join(d['loads']) or 'none of their own')),
+    ('calls', 'Calls', ('Line', 'Call', 'Address', 'Basis'),
+     lambda c: (c['line'], c['call'], c['address'], c['basis'])),
+)
 
 
 def size(count: int | None) -> str:

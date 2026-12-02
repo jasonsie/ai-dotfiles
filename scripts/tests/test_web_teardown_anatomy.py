@@ -190,5 +190,108 @@ class DocumentTest(Anatomy):
         self.assertEqual(fetched['shape'], '{status: number, body: string}')
 
 
+class ScriptRolesTest(Anatomy):
+    """Script roles: how each script was loaded and by what, what it carries, boots, routes, defers and calls."""
+
+    def scripts(self):
+        return {s['name']: s for s in self.json_of('scripts')['scripts']}
+
+    def test_how_each_script_was_loaded_and_by_what(self):
+        self.captured('angular')
+        scripts = self.scripts()
+        main = scripts['main-QC4S.js']
+        self.assertEqual(main['url'], 'https://ng.example/main-QC4S.js')
+        self.assertIn('script element in the server HTML body, line 23 (module)', main['loaded_by'])
+        self.assertEqual(main['transfer_bytes'], 600)
+        self.assertIn('Angular', main['runtime'])
+        self.assertEqual(scripts['chunk-HOME.js']['loaded_by'],
+                         ['modulepreload in the server HTML, line 23', 'dynamic import() in main-QC4S.js line 9'])
+        self.assertEqual(scripts['chunk-DEMO.js']['loaded_by'], ['dynamic import() in main-QC4S.js line 11'])
+        self.assertEqual(scripts['chunk-DEMO.js']['components'], ['adev-signal-demo'])
+
+    def test_a_request_the_page_made_is_placed_without_its_query_values(self):
+        url = self.site('angular')
+        har = json.loads((self.root / 'angular.har').read_text())
+        har['log']['entries'].append({
+            '_resourceType': 'Fetch', 'request': {'method': 'GET', 'url': url + 'assets/others/versions.json?cid=visitor-163977275', 'headers': []},
+            'response': {'status': 200, 'headers': [], 'content': {'size': 2, 'mimeType': 'application/json', 'text': '[]'}}})
+        har['log']['entries'] = [e for e in har['log']['entries'] if e['request']['url'] != url + 'assets/others/versions.json']
+        (self.root / 'angular.har').write_text(json.dumps(har))
+        self.run = self.start(url=url)
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        self.analyzed()
+        self.assertIn(('request GET', 'https://ng.example/assets/others/versions.json?…'),
+                      [(c['call'], c['address']) for c in self.scripts()['main-QC4S.js']['calls']])
+        self.assertNotIn('visitor-163977275', self.markdown_of('scripts'))
+
+
+    def test_a_minified_angular_bundle_boot_routes_deferred_blocks_and_calls(self):
+        self.captured('angular')
+        main = self.scripts()['main-QC4S.js']
+        [boot] = main['bootstrap']
+        self.assertEqual((boot['call'], boot['line']), ('bootstrapApplication', 13))
+        self.assertTrue(boot['basis'].startswith('inferred'))
+        self.assertEqual(boot['options'], [
+            'provideRouter(…, withInMemoryScrolling(), withViewTransitions(), withComponentInputBinding())',
+            'provideClientHydration() with its defaults: withHttpTransferCache(), withIncrementalHydration(), withEventReplay()'])
+        self.assertFalse(next(f for f in main['features'] if f['name'] == 'withI18nSupport')['called'])
+        self.assertTrue(next(f for f in main['features'] if f['name'] == 'withEventReplay')['called'])
+        features = {f['name']: f['line'] for f in main['features']}
+        self.assertEqual((features['withEventReplay'], features['withIncrementalHydration'],
+                          features['withHttpTransferCache'], features['withViewTransitions']), (4, 5, 6, 8))
+        self.assertEqual([(r['path'], r['load'], r['chunk'], r['line']) for r in main['routes']],
+                         [('', 'loadComponent', 'https://ng.example/chunk-HOME.js', 9),
+                          ('docs/:page', 'loadChildren', 'https://ng.example/chunk-DOCS.js', 9),
+                          ('{e.PLAYGROUND}', 'loadComponent', 'https://ng.example/chunk-PLAY.js', 11)])
+        self.assertEqual([(d['line'], d['loads']) for d in main['deferred']],
+                         [(11, ['https://ng.example/chunk-DEMO.js'])])
+        calls = {(c['call'], c['address'], c['line']) for c in main['calls']}
+        self.assertIn(('fetch', '/api/search?api_key=<redacted>', 12), calls)
+        self.assertIn(('request GET', 'https://ng.example/assets/others/versions.json', 12), calls)
+        self.assertEqual([(c['call'], c['address']) for c in self.scripts()['chunk-DEMO.js']['calls']],
+                         [('EventSource', '/api/live?token=<redacted>')])
+        markdown = self.markdown_of('scripts')
+        for words in ('bootstrapApplication', 'withEventReplay', 'chunk-HOME.js', 'versions.json'):
+            self.assertIn(words, markdown)
+
+    def test_react_boot_lazy_components_and_beacons(self):
+        self.captured('next-pages')
+        main = self.scripts()['main.js']
+        self.assertEqual([(b['call'], b['line'], b['options']) for b in main['bootstrap']],
+                         [('hydrateRoot', 2, ['container #__next'])])
+        self.assertEqual(main['loaded_by'], ['preload in the server HTML, line 1',
+                                             'script element in the server HTML head, line 1 (defer)'])
+        self.assertEqual([(d['how'], d['line'], d['loads']) for d in main['deferred']],
+                         [('lazy()', 4, ['https://shop.example/assets/cart.js'])])
+        self.assertIn(('sendBeacon', '/metrics?session=<redacted>', 5),
+                      [(c['call'], c['address'], c['line']) for c in main['calls']])
+
+    def test_a_client_only_shell_boot_routes_and_static_imports(self):
+        self.captured('shell')
+        scripts = self.scripts()
+        index = scripts['index.js']
+        self.assertEqual([(b['call'], b['options']) for b in index['bootstrap']], [('createRoot', ['container #root'])])
+        self.assertEqual([(r['path'], r['load']) for r in index['routes']],
+                         [('/reports', 'lazy'), ('/settings', 'component')])
+        self.assertEqual(scripts['vendor.js']['loaded_by'], ['static import in index.js line 1'])
+        self.assertEqual([(c['call'], c['address'], c['line']) for c in index['calls']], [('fetch', '/api/me', 4)])
+
+    def test_vue_sveltekit_and_astro_boots(self):
+        self.captured('nuxt')
+        boots = self.scripts()['entry.js']['bootstrap']
+        self.assertIn(('createSSRApp', 2, ['use ×2', 'mount #__nuxt']),
+                      [(b['call'], b['line'], b['options']) for b in boots])
+        self.assertEqual(self.run_cmd('end')[0], 0)
+        self.captured('sveltekit')
+        scripts = self.scripts()
+        inline = scripts['inline script, server HTML line 3']
+        self.assertEqual([(b['call'], b['options']) for b in inline['bootstrap']],
+                         [('kit.start', ['data keys node_ids, data, form, error'])])
+        self.assertEqual(scripts['start.js']['loaded_by'], ['dynamic import() in inline script, server HTML line 3'])
+        self.assertEqual(self.run_cmd('end')[0], 0)
+        self.captured('islands')
+        self.assertEqual(self.scripts()['Counter.9f2c.js']['loaded_by'], ['astro-island component-url (client:visible)'])
+
+
 if __name__ == '__main__':
     unittest.main()
