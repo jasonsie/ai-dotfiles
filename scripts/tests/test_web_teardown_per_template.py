@@ -175,5 +175,31 @@ class HostNameFingerprintTest(Analyzed):
         self.assertNotIn('weak', hostish['flags'])
 
 
+class MultilingualHintTest(Analyzed):
+    """A library or a bundle is a way to translate; the site is multilingual only once a second locale shows."""
+
+    def hint(self, head, lang='en'):
+        page = self.root / 'page.html'
+        page.write_text(f'<html lang="{lang}"><head>{head}</head><body>Hello</body></html>')
+        har = self.root / 'site.har'
+        har.write_text(json.dumps({'log': {'entries': [
+            {'_resourceType': 'Script', 'request': {'method': 'GET', 'url': SHOP + '/main.js', 'headers': []},
+             'response': {'status': 200, 'headers': [], 'content': {'mimeType': 'application/javascript',
+                                                                    'text': 'const t = $localize`Hello`;'}}}]}}))
+        self.env.update(STUB_HAR=str(har), STUB_HTML=str(page))
+        evidence, _ = self.analyze(self.captured('/'))
+        return next(i['value'] for i in evidence['questions']['internationalization'] if i['name'] == 'candidate-approach')
+
+    def test_one_locale_with_a_library_is_not_called_multilingual(self):
+        hint = self.hint('<meta property="og:locale" content="en_US">')
+        self.assertFalse(hint.startswith('multilingual'), hint)
+        self.assertEqual(hint, 'not shown to be multilingual (one locale seen: en-us): an i18n library (Angular i18n)')
+
+    def test_a_second_locale_makes_it_multilingual(self):
+        hint = self.hint('<meta property="og:locale" content="en_US">'
+                         '<meta property="og:locale:alternate" content="en_GB">', lang='en-US')
+        self.assertEqual(hint, 'multilingual: an i18n library (Angular i18n)')
+
+
 if __name__ == '__main__':
     unittest.main()

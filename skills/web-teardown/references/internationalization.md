@@ -8,7 +8,8 @@ here is a name, a code, a count or a shape; translated text never enters the evi
 ## The evidence
 
 - `hint` (`candidate-approach`): the signals added up, for you to confirm or overrule:
-  `multilingual: locales by path; hreflang alternates; …` or `single language: …`.
+  `multilingual: locales by path; hreflang alternates; …` once a second locale shows; with signals
+  but one locale, `not shown to be multilingual (one locale seen: en): …`; else `single language: …`.
 - `lang`: `<html lang>` and `dir`, read from the server HTML and the rendered page. `set_by_script`
   means the server sent none or another and a script set it, so a crawler that runs no scripts
   sees the wrong language.
