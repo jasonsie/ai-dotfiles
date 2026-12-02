@@ -86,7 +86,8 @@ if Path(sys.argv[0]).name == 'har-to-openapi':  # writes its input as its output
     Path(args[args.index('-o') + 1]).write_text(Path(args[0]).read_text())
     sys.exit(0)
 if os.environ.get('STUB_SCRIPT'):  # scripted answers, one per call, in order: {command: [data, ...]}
-    key = 'state' if plain[:1] == ['eval'] and 'web-teardown state' in ' '.join(plain) else ' '.join(plain)
+    key = next((name for name in ('state', 'focus') if plain[:1] == ['eval'] and f'web-teardown {name}' in ' '.join(plain)),
+               ' '.join(plain))
     queue = Path(os.environ['FAKE_LOG'] + '.script.json')
     queues = json.loads((queue if queue.exists() else Path(os.environ['STUB_SCRIPT'])).read_text())
     if queues.get(key):

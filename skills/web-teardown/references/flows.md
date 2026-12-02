@@ -46,8 +46,11 @@ Each step keeps the requests it caused (from the browser's request log, cleared 
 - The same step seen by the other questions: `step-flow` (data flow: writes, `repeated` calls,
   `served by`), `navigation` and `chunks` (routing: History API calls, the route chunks a
   client-side step loaded), `hop` (authentication, for a sign-in journey).
-- A step's requests carry no trigger: the timeline's triggers cover first loads only. Find a
-  step's caller in code with `inspect code <script> --find <path segment>` and mark it inferred.
+- `step`, flag `triggers`: each API call with what asked for it, from the page recorder's stacks
+  kept at `step end` (file, line and column; `through <library>` when the line is the caller's,
+  behind a known library). `not seen` means the recorder logged no such call, as after a full
+  load, which starts a new log: find the caller with `inspect code <script> --find <path segment>`
+  and mark it inferred.
 - No journey, no items: the evidence then has no `flows` entry at all.
 
 ## Walkthrough
@@ -65,7 +68,8 @@ step's anchor is its evidence id, and a request's is its method and path.
    `none` (the page changed in place: a dialog, a filter, a tab).
 3. **Per step, the requests.** In order: each API call (method, path, host, status), each
    document, each route chunk (`chunks`), and the telemetry beacons as one count. For each API
-   call, find the code that made it (`inspect code --find`, inferred) and what it sent: the
+   call, name the code that made it (the step's `triggers`, read with `inspect code`; else found
+   with `inspect code --find`, inferred) and what it sent: the
    request shape from the API section, a write marked as one.
 4. **Per step, the state change.** Cookies and storage keys added or removed, the title, the text
    gained or lost, and `served by` from `step-flow`: a change with no request means the page's own
@@ -161,7 +165,8 @@ One row per shape in the report; a site often has several, one per journey.
 - [ ] Every named journey walked, or its reason given; the stop point named.
 - [ ] Per step: action, navigation kind, requests with status, state change, what the person sees,
       each with the step's evidence id.
-- [ ] Per write: the code that sends it (inferred, with its line) and its request shape.
+- [ ] Per write: the code that sends it (its trigger, else inferred, with its line) and its request
+      shape.
 - [ ] Error and branch paths seen, or named as open points.
 - [ ] One sequence diagram per journey; a state diagram for a multi-step form or cart.
 - [ ] A why-not table with this site's markers in every row.

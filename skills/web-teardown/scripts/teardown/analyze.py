@@ -13,9 +13,9 @@ from . import Refusal, addresses, anatomy, checks, fingerprints, openapi, redact
 from .evidence import Evidence
 from .paths import state_root
 from .questions import (accessibility, api, authentication, caching, code, data_flow, design_system, flows,
-                        internationalization, rendering, routing, security_headers, seo, stack)
+                        internationalization, rendering, routing, security_headers, seo, stack, subresources)
 
-ANALYZERS = (rendering, security_headers, accessibility, stack, api, code, data_flow, caching, seo,
+ANALYZERS = (rendering, security_headers, subresources, accessibility, stack, api, code, data_flow, caching, seo,
              internationalization, design_system, authentication)  # the last four read stack and code items
 RUN_ANALYZERS = (flows, routing, checks, data_flow, caching, seo, authentication, accessibility,  # the whole run: journeys, routes, checks, stores, caches, sign-in, findings
                  timeline, anatomy)  # each template: its load, its document and scripts
@@ -40,6 +40,7 @@ def analyze(run_name: str | None) -> int:
                  'a11y': load_json(folder / 'a11y.json'), 'storage': load_json(folder / 'storage.json'),
                  'globals': load_json(folder / 'globals.json'),
                  'page_log': load_json(folder / 'page-log.json'), 'second_har': load_json(folder / 'second.har'),
+                 'trace': load_json(folder / 'trace-summary.json'), 'keyboard': load_json(folder / 'keyboard.json'),
                  'cache_state': load_json(folder / 'cache-state.json'),
                  'maps': [{**m, 'map': load_json(folder / m['file'])} for m in load_json(folder / 'maps.json') or []
                           if m.get('file')]}

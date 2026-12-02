@@ -21,13 +21,19 @@ from .stack import site
 
 QUESTION = 'design-system'
 KINDS = {'token', 'palette', 'breakpoints', 'media-feature', 'font', 'font-stack', 'font-file', 'css-approach',
-         'component-library', 'icon-set', 'framework', 'stylesheets'}
+         'component-library', 'icon-set', 'framework', 'stylesheets', 'type-scale', 'spacing-scale'}
 LIST_LIMIT = 12  # names or examples kept in one cell
 INTERNAL_TOKENS = '--tw-'  # Tailwind's per-utility plumbing, not the site's tokens
 ROOT_SELECTORS = {':root', 'html', ':host', '*', 'body'}
 THEME_WORDS = re.compile(r'dark|light|theme|mode|contrast|color-scheme', re.I)  # a class that scopes one font is no theme
 GROUP_LIMIT = 12  # token groups listed, largest first
 VAR_USE = re.compile(r'var\(\s*(--[\w-]+)')
+SPACING = re.compile(r'(?:margin|padding)(?:-[a-z-]+)?|(?:row-|column-)?gap')
+SIZE_TOKEN = re.compile(r'font-?size|text-?size|(?<![a-z])fs(?![a-z])', re.I)
+SPACE_TOKEN = re.compile(r'spac|(?<![a-z])gap(?![a-z])', re.I)
+LENGTH = re.compile(r'(?<![\w.#])-?(\d*\.?\d+)(px|rem|em|pt)(?![\w%])', re.I)
+FLUID = re.compile(r'\b(?:clamp|min|max)\(|\d(?:vw|vh|vmin|cqw|cqi)\b', re.I)
+PIXELS_PER = {'px': 1, 'rem': 16, 'em': 16, 'pt': 4 / 3}
 PALETTE_TOP = 5
 FONT_URL = re.compile(r'url\(\s*([\'"]?)(.*?)\1\s*\)', re.I)
 FONT_FORMAT = re.compile(r'format\(\s*[\'"]?([\w-]+)', re.I)
@@ -171,6 +177,40 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     evidence.replace(QUESTION, KINDS, framework_items(evidence) + design.items())
 
 
+class Scale:
+    """The lengths declarations of one purpose use, as written, each with how often."""
+
+    def __init__(self):
+        self.uses: Counter = Counter()
+        self.fluid = self.variables = 0
+        self.source: dict | None = None
+
+    def add(self, value: str, where: dict, first_only: bool = False) -> None:
+        if FLUID.search(value):
+            self.fluid += 1
+            return
+        found = [f'{float(number):g}{unit.lower()}' for number, unit in LENGTH.findall(value) if float(number)]
+        if not found and 'var(' in value:
+            self.variables += 1
+        for length in found[:1] if first_only else found:
+            self.uses[length] += 1
+            self.source = self.source or where
+
+    def steps(self, noun: str) -> str:
+        shown = sorted((length for length, _ in self.uses.most_common(LIST_LIMIT)), key=in_pixels)
+        more = f' (the {LIST_LIMIT} most used)' if len(self.uses) > LIST_LIMIT else ''
+        return f'{plural(len(self.uses), noun)}{more}: {", ".join(shown)}'
+
+    def flags(self) -> dict:
+        ranked = sorted(self.uses.items(), key=lambda pair: (-pair[1], in_pixels(pair[0])))
+        return {'most-used': [f'{length} x{count}' for length, count in ranked[:LIST_LIMIT]],
+                'fluid': self.fluid or None, 'through-variables': self.variables or None}
+
+    def on_grid(self, step: int) -> str:
+        fitting = sum(count for length, count in self.uses.items() if abs(in_pixels(length) % step) < 0.01)
+        return f'{fitting} of {sum(self.uses.values())} uses'
+
+
 class Design:
     """What the run's pages have shown so far; each stylesheet counts once, however many pages load it."""
 
@@ -191,6 +231,7 @@ class Design:
         self.svg: Counter = Counter()  # the most of each on any one page: pages share their header icons
         self.style_files: dict[str, int] = {}
         self.inline_blocks = 0
+        self.type_scale, self.spacing_scale = Scale(), Scale()
         self.faces: list[dict] = []
         self.font_files: dict[str, dict] = {}
         self.stacks: Counter = Counter()
@@ -241,6 +282,8 @@ class Design:
             self.used.update(VAR_USE.findall(value))
             if not name.startswith(INTERNAL_TOKENS):
                 self.add_colors(name, value, where)
+            if rule.selector != '@font-face' and not name.startswith(INTERNAL_TOKENS):
+                self.add_lengths(name, value, where)
             if name == 'font-family' and rule.selector != '@font-face':
                 self.stacks[shorten(' '.join(value.replace('!important', '').split()))] += 1
             if name.startswith('--'):
@@ -248,6 +291,16 @@ class Design:
                 token['declared'] += 1
                 if theme and not name.startswith(INTERNAL_TOKENS) and theme not in self.themes:
                     self.themes.append(theme)
+
+    def add_lengths(self, name: str, value: str, where: dict) -> None:
+        """A font size or a spacing a declaration sets, in its own words or as a token named for it."""
+        token = name.startswith('--')
+        if name == 'font-size' or token and SIZE_TOKEN.search(name):
+            self.type_scale.add(value, where, first_only=True)
+        elif name == 'font' and (shorthand := LENGTH.search(value)):
+            self.type_scale.add(shorthand.group(), where, first_only=True)
+        elif SPACING.fullmatch(name) or token and SPACE_TOKEN.search(name):
+            self.spacing_scale.add(value, where)
 
     def add_colors(self, name: str, value: str, where: dict) -> None:
         for found in COLOR.finditer(QUOTED_OR_URL.sub(' ', value)):
@@ -296,8 +349,19 @@ class Design:
             'addresses': [a for a in addresses if not a.startswith('data:')]})
 
     def items(self) -> list[dict]:
-        return (self.approach_items() + self.library_items() + self.token_items() + self.palette_items() + self.breakpoint_items()
-                + self.font_items() + self.icon_items() + self.stylesheet_items())
+        return (self.approach_items() + self.library_items() + self.token_items() + self.palette_items() + self.scale_items()
+                + self.breakpoint_items() + self.font_items() + self.icon_items() + self.stylesheet_items())
+
+    def scale_items(self) -> list[dict]:
+        items = []
+        if self.type_scale.uses:
+            items.append(item('type-scale', 'font-size', self.type_scale.steps('size'), self.type_scale.source,
+                              self.type_scale.flags()))
+        if self.spacing_scale.uses:
+            items.append(item('spacing-scale', 'spacing', self.spacing_scale.steps('length'), self.spacing_scale.source,
+                              {**self.spacing_scale.flags(), 'on-4px-grid': self.spacing_scale.on_grid(4),
+                               'on-8px-grid': self.spacing_scale.on_grid(8)}))
+        return items
 
     def icon_items(self) -> list[dict]:
         items = []
@@ -507,6 +571,11 @@ def color_key(found: re.Match) -> tuple[str, str]:
 def pixels(number: str, unit: str) -> str:
     value = float(number) * (16 if unit.lower() in ('em', 'rem') else 1)
     return f'{value:g}px'
+
+
+def in_pixels(length: str) -> float:
+    number, unit = LENGTH.fullmatch(length).groups()
+    return float(number) * PIXELS_PER[unit]
 
 
 def pixel_key(width: str) -> float:

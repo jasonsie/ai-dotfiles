@@ -19,6 +19,7 @@ STATE = ('/* web-teardown state */ (() => { let local = [], session = []; '
          'try { local = Object.keys(localStorage); session = Object.keys(sessionStorage); } catch (e) {} '
          'return {url: location.href, title: document.title, origin: performance.timeOrigin, '
          'text: document.body ? document.body.innerText.length : 0, nav: window.__wt ? window.__wt.nav : [], '
+         'calls: window.__wt ? window.__wt.calls : [], '
          'local: local, session: session}; })()')
 
 
@@ -56,7 +57,9 @@ def begin(label: str, by: str) -> int:
     (folder / 'step.json').write_text(json.dumps({
         'journey': current['id'], 'name': current['name'], 'step': step, 'label': label, 'by': by,
         'began': datetime.now().isoformat(timespec='seconds')}, indent=1, ensure_ascii=False) + '\n')
-    (folder / 'before.json').write_text(json.dumps(state(run)[0], indent=1, ensure_ascii=False) + '\n')
+    before = state(run)[0]
+    before['calls'] = len(before.get('calls') or [])  # where the step's own calls start in the recorder's log
+    (folder / 'before.json').write_text(json.dumps(before, indent=1, ensure_ascii=False) + '\n')
     browser.run(run, ['network', 'requests', '--clear'])
     notes['open_step'] = step
     runs.save_notes(run, notes)
@@ -77,6 +80,13 @@ def end() -> int:
     folder = run / 'capture/journeys' / step
     browser.run(run, ['wait', '--load', 'networkidle'], timeout=30)
     after, jar = state(run)
+    before = json.loads((folder / 'before.json').read_text())
+    calls = after.pop('calls', None) or []
+    if before.get('origin') == after.get('origin'):  # else a new document, whose log holds only its own calls
+        calls = calls[before.get('calls') or 0:]
+    for call in calls:
+        call['url'] = redact.scrub_address(str(call.get('url', '')))
+    (folder / 'calls.json').write_text(json.dumps(calls, indent=1, ensure_ascii=False) + '\n')  # call stacks: private
     (folder / 'after.json').write_text(json.dumps(after, indent=1, ensure_ascii=False) + '\n')
     (folder / 'cookies.json').write_text(json.dumps(jar, indent=1, ensure_ascii=False) + '\n')  # values: private
     (folder / 'storage.json').write_text(json.dumps(browser.storage(run), indent=1, ensure_ascii=False) + '\n')
@@ -89,7 +99,6 @@ def end() -> int:
             redact.scrub_request(logged)  # a sign-in the owner typed must not rest on disk
     (folder / 'requests.json').write_text(json.dumps(requests, indent=1, ensure_ascii=False) + '\n')
     record = json.loads((folder / 'step.json').read_text())
-    before = json.loads((folder / 'before.json').read_text())
     gained_session = set(after.get('cookies', [])) - set(before.get('cookies', [])) \
         or any(set(after.get(area) or []) - set(before.get(area) or []) for area in ('local', 'session'))
     if notes.get('sign_in') and record['by'] == 'owner' and gained_session:

@@ -55,6 +55,20 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     workers(add, state, first + second)
 
 
+def edge_words(headers: dict[str, list[str]]) -> list[str]:
+    """What a CDN says of one answer: its cache status, and how long it has held it."""
+    words = []
+    for name in CDN_HEADERS:
+        found = CDN_WORDS.findall(' '.join(headers.get(name, [])))
+        if found:
+            words.append(f'CDN {found[0].upper()}')
+            break
+    age = next((value for value in headers.get('age', []) if value.isdigit() and int(value) > 0), None)
+    if age:
+        words.append(f'age {age} s')
+    return words
+
+
 def entries_of(har: dict | None) -> list[dict]:
     """The http(s) responses of a HAR; a failed or inline request has no headers to read."""
     found = (har or {}).get('log', {}).get('entries', [])

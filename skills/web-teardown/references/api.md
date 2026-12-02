@@ -24,8 +24,12 @@ values. The section follows [report.md](report.md).
 - `endpoint`: a REST endpoint, as method and path with ids, UUIDs, hashes and long tokens as
   `{id}`, `{uuid}`, `{hash}`, `{token}`; the host shows when it is not the page's. Its value is
   the response shape; flags give the calls, statuses, query parameter names, pagination style
-  and request-body shape. It names no caller, credential or cache rule: those come from the
-  timeline and `inspect` (walkthrough steps 2 to 6).
+  and request-body shape. From its calls on first loads: `trigger` (file, line and column; a
+  caller behind a known library says `through <library>`), `cache-control` and `edge` (the CDN's
+  status and age), `credential-headers` (names only; the recording holds no `Cookie` header),
+  `accept`, `content-type` and `preflight` (`yes, recorded`; `needed for its … (inferred)` when
+  the request's method or headers call for one the recording does not hold; or `no`). Where
+  calls differ, `trigger` and `edge` list up to three.
 - `error-shape`: the body shape of each error status an endpoint returned, flagged when it is
   RFC 9457 problem details (`application/problem+json`).
 - `convention`: versioning (path, header, query, media type), pagination (page number, offset,
@@ -72,12 +76,14 @@ one line per host. Every fact gets its anchor ([report.md](report.md), "Anchors"
    and statuses, and the templates that call it (`inspect why <path>` names the loads that
    requested it). Done when every non-telemetry call in the timelines has a row.
 2. **The code that calls it.** `inspect why <path>`. An observed trigger (`fetch`, `xhr`,
-   `beacon`, `websocket`, `eventsource`) carries the page recorder's stack, up to six frames:
+   `beacon`, `websocket`, `eventsource`) carries the page recorder's stack, up to 24 frames:
    the top frame is often the HTTP library itself (Angular's fetch backend, axios's adapter, an
-   Apollo link), so walk down to the first frame in the app's own code and cite that file and
-   line. The stack stops at an `await` or a scheduler, so a caller behind one is not in it. An
-   inferred trigger (`address in code in main.js:2703`) is where the address is written, not
-   proof that line ran. Either way, read the call site: `inspect code <script> --find <a fixed
+   Apollo link). Frames of a known library are named, and `caller` is the first one outside them
+   (Angular HTTP, axios, Apollo, ky, graphql-request, RxJS, zone.js): read it with `inspect code`
+   before citing it, since a frame no rule knows (another library, a framework's scheduler) counts
+   as the caller too. A stack wholly inside libraries has no caller: a scheduler ran the call, so
+   find who declared it in code. An inferred trigger (`address in code in main.js:2703`) is where
+   the address is written, not proof that line ran. Either way, read the call site: `inspect code <script> --find <a fixed
    part of the path>`. A path built from parts (`${base}/items/${id}`) has no full string to
    find: search for its longest fixed segment.
 3. **The client wrapper.** From the call site, name the code between the component and the
@@ -90,7 +96,8 @@ one line per host. Every fact gets its anchor ([report.md](report.md), "Anchors"
    paint, the main script's end), and what led there: the bootstrap, a route's resolver or
    component, a deferred block, a timer (`polling`), or a person's action (a journey `step`).
    Write it as a cause: "at bootstrap, from the version picker's resource", not "at 543 ms".
-5. **What it sends: credentials and headers.** The HAR holds request headers except `Cookie`;
+5. **What it sends: credentials and headers.** Start from the endpoint's `credential-headers`,
+   `accept`, `content-type` and `preflight`. The HAR holds request headers except `Cookie`;
    cookies come from `cookies.json` (see [authentication.md](authentication.md)). Per call, say
    which of these rides on it: a `bearer-header` to this host, an API key header or query name
    (`apikey`, `x-api-key`, `x-algolia-api-key`), cookies (same-site calls send them; a cross-site
@@ -98,8 +105,8 @@ one line per host. Every fact gets its anchor ([report.md](report.md), "Anchors"
    a CSRF header (`csrf` items), or nothing. A `CORS preflight` trigger in the timeline means a
    cross-origin call with a non-simple header or method. A public key in a browser call is
    normal for search and maps services; say what it can reach, never its value.
-6. **What it gets back: caching and shapes.** The response's cache column and headers in the
-   timeline (`cache-control`, `etag`, `age`, an edge's hit or miss) and the client's own cache
+6. **What it gets back: caching and shapes.** The endpoint's `cache-control` and `edge`, the
+   timeline's cache column (`etag`, `age`, an edge's hit or miss) and the client's own cache
    rule from step 3 (`staleTime`, `fetchPolicy`, a fetch `cache:` mode). Then the shape: the
    `endpoint` value and flags, `error-shape`, and `openapi.yaml`. For GraphQL, the operation's
    variables and data shapes and whether it was persisted. [caching.md](caching.md) owns the
@@ -207,9 +214,10 @@ One row per model in the report; a site often has several, one per row that hold
 
 On angular.dev, for instance: one endpoint, `GET /assets/others/versions.json` (E120), on every
 template, returns `[{version: string, url: string}]` with `cache-control: max-age=3600` and a
-Fastly `HIT`. `inspect why versions.json` gives `main-QC4SN65M.js:2703` (inferred: the run predates
-the recorder), and `inspect code main-QC4SN65M.js --find versions.json` shows the call: an
-`httpResource` request with `transferCache:!1` and `cache:'no-cache'`, a `parse` that rejects a
+Fastly `HIT`. `inspect why versions.json` shows the fetch inside Angular HTTP with no caller
+recorded (observed: a resource is loaded by the framework's scheduler, so no app frame is on the
+stack) and the address written at `main-QC4SN65M.js:2703` (inferred); `inspect code
+main-QC4SN65M.js --find versions.json` shows the call: an `httpResource` request with `transferCache:!1` and `cache:'no-cache'`, a `parse` that rejects a
 non-array, and the bundled list while it has no value. The request's `Accept: application/json,
 text/plain, */*` fits `HttpClient`. No credential rides on it. The search dialog's Algolia client
 ships in `main-QC4SN65M.js:260` but made no call on load: shipped, not seen. Google Analytics

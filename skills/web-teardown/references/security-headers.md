@@ -26,7 +26,14 @@ posture; it is not a security audit, and its verdict says so. The section follow
 - `cookie`: each cookie's flags (`Secure`, `HttpOnly`, `SameSite`, prefix, session or
   persistent); never the value. Cookies come from the browser's jar (`cookies.json`), since the
   HAR drops `Set-Cookie`. A jar that is empty on an anonymous run is a fact worth stating.
-- `cors`: each host's `Access-Control-Allow-Origin` answer and whether it allows credentials.
+- `sri`: each third-party script and stylesheet of the first load: whether it carries `integrity`,
+  and `injected by script` (true when only the rendered page has its element; empty when no element
+  names it, as for an import).
+- `isolation`: what `window.crossOriginIsolated` read in the browser, with the page's
+  `opener-policy` and `embedder-policy` headers.
+- `cors`: each host's `Access-Control-Allow-Origin` answer, and whether browsers let a credentialed
+  request read it; `credentials-header` says why a credentials header that was sent does not count
+  (a wildcard origin, or a value other than `true`).
 - From the other questions: the third parties are under stack and hosting; who injected each
   script is in `anatomy/<page>/scripts.md` ("loaded by") and the timeline's Trigger column.
 
@@ -59,11 +66,10 @@ actually loads. Every fact gets its anchor ([report.md](report.md), "Anchors").
    or `report-uri`; a `-Report-Only` policy only reports. With no CSP, write that the browser
    runs any script that reaches the page, from any host.
 3. **What it loads from others.** `inspect timeline <page>` filtered to other hosts, and
-   `scripts.md` "loaded by". For each third-party script: its host, who added it (a parser line
-   in the server HTML, or a script at a line, `inspect why <url>`), and whether it carries
-   `integrity` (Subresource Integrity, a hash the browser checks before running the file). Check
-   SRI with `inspect anatomy` (the server HTML's script tags) and, for an injected script, with
-   `inspect code <injector> --find integrity`. A tag manager loaded without SRI is the usual case,
+   `scripts.md` "loaded by". For each third-party script and stylesheet, its `sri` item: whether
+   it carries `integrity` (Subresource Integrity, a hash the browser checks before running the
+   file) and whether a script injected it; name who added it (a parser line in the server HTML,
+   or a script at a line, `inspect why <url>`). A tag manager loaded without SRI is the usual case,
    since its file changes; say that its whole supply chain then runs with the page's rights.
    Read the consent code beside it (`inspect code <script> --find consent`): a
    `gtag('consent','default',{…:'denied'})` before the tag loads means it sends cookieless pings
@@ -75,8 +81,8 @@ actually loads. Every fact gets its anchor ([report.md](report.md), "Anchors").
    `includeSubDomains` a subdomain can still be reached over HTTP; without `preload` the very
    first visit is unprotected until the header is seen once.
 6. **Isolation.** COOP, COEP and CORP together. `COOP: same-origin` plus `COEP: require-corp` or
-   `credentialless` makes the page cross-origin isolated (`window.crossOriginIsolated` is true),
-   which unlocks `SharedArrayBuffer` and precise timers. Find what needs it:
+   `credentialless` makes the page cross-origin isolated (the `isolation` item says whether the
+   browser agreed), which unlocks `SharedArrayBuffer` and precise timers. Find what needs it:
    `inspect code <script> --find crossOriginIsolated` or `SharedArrayBuffer`. Isolation has a cost:
    `credentialless` strips cookies from no-CORS subresources of other origins; `require-corp`
    blocks any that send no CORP header.
@@ -84,7 +90,8 @@ actually loads. Every fact gets its anchor ([report.md](report.md), "Anchors").
    by script (no `HttpOnly`) that looks like a session is the finding; analytics cookies are
    readable by design. No cookies on an anonymous load: say so, and that a signed-in run would
    show the session cookie.
-8. **What others may read: CORS.** Per `cors` item: `*` without credentials is a public file;
+8. **What others may read: CORS.** Per `cors` item: `*` is a public file, whatever credentials
+   header rides beside it (`credentials-header` says it is ignored: a likely copy-paste setting);
    a named origin with `Access-Control-Allow-Credentials: true` is a credentialed API serving
    that front end. Flag a reflected origin (the run's own origin echoed back on a host that
    allows credentials) as a lead, not a finding: one origin cannot prove reflection.
@@ -163,7 +170,7 @@ no Permissions-Policy (E332–E337); HSTS for a year without `includeSubDomains`
 (E333); COOP `same-origin` and COEP `credentialless` (E338, E339), which isolate the page, and
 `main-QC4SN65M.js:259` reads `window.crossOriginIsolated` in a `boot()` that checks COEP,
 likely the in-browser tutorial runtime (inferred); gtag injected by `main-QC4SN65M.js:2702`
-with no `integrity`, consent defaulted to denied with `wait_for_update:500` at
+with no `integrity` (its `sri` item), consent defaulted to denied with `wait_for_update:500` at
 `main-QC4SN65M.js:761`; no cookies on the anonymous load; Analytics answers CORS with the site's
 origin and credentials (E345).
 

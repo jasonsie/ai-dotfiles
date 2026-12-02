@@ -40,7 +40,8 @@ ICU = re.compile(r'\{\s*\w+\s*,\s*(?:plural|select|selectordinal)\b')
 I18N_LIBRARIES = (  # (name, marker the minified code keeps)
     ('i18next', r'i18next::'), ('react-i18next', r'react-i18next::'), ('react-intl', r'\[React Intl\]'),
     ('vue-i18n', r'__VUE_I18N_(?:FULL_INSTALL|LEGACY_API)__'), ('next-intl', r'NextIntlClientProvider'),
-    ('Angular i18n', r'\$localize\b'), ('LinguiJS', r'@lingui/'),
+    # core's own `$localize.locale` fallback and API lists name $localize: only a call or a message id is use
+    ('Angular i18n', r'\bloadTranslations\(|\$localize\s*`:[^`]{0,200}?@@[^`:]{1,200}:'), ('LinguiJS', r'@lingui/'),
 )
 INTL = re.compile(r'\bIntl\.(NumberFormat|DateTimeFormat|PluralRules|RelativeTimeFormat|ListFormat|Collator|'
                   r'DisplayNames|Segmenter|Locale)\b|\.(toLocaleString|toLocaleDateString|toLocaleTimeString)\(')
@@ -199,7 +200,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         found = bundle(entry, own)
         if found:
             add_once('bundle', found.pop('name'), **found)
-    code_signals(add_once, entries, evidence)
+    code_signals(add_once, entries, own, evidence)
     for name, found in formats(visible_text(capture.get('rendered') or ''), rendered.times).items():
         add_once('format', name, **found, source=in_rendered)
     redirect = locale_redirect(entries, page, address, own)
@@ -365,7 +366,7 @@ def short(address: str, own: str) -> str:
     return (parts.path or '/') + (f'?{parts.query}' if parts.query else '') if site(parts.hostname or '') == own else redact.url(address)
 
 
-def code_signals(add_once, entries: list[dict], evidence) -> None:
+def code_signals(add_once, entries: list[dict], own: str, evidence) -> None:
     """I18n libraries and Intl use in the scripts the page loaded; localization technologies the fingerprints found."""
     calls: dict[str, dict] = {}
     for entry in scripts(entries):
@@ -374,7 +375,9 @@ def code_signals(add_once, entries: list[dict], evidence) -> None:
         for name, marker in I18N_LIBRARIES:
             hit = re.search(marker, text)
             if hit:
-                add_once('library', name, value='present', source=where(hit.start()))
+                found = where(hit.start())
+                add_once('library', name, value='present', source=found,
+                         flags={'script': short(entry['request']['url'], own), 'line': found['line']})
         for hit in INTL.finditer(text):
             name = f'Intl.{hit.group(1)}' if hit.group(1) else hit.group(2)
             found = calls.setdefault(name, {'calls': 0, 'scripts': set(), 'currencies': [], 'where': where(hit.start())})

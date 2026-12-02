@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import Refusal, analyze, browser, capture, checks, cleanup, crawl, inspect, journeys, runs, tools, unpack
+from . import Refusal, analyze, browser, capture, checks, cleanup, crawl, inspect, journeys, keyboard, runs, tools, unpack
 
 
 def parser() -> argparse.ArgumentParser:
@@ -28,8 +28,10 @@ def parser() -> argparse.ArgumentParser:
     begin.add_argument('--extra-checks', action='store_true', help="the owner's yes to the extra checks (default: no)")
     begin.add_argument('--crawl-budget', type=int, default=crawl.DEFAULT_BUDGET, help='pages the crawl may open (default 50)')
     steps.add_parser('ab', help='the pinned agent-browser, kept in the run folder (args pass through)')
-    steps.add_parser('capture', help='the baseline pass on each named page').add_argument(
-        'pages', nargs='*', help="pages to capture, added to the run's pages (default: the run's pages)")
+    capturing = steps.add_parser('capture', help='the baseline pass on each named page')
+    capturing.add_argument('pages', nargs='*', help="pages to capture, added to the run's pages (default: the run's pages)")
+    capturing.add_argument('--keyboard', action='store_true',
+                           help=f'then press Tab {keyboard.PRESSES} times on each page and note what takes the focus')
     steps.add_parser('analyze', help='numbered evidence from the capture, secrets removed').add_argument(
         '--run', help='a kept run to analyze again (default: the run in progress)')
     steps.add_parser('journey', help='open a journey: the steps that follow belong to it').add_argument('name')
@@ -59,7 +61,7 @@ def main(argv: list[str]) -> int:
     try:
         if argv[:1] == ['ab']:  # everything after `ab` belongs to agent-browser, flags included
             return browser.exec_ab(argv[1:])
-        args = parser().parse_args(argv)
+        args = parser().parse_args(inspect.keep_dashed_text(argv))
         if args.command == 'start':
             return runs.start(args.url, args.report_dir, args.page, args.mobile, args.journey, args.headed,
                               args.extra_checks, args.crawl_budget, args.sign_in)
@@ -72,7 +74,7 @@ def main(argv: list[str]) -> int:
         if args.command == 'step':
             return journeys.begin(args.label, args.by) if args.action == 'begin' else journeys.end()
         if args.command == 'capture':
-            return capture.capture(args.pages)
+            return capture.capture(args.pages, tabbed=args.keyboard)
         if args.command == 'analyze':
             return analyze.analyze(args.run)
         if args.command == 'unpack':

@@ -110,7 +110,8 @@ class SeoTest(Teardown):
         self.assertEqual(robots['page'], '')
         self.assertEqual(robots['value'], '2 user-agent groups; 4 Disallow and 1 Allow rules')
         self.assertEqual(robots['flags'], {
-            'status': 200, 'agents': ['*', 'GPTBot'], 'blocked_agents': ['GPTBot'], 'crawl_delay': True,
+            'status': 200, 'type': 'text/plain', 'bytes': 204, 'agents': ['*', 'GPTBot'], 'blocked_agents': ['GPTBot'],
+            'crawl_delay': True,
             'sitemaps': ['https://shop.example/sitemap.xml'], 'examples': ['/private/', '/cart?token=<redacted>', '/*.json$']})
         self.assertNotIn('SECRET-SEO-ROBOTS', everything)
 
@@ -119,7 +120,8 @@ class SeoTest(Teardown):
         sitemap = self.discovery(items, 'sitemap.xml')
         self.assertEqual(sitemap['value'], 'urlset: 6 addresses')
         self.assertEqual(sitemap['flags'], {
-            'status': 200, 'format': 'urlset', 'addresses': 6, 'lastmod': 5, 'kinds': ['/mugs/*', '/about?session=*'],
+            'status': 200, 'type': 'application/xml', 'bytes': 555, 'format': 'urlset', 'addresses': 6, 'lastmod': 5,
+            'kinds': ['/mugs/*', '/about?session=*'],
             'examples': ['https://shop.example/mugs/1', 'https://shop.example/about?session=<redacted>']})
         self.assertNotIn('SECRET-SEO-SITEMAP', everything)
 
@@ -137,7 +139,7 @@ class SeoTest(Teardown):
         items, _ = self.analyzed(self.captured('shell', 'https://app.example/private/home'))
         sitemap = self.discovery(items, 'sitemap.xml')
         self.assertFalse(sitemap['present'])
-        self.assertEqual(sitemap['flags'], {'status': 404})
+        self.assertEqual(sitemap['flags'], {'status': 404, 'type': 'text/html', 'bytes': 9})
 
     def test_a_page_nothing_blocks_is_indexable(self):
         items, _ = self.analyzed(self.captured())

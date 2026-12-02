@@ -9,10 +9,13 @@ inferred from where the address is written in the served document, stylesheets a
 from __future__ import annotations
 
 from collections import defaultdict
+from datetime import datetime
 from html.parser import HTMLParser
 import re
 from urllib.parse import urldefrag, urljoin, urlsplit
 
+from .callers import Callers
+from .questions.caching import resource_type
 from .questions.code import scripts
 from .questions.security_headers import header_map
 
@@ -24,11 +27,9 @@ BACK = 300  # characters searched back from a file name for the quote that opens
 
 
 def trigger(kind: str, how: str | None, file: str | None = None, line: int | None = None,
-            column: int | None = None, stack: list | None = None) -> dict:
-    found = {'kind': kind, 'how': how, 'file': file, 'line': line, 'column': column}
-    if stack:
-        found['stack'] = stack
-    return found
+            column: int | None = None) -> dict:
+    return {'kind': kind, 'how': how, 'file': file, 'line': line, 'column': column}
+
 
 
 class Served(HTMLParser):
@@ -45,6 +46,7 @@ class Served(HTMLParser):
         self.feed(body(document))
         self.scripts += [(e['request']['url'], body(e), 1) for e in scripts(entries) if e is not document]
         self.styles += [(e['request']['url'], body(e), 1) for e in entries if e.get('_resourceType') == 'Stylesheet']
+        self.callers = Callers({e['request']['url']: body(e) for e in [*scripts(entries), document]})
 
     def handle_starttag(self, tag, attrs):
         found = dict(attrs)
@@ -126,6 +128,14 @@ def points_at(literal: str, target, bases: tuple[str, str], after_expression: bo
     return False
 
 
+def moment(entry: dict) -> float:
+    """When the request started; an entry without a start time (some recorders omit it) counts as the first."""
+    try:
+        return datetime.fromisoformat(entry['startedDateTime'].replace('Z', '+00:00')).timestamp()
+    except (KeyError, AttributeError, ValueError):
+        return 0.0
+
+
 def body(entry: dict) -> str:
     return entry['response'].get('content', {}).get('text') or ''
 
@@ -136,6 +146,16 @@ def absolute(base: str, address: str) -> str:
 
 def key(method: str, address: str) -> tuple[str, str]:
     return method.upper(), urldefrag(address)[0]
+
+
+def recorded(call: dict, callers: Callers) -> dict:
+    """The trigger of a call the page recorder logged: its top frame, the stack and who asked."""
+    stack, caller = callers.mark([frame for frame in call.get('stack') or [] if frame.get('file')])
+    top = stack[0] if stack else {}
+    found = trigger(call['type'], 'observed', top.get('file'), top.get('line'), top.get('column'))
+    if stack:
+        found.update(stack=stack, caller=caller and {key: caller.get(key) for key in ('file', 'line', 'column')})
+    return found
 
 
 class Attribution:
@@ -150,6 +170,14 @@ class Attribution:
             self.traced[key(request['method'], request['url'])].append(request)
         for call in calls:
             self.calls[(call.get('type'), *key(call.get('method') or 'GET', str(call.get('url'))))].append(call)
+
+    def ask(self, entry: dict) -> tuple[str, dict | None, dict, dict | None]:
+        """(resource type, the trace's request, trigger, where the address is written) of the next
+        recorded request; ask them in the order they started (see moment)."""
+        kind = resource_type(entry)
+        method, address = entry['request']['method'], entry['request']['url']
+        traced = None if method == 'OPTIONS' else self.traced_request(method, address)
+        return (kind, traced, *self.of(entry, kind, traced))
 
     def traced_request(self, method: str, address: str) -> dict | None:
         queue = self.traced.get(key(method, address))
@@ -212,9 +240,7 @@ class Attribution:
         return queue.pop(0) if queue else None
 
     def called(self, call: dict, address: str) -> tuple[dict, dict | None]:
-        stack = [frame for frame in call.get('stack') or [] if frame.get('file')]
-        top = stack[0] if stack else {}
-        found = trigger(call['type'], 'observed', top.get('file'), top.get('line'), top.get('column'), stack)
+        found = recorded(call, self.served.callers)
         written = self.served.in_scripts(address)
         if written and (written[1], written[2]) != (found['file'], found['line']):
             return found, {'file': written[1], 'line': written[2]}

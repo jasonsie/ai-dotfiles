@@ -10,14 +10,16 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .. import redact
+from .. import redact, step_triggers
 from . import api
 
 QUESTION = 'flows'
+TRIGGERS_SHOWN = 8
 
 
 def analyze_run(run: Path, evidence) -> None:
     root = run / 'capture/journeys'
+    served = step_triggers.Steps(run) if root.is_dir() else None
     for folder in sorted(root.glob('j*')) if root.is_dir() else []:
         steps = [read(step) for step in sorted(folder.glob('s*')) if (step / 'after.json').is_file()]
         if not steps:
@@ -28,7 +30,7 @@ def analyze_run(run: Path, evidence) -> None:
             for address in (step['before'].get('url'), step['after'].get('url')):
                 if address and short(address, own) not in visited:
                     visited.append(short(address, own))
-        changes = [change(step, own) for step in steps]
+        changes = [{**change(step, own), 'triggers': triggers(step, own, served)} for step in steps]
         evidence.add(QUESTION, kind='journey', page='', name=f"{folder.name} {steps[0]['record']['name']}", present=True,
                      value=f'{len(steps)} steps: ' + ' → '.join(step['record']['label'] for step in steps),
                      flags={'pages': visited, 'requests': sum(c['requests'] for c in changes),
@@ -42,7 +44,7 @@ def analyze_run(run: Path, evidence) -> None:
 
 def read(folder: Path) -> dict:
     load = lambda name: json.loads((folder / name).read_text()) if (folder / name).is_file() else {}  # noqa: E731
-    return {'record': load('step.json'), 'before': load('before.json'), 'after': load('after.json'),
+    return {'folder': folder, 'record': load('step.json'), 'before': load('before.json'), 'after': load('after.json'),
             'requests': load('requests.json') or []}
 
 
@@ -89,6 +91,18 @@ def change(step: dict, own: str) -> dict:
             'cookies removed': lost('cookies') or None, 'storage added': stored or None,
             'storage removed': unstored or None, 'text change': f'{text:+,} characters' if text else None,
             'history': [f"{entry.get('type')} {short(str(entry.get('url', '')), own)}" for entry in history][:6] or None}
+
+
+def triggers(step: dict, own: str, served) -> list[str] | None:
+    """Each of the step's API calls with what asked for it."""
+    asked = served.triggers(step['folder'], step['before'].get('url') or '')
+    out = []
+    for found in (entry(logged) for logged in step['requests']):
+        if api.is_call(found):
+            words = asked(found)  # every call takes its own recorded stack, in order, telemetry too
+            if not api.is_telemetry(found) and f'{label(found, own)}: {words}' not in out:
+                out.append(f'{label(found, own)}: {words}')
+    return out[:TRIGGERS_SHOWN] or None
 
 
 def entry(found: dict) -> dict:

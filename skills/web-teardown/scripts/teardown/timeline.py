@@ -9,17 +9,16 @@ from __future__ import annotations
 
 import base64
 from collections import Counter
-from datetime import datetime
 import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import addresses, redact, runs, timeline_report
 from .paths import private_folder
-from .questions.caching import CDN_HEADERS, CDN_WORDS, TIMED, arrivals, entries_of, resource_type
+from .questions.caching import TIMED, arrivals, edge_words, entries_of
 from .questions.security_headers import header_map, main_document
 from .questions.stack import site
-from .triggers import Attribution, Served
+from .triggers import Attribution, Served, moment
 
 FIRST_PARTY = 'first party'
 
@@ -68,9 +67,7 @@ def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, 
     rows = []
     for entry in sorted(entries, key=moment):
         request, response = entry['request'], entry['response']
-        kind = resource_type(entry)
-        traced = None if request['method'] == 'OPTIONS' else attribution.traced_request(request['method'], request['url'])
-        asked, written = attribution.of(entry, kind, traced)
+        kind, traced, asked, written = attribution.ask(entry)
         size = response.get('content', {}).get('size')
         rows.append({
             'url': request['url'], 'method': request['method'], 'type': kind, 'status': response.get('status'),
@@ -142,14 +139,6 @@ def decoded_size(entry: dict, measured: dict) -> int | None:
     return measured.get(entry['request']['url']) or None
 
 
-def moment(entry: dict) -> float:
-    """When the request started; an entry without a start time (some recorders omit it) counts as the first."""
-    try:
-        return datetime.fromisoformat(entry['startedDateTime'].replace('Z', '+00:00')).timestamp()
-    except (KeyError, AttributeError, ValueError):
-        return 0.0
-
-
 def cache_status(response: dict, traced: dict | None) -> str | None:
     """How the response was served: from the browser, from a service worker, or what a CDN says of it."""
     words = []
@@ -159,15 +148,7 @@ def cache_status(response: dict, traced: dict | None) -> str | None:
         words.append('from a service worker')
     elif (traced or {}).get('from_cache'):
         words.append('from the browser cache')
-    headers = header_map(response.get('headers', []))
-    for name in CDN_HEADERS:
-        found = CDN_WORDS.findall(' '.join(headers.get(name, [])))
-        if found:
-            words.append(f'CDN {found[0].upper()}')
-            break
-    age = next((value for value in headers.get('age', []) if value.isdigit() and int(value) > 0), None)
-    if age:
-        words.append(f'age {age} s')
+    words += edge_words(header_map(response.get('headers', [])))
     return ', '.join(words) or None
 
 

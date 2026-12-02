@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 from .. import redact
 
 QUESTION = 'security-headers'
+ISOLATED = 'crossOriginIsolated'  # the global the capture reads for this answer
 DOCUMENT_HEADERS = ('content-security-policy', 'strict-transport-security', 'x-frame-options',
                     'x-content-type-options', 'referrer-policy', 'permissions-policy',
                     'cross-origin-opener-policy', 'cross-origin-embedder-policy', 'cross-origin-resource-policy')
@@ -30,6 +31,9 @@ def analyze(page: dict, capture: dict, evidence) -> None:
                 evidence.add(QUESTION, kind='header', page=page['page'], name=name, present=bool(values),
                              value='; '.join(redact.header(name, v) for v in values) or None,
                              source=source(document))
+    isolated = (capture.get('globals') or {}).get(ISOLATED)
+    if isolated is not None:
+        add_isolation(page, str(isolated).lower() == 'true', document, evidence)
     for content in meta_policies(rendered or ''):
         evidence.add(QUESTION, kind='meta', page=page['page'], name='content-security-policy', present=True,
                      value=content, source={'load': 'first', 'file': 'rendered.html'})
@@ -44,9 +48,9 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         origins = headers.get('access-control-allow-origin')
         if origins and host not in seen_cors:
             seen_cors.add(host)
-            credentials = headers.get('access-control-allow-credentials', [''])[0].lower() == 'true'
+            sent = headers.get('access-control-allow-credentials', [''])[0]
             evidence.add(QUESTION, kind='cors', page=page['page'], name=host, present=True, value=origins[0],
-                         flags={'credentials': credentials}, source=source(entry))
+                         flags=credential_flags(origins[0], sent), source=source(entry))
     for jar_cookie in capture.get('cookies') or []:  # the jar's flags are what the browser kept
         domain = str(jar_cookie.get('domain', '')).lstrip('.')
         name = str(jar_cookie.get('name', ''))
@@ -54,6 +58,29 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     for (name, _), (cookie_flags, where) in cookies.items():
         evidence.add(QUESTION, kind='cookie', page=page['page'], name=name, present=True, value=redact.SECRET,
                      flags=cookie_flags, source=where)
+
+
+def add_isolation(page: dict, isolated: bool, document: dict | None, evidence) -> None:
+    """What the browser itself says of the page's isolation, beside the two headers that ask for it."""
+    headers = header_map(document['response'].get('headers', [])) if document else {}
+    asked = {name: '; '.join(headers[header]) for name, header in
+             (('opener-policy', 'cross-origin-opener-policy'), ('embedder-policy', 'cross-origin-embedder-policy'))
+             if header in headers}
+    evidence.add(QUESTION, kind='isolation', page=page['page'], name=f'window.{ISOLATED}', present=True,
+                 value=f"{str(isolated).lower()}: the page is {'' if isolated else 'not '}cross-origin isolated",
+                 flags=asked, source={'load': 'first', 'file': 'globals.json'})
+
+
+def credential_flags(origin: str, sent: str) -> dict:
+    """Whether a browser lets another origin read this answer to a credentialed request (Fetch's CORS
+    check), and why a credentials header it was sent does not count."""
+    if sent == 'true' and origin != '*':
+        return {'credentials': True}
+    if not sent:
+        return {'credentials': False}
+    why = ('ignored: with a wildcard origin browsers refuse a credentialed request; others may read the answer'
+           if sent == 'true' else 'ignored: browsers read only the exact value true')
+    return {'credentials': False, 'credentials-header': why}
 
 
 def jar_flags(cookie: dict, domain: str) -> dict:

@@ -23,12 +23,21 @@ follows [report.md](report.md).
   and its version. axe runs on the **rendered** page after load: it sees client-only regions, not
   the served HTML a page shows before scripts run.
 - `violation`: each rule the page breaks, with its impact (`minor`, `moderate`, `serious`,
-  `critical`) and how many elements it flags. The elements themselves stay in the private
-  folder: on a signed-in page they can hold the person's own data.
+  `critical`) and how many elements it flags. `inspect a11y <page>` shows each rule's elements,
+  by selector and failure summary, redacted; their markup stays in the private folder, and on a
+  signed-in run nothing of them shows, since a selector can hold the person's own data.
 - `by-impact`: the run's violated rules counted once each by impact, charted in
   `anatomy/accessibility.md`.
 - `incomplete`: checks axe could not decide (often contrast over an image or gradient); a person
   has to look.
+- `keyboard` (`tab order`, only after `capture --keyboard`): what held the focus after each of 40
+  Tab presses on a freshly opened page: the elements in order (tag, type, role, id or class, else
+  a link's address), how
+  many can take focus, those `without-a-name` and those `not-visible`. A signed-in run keeps tag,
+  type and role only.
+- `focus-trap`: present when Tab stopped moving, or went round fewer elements than can take focus
+  without passing the page itself; `in-a-dialog` marks a dialog, where holding the focus is right
+  if Escape closes it. Absent means none within those presses.
 - `structure`: landmarks (`header`, `nav`, `main`, `aside`, `footer`, or their roles), the
   heading outline with skipped levels marked, images without `alt`, the page language, and the
   ARIA roles beyond landmarks (`dialog`, `tab`, `menu`, …) with the count of `aria-*` attributes.
@@ -47,11 +56,11 @@ Per template, on its first page; then say where the other templates differ (a me
    flagged, pages. Sort by impact. Say the audit's limits once: about a third of problems,
    nothing about focus order, live announcements or whether a name makes sense.
 2. **Each finding: element, cause, fix.** For every violation, from the most serious:
-   - *Element.* The evidence gives the rule and a count, not the element. Locate it: the rule
-     says what kind of element (a scrollable box, a text run, a landmark), the region tree
-     (`document.md`) and `inspect diff` say which component holds such elements, and
-     `inspect code <script> --find <component selector>` shows its template. Write the component
-     and region, marked inferred, with what led there.
+   - *Element.* `inspect a11y <page>` lists the selectors axe flagged and why each fails (the two
+     colors and their ratio, the missing attribute). Tie each selector to its component with the
+     region tree (`document.md`) and `inspect diff`, and `inspect code <script> --find <component
+     selector>` shows the template. On a signed-in run it refuses: locate the element from the
+     rule, the region tree and the code, and mark it inferred, with what led there.
    - *Cause.* The mechanism, not the rule's title: which attribute is missing or wrong, which
      two colors meet, which scroll container has no `tabindex`. Use "Rules and their usual
      causes" below as the lead, and check it in the component's code.
@@ -64,7 +73,9 @@ Per template, on its first page; then say where the other templates differ (a me
    Name content outside every landmark (the `region` rule) and duplicate landmarks
    (`landmark-unique`, `landmark-no-duplicate-banner`). Check icon components hide their
    ligature text (`aria-hidden="true"` in their template) so "search" or "menu" is not read twice.
-4. **The keyboard path.** What a Tab press meets, in order: a skip link
+4. **The keyboard path.** What a Tab press meets, in order (the `tab order` and `focus-trap`
+   items; with no keyboard pass, infer it and say so, or capture the page again with
+   `--keyboard`): a skip link
    (`inspect code <main> --find "Skip to"`, and what it focuses), the navigation, the main
    content's links and controls, widgets. Per custom widget in `structure` roles (`tablist`,
    `menu`, `dialog`, `combobox`), find its key handling with `inspect code <script> --find
@@ -148,7 +159,8 @@ One row per level of care. Fill the last column with this site's items.
 ## Depth checklist
 
 - [ ] The audit table by impact, with its limits stated.
-- [ ] Every violation: element (inferred with its route), cause, fix.
+- [ ] Every violation: element (from `inspect a11y`, or inferred with its route on a signed-in
+      run), cause, fix.
 - [ ] The screen-reader path: landmarks, outline, language, icon text hidden.
 - [ ] The keyboard path: skip link, order, each custom widget's keys, scroll boxes.
 - [ ] What is missing before scripts run, and what the user settings change.

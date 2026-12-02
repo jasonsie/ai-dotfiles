@@ -11,7 +11,7 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path
 
-from .. import run_graphs
+from .. import keyboard, run_graphs
 
 QUESTION = 'accessibility'
 LANDMARKS = ('header', 'nav', 'main', 'aside', 'footer')
@@ -33,6 +33,8 @@ def analyze(page: dict, capture: dict, evidence) -> None:
                 add(kind, rule.get('id', '?'), value=rule.get('help', ''),
                     flags={'impact': rule.get('impact'), 'nodes': rule.get('nodeCount', len(rule.get('nodes') or []))},
                     source=where)
+    for item in keyboard.items(capture.get('keyboard') or {}):
+        evidence.add(QUESTION, page=page['page'], **item)
     if capture.get('rendered'):
         found = Structure()
         found.feed(capture['rendered'])
