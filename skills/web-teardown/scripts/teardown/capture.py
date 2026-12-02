@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
 
-from . import Refusal, browser, discovery, fingerprints, redact, runs
+from . import Refusal, addresses, browser, discovery, fingerprints, redact, runs, trace
 from .paths import private_folder
 from .questions.auth_signals import bot_checks
 from .questions.code import map_reference, scripts
@@ -59,7 +59,8 @@ def capture(given: list[str], announce: bool = True) -> int:
     for url in given or data['pages']:
         page = f"p{data['pages'].index(url) + 1:02d}"
         record = {'page': page, 'url': url, **first_load(run, private_folder(folder / page), url,
-                                                          data.get('mobile', False))}
+                                                          data.get('mobile', False),
+                                                          traced=starts_a_template(data['pages'], url))}
         index[page] = record
         if 'first.har' in record['files']:
             discovery.fetch_once(run, record['final_url'])
@@ -72,18 +73,32 @@ def capture(given: list[str], announce: bool = True) -> int:
     return 1 if failed else 0
 
 
-def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
+def starts_a_template(pages: list[str], url: str) -> bool:
+    """Whether no page listed before this one has its template, its kind of address."""
+    earlier = pages[:pages.index(url) + 1]
+    return any(min(members, key=earlier.index) == url
+               for members in addresses.group(earlier).values() if url in members)
+
+
+def first_load(run: Path, folder: Path, url: str, mobile: bool, traced: bool) -> dict:
     """A page's first load with its traffic recorded, then its rendered HTML, cookies, storage, React tree and speed."""
     problems = []
     browser.run(run, ['open', 'about:blank'])  # launches the browser with nothing loaded yet
     if mobile:
         browser.run(run, ['set', 'device', DEVICE])
     browser.run(run, ['network', 'har', 'start'])
-    opened = browser.run(run, ['open', url], timeout=120)
-    if opened.returncode != 0:
-        problems.append('the page did not open: ' + last_line(opened.stderr or opened.stdout))
-    if browser.run(run, ['wait', '--load', 'networkidle'], timeout=45).returncode != 0:
-        problems.append('the network never went quiet; the recording holds what had loaded')
+    tracing = traced and trace.start(run)
+    if traced and not tracing:
+        problems.append('no load trace was started, so triggers are only inferred')
+    try:
+        opened = browser.run(run, ['open', url], timeout=120)
+        if opened.returncode != 0:
+            problems.append('the page did not open: ' + last_line(opened.stderr or opened.stdout))
+        if browser.run(run, ['wait', '--load', 'networkidle'], timeout=45).returncode != 0:
+            problems.append('the network never went quiet; the recording holds what had loaded')
+    finally:
+        if tracing:
+            problems += trace.keep_summary(run, folder)
     har = folder / 'first.har'
     browser.run(run, ['network', 'har', 'stop', str(har)])
     if har.is_file() and not redact.scrub_har(har):  # a sign-in typed during the load must not rest on disk

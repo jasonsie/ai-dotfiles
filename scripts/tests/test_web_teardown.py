@@ -107,6 +107,11 @@ elif plain[:1] == ['install']:
 elif plain[:3] == ['network', 'har', 'stop']:
     shutil.copy(os.environ['STUB_HAR'], plain[3])
     print(f'HAR saved to {plain[3]}')
+elif plain[:2] == ['trace', 'stop']:
+    if os.environ.get('STUB_TRACE'):
+        shutil.copy(os.environ['STUB_TRACE'], plain[2])
+    else:
+        Path(plain[2]).write_text('{"traceEvents": []}')
 elif plain[:1] == ['eval'] and '--stdin' in plain:
     script = sys.stdin.read()
     known = json.loads(Path(os.environ['STUB_GLOBALS']).read_text()) if os.environ.get('STUB_GLOBALS') else {}
