@@ -120,6 +120,8 @@ class WhyTest(Inspect):
         self.assertIn('no page p09', self.inspect('why', 'main.js', '--page', 'p09', expect=2))
         refused = self.inspect('why', SHOP + '/gone?token=SECRET-INSPECT-ARGUMENT', expect=2)
         self.assertIn('/gone?token=<redacted>', refused)
+        for command in (('why', 'http://x:notaport/y'), ('anatomy', 'http://x:notaport/y')):
+            self.assertNotIn('Traceback', self.inspect(*command, expect=2))
 
     def test_addresses_that_differ_only_in_their_query_show_the_first_and_stay_short(self):
         def beacons(entries):
