@@ -8,9 +8,11 @@ Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_gaps_tw
 import json
 import unittest
 
+from test_web_teardown import FIXTURES
 from test_web_teardown_gaps import SHOP, Gaps, entry, har
 
 SECRETS = ('SECRET-TWO-QUERY', 'SECRET-TWO-BODY', 'SECRET-TWO-BEARER', 'SECRET-TWO-KEY', 'SECRET-TWO-COOKIE')
+GAPS_TWO = FIXTURES / 'gaps-two'
 PAGE = '<!DOCTYPE html><html><head></head><body>x</body></html>'
 
 
@@ -238,6 +240,45 @@ class ScaleTest(GapsTwo):
         self.assertEqual(found['flags']['most-used'], ['8px x2', '16px x2', '4px x1', '13px x1'])
         self.assertEqual(found['flags']['on-4px-grid'], '5 of 6 uses')
         self.assertEqual(found['flags']['through-variables'], 1)
+
+
+class InspectA11yTest(GapsTwo):
+    def audited(self, *start):
+        self.env['STUB_A11Y'] = str(GAPS_TWO / 'a11y.json')
+        self.captured(har(entry(SHOP + '/', 'Document', PAGE)), start=start)
+        self.evidence = self.analyzed()
+
+    def test_each_rule_shows_its_elements_selectors_and_why_they_fail(self):
+        self.audited()
+        out = self.command('inspect', 'a11y', 'p01')
+        self.assertIn('violation color-contrast (serious), 7 elements', out)
+        self.assertIn('.code > span:nth-child(1)', out)
+        self.assertIn('insufficient color contrast of 3.04 (foreground color: #6a737d', out)
+        self.assertIn('iframe#pay >>> button.buy', out)
+        self.assertIn('2 more elements', out)
+        self.assertIn('undecided aria-hidden-focus (serious), 1 element', out)
+        self.assertIn('div[aria-hidden="true"]', out)
+        self.assertIn('--- site data', out)
+
+    def test_selectors_and_summaries_are_redacted_and_the_elements_markup_stays_private(self):
+        self.audited()
+        out = self.command('inspect', 'a11y', 'p01')
+        self.assert_no_secret(out)
+        self.assertIn('input[value="<redacted>"]', out)
+        self.assertNotIn('<span>', out)
+
+    def test_a_signed_in_runs_elements_are_not_shown(self):
+        self.audited('--sign-in')
+        code, out, err = self.run_cmd('inspect', 'a11y', 'p01')
+        self.assertEqual(code, 2)
+        self.assertIn('signed in', err)
+        self.assertNotIn('span:nth-child', out + err)
+
+    def test_a_page_with_no_audit_says_so(self):
+        self.load()
+        code, _, err = self.run_cmd('inspect', 'a11y', 'p01')
+        self.assertEqual(code, 2)
+        self.assertIn('no accessibility audit', err)
 
 
 if __name__ == '__main__':
