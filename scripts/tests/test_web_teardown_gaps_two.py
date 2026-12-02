@@ -406,5 +406,49 @@ class EndpointFactsTest(Called):
         self.assertEqual(flags['trigger'], 'fetch at /main.js:1:24, through ky (observed)')
 
 
+class JourneyTriggerTest(GapsTwo):
+    APP = 'function add(){return fetch("/api/add",{method:"POST"})}\nfunction find(){return fetch("/api/find")}\n'
+
+    def call(self, path, method, line, column):
+        return {'type': 'fetch', 'url': f'{SHOP}{path}?token=SECRET-TWO-QUERY', 'method': method, 'at': 10,
+                'stack': [{'file': SHOP + '/main.js', 'line': line, 'column': column, 'function': ''}]}
+
+    def request(self, path, method):
+        return {'method': method, 'url': f'{SHOP}{path}?token=SECRET-TWO-QUERY', 'resourceType': 'Fetch', 'status': 200,
+                'mimeType': 'application/json', 'headers': {}, 'responseHeaders': {}}
+
+    def walk(self):
+        state = lambda origin, calls: {'result': {'url': SHOP + '/', 'title': 'Shop', 'origin': origin, 'text': 1,  # noqa: E731
+                                                   'nav': [], 'local': [], 'session': [], 'calls': calls}}
+        loaded, added, found = self.call('/api/add', 'POST', 1, 22), self.call('/api/add', 'POST', 1, 23), \
+            self.call('/api/find', 'GET', 2, 24)
+        script = self.root / 'script.json'
+        script.write_text(json.dumps({
+            'state': [state(1, [loaded]), state(1, [loaded, added]), state(1, [loaded, added]), state(2, [found])],
+            'network requests': [{'requests': [self.request('/api/add', 'POST')]},
+                                 {'requests': [self.request('/api/find', 'GET'), self.request('/api/unseen', 'GET')]}]}))
+        self.env['STUB_SCRIPT'] = str(script)
+        self.captured(har(entry(SHOP + '/', 'Document', PAGE), entry(SHOP + '/main.js', text=self.APP, at=10)))
+        self.command('journey', 'shop')
+        for label in ('add', 'find on a new page'):
+            self.command('step', 'begin', label)
+            self.command('step', 'end')
+        self.evidence = self.analyzed()
+        return list(self.items('flows', 'step').values())
+
+    def test_each_steps_calls_name_what_asked_for_them(self):
+        first, second = self.walk()
+        self.assertEqual(first['flags']['triggers'], ['POST /api/add: fetch at /main.js:1:23 (observed)'],
+                         'the call made before the step is not the step\'s')
+        self.assertEqual(second['flags']['triggers'], ['GET /api/find: fetch at /main.js:2:24 (observed)',
+                                                       'GET /api/unseen: not seen'], 'a new document starts its own log')
+
+    def test_the_steps_calls_are_kept_privately_without_typed_passwords(self):
+        self.walk()
+        step = self.run_folder / 'capture/journeys/j01/s01'
+        self.assertEqual([c['stack'][0]['column'] for c in json.loads((step / 'calls.json').read_text())], [23])
+        self.assertNotIn('calls', (step / 'after.json').read_text())
+
+
 if __name__ == '__main__':
     unittest.main()

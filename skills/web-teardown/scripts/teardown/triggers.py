@@ -151,6 +151,16 @@ def key(method: str, address: str) -> tuple[str, str]:
     return method.upper(), urldefrag(address)[0]
 
 
+def recorded(call: dict, callers: Callers) -> dict:
+    """The trigger of a call the page recorder logged: its top frame, the stack and who asked."""
+    stack, caller = callers.mark([frame for frame in call.get('stack') or [] if frame.get('file')])
+    top = stack[0] if stack else {}
+    found = trigger(call['type'], 'observed', top.get('file'), top.get('line'), top.get('column'))
+    if stack:
+        found.update(stack=stack, caller=caller and {key: caller.get(key) for key in ('file', 'line', 'column')})
+    return found
+
+
 class Attribution:
     """Hands out one page's trace requests and recorder calls to its rows, each of them once, in order."""
 
@@ -233,11 +243,7 @@ class Attribution:
         return queue.pop(0) if queue else None
 
     def called(self, call: dict, address: str) -> tuple[dict, dict | None]:
-        stack, caller = self.served.callers.mark([frame for frame in call.get('stack') or [] if frame.get('file')])
-        top = stack[0] if stack else {}
-        found = trigger(call['type'], 'observed', top.get('file'), top.get('line'), top.get('column'))
-        if stack:
-            found.update(stack=stack, caller=caller and {key: caller.get(key) for key in ('file', 'line', 'column')})
+        found = recorded(call, self.served.callers)
         written = self.served.in_scripts(address)
         if written and (written[1], written[2]) != (found['file'], found['line']):
             return found, {'file': written[1], 'line': written[2]}

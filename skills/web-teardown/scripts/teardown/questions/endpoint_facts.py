@@ -41,25 +41,12 @@ class Load:
         request, answer = entry['request'], header_map(entry['response'].get('headers', []))
         sent = header_map(request.get('headers', []))
         shown = lambda name: redact.text(', '.join(sent[name]))[:SHOWN] if sent.get(name) else None  # noqa: E731
-        return {'trigger': self.trigger(self.triggers.get(id(entry))),
+        return {'trigger': described(self.triggers.get(id(entry)), self.origin),
                 'cache-control': ', '.join(answer.get('cache-control', []))[:SHOWN]
                 or (f"expires {answer['expires'][0]}"[:SHOWN] if answer.get('expires') else 'none sent'),
                 'edge': ', '.join(edge_words(answer)) or None,
                 'credential-headers': sorted(name for name in sent if credential(name)),
                 'accept': shown('accept'), 'content-type': shown('content-type'), 'preflight': self.preflight(request, sent)}
-
-    def trigger(self, found: dict | None) -> str:
-        if not found or not found.get('file'):
-            return 'not seen' if not found or not found.get('how') else f"{found['kind']} ({found['how']})"
-        stack, caller = found.get('stack') or [], found.get('caller')
-        through = f", through {stack[0]['library']}" if caller and stack and stack[0].get('library') else ''
-        at = caller if through else found
-        line = f":{at['line']}" + (f":{at['column']}" if at.get('column') else '') if at.get('line') else ''
-        return f"{found['kind']} at {self.short(at['file'])}{line}{through} ({found['how']})"
-
-    def short(self, address: str) -> str:
-        address = redact.url(address)
-        return address[len(self.origin):] if address.startswith(self.origin + '/') else address
 
     def preflight(self, request: dict, sent: dict) -> str:
         if (request['url'], request['method']) in self.preflights:
@@ -74,6 +61,20 @@ class Load:
                 not name.startswith((':', 'sec-', 'proxy-')) and name not in SAFELISTED | BROWSERS_OWN for name in sent):
             why.append('headers')
         return f"needed for its {' and '.join(why)}, not in the recording (inferred)" if why else 'no'
+
+
+def described(found: dict | None, own: str) -> str:
+    """A trigger in a few words: what asked, at which file and line, through which library, and whether
+    that was seen or inferred. Files on the page's own origin `own` show as paths."""
+    if not found or not found.get('file'):
+        return 'not seen' if not found or not found.get('how') else f"{found['kind']} ({found['how']})"
+    stack, caller = found.get('stack') or [], found.get('caller')
+    through = f", through {stack[0]['library']}" if caller and stack and stack[0].get('library') else ''
+    at = caller if through else found
+    address = redact.url(at['file'])
+    address = address[len(own):] if address.startswith(own + '/') else address
+    line = f":{at['line']}" + (f":{at['column']}" if at.get('column') else '') if at.get('line') else ''
+    return f"{found['kind']} at {address}{line}{through} ({found['how']})"
 
 
 def origin(address: str) -> str:
