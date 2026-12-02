@@ -1,7 +1,8 @@
 """inspect: a closer look at a run, for the agent to check a mechanism before it writes it down.
 
-It reads what `analyze` wrote (anatomy/<page>/*.json in the run's private folder) and writes
-nothing. Output is short: the report folder's anatomy/ files hold everything.
+It reads what `analyze` wrote (anatomy/<page>/*.json in the run's private folder) and, for
+`code`, the scripts the capture recorded; it writes nothing. Output is short: the report folder's
+anatomy/ files hold everything.
 """
 from __future__ import annotations
 
@@ -11,8 +12,9 @@ import re
 import secrets
 from urllib.parse import urldefrag, urlsplit
 
-from . import Refusal, addresses, anatomy, redact, runs, timeline_report
+from . import Refusal, addresses, anatomy, code_window, payloads, redact, runs, script_roles, timeline_report
 from .paths import state_root
+from .questions.code import scripts as script_entries
 
 HOPS = 20
 FRAMES = 6
@@ -22,6 +24,8 @@ CHANGES, SLOWEST = 15, 3
 WIDTH = 200  # characters of a table line shown
 SCRIPT_MADE = ('fetch', 'xhr', 'beacon', 'eventsource', 'websocket', 'script', 'static import', 'dynamic import',
                'address in code')
+STATE = re.compile(r'__next_f|__NUXT__|__sveltekit_|kit\.start\(|__remixContext|__reactRouter|\$R[CRSX]\b'
+                   r'|__staticRouterHydrationData|__APOLLO_STATE__|__PRELOADED_STATE__|__INITIAL_STATE__')
 CONTROL = re.compile(r'[\x00-\x08\x0b-\x1f\x7f-\x9f  ‪-‮⁦-⁩]')
 
 
@@ -35,6 +39,12 @@ def add_parser(steps) -> None:
         added[name].add_argument('--run', help='a kept run (default: the run in progress)')
     for name in ('anatomy', 'timeline', 'diff'):
         added[name].add_argument('page', help='a page id, a template or a captured address')
+    code = views.add_parser('code', help='the lines of a served script around a text: short, numbered, redacted')
+    code.add_argument('script', help="a script's address, path or file name; a page's address for its inline scripts")
+    code.add_argument('--find', required=True, help='the text to look for, as the code writes it')
+    code.add_argument('--context', type=int, default=code_window.CONTEXT,
+                      help=f'lines shown around each match (default {code_window.CONTEXT}, at most {code_window.MOST_CONTEXT})')
+    code.add_argument('--run', help='a kept run (default: the run in progress)')
     added['why'].add_argument('url', help='the address, its path or its file name')
     added['why'].add_argument('--page', help="the page whose load to read (default: the first template that has the request)")
 
@@ -46,6 +56,8 @@ def inspect(args) -> int:
     analyzed = Analyzed(run)
     if args.view == 'why':
         lines = why(analyzed, args.url, args.page)
+    elif args.view == 'code':
+        lines = code_lines(analyzed, args.script, args.find, args.context)
     else:
         template, first = analyzed.resolve(args.page)
         lines = {'anatomy': anatomy_lines, 'timeline': timeline_lines, 'diff': diff_lines}[args.view](analyzed, template, first)
@@ -81,6 +93,57 @@ class Analyzed:
                     return template, members[0]
         listed = '; '.join(f"{template} ({', '.join(p['page'] for p in members)})" for template, members in self.templates)
         raise Refusal(f'no page {wanted} in this run; its templates and pages: {listed}')
+
+
+def code_lines(analyzed: Analyzed, argument: str, wanted: str, context: int) -> list[str]:
+    """The windows of a served script, or of a page's inline scripts, around a text."""
+    if not wanted:
+        raise Refusal('--find needs a text to look for')
+    served: dict[str, tuple[str, str]] = {}  # address, redacted: (the page whose load first had it, its text)
+    for page in analyzed.pages:
+        har = read(analyzed.run / 'capture' / page['page'] / 'first.har') or {}
+        for entry in script_entries(har.get('log', {}).get('entries', [])):
+            address, text = entry['request']['url'], entry['response'].get('content', {}).get('text')
+            if text and not address.startswith('data:'):
+                served.setdefault(redact.url(address), (page['page'], text))
+    matched = named(argument, list(served))
+    if len(matched) > 1:
+        raise Refusal(f'{redact.url(argument)} fits {len(matched)} scripts that differ in their query; '
+                      f'name one in full:\n  ' + '\n  '.join(matched[:CANDIDATES]))
+    left_out = 0
+    if matched:
+        address, (page, text) = matched[0], served[matched[0]]
+        codes, what = [code_window.Code(script_roles.short(address), text)], address
+    else:
+        page, address, codes, left_out = inline(analyzed, argument)
+        what = f'the inline scripts of {address}'
+    found, hidden, lines = code_window.windows(codes, wanted, context, column=bool(matched))
+    if not found:
+        raise Refusal(f"that text is not in {what}" + (f' ({left_out} that carry state are not read)' if left_out else ''))
+    head = f"code of {what} (first load of {page}): found {found} time{'s' if found != 1 else ''}"
+    more = [f'{hidden} more matches are not shown; a longer text picks one out'] if hidden else []
+    return [head, *quoted('site code', lines), *more]
+
+
+def inline(analyzed: Analyzed, argument: str) -> tuple[str, str, list, int]:
+    """(page, address, its inline scripts, how many are left out) for the page whose document is named.
+    Only code is read: no data block, no markup, and no script that carries the page's state."""
+    addresses_of = {}
+    for page in analyzed.pages:
+        addresses_of.setdefault(redact.url(page.get('final_url') or page['url']), page)
+    matched = named(argument, list(addresses_of))
+    loaded = anatomy.load(analyzed.run, addresses_of[matched[0]]) if matched else None
+    if loaded is None:
+        raise Refusal(f'no script at {redact.url(argument)} in the captured loads; `web-teardown inspect timeline <page>` '
+                      'lists what each load asked for')
+    notes = runs.notes(analyzed.run)
+    if notes.get('sign_in') or notes.get('signed_in'):
+        raise Refusal("this run signed in, so nothing of its server HTML is quoted; `inspect anatomy` says what "
+                      'each inline script is for')
+    found = script_roles.scripts_of(loaded.base, [], loaded.server)
+    code = [script for script in found if not (STATE.search(script.text) or payloads.ASSIGNED.search(script.text))]
+    return (addresses_of[matched[0]]['page'], matched[0],
+            [code_window.Code('inline script', script.text, script.first_line) for script in code], len(found) - len(code))
 
 
 def heading(view: str, analyzed: Analyzed, template: str, first: dict) -> str:

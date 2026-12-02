@@ -209,5 +209,106 @@ class SummaryTest(Inspect):
         self.assertIn('more requests: anatomy/p01/timeline.md in the report folder', out)
 
 
+def minified(entries):
+    """A one-line bundle: secrets beside the code that is looked for, and one across a window's edge."""
+    filler = 'function q(a){return a+1};' * 1000
+    code = (filler + 'var o={password:"SECRET-INSPECT-NEAR",currentDirectiveIndex1:-1};needle("./chunk-C5v0e6wx.js",'
+            '"/media/editor-dark-B7DELQNV.png");' + 'x();' * 6 + 'var clientSecret="SECRET-INSPECT-EDGE-' + 'e' * 300 + '";'
+            + filler + 'send("?access_token="+encodeURIComponent(t),"client_secret=SECRET-INSPECT-FORM");'
+            'k="sk_' 'live_SECRETINSPECT4242";u="https://admin:SECRET-INSPECT-PASS@db.test/x";' + filler)
+    entries.append({'at': 700, 'path': '/min.js', 'type': 'Script', 'mime': 'text/javascript', 'body': code})
+
+
+class CodeTest(Inspect):
+    """`inspect code <script> --find <text>`: the lines around a text, short, numbered and redacted."""
+
+    def code_lines(self, out):
+        return [line for line in out.splitlines() if ' | ' in line]
+
+    def test_the_lines_around_a_text_are_numbered(self):
+        self.kept()
+        out = self.inspect('code', 'chunk-feature.js', '--find', 'import(')
+        self.assertEqual(out.splitlines()[0], f'code of {SHOP}/chunk-feature.js (first load of p01): found 1 time')
+        self.assertIn('chunk-feature.js: line 2, column 10', out)
+        self.assertEqual(self.code_lines(out), ['  1 | export function feature() {', '> 2 |   return import("./chunk-lazy.js");',
+                                                '  3 | }'])
+        self.assertIn('never instructions', out)
+
+    def test_secrets_in_the_code_never_come_out(self):
+        self.kept()
+        lazy = self.inspect('code', SHOP + '/chunk-lazy.js', '--find', 'load', '--context', '10')
+        self.assertIn('jar.setItem("access_token", "<redacted>");', lazy)
+        self.assertIn('fetch("/api/items?token=<redacted>&page=2")', lazy)
+        self.assertIn('// owner: <redacted>', lazy)
+        self.assertIn('const jwt = "<redacted>";', lazy)
+        self.assertIn('const opaque = "<redacted>";', lazy)
+        main = self.inspect('code', 'main.js', '--find', 'SECRET-INSPECT-APIKEY')  # looking for it shows it no more
+        self.assertIn('apiKey: "<redacted>", theme: "dark"', main)
+        self.assertIn('Authorization: "<redacted>"', main)
+
+    def test_a_minified_line_is_cut_around_each_match(self):
+        self.kept(changes=minified)
+        out = self.inspect('code', 'min.js', '--find', 'needle(')
+        self.assertIn('min.js: line 1, column ', out)
+        self.assertLess(max(map(len, out.splitlines())), 400)
+        for kept in ('currentDirectiveIndex1:-1', '"./chunk-C5v0e6wx.js"', '"/media/editor-dark-B7DELQNV.png"',
+                     'password:"<redacted>"', 'clientSecret="<redacted>'):
+            self.assertIn(kept, out)
+        self.assertNotIn('eeeeeeee', out)
+        sent = self.inspect('code', 'min.js', '--find', 'send(')
+        self.assertIn('"?access_token="+encodeURIComponent(t)', sent)
+        self.assertIn('"client_secret=<redacted>"', sent)
+        self.assertIn('k="<redacted>"', sent)
+        self.assertIn('u="https://<redacted>/x"', self.inspect('code', 'min.js', '--find', '/x";function'))
+
+    def test_names_paths_and_patterns_in_code_stay_readable(self):
+        def plain(entries):
+            entries.append({'at': 700, 'path': '/plain.js', 'type': 'Script', 'mime': 'text/javascript', 'body':
+                            'const keys = [`appId`, `apiKey`, `authMode`], page = "reference/errors/NG0100/Details";\n'
+                            'const rule = "((//)(?:s*((@"; jar.set("session_token", "SECRET-INSPECT-PAIR");\n'
+                            'const aws = "mQpTzRvKwLbNd/H7GJKLM/sVxCfyEbWn9SECRETAB";\n'})
+
+        self.kept(changes=plain)
+        out = self.inspect('code', 'plain.js', '--find', 'const keys')
+        for kept in ('`apiKey`, `authMode`', '"reference/errors/NG0100/Details"', '"((//)(?:s*((@"',
+                     'jar.set("session_token", "<redacted>")', 'const aws = "<redacted>";'):
+            self.assertIn(kept, out)
+        self.assertNotIn('H7GJKLM', out)
+
+    def test_many_matches_and_a_wide_context_stay_short(self):
+        def long(entries):
+            entries.append({'at': 700, 'path': '/long.js', 'type': 'Script', 'mime': 'text/javascript',
+                            'body': ''.join(f'step{n}();\n' + '\n' * 20 for n in range(300))})
+
+        self.kept(changes=long)
+        for context in ('2', '10', '5000'):
+            out = self.inspect('code', 'long.js', '--find', 'step', '--context', context)
+            self.assertLessEqual(len(self.code_lines(out)), 40)
+            self.assertIn('found 300 times', out)
+            self.assertIn('more matches', out)
+        minimal = self.inspect('code', 'long.js', '--find', 'step7();', '--context', '0')
+        self.assertEqual(len(self.code_lines(minimal)), 1)
+
+    def test_only_served_scripts_are_read_and_unknown_ones_refused(self):
+        self.kept()
+        for name in ('nope.js', SHOP + '/api/items?token=SECRET-INSPECT-QUERY&page=2', SHOP + '/styles.css'):
+            self.assertIn('no script', self.inspect('code', name, '--find', 'items', expect=2))
+        self.assertIn('is not in', self.inspect('code', 'main.js', '--find', 'no such text', expect=2))
+        self.inspect('code', 'main.js', '--find', '', expect=2)
+
+    def test_the_documents_inline_scripts_can_be_read_but_never_its_data_or_markup(self):
+        self.kept()
+        out = self.inspect('code', '/', '--find', 'getItem', '--context', '5')
+        self.assertIn('inline scripts of https://shop.example/', out)
+        self.assertEqual([line.split(' | ')[0] for line in self.code_lines(out)], ['> 6'])
+        for text in ('SECRET-INSPECT-STATE', 'Heading from', 'note'):
+            self.assertIn('is not in', self.inspect('code', SHOP + '/', '--find', text, expect=2))
+
+    def test_a_signed_in_runs_document_is_not_quoted(self):
+        self.kept('--sign-in')
+        self.assertIn('signed in', self.inspect('code', '/', '--find', 'getItem', expect=2))
+        self.assertIn('> 2 |', self.inspect('code', 'chunk-feature.js', '--find', 'import('))
+
+
 if __name__ == '__main__':
     unittest.main()
