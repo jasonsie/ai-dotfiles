@@ -4,7 +4,17 @@ What keeps a repeat visit cheap: the lifetime each response declares, whether a 
 store, what the browser did with the resources the second time, and what a service worker or a client
 library keeps on top. Every page is loaded twice, the second time from a blank tab as a returning visitor
 would open it (not a reload, which revalidates everything). The evidence holds header words, counts and
-names: never an ETag, a body or a cached address.
+names: never an ETag, a body or a cached address. The section follows [report.md](report.md).
+
+## Contents
+
+- The evidence
+- Walkthrough
+- Graphs
+- Why this and not the alternatives
+- What it means
+- Depth checklist
+- The verdict
 
 ## The evidence
 
@@ -39,36 +49,115 @@ names: never an ETag, a body or a cached address.
   (TanStack Query, SWR, Apollo Client, urql, Relay, Redux Persist, Workbox, localForage, Dexie, idb,
   PouchDB), each with how it was found. They hold data in the page, not in the HTTP cache.
 
-## Reading it
+## Walkthrough
 
-- **Documents first.** `no-cache` or `max-age=0, must-revalidate` with an `etag` or `last-modified`
-  means the browser asks every time and the server can answer 304: fresh pages, cheap repeats. A long
-  `max-age` on a document is unusual and risks stale pages.
-- **Assets.** Hashed names with `immutable` or a year's `max-age` is the standard pattern: a new
-  release gets new names. Long lifetimes on unhashed names (`long-lived-unhashed`) can serve stale
-  files after a release; hashed names with short lifetimes waste the hash.
-- **APIs.** `no-store` marks data kept out of every cache; `private` with a short `max-age` is a
-  per-user cache; `s-maxage` or `stale-while-revalidate` shows the edge or the browser is meant to
-  serve slightly old data while it refreshes.
-- **The edge.** A MISS on the first load and a HIT on the second, with `Age` growing, shows a shared
-  cache in front of the origin. DYNAMIC or BYPASS on documents with HIT on assets is the usual split.
-  `Vary` lists what the cache keys on; `Vary: Cookie` or a wide `Vary` fragments it.
-- **The second load.** Mostly from cache is a well-tuned site; many revalidations mean short
-  lifetimes with validators; many full fetches mean no usable policy, or a policy the response
-  contradicts. One visit says little about the long run: it shows the policy, not hit ratios.
-- **Service workers.** A scope covering the site with a `fetch` handler means the worker can serve
-  pages itself (offline or app-shell). Cache names say the strategy: a precache for build assets, a
-  runtime cache for images or API answers. A registration without a `fetch` handler caches nothing
-  unless it is used for push notifications.
-- **Client libraries** add a second layer: data cached in memory and revalidated by key. Say which
-  data they hold only when the API evidence shows the calls.
-- A diagram helps when more than one layer caches: a Mermaid flowchart of browser, service worker,
-  CDN and origin, each labelled with what it keeps and for how long.
+Follow one resource of each type through every layer that could answer it, first visit then
+second. Every fact gets its anchor ([report.md](report.md), "Anchors").
+
+1. **The layers that exist.** List them from the browser out: the browser's HTTP cache, a service
+   worker (`service-worker`, `cache-storage`), the edge (`cdn`; which CDN and where is under stack
+   and hosting), a shield or second tier when the headers show two (Fastly's `x-served-by` with two
+   nodes, `x-cache: MISS, HIT`), and the origin. A client data library (`client-cache`) is a layer
+   in the page, beside the HTTP cache. Done when each layer is named present, absent (and how that
+   was checked), or unknown.
+2. **The document.** `cache-policy` named `document` and `inspect anatomy <page>`, "response":
+   `cache-control`, `etag`, `last-modified`, `vary`, the edge's status and `age`. Say which of the
+   three shapes it is: revalidate every time (`no-cache`, or `max-age=0, must-revalidate`, with a
+   validator: the server answers 304 when nothing changed); a lifetime (`max-age=N`: the browser
+   reuses it for N seconds without asking); or kept out (`no-store`, `private`). Then the edge's
+   own lifetime: `s-maxage`, a cache status of HIT on the first load, an `age` that keeps growing.
+   A long `max-age` on a document risks stale pages after a deploy; say how long.
+3. **The assets.** `cache-policy` per type and `asset-naming`. The standard pattern is a content
+   hash in the name with `immutable` or a year's `max-age`: a new release ships new names, so old
+   names can live forever. Check the hash with `inspect timeline` (the names) rather than trusting
+   `hashed-name` alone: the heuristic misses hashes made only of letters (`chunk-CLPOnGin.js`), so
+   `long-lived-unhashed` can count real hashes. Long lifetimes on names that never change can
+   serve old files after a release; hashed names with short lifetimes waste the hash.
+4. **The API and data.** `cache-policy` named `fetch` or `xhr`, and the calls in `scripts.md`.
+   `no-store` keeps data out of every cache; `private, max-age=N` is a per-user cache;
+   `stale-while-revalidate` lets the browser or edge serve slightly old data while it refreshes.
+   Read the call itself with `inspect code <script> --find <path>`: a client option such as
+   `cache: 'no-cache'` or a library's stale time decides as much as the header does.
+5. **The edge.** `cdn` items per load. MISS on the first load and HIT on the second, with `age`
+   growing, shows a shared cache in front of the origin. DYNAMIC or BYPASS on documents with HIT on
+   assets is the usual split. `Vary` lists what the cache keys on; `Vary: Cookie` or a wide `Vary`
+   fragments it, and a platform header in `Vary` (`x-fh-requested-host`) shows the host routing.
+6. **The second visit.** `second-load`, `all` first and then per type. Write what answered each
+   type: from cache (no request), from Cache Storage (the worker), revalidated (304), fetched, not
+   measurable. Explain every revalidation and every full fetch with the policy behind it (a
+   `no-cache` call revalidates by design; a fetched stylesheet with `private, max-age=86400` was
+   another origin's choice). The run saw two visits: it shows the policy, not hit ratios.
+7. **The service worker and client libraries.** A scope covering the site with a `fetch` handler
+   means the worker can answer pages itself (offline or app shell); cache names show the strategy
+   (`workbox-precache-v2-…` for build assets, a runtime cache for images or API answers). A
+   registration without a `fetch` handler caches nothing; it may exist for push. A client data
+   library keeps answers in memory and refetches by key; name the data only when the API evidence
+   shows the calls.
+8. **Invalidation.** How a change reaches a visitor: new hashed names for assets; for documents,
+   the lifetime plus however the edge is purged (a deploy usually purges; the run cannot see it).
+   Write the worst-case staleness per type as a number.
+
+## Graphs
+
+- **The request path** (`flowchart LR`, you draw it): browser cache → service worker → edge →
+  shield → origin, each node labelled with what it keeps and for how long, dashed for a layer the
+  run did not see answer. This is the section's required graph.
+- **Second-visit sources** (`pie showData`, from `second-load` `all`; you draw it until the analyzer
+  does).
+- **A cache entry's states** (`stateDiagram-v2`) when the document or the API revalidates: fresh,
+  stale, revalidating, back to fresh on 304 or a new body. [graphs.md](graphs.md) has examples of
+  all three.
+- **A sequence of the second visit** when a revalidation or a worker is the point: the browser
+  sending `If-None-Match`, the edge or origin answering 304.
+
+## Why this and not the alternatives
+
+One row per pattern, per resource type that matters. Fill the last column with this site's headers.
+
+| Pattern | Proves it | Rules it out |
+|---|---|---|
+| No usable caching | `no-policy` or `no-store` everywhere; everything fetched on the second load | `from cache` counts on the second load |
+| Revalidate every time | `no-cache` or `max-age=0` with `etag` or `last-modified`; 304s on the second load | `max-age` above 0 on that type; served from cache with no request |
+| Time-based lifetime | `max-age=N` without `immutable`; from cache on the second load within N | names change per release with a year's lifetime |
+| Immutable hashed assets | a hash in every name, `immutable` or `max-age=31536000` | unhashed long-lived names; short lifetimes |
+| HTML cached at the edge | `s-maxage` or a public `max-age` on the document; HIT with growing `age` | DYNAMIC, BYPASS or MISS on every load; `private` |
+| Stale-while-revalidate | `stale-while-revalidate=N` on HTML or data; `x-nextjs-cache: STALE`, `x-vercel-cache: STALE` | plain `max-age` only |
+| Service worker app shell | a scope over the site, a `fetch` handler, precache names; resources from Cache Storage | no registration, or one with no `fetch` handler |
+| Client data cache | `client-cache` items (TanStack Query, SWR, Apollo); repeated views with no new call | every view issues its call again |
+
+## What it means
+
+- **Return visits:** how much of the second visit needed the network, in requests and bytes.
+- **Freshness:** the worst-case staleness per type after a deploy, and which data is always live.
+- **Edge load:** what the origin still serves (misses, bypassed documents, revalidations).
+- **Risks:** long-lived unhashed names, `Vary: Cookie` on shared caches, personal data under
+  `public`, documents that cannot be purged before their `max-age` runs out.
+- **What to copy or avoid,** for example "hashed names with `immutable`; a one-hour HTML lifetime
+  trades freshness for edge hits".
+
+## Depth checklist
+
+- [ ] Every layer named present, absent (with how it was checked) or unknown.
+- [ ] The document's headers, the shape they make, and its edge status with `age`.
+- [ ] Assets: the naming pattern checked against real names, and the lifetimes per type.
+- [ ] Data calls: header policy and client options, with file and line.
+- [ ] The second visit per type, each revalidation and full fetch explained by its policy.
+- [ ] Service worker scope, handler and caches, or how its absence was checked.
+- [ ] Invalidation: worst-case staleness per type, as numbers.
+- [ ] The request-path graph; the second-visit pie; a state or sequence diagram where a layer
+      revalidates.
+- [ ] A why-not table with this site's headers in every row.
+
+On angular.dev, for instance: the document is `max-age=3600` with an `etag` (E191), served from
+Fastly with `x-cache: HIT` (E200), and on the second visit it came from the browser cache with no
+request (E205); `versions.json` revalidated with a 304 because the code asks for it with
+`cache:'no-cache'` (E209, `main-QC4SN65M.js:2703`); 11 of 12 scripts are `immutable` for a year
+(E193); no service worker (E211).
 
 ## The verdict
 
 One line naming the layers and the pattern, for example "immutable hashed assets and a revalidated
-document behind Cloudflare (hits on the second load); no service worker", or "no caching policy: every
-resource fetched in full on the second load". The run saw two visits, so say "observed on a second
-visit" and name what it could not see (cold-cache behaviour for other pages, purge and invalidation,
-the origin's own cache).
+document behind Cloudflare (hits on the second load); no service worker", or "no caching policy:
+every resource fetched in full on the second load". The run saw two visits, so say "observed on a
+second visit" and name what it could not see (cold-cache behaviour for other pages, purge and
+invalidation, the origin's own cache).
