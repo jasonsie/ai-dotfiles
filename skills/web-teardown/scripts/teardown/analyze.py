@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import Refusal, checks, openapi, redact, runs
+from . import Refusal, checks, openapi, redact, runs, timeline
 from .evidence import Evidence
 from .paths import state_root
 from .questions import (accessibility, api, authentication, caching, code, data_flow, design_system, flows,
@@ -17,7 +17,8 @@ from .questions import (accessibility, api, authentication, caching, code, data_
 
 ANALYZERS = (rendering, security_headers, accessibility, stack, api, code, data_flow, caching, seo,
              internationalization, design_system, authentication)  # the last four read stack and code items
-RUN_ANALYZERS = (flows, routing, checks, data_flow, caching, seo, authentication)  # the whole run: journeys, routes, checks, stores, caches, sign-in
+RUN_ANALYZERS = (flows, routing, checks, data_flow, caching, seo, authentication,  # the whole run: journeys, routes, checks, stores, caches, sign-in
+                 timeline)  # each template's load
 
 
 def analyze(run_name: str | None) -> int:

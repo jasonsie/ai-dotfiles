@@ -13,6 +13,7 @@ from test_web_teardown import FIXTURES, Teardown
 
 FIXTURE = FIXTURES / 'timeline'
 SHOP = 'https://shop.example'
+SECRETS = ('SECRET-TIMELINE-TOKEN', 'SECRET-TIMELINE-FRAME', 'SECRET-TIMELINE-BODY')
 
 
 class TraceCaptureTest(Teardown):
@@ -70,6 +71,158 @@ class TraceCaptureTest(Teardown):
         self.assertEqual(self.run_cmd('capture')[0], 0)
         traced = sorted(p.parent.name for p in run.glob('capture/*/trace-summary.json'))
         self.assertEqual(traced, ['p01', 'p02', 'p04'])
+
+
+class Timeline(Teardown):
+    """A captured shop page, analyzed; `self.trace` and `self.page_log` off leave those recordings out."""
+
+    trace = page_log = True
+
+    def setUp(self):
+        super().setUp()
+        self.env.update(STUB_HAR=str(FIXTURE / 'first.har'), STUB_HTML=str(FIXTURE / 'rendered.html'),
+                        STUB_URL=SHOP + '/')
+        if self.trace:
+            self.env['STUB_TRACE'] = str(FIXTURE / 'trace.json')
+        if self.page_log:
+            self.env['STUB_PAGE_LOG'] = str(FIXTURE / 'page-log.json')
+
+    def analyzed(self, *start_args):
+        self.run_folder = self.start(*start_args, url=SHOP + '/')
+        outputs = []
+        for command in ('capture', 'analyze'):
+            code, out, err = self.run_cmd(command)
+            self.assertEqual(code, 0, out + err)
+            outputs.append(out + err)
+        self.output = ''.join(outputs)
+        self.report = Path(self.notes(self.run_folder)['report_dir'])
+
+    def timeline(self, page='p01'):
+        return json.loads((self.run_folder / 'anatomy' / page / 'timeline.json').read_text())
+
+    def rows(self):
+        return {r['url'].removeprefix(SHOP): r for r in self.timeline()['requests']}
+
+    def assert_triggers(self, expected):
+        """{address: (kind, observed or inferred, file, line)}"""
+        rows = self.rows()
+        found = {address: (t['kind'], t['how'], t['file'] and t['file'].removeprefix(SHOP), t['line'])
+                 for address, t in ((address, rows[address]['trigger']) for address in expected)}
+        self.assertEqual(found, expected)
+
+
+CART = '/api/cart?token=<redacted>'
+SOCKET = 'wss://live.shop.example/socket?token=<redacted>'
+
+
+class TriggerTest(Timeline):
+    """`analyze` with a trace and a recorder log: who asked for each request."""
+
+    def test_the_trace_names_what_the_document_stylesheets_and_imports_asked_for(self):
+        self.analyzed()
+        self.assert_triggers({
+            '/': ('navigation', 'observed', None, None),
+            '/chunk-HOME.js': ('preload', 'observed', '/', 3),
+            '/styles.css': ('parser', 'observed', '/', 4),
+            '/main.js': ('parser', 'observed', '/', 6),
+            '/media/hero.png': ('css', 'observed', '/styles.css', 2),
+            '/chunk-SHARED.js': ('static import', 'observed', '/main.js', 1),
+            '/favicon.ico': ('browser', 'observed', None, None),
+        })
+
+    def test_a_script_made_request_is_attributed_to_the_line_that_made_it(self):
+        self.analyzed()
+        self.assert_triggers({
+            '/assets/versions.json': ('fetch', 'observed', '/vendor-http.js?key=<redacted>', 12),
+            CART: ('xhr', 'observed', '/main.js', 5),
+            'https://stats.vendor.test/collect': ('beacon', 'observed', '/', 6),
+            SOCKET: ('websocket', 'observed', '/chunk-SHARED.js', 1),
+        })
+        versions = self.rows()['/assets/versions.json']
+        self.assertEqual(versions['named'], {'file': SHOP + '/main.js', 'line': 3},
+                         'where the app writes the address the library fetched')
+        self.assertEqual([f['line'] for f in versions['trigger']['stack']], [12, 9])
+
+    def test_a_dynamic_import_is_inferred_from_the_script_that_names_it(self):
+        self.analyzed()
+        self.assert_triggers({'/chunk-LAZY.js': ('dynamic import', 'inferred', '/main.js', 4)})
+
+    def test_each_request_carries_its_times_size_cache_and_priority_in_start_order(self):
+        self.analyzed()
+        found = self.timeline()
+        starts = [r['start_ms'] for r in found['requests']]
+        self.assertEqual(starts, sorted(starts))
+        self.assertEqual(len(starts), 12, 'eleven recorded requests and the socket; the data: address is no request')
+        main = self.rows()['/main.js']
+        self.assertEqual({k: main[k] for k in ('type', 'start_ms', 'duration_ms', 'size', 'transfer', 'render_blocking',
+                                               'priority', 'party', 'evaluation_ms')},
+                         {'type': 'script', 'start_ms': 92, 'duration_ms': 60, 'size': 3000, 'transfer': 1100,
+                          'render_blocking': 'non_blocking', 'priority': 'High', 'party': 'first party',
+                          'evaluation_ms': 57.0})
+        self.assertEqual(self.rows()['/']['cache'], 'CDN HIT, age 120 s')
+        self.assertEqual(self.rows()['https://stats.vendor.test/collect']['party'], 'vendor.test')
+        self.assertEqual(found['long_tasks'], [{'start_ms': 189.0, 'ms': 62.0}])
+        self.assertEqual(found['milestones']['first_contentful_paint'], 145.0)
+
+    def test_no_secret_or_body_value_reaches_the_timeline(self):
+        self.analyzed()
+        written = [self.output, (self.run_folder / 'evidence.json').read_text(),
+                   (self.run_folder / 'anatomy/p01/timeline.json').read_text(),
+                   (self.report / 'anatomy/p01/timeline.md').read_text(), (self.report / 'evidence.md').read_text()]
+        for secret in SECRETS:
+            for text in written:
+                self.assertNotIn(secret, text)
+
+    def test_one_timeline_per_template_listed_in_the_evidence(self):
+        self.analyzed('--page', SHOP + '/', '--page', SHOP + '/product/1', '--page', SHOP + '/product/2')
+        self.assertEqual(sorted(p.parent.name for p in self.report.glob('anatomy/*/timeline.md')), ['p01', 'p02'])
+        self.assertEqual(self.timeline('p02')['pages'], ['p02', 'p03'])
+        items = [i for i in json.loads((self.run_folder / 'evidence.json').read_text())['questions']['rendering']
+                 if i['kind'] == 'timeline']
+        self.assertEqual([(i['page'], i['name']) for i in items], [('p01', '/'), ('p02', '/product/*')])
+        self.assertIn('anatomy/p02/timeline.md', items[1]['value'])
+        self.assertIn('anatomy', self.output)
+
+
+class InferenceTest(Timeline):
+    """A capture with neither trace nor recorder log: every trigger is inferred, and says so."""
+
+    trace = page_log = False
+
+    def test_triggers_come_from_the_document_the_stylesheets_and_the_scripts(self):
+        self.analyzed()
+        self.assert_triggers({
+            '/chunk-HOME.js': ('preload', 'inferred', '/', 3),
+            '/styles.css': ('parser', 'inferred', '/', 4),
+            '/main.js': ('parser', 'inferred', '/', 6),
+            '/media/hero.png': ('css', 'inferred', '/styles.css', 2),
+            '/chunk-SHARED.js': ('static import', 'inferred', '/main.js', 1),
+            '/assets/versions.json': ('address in code', 'inferred', '/main.js', 3),
+            CART: ('address in code', 'inferred', '/main.js', 5),
+            '/chunk-LAZY.js': ('dynamic import', 'inferred', '/main.js', 4),
+            '/favicon.ico': ('unknown', None, None, None),
+        })
+        self.assertFalse(self.timeline()['traced'])
+
+    def test_redirects_and_preflights_are_named_from_the_recording(self):
+        recording = json.loads((FIXTURE / 'first.har').read_text())
+        entries = recording['log']['entries']
+        moved = json.loads(json.dumps(entries[1]))
+        moved['request']['url'] = SHOP + '/old-logo.svg'
+        moved['response'].update(status=301, headers=[{'name': 'Location', 'value': '/logo.svg'}])
+        arrived = json.loads(json.dumps(entries[1]))
+        arrived['request']['url'] = SHOP + '/logo.svg'
+        asked = json.loads(json.dumps(entries[6]))
+        asked['request'].update(method='OPTIONS', headers=[{'name': 'Access-Control-Request-Method', 'value': 'GET'}])
+        asked['_resourceType'] = 'Preflight'
+        entries += [moved, arrived, asked]
+        changed = self.root / 'changed.har'
+        changed.write_text(json.dumps(recording))
+        self.env['STUB_HAR'] = str(changed)
+        self.analyzed()
+        self.assert_triggers({'/logo.svg': ('redirect', 'observed', '/old-logo.svg', None)})
+        preflight = [r for r in self.timeline()['requests'] if r['method'] == 'OPTIONS']
+        self.assertEqual(preflight[0]['trigger']['kind'], 'CORS preflight')
 
 
 if __name__ == '__main__':
