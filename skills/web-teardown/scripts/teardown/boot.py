@@ -16,6 +16,7 @@ from .regions import public_words
 
 NAMED = re.compile(r'(?<![\w$"\'`])(bootstrapApplication|bootstrapModule|hydrateRoot|createRoot|createSSRApp|createApp'
                    r'|ReactDOM\.render|ReactDOM\.hydrate|kit\.start)\)?\s*\(')
+LONGEST = 20_000  # characters of one call, list or function body worth reading
 DOM_CONTAINER = re.compile(r'\s*(?:document\b|[\w$.]*getElementById\(|[\w$.]*querySelector\()')
 REACT = re.compile(r'rendererPackageName:\s*["\'`]react-dom|__REACT_DEVTOOLS_GLOBAL_HOOK__|react\.element|react\.transitional')
 VUE = re.compile(r'__VUE_|__vue_app__')
@@ -37,19 +38,25 @@ DEFER_NAMED = 'ɵɵdefer'
 IMPORT = re.compile(r'\bimport\(\s*(["\'`])([^"\'`$\s]{1,200})\1')
 
 
+def bracketed(text: str, at: int, opening: str, closing: str) -> str:
+    """routing.balanced, read no further than a call or list is long: a regex literal's quote or
+    bracket in minified code must not send each reading to the end of the file."""
+    return balanced(text[at:at + LONGEST], 0, opening, closing)
+
+
 def calls_of(name: str, text: str):
     """(offset, argument text) of each call of a function, its own declaration left out."""
     for hit in re.finditer(rf'(?<![\w$.]){re.escape(name)}\(', text):
         if text[max(0, hit.start() - 9):hit.start()].endswith('function '):
             continue
-        yield hit.start(), balanced(text, hit.end() - 1, '(', ')')[1:-1]
+        yield hit.start(), bracketed(text, hit.end() - 1, '(', ')')[1:-1]
 
 
 def bootstraps(text: str) -> list[tuple[int, dict]]:
     found = []
     for hit in NAMED.finditer(text):
         before = text[max(0, hit.start() - 9):hit.start()]
-        whole = balanced(text, hit.end() - 1, '(', ')')
+        whole = bracketed(text, hit.end() - 1, '(', ')')
         after = text[hit.end() - 1 + len(whole):][:600]
         if before.endswith('function ') or after.lstrip().startswith('{'):
             continue  # the library declaring it, not the app calling it
@@ -95,7 +102,7 @@ def options(name: str, arguments: str, after: str, text: str) -> list[str]:
 
 def provider_list(config: str, text: str) -> str:
     found = re.search(rf'(?<![\w$.]){re.escape(config)}\s*=\s*\{{\s*providers\s*:\s*\[', text)
-    return balanced(text, found.end() - 1, '[', ']') if found else ''
+    return bracketed(text, found.end() - 1, '[', ']') if found else ''
 
 
 def providers_in(text: str) -> list[str]:
@@ -104,7 +111,7 @@ def providers_in(text: str) -> list[str]:
     for hit in PROVIDER.finditer(text):
         if hit.start() < covered:
             continue
-        whole = balanced(text, hit.end() - 1, '(', ')')
+        whole = bracketed(text, hit.end() - 1, '(', ')')
         covered = hit.end() - 1 + len(whole)
         found.append(f"{hit.group(1)}({', '.join(providers_in(whole[1:-1]))})")
     return found
@@ -117,7 +124,7 @@ def chain(after: str) -> list[str]:
         step = re.match(r'\s*\.\s*(\w+)\(', after)
         if not step:
             break
-        whole = balanced(after, step.end() - 1, '(', ')')
+        whole = bracketed(after, step.end() - 1, '(', ')')
         used += step.group(1) == 'use'
         if step.group(1) == 'mount':
             selector = re.match(r'\(\s*["\'`]([#.\w-]{1,40})["\'`]', whole)
@@ -150,7 +157,7 @@ def minified_providers(text: str) -> list[str]:
                 found.append(f"provideRouter(…, {', '.join(f'{name}()' for name in order)})")
                 break
     for hit in re.finditer(r'function ([\w$]+)\(\.\.\.[\w$]+\)\{', text):
-        body = balanced(text, hit.end() - 1, '{', '}')[:1200]
+        body = bracketed(text, hit.end() - 1, '{', '}')[:1200]
         if 'NoIncrementalHydration' in body and 'ɵkind' in body:
             for _, arguments in calls_of(hit.group(1), text):
                 if arguments.strip():
@@ -177,7 +184,7 @@ def hydration_defaults(body: str, text: str) -> list[str]:
 def declaration(function: str, text: str) -> str:
     """The body of a function declared by this name, '' when there is none."""
     found = re.search(rf'function {re.escape(function)}\([^()]{{0,80}}\)\{{', text)
-    return balanced(text, found.end() - 1, '{', '}')[:3000] if found else ''
+    return bracketed(text, found.end() - 1, '{', '}')[:3000] if found else ''
 
 
 def router_features(text: str) -> dict[str, str]:
@@ -241,7 +248,7 @@ def deferred(text: str, instructions: set[str]) -> list[tuple[int, dict]]:
             if shape.group(1):
                 resolver = re.search(rf'(?<![\w$.]){re.escape(shape.group(1))}=\(\)=>\[', text)
                 if resolver:
-                    loads = [hit.group(2) for hit in IMPORT.finditer(balanced(text, resolver.end() - 1, '[', ']'))]
+                    loads = [hit.group(2) for hit in IMPORT.finditer(bracketed(text, resolver.end() - 1, '[', ']'))]
             found.append((at, {'how': 'Angular @defer block', 'loads': loads}))
     for hit in LAZY.finditer(text):
         found.append((hit.start(), {'how': f'{hit.group(1)}()', 'loads': [hit.group(3)]}))
