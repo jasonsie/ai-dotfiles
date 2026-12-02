@@ -503,6 +503,10 @@ class KeyboardTest(GapsTwo):
         self.assertEqual(order['flags']['not-visible'], ['button[role=tab].menu'])
         self.assertFalse(trap['present'])
 
+    def test_a_link_with_no_id_or_class_is_told_apart_by_its_address(self):
+        order, _ = self.walk([self.stop(1, href='/reset?token=SECRET-TWO-QUERY'), self.stop(0)] * 20)
+        self.assertEqual(order['flags']['order'][0], 'a[href=/reset?token=<redacted>]')
+
     def test_focus_that_cannot_leave_a_group_of_elements_is_a_trap(self):
         stops = [self.stop(1, id='home'), self.stop(2, id='card'), self.stop(3, id='pay')]
         stops += [self.stop(2, id='card'), self.stop(3, id='pay')] * 19
@@ -521,7 +525,7 @@ class KeyboardTest(GapsTwo):
         self.assertTrue(trap['flags']['in-a-dialog'])
 
     def test_a_signed_in_runs_elements_keep_only_their_kind(self):
-        order, _ = self.walk([self.stop(1, id='SECRET-TWO-COOKIE'), self.stop(0)] * 20, '--sign-in')
+        order, _ = self.walk([self.stop(1, id='SECRET-TWO-COOKIE', href='/u/SECRET-TWO-KEY'), self.stop(0)] * 20, '--sign-in')
         self.assertEqual(order['flags']['order'], ['a', 'the page itself'])
         self.assertNotIn('SECRET', (self.run_folder / 'capture/p01/keyboard.json').read_text())
 
@@ -642,7 +646,7 @@ class GapsTwoEndToEndTest(GapsTwo):
         order = json.loads((self.run_folder / 'capture/p01/keyboard.json').read_text())
         self.assertEqual(order['presses'], 40)
         pages = {item['page']: item for item in self.evidence['accessibility'] if item['kind'] == 'keyboard'}
-        self.assertEqual(pages['p01']['flags']['order'][:3], ['a', 'input[type=text]#q', 'button#add'])
+        self.assertEqual(pages['p01']['flags']['order'][:3], ['a[href=#main]', 'input[type=text]#q', 'button#add'])
         traps = {item['page']: item for item in self.evidence['accessibility'] if item['kind'] == 'focus-trap'}
         self.assertFalse(traps['p01']['present'], traps['p01'])
         self.assertIn('goes round 2 elements: input[type=text]#card, input[type=text]#code', traps['p02']['value'])

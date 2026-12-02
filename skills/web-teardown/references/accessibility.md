@@ -31,7 +31,8 @@ follows [report.md](report.md).
 - `incomplete`: checks axe could not decide (often contrast over an image or gradient); a person
   has to look.
 - `keyboard` (`tab order`, only after `capture --keyboard`): what held the focus after each of 40
-  Tab presses on a freshly opened page: the elements in order (tag, type, role, id or class), how
+  Tab presses on a freshly opened page: the elements in order (tag, type, role, id or class, else
+  a link's address), how
   many can take focus, those `without-a-name` and those `not-visible`. A signed-in run keeps tag,
   type and role only.
 - `focus-trap`: present when Tab stopped moving, or went round fewer elements than can take focus

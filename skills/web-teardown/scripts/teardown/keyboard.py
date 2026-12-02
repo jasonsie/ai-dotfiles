@@ -1,20 +1,22 @@
 """The keyboard pass (`capture --keyboard`): a fixed number of Tab presses on a freshly opened page,
 noting what holds the focus after each, and what that shows of the order and of focus traps.
 
-A stop is an element's kind (tag, input type, role, id or first class), whether it has a name and
-whether it shows; never its text or value. A signed-in run keeps no id or class either.
+A stop is an element's kind (tag, input type, role, id or first class, else a link's address),
+whether it has a name and whether it shows; never its text or value. A signed-in run keeps no id,
+class or address either.
 """
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from . import browser, code_window
+from . import browser, code_window, redact
 
 PRESSES = 40
 LISTED = 20  # stops a flag lists
 STUCK = 3  # presses in a row on one element before Tab counts as not moving it
 PAGE = 'the page itself'
+WIDTH = 80  # characters of one stop's description
 FOCUS = (
     '/* web-teardown focus */ (() => { const keys = window.__teardownKeys || (window.__teardownKeys = new Map()); '
     'let el = document.activeElement; while (el && el.shadowRoot && el.shadowRoot.activeElement) '
@@ -29,6 +31,7 @@ FOCUS = (
     '|| (["submit", "button", "reset"].includes(el.type) && el.value); '
     'return {key: keys.get(el), tabbable, tag: el.localName, role: el.getAttribute("role"), '
     'type: el.localName === "input" ? el.type : null, id: el.id || null, class: el.classList[0] || null, '
+    'href: el.localName === "a" ? el.getAttribute("href") : null, '
     'named: Boolean(named), seen: box.width > 0 && box.height > 0 && getComputedStyle(el).opacity !== "0", '
     'dialog: Boolean(el.closest("dialog, [role=dialog], [role=alertdialog], [aria-modal=true]")), '
     'frame: el.localName === "iframe"}; })()')
@@ -48,7 +51,8 @@ def walk(run: Path, folder: Path, url: str, signed_in: bool) -> list[str]:
             problems.append(f'the keyboard pass stopped at press {press}: the focus could not be read')
             break
         if signed_in:
-            stop.pop('id', None), stop.pop('class', None)
+            for kept in ('id', 'class', 'href'):
+                stop.pop(kept, None)
         stops.append(stop)
     (folder / 'keyboard.json').write_text(json.dumps({'presses': len(stops), 'stops': stops}, indent=1,
                                                      ensure_ascii=False) + '\n')
@@ -115,6 +119,8 @@ def described(stop: dict) -> str:
         return PAGE
     words = str(stop.get('tag') or 'element')
     words += ''.join(f'[{name}={stop[name]}]' for name in ('type', 'role') if stop.get(name))
-    words += f"#{stop['id']}" if stop.get('id') else f".{stop['class']}" if stop.get('class') else ''
-    words = words[:80]
-    return code_window.cut(words, 0, len(words), code_window.secret_spans(words))
+    if stop.get('id') or stop.get('class'):
+        words += f"#{stop['id']}" if stop.get('id') else f".{stop['class']}"
+    elif stop.get('href'):
+        words += f"[href={redact.url(stop['href'])}]"
+    return code_window.cut(words, 0, len(words), code_window.secret_spans(words))[:WIDTH]
