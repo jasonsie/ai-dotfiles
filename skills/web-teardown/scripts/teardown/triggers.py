@@ -13,6 +13,7 @@ from html.parser import HTMLParser
 import re
 from urllib.parse import urldefrag, urljoin, urlsplit
 
+from .callers import Callers
 from .questions.code import scripts
 from .questions.security_headers import header_map
 
@@ -24,11 +25,12 @@ BACK = 300  # characters searched back from a file name for the quote that opens
 
 
 def trigger(kind: str, how: str | None, file: str | None = None, line: int | None = None,
-            column: int | None = None, stack: list | None = None) -> dict:
-    found = {'kind': kind, 'how': how, 'file': file, 'line': line, 'column': column}
-    if stack:
-        found['stack'] = stack
-    return found
+            column: int | None = None) -> dict:
+    return {'kind': kind, 'how': how, 'file': file, 'line': line, 'column': column}
+
+
+def place(file: str, line: int | None, column: int | None) -> str:
+    return file + (f':{line}' + (f':{column}' if column else '') if line else '')
 
 
 class Served(HTMLParser):
@@ -45,6 +47,7 @@ class Served(HTMLParser):
         self.feed(body(document))
         self.scripts += [(e['request']['url'], body(e), 1) for e in scripts(entries) if e is not document]
         self.styles += [(e['request']['url'], body(e), 1) for e in entries if e.get('_resourceType') == 'Stylesheet']
+        self.callers = Callers({e['request']['url']: body(e) for e in [*scripts(entries), document]})
 
     def handle_starttag(self, tag, attrs):
         found = dict(attrs)
@@ -212,9 +215,11 @@ class Attribution:
         return queue.pop(0) if queue else None
 
     def called(self, call: dict, address: str) -> tuple[dict, dict | None]:
-        stack = [frame for frame in call.get('stack') or [] if frame.get('file')]
+        stack, caller = self.served.callers.mark([frame for frame in call.get('stack') or [] if frame.get('file')])
         top = stack[0] if stack else {}
-        found = trigger(call['type'], 'observed', top.get('file'), top.get('line'), top.get('column'), stack)
+        found = trigger(call['type'], 'observed', top.get('file'), top.get('line'), top.get('column'))
+        if stack:
+            found.update(stack=stack, caller=caller and {key: caller.get(key) for key in ('file', 'line', 'column')})
         written = self.served.in_scripts(address)
         if written and (written[1], written[2]) != (found['file'], found['line']):
             return found, {'file': written[1], 'line': written[2]}

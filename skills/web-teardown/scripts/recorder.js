@@ -17,9 +17,10 @@
     }
   };
 
-  const CALLS = 500;
-  const FRAMES = 6;
+  const CALLS = 2000;  // a journey's later steps still need room
+  const FRAMES = 24;  // an HTTP client and what it runs through can take a dozen before the app's own
   const FRAME = /((?:https?|blob):[^\s()]+?):(\d+):(\d+)\)?\s*$/;
+  const FUNCTION = /^\s*at (?:async )?(.+?) \((?:https?|blob):/;  // a minifier keeps method names: they mark a library
   // The frames below `wrapper`, so none of the recorder's own. A page may turn stack traces off.
   const stackBelow = (wrapper) => {
     const limit = Error.stackTraceLimit;
@@ -27,8 +28,9 @@
       Error.stackTraceLimit = FRAMES;
       const holder = {};
       Error.captureStackTrace(holder, wrapper);
-      return String(holder.stack).split('\n').map((line) => FRAME.exec(line)).filter(Boolean)
-        .map(([, file, line, column]) => ({ file, line: Number(line), column: Number(column) }));
+      return String(holder.stack).split('\n').map((text) => [FRAME.exec(text), FUNCTION.exec(text)]).filter(([at]) => at)
+        .map(([[, file, line, column], named]) => ({ file, line: Number(line), column: Number(column),
+                                                     function: named ? named[1].slice(0, 80) : '' }));
     } catch (e) {
       return [];
     } finally {

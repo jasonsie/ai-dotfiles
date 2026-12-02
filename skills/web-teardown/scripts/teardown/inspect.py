@@ -20,7 +20,7 @@ from .questions.design_system import stylesheet_text
 
 OWN_OPTIONS = ('-h', '--help', '--find', '--context', '--run')
 HOPS = 20
-FRAMES = 6
+FRAMES = 8
 CANDIDATES = 8
 REQUESTS, LOADING, REGIONS, PAYLOADS, SCRIPTS = 40, 30, 20, 8, 12  # lines of each list shown
 CHANGES, SLOWEST = 15, 3
@@ -268,6 +268,7 @@ def timeline_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
         method = '' if row['method'] == 'GET' else row['method'] + ' '
         rows.append(f"  {row['n']:>3}  {row['start_ms']} ms  {row['type']}  {sizes(row)}  "
                     f"{method}{shown(row['url'])} <- {origin}" + (f" ({asked['how']})" if asked['how'] else '')
+                    + timeline_report.called_from(asked, shown)
                     + (f"; second visit: {row['second_visit']}" if row.get('second_visit') else ''))
     return lines + some(rows, REQUESTS, 'requests', f'anatomy/{page}/timeline.md')
 
@@ -401,11 +402,21 @@ def asked_by(row: dict, document: dict, own: str, shown) -> list[str]:
     if asked['file'] == own:
         words += element(document, row)
     lines = [f'   {words}']
-    if asked.get('stack') and len(asked['stack']) > 1:
-        lines.append('   stack: ' + ' <- '.join(shown(frame['file']) + place(frame) for frame in asked['stack'][:FRAMES]))
+    stack = asked.get('stack') or []
+    if len(stack) > 1 or any(frame.get('library') for frame in stack):
+        more = f' <- … {len(stack) - FRAMES} more frames' if len(stack) > FRAMES else ''
+        lines.append('   stack: ' + ' <- '.join(framed(frame, shown) for frame in stack[:FRAMES]) + more)
+    if any(frame.get('library') for frame in stack):
+        caller = asked.get('caller')
+        lines.append(f"   caller: {shown(caller['file'])}{place(caller)}, the first frame outside the known libraries"
+                     if caller else '   no caller: every recorded frame is inside a known library')
     if row['named']:
         lines.append(f"   address written at {shown(row['named']['file'])}:{row['named']['line']} (inferred)")
     return lines
+
+
+def framed(frame: dict, shown) -> str:
+    return shown(frame['file']) + place(frame) + (f" ({frame['library']})" if frame.get('library') else '')
 
 
 def place(found: dict) -> str:

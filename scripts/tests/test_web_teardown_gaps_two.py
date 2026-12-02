@@ -281,5 +281,74 @@ class InspectA11yTest(GapsTwo):
         self.assertIn('no accessibility audit', err)
 
 
+class Called(GapsTwo):
+    """One page whose app code asks for /api/items through the frames a page recorder logged."""
+    APP = 'function load(){return client.get("/api/items")}\n'
+    CHUNK = SHOP + '/chunk-LIB.js'
+
+    def frame(self, url, text, at, function=''):
+        """The recorder's frame for the call written where `at` first stands in the text."""
+        before = text[:text.index(at)]
+        return {'file': url, 'line': before.count('\n') + 1, 'column': len(before) - before.rfind('\n'),
+                'function': function}
+
+    def called(self, library, frames, app=None, url=SHOP + '/api/items', call=None, entry_headers=()):
+        app = app or self.APP
+        self.captured(har(
+            entry(SHOP + '/', 'Document', PAGE), entry(self.CHUNK, text=library, at=10), entry(SHOP + '/main.js', text=app, at=20),
+            call or asked(url, at=30, text='[{"id":1}]')), files={
+                'page-log.json': {'calls': [{'type': 'fetch', 'url': url, 'method': 'GET', 'at': 30, 'stack': frames}]}})
+        self.evidence = self.analyzed()
+        return self.command('inspect', 'why', '/api/items')
+
+
+class CallerTest(Called):
+    AXIOS = ('class a{request(c){return this.send(c)}send(c){if(!c)throw new E("Request aborted","ECONNABORTED");'
+             'return fetch(c.url)}}const codes=["ERR_FR_TOO_MANY_REDIRECTS","ERR_DEPRECATED"];')
+
+    def test_the_first_frame_outside_a_bundled_http_library_is_the_caller(self):
+        out = self.called(self.AXIOS, [self.frame(self.CHUNK, self.AXIOS, 'fetch(c.url)', 'a.send'),
+                                       self.frame(self.CHUNK, self.AXIOS, 'this.send(c)', 'a.request'),
+                                       self.frame(SHOP + '/main.js', self.APP, 'client.get', 'load')])
+        self.assertIn('caller: /main.js:1:24', out)
+        self.assertIn('/chunk-LIB.js:1:%d (axios)' % (self.AXIOS.index('fetch(c.url)') + 1), out)
+
+    def test_angulars_backend_and_the_frames_between_are_passed_over(self):
+        angular = ('class n{fetchImpl=(...t)=>globalThis.fetch(...t);handle(t){return new O(i=>{this.doRequest(t,i)})}'
+                   'async doRequest(t){let o=this.createRequestInit(t);this.ngZone.runOutsideAngular(()=>this.fetchImpl(t.url,o))}}')
+        out = self.called(angular, [self.frame(self.CHUNK, angular, 'globalThis.fetch', 'n.fetchImpl'),
+                                    self.frame(self.CHUNK, angular, 'this.fetchImpl(t.url'),
+                                    self.frame(self.CHUNK, angular, 'runOutsideAngular(()=>', 'X.runOutsideAngular'),
+                                    self.frame(self.CHUNK, angular, 'createRequestInit(t);', 'n.doRequest'),
+                                    self.frame(self.CHUNK, angular, 'this.doRequest(t,i)'),
+                                    self.frame(SHOP + '/main.js', self.APP, 'client.get', 'load')])
+        self.assertIn('caller: /main.js:1:24', out)
+        self.assertEqual(out.count('(Angular HTTP)'), 5, out)
+
+    def test_a_library_served_under_its_own_name_is_known_by_its_file(self):
+        self.CHUNK = SHOP + '/npm/ky@1.7.2/dist/ky.min.js'
+        library = 'export default function(u){return fetch(u)}'
+        out = self.called(library, [self.frame(self.CHUNK, library, 'fetch(u)'),
+                                    self.frame(SHOP + '/main.js', self.APP, 'client.get', 'load')])
+        self.assertIn('(ky)', out)
+        self.assertIn('caller: /main.js:1:24', out)
+
+    def test_the_error_codes_in_an_apps_own_handler_do_not_make_it_a_library(self):
+        app = 'function load(){return fetch("/api/items").catch(e=>e.code==="ECONNABORTED"||e.code==="ERR_NETWORK")}\n'
+        out = self.called('', [self.frame(SHOP + '/main.js', app, 'fetch(', 'load')], app=app)
+        self.assertIn('fetch in /main.js:1:24', out)
+        self.assertNotIn('(axios)', out)
+
+    def test_a_stack_wholly_inside_libraries_names_no_caller(self):
+        out = self.called(self.AXIOS, [self.frame(self.CHUNK, self.AXIOS, 'fetch(c.url)', 'a.send')])
+        self.assertIn('no caller: every recorded frame is inside a known library', out)
+
+    def test_the_timeline_names_the_caller_beside_the_trigger(self):
+        self.called(self.AXIOS, [self.frame(self.CHUNK, self.AXIOS, 'fetch(c.url)', 'a.send'),
+                                 self.frame(SHOP + '/main.js', self.APP, 'client.get', 'load')])
+        self.assertIn('called from /main.js:1:24', self.artifact('timeline.md'))
+        self.assertIn('called from /main.js:1:24', self.command('inspect', 'timeline', 'p01'))
+
+
 if __name__ == '__main__':
     unittest.main()

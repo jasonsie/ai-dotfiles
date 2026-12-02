@@ -54,9 +54,18 @@ def described(row: dict, shown) -> str:
             words += f":{asked['line']}" + (f":{asked['column']}" if asked['column'] else '')
     if asked['how']:
         words += f" ({asked['how']})"
+    words += called_from(asked, shown)
     if row['named']:
         words += f"; address written at {shown(row['named']['file'])}:{row['named']['line']} (inferred)"
     return words
+
+
+def called_from(asked: dict, shown) -> str:
+    """Who asked, when a recorded call's top frame is a library's: the first frame outside them."""
+    caller, stack = asked.get('caller'), asked.get('stack')
+    if not caller or not stack or not stack[0].get('library'):
+        return ''
+    return f", called from {shown(caller['file'])}:{caller['line']}:{caller['column']}"
 
 
 def shown_page(address: str) -> str:

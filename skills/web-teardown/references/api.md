@@ -72,12 +72,14 @@ one line per host. Every fact gets its anchor ([report.md](report.md), "Anchors"
    and statuses, and the templates that call it (`inspect why <path>` names the loads that
    requested it). Done when every non-telemetry call in the timelines has a row.
 2. **The code that calls it.** `inspect why <path>`. An observed trigger (`fetch`, `xhr`,
-   `beacon`, `websocket`, `eventsource`) carries the page recorder's stack, up to six frames:
+   `beacon`, `websocket`, `eventsource`) carries the page recorder's stack, up to 24 frames:
    the top frame is often the HTTP library itself (Angular's fetch backend, axios's adapter, an
-   Apollo link), so walk down to the first frame in the app's own code and cite that file and
-   line. The stack stops at an `await` or a scheduler, so a caller behind one is not in it. An
-   inferred trigger (`address in code in main.js:2703`) is where the address is written, not
-   proof that line ran. Either way, read the call site: `inspect code <script> --find <a fixed
+   Apollo link). Frames of a known library are named, and `caller` is the first one outside them
+   (Angular HTTP, axios, Apollo, ky, graphql-request, RxJS, zone.js): read it with `inspect code`
+   before citing it, since a frame no rule knows (another library, a framework's scheduler) counts
+   as the caller too. A stack wholly inside libraries has no caller: a scheduler ran the call, so
+   find who declared it in code. An inferred trigger (`address in code in main.js:2703`) is where
+   the address is written, not proof that line ran. Either way, read the call site: `inspect code <script> --find <a fixed
    part of the path>`. A path built from parts (`${base}/items/${id}`) has no full string to
    find: search for its longest fixed segment.
 3. **The client wrapper.** From the call site, name the code between the component and the
