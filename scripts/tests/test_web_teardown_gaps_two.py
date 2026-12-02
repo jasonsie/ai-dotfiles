@@ -214,5 +214,31 @@ class StylesheetCodeTest(GapsTwo):
         self.assertIn('no script or stylesheet at nothing.css', err)
 
 
+class ScaleTest(GapsTwo):
+    SHEET = (':root{--font-size-lg:1.25rem;--space-2:8px;--tw-spacing:3px}'
+             'body{font-size:16px;margin:0 auto;padding:8px 16px}'
+             'p{font-size:14px;margin-bottom:16px;gap:var(--space-2)}'
+             'small{font-size:14px;padding:-4px 0}'
+             'h1{font-size:clamp(2rem, 5vw, 3rem);font:700 32px/40px sans-serif}'
+             'code{font-size:var(--font-size-lg)}.odd{margin-top:13px}')
+
+    def scales(self):
+        self.load(entry(SHOP + '/styles.css', 'Stylesheet', self.SHEET))
+        return {item['kind']: item for item in self.evidence['design-system'] if item['kind'].endswith('-scale')}
+
+    def test_the_font_sizes_the_stylesheets_set_make_a_scale(self):
+        found = self.scales()['type-scale']
+        self.assertEqual(found['value'], '4 sizes: 14px, 16px, 1.25rem, 32px')
+        self.assertEqual(found['flags']['most-used'], ['14px x2', '16px x1', '1.25rem x1', '32px x1'])
+        self.assertEqual((found['flags']['fluid'], found['flags']['through-variables']), (1, 1))
+
+    def test_margins_paddings_and_gaps_make_a_spacing_scale_with_its_grid(self):
+        found = self.scales()['spacing-scale']
+        self.assertEqual(found['value'], '4 lengths: 4px, 8px, 13px, 16px')
+        self.assertEqual(found['flags']['most-used'], ['8px x2', '16px x2', '4px x1', '13px x1'])
+        self.assertEqual(found['flags']['on-4px-grid'], '5 of 6 uses')
+        self.assertEqual(found['flags']['through-variables'], 1)
+
+
 if __name__ == '__main__':
     unittest.main()

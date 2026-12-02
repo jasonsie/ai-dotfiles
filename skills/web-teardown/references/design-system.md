@@ -33,6 +33,10 @@ stay in the private folder. The section follows [report.md](report.md).
   how many a `var()` reads, `framework-internal` (`--tw-*`), `undeclared-uses`, the number of
   groups, and `themes`: the scopes that redefine tokens (`.dark`, `[data-theme="dark"]`, a
   `prefers-color-scheme` query). Then one item per group, largest first, 12 at most.
+- `type-scale` (`font-size`) and `spacing-scale` (`spacing`: margins, paddings, gaps): the distinct
+  lengths declarations set, directly or as tokens named for size or space, with the 12 most used;
+  `fluid` counts `clamp()` and viewport sizes, `through-variables` the declarations that only read
+  a token, and the spacing scale says how many uses sit on a 4 px and an 8 px grid.
 - `palette`: distinct colors, notations (hex, rgb, hsl, lab, oklch), how many sit in tokens, and
   the five most used.
 - `breakpoints`: the widths media queries switch at, min-width and max-width apart.
@@ -95,12 +99,13 @@ path. Every fact gets its anchor ([report.md](report.md), "Anchors").
    `.tag[_ngcontent-%COMP%]`, and at run time `%COMP%` becomes the component's id, so a rule only
    matches that component's elements. Name what pierces it: `::ng-deep`, a `:host-context(.dark)`
    theme hook, global stylesheets, and tokens, which inherit through every scope.
-5. **Type and spacing scales.** `font-stack` (the families by role: body, headings, code,
-   icons), `font` (weights per family and files), and tokens named for size or space
-   (`--font-size-*`, `--space-*`, `--radius-*`). Where the scale is not in tokens, read it from
-   component styles in the scripts (`inspect code <main> --find font-size:`; a text may start
-   with a dash, as in `--find --mat-sys`). Write the scale as a list of steps, and say whether it is
-   regular (a ratio or a 4 or 8 px grid) or ad hoc.
+5. **Type and spacing scales.** `type-scale` and `spacing-scale` (from the captured stylesheets
+   and inline blocks), `font-stack` (the families by role: body, headings, code, icons), `font`
+   (weights per family and files), and tokens named for size or space (`--font-size-*`,
+   `--space-*`, `--radius-*`). Read a step in place with `inspect code <stylesheet> --find
+   font-size`; component styles compiled into scripts are not in the scales (`inspect code <main>
+   --find font-size:`; a text may start with a dash, as in `--find --mat-sys`). Write the scale as
+   a list of steps, and say whether it is regular (a ratio or a 4 or 8 px grid) or ad hoc.
 6. **Breakpoints and media features.** The widths, with min and max pairs (`700px` and `701px`
    is one breakpoint written twice), container queries, and the user-preference features the site
    honours (`prefers-reduced-motion`, `forced-colors`, `prefers-color-scheme`) with rule counts.
