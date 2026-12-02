@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import datetime
 import json
 
-from . import Refusal, browser, runs
+from . import Refusal, browser, redact, runs
 from .paths import private_folder
 
 STATE = ('/* web-teardown state */ (() => { let local = [], session = []; '
@@ -56,7 +56,7 @@ def begin(label: str, by: str) -> int:
     (folder / 'step.json').write_text(json.dumps({
         'journey': current['id'], 'name': current['name'], 'step': step, 'label': label, 'by': by,
         'began': datetime.now().isoformat(timespec='seconds')}, indent=1, ensure_ascii=False) + '\n')
-    (folder / 'before.json').write_text(json.dumps(state(run), indent=1, ensure_ascii=False) + '\n')
+    (folder / 'before.json').write_text(json.dumps(state(run)[0], indent=1, ensure_ascii=False) + '\n')
     browser.run(run, ['network', 'requests', '--clear'])
     notes['open_step'] = step
     runs.save_notes(run, notes)
@@ -76,14 +76,24 @@ def end() -> int:
         raise Refusal('no step is open: run `web-teardown step begin <label>` first')
     folder = run / 'capture/journeys' / step
     browser.run(run, ['wait', '--load', 'networkidle'], timeout=30)
-    after = state(run)
+    after, jar = state(run)
     (folder / 'after.json').write_text(json.dumps(after, indent=1, ensure_ascii=False) + '\n')
+    (folder / 'cookies.json').write_text(json.dumps(jar, indent=1, ensure_ascii=False) + '\n')  # values: private
+    (folder / 'storage.json').write_text(json.dumps(browser.storage(run), indent=1, ensure_ascii=False) + '\n')
     try:
         requests = json.loads(browser.run(run, ['--json', 'network', 'requests']).stdout)['data']['requests']
     except (ValueError, KeyError, TypeError):
         requests = []
+    for logged in requests:
+        if isinstance(logged, dict):
+            redact.scrub_request(logged)  # a sign-in the owner typed must not rest on disk
     (folder / 'requests.json').write_text(json.dumps(requests, indent=1, ensure_ascii=False) + '\n')
     record = json.loads((folder / 'step.json').read_text())
+    before = json.loads((folder / 'before.json').read_text())
+    gained_session = set(after.get('cookies', [])) - set(before.get('cookies', [])) \
+        or any(set(after.get(area) or []) - set(before.get(area) or []) for area in ('local', 'session'))
+    if notes.get('sign_in') and record['by'] == 'owner' and gained_session:
+        notes['signed_in'] = True  # the owner's step left a cookie or a storage key behind
     record['ended'] = datetime.now().isoformat(timespec='seconds')
     (folder / 'step.json').write_text(json.dumps(record, indent=1, ensure_ascii=False) + '\n')
     notes['open_step'] = None
@@ -93,15 +103,18 @@ def end() -> int:
     return 0
 
 
-def state(run) -> dict:
-    """The page's address, title, document, text length, History API log, storage keys and cookie names."""
+def state(run) -> tuple[dict, list]:
+    """The page's address, title, document, text length, History API log, storage keys and cookie names,
+    and the cookie jar they come from (values: a secret, kept by the caller in the private folder)."""
     try:
         found = json.loads(browser.run(run, ['--json', 'eval', STATE]).stdout)['data']['result'] or {}
     except (ValueError, KeyError, TypeError):
+        found = {}
+    if not isinstance(found, dict):
         found = {}
     try:
         jar = json.loads(browser.run(run, ['--json', 'cookies']).stdout)['data']['cookies']
         found['cookies'] = sorted({str(cookie.get('name')) for cookie in jar})  # names only: values are secrets
     except (ValueError, KeyError, TypeError):
-        found['cookies'] = []
-    return found
+        jar, found['cookies'] = [], []
+    return found, jar

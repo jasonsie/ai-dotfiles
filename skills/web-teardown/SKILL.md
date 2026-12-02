@@ -37,6 +37,8 @@ tools check ─▶ opening question ─▶ start ─▶ capture ─▶ analyze �
    - the pages for the baseline pass: default, the address given;
    - journeys to walk, such as sign-in, search to cart or checkout: default, none. Say that the
      owner takes the steps that type a password or spend money, in a browser window;
+   - whether to sign in: default no. Say that the owner signs in themselves, in a browser window,
+     and the agent never types or reads the password; suggest a test account;
    - the extra checks: default no. They go beyond what a visitor's browser does: one GraphQL
      schema request per GraphQL endpoint seen, the common API-doc addresses tried once each, and
      a crawl that opens one page of each kind of address (budget: default 50 pages), reading
@@ -47,8 +49,8 @@ tools check ─▶ opening question ─▶ start ─▶ capture ─▶ analyze �
    Nothing touches the site before the owner answers. With nobody to answer, take the defaults.
    Done when you have the answers or the defaults.
 3. **Start.** `web-teardown start <url> [--report-dir DIR] [--page URL ...] [--journey NAME ...]`,
-   with `--headed` when the owner will take a step, and `--extra-checks [--crawl-budget N]` only
-   after a yes. Pass on its note when the report folder sits
+   with `--sign-in` when the owner will sign in, `--headed` when the owner will take another
+   step, and `--extra-checks [--crawl-budget N]` only after a yes. Pass on its note when the report folder sits
    inside a git repo. Done when it prints `run <name> started`.
 4. **Capture.** `web-teardown capture` loads each page twice, the second time as a returning visitor
    would. Each page gets a line: `ok`, or what failed. A failed
@@ -97,6 +99,7 @@ The owner can run the same commands in any terminal.
 |---|---|
 | Stack and hosting | [references/stack-and-hosting.md](references/stack-and-hosting.md) |
 | Flows | [references/flows.md](references/flows.md) |
+| Authentication | [references/authentication.md](references/authentication.md) |
 | Rendering | [references/rendering.md](references/rendering.md) |
 | API | [references/api.md](references/api.md) |
 | Routing | [references/routing.md](references/routing.md) |
@@ -107,8 +110,6 @@ The owner can run the same commands in any terminal.
 | Accessibility | [references/accessibility.md](references/accessibility.md) |
 | Internationalization | [references/internationalization.md](references/internationalization.md) |
 | Design system | [references/design-system.md](references/design-system.md) |
-
-Authentication arrives in a later version; the summary lists it as not covered yet.
 
 `web-teardown start --mobile` loads every page as a phone would; offer it when the owner asks how
 the site serves phones.

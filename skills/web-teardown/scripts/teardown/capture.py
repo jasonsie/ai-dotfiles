@@ -12,8 +12,9 @@ import json
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
 
-from . import Refusal, browser, discovery, fingerprints, runs
+from . import Refusal, browser, discovery, fingerprints, redact, runs
 from .paths import private_folder
+from .questions.auth_signals import bot_checks
 from .questions.code import map_reference, scripts
 from .questions.rendering import DEVICE
 
@@ -72,7 +73,7 @@ def capture(given: list[str], announce: bool = True) -> int:
 
 
 def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
-    """A page's first load with its traffic recorded, then its rendered HTML, cookies, React tree and speed."""
+    """A page's first load with its traffic recorded, then its rendered HTML, cookies, storage, React tree and speed."""
     problems = []
     browser.run(run, ['open', 'about:blank'])  # launches the browser with nothing loaded yet
     if mobile:
@@ -85,7 +86,10 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
         problems.append('the network never went quiet; the recording holds what had loaded')
     har = folder / 'first.har'
     browser.run(run, ['network', 'har', 'stop', str(har)])
-    if not har.is_file():
+    if har.is_file() and not redact.scrub_har(har):  # a sign-in typed during the load must not rest on disk
+        har.unlink()
+        problems.append('the recording could not be read to remove typed passwords, so it was deleted')
+    elif not har.is_file():
         problems.append('no traffic was recorded')
     snapshot = browser.run(run, ['--json', 'eval', 'document.documentElement.outerHTML'])
     try:
@@ -98,6 +102,7 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
         (folder / 'cookies.json').write_text(json.dumps(cookies, indent=1, ensure_ascii=False) + '\n')
     except (ValueError, KeyError, TypeError):
         problems.append("no cookie jar read")
+    (folder / 'storage.json').write_text(json.dumps(browser.storage(run), indent=1, ensure_ascii=False) + '\n')  # values: private
     for name, command, key in (('react-tree.txt', ['react', 'tree'], 'tree'),
                                ('suspense.md', ['react', 'suspense'], 'report')):
         try:
@@ -131,12 +136,25 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool) -> dict:
             (folder / 'globals.json').write_text(json.dumps(found, indent=1, ensure_ascii=False) + '\n')
         except (ValueError, KeyError, TypeError):
             problems.append('no JavaScript globals read')
-    problems += source_maps(run, folder)
+    problems += source_maps(run, folder) + blocked_by_bot_check(folder)
     final = last_line(browser.run(run, ['get', 'url']).stdout)
     problems += second_load(run, folder, url)
     files = sorted(p.name for p in folder.iterdir())
     return {'final_url': final or url, 'loads': ['first'] + (['second'] if 'second.har' in files else []), 'device': DEVICE if mobile else 'desktop',
             'files': files, 'problems': problems}
+
+
+def blocked_by_bot_check(folder: Path) -> list[str]:
+    """A note for each bot check that refused the first load: the owner may clear it in the visible browser."""
+    try:
+        entries = json.loads((folder / 'first.har').read_text())['log']['entries']
+        jar = json.loads((folder / 'cookies.json').read_text()) if (folder / 'cookies.json').is_file() else []
+    except (OSError, ValueError, KeyError):
+        return []
+    rendered = (folder / 'rendered.html').read_text(errors='replace') if (folder / 'rendered.html').is_file() else None
+    return [f"the site blocked the browser ({found['vendor']}, status {found['status']}): the owner can clear the check in "
+            'the visible browser (start --headed, then a step taken --by owner), or the report records the block'
+            for found in bot_checks(entries, rendered, [str(cookie.get('name', '')) for cookie in jar]) if found['blocked']]
 
 
 def second_load(run: Path, folder: Path, url: str) -> list[str]:
@@ -148,7 +166,10 @@ def second_load(run: Path, folder: Path, url: str) -> list[str]:
     browser.run(run, ['open', url], timeout=120)
     browser.run(run, ['wait', '--load', 'networkidle'], timeout=45)
     browser.run(run, ['network', 'har', 'stop', str(folder / 'second.har')])
-    if not (folder / 'second.har').is_file():
+    if (folder / 'second.har').is_file() and not redact.scrub_har(folder / 'second.har'):
+        (folder / 'second.har').unlink()  # every raw recording is scrubbed right after it stops
+        problems.append('the second recording could not be read to remove typed passwords, so it was deleted')
+    elif not (folder / 'second.har').is_file():
         problems.append('no second load was recorded')
     answer = browser.run(run, ['--json', 'eval', CACHE_STATE], timeout=60)
     try:

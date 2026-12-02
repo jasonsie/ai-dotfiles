@@ -24,6 +24,7 @@ def parser() -> argparse.ArgumentParser:
     begin.add_argument('--mobile', action='store_true', help='load every page as a phone would')
     begin.add_argument('--journey', action='append', help='a journey to walk, such as "search to cart" (repeatable)')
     begin.add_argument('--headed', action='store_true', help='show the browser window, for steps the owner takes')
+    begin.add_argument('--sign-in', action='store_true', help='the owner signs in, in the browser window (implies --headed)')
     begin.add_argument('--extra-checks', action='store_true', help="the owner's yes to the extra checks (default: no)")
     begin.add_argument('--crawl-budget', type=int, default=crawl.DEFAULT_BUDGET, help='pages the crawl may open (default 50)')
     steps.add_parser('ab', help='the pinned agent-browser, kept in the run folder (args pass through)')
@@ -60,7 +61,7 @@ def main(argv: list[str]) -> int:
         args = parser().parse_args(argv)
         if args.command == 'start':
             return runs.start(args.url, args.report_dir, args.page, args.mobile, args.journey, args.headed,
-                              args.extra_checks, args.crawl_budget)
+                              args.extra_checks, args.crawl_budget, args.sign_in)
         if args.command == 'crawl':
             return crawl.crawl(args.budget, args.stop)
         if args.command == 'checks':
