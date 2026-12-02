@@ -61,7 +61,8 @@ tools check ─▶ opening question ─▶ start ─▶ capture ─▶ analyze �
    step, and `--extra-checks [--crawl-budget N]` only after a yes. Pass on its note when the report folder sits
    inside a git repo. Done when it prints `run <name> started`.
 4. **Capture.** `web-teardown capture` loads each page twice, the second time as a returning visitor
-   would. Each page gets a line: `ok`, or what failed. A failed
+   would; add `--keyboard` when the owner asks about accessibility or keyboard use (40 Tab presses
+   per page, nothing activated). Each page gets a line: `ok`, or what failed. A failed
    page becomes an open point in the report, not a reason to stop. Done when every page has a line.
    Then walk each journey as [references/flows.md](references/flows.md) says. Done when every
    journey has its steps, or the point where it stopped. With the extra checks on, say again what

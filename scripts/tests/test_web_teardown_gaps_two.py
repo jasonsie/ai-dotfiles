@@ -450,5 +450,69 @@ class JourneyTriggerTest(GapsTwo):
         self.assertNotIn('calls', (step / 'after.json').read_text())
 
 
+class KeyboardTest(GapsTwo):
+    PRESSES = 40
+
+    def stop(self, key, tag='a', tabbable=9, **more):
+        if not key:
+            return {'result': {'key': 0, 'tabbable': tabbable}}
+        return {'result': {'key': key, 'tabbable': tabbable, 'tag': tag, 'role': None, 'type': None, 'id': None,
+                           'class': None, 'named': True, 'seen': True, 'dialog': False, 'frame': False, **more}}
+
+    def walk(self, stops, *start):
+        script = self.root / 'script.json'
+        script.write_text(json.dumps({'focus': stops}))
+        self.env['STUB_SCRIPT'] = str(script)
+        recording, rendered = self.root / 'first.har', self.root / 'rendered.html'
+        recording.write_text(json.dumps(har(entry(SHOP + '/', 'Document', PAGE))))
+        rendered.write_text(PAGE)
+        self.env.update(STUB_HAR=str(recording), STUB_HTML=str(rendered), STUB_URL=SHOP + '/')
+        self.run_folder = self.start(*start, url=SHOP + '/')
+        self.command('capture', '--keyboard')
+        self.evidence = self.analyzed()
+        return self.items('accessibility', 'keyboard')['tab order'], self.items('accessibility', 'focus-trap')['tab order']
+
+    def presses(self):
+        return sum(1 for call in self.calls('agent-browser') if call[1][-2:] == ['press', 'Tab'])
+
+    def test_a_fixed_number_of_tab_presses_records_what_takes_focus(self):
+        page = [self.stop(1, id='skip', tabbable=3), self.stop(2, tag='input', type='search', named=False, tabbable=3),
+                self.stop(3, tag='button', role='tab', **{'class': 'menu'}, seen=False, tabbable=3), self.stop(0, tabbable=3)]
+        order, trap = self.walk(page * 10)
+        self.assertEqual(self.presses(), self.PRESSES)
+        self.assertEqual(order['value'], '40 Tab presses: 3 elements took focus, of 3 that can')
+        self.assertEqual(order['flags']['order'], ['a#skip', 'input[type=search]', 'button[role=tab].menu', 'the page itself'])
+        self.assertEqual(order['flags']['without-a-name'], ['input[type=search]'])
+        self.assertEqual(order['flags']['not-visible'], ['button[role=tab].menu'])
+        self.assertFalse(trap['present'])
+
+    def test_focus_that_cannot_leave_a_group_of_elements_is_a_trap(self):
+        stops = [self.stop(1, id='home'), self.stop(2, id='card'), self.stop(3, id='pay')]
+        stops += [self.stop(2, id='card'), self.stop(3, id='pay')] * 19
+        _, trap = self.walk(stops[:self.PRESSES])
+        self.assertEqual(trap['value'], 'from press 2, Tab only goes round 2 elements: a#card, a#pay')
+        self.assertFalse(trap['flags']['in-a-dialog'])
+
+    def test_focus_that_stops_moving_is_a_trap_and_a_frame_is_not(self):
+        framed = [self.stop(1), *[self.stop(2, tag='iframe', frame=True)] * 5, self.stop(3), self.stop(0)]
+        _, trap = self.walk((framed * 5)[:self.PRESSES])
+        self.assertFalse(trap['present'], trap)
+
+    def test_a_stuck_element_is_a_trap(self):
+        _, trap = self.walk([self.stop(1), *[self.stop(2, tag='div', dialog=True)] * 39])
+        self.assertEqual(trap['value'], 'from press 2, Tab stays on div')
+        self.assertTrue(trap['flags']['in-a-dialog'])
+
+    def test_a_signed_in_runs_elements_keep_only_their_kind(self):
+        order, _ = self.walk([self.stop(1, id='SECRET-TWO-COOKIE'), self.stop(0)] * 20, '--sign-in')
+        self.assertEqual(order['flags']['order'], ['a', 'the page itself'])
+        self.assertNotIn('SECRET', (self.run_folder / 'capture/p01/keyboard.json').read_text())
+
+    def test_without_the_flag_no_key_is_pressed(self):
+        self.load()
+        self.assertEqual(self.presses(), 0)
+        self.assertNotIn('keyboard', {item['kind'] for item in self.evidence.get('accessibility', [])})
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -30,6 +30,13 @@ follows [report.md](report.md).
   `anatomy/accessibility.md`.
 - `incomplete`: checks axe could not decide (often contrast over an image or gradient); a person
   has to look.
+- `keyboard` (`tab order`, only after `capture --keyboard`): what held the focus after each of 40
+  Tab presses on a freshly opened page: the elements in order (tag, type, role, id or class), how
+  many can take focus, those `without-a-name` and those `not-visible`. A signed-in run keeps tag,
+  type and role only.
+- `focus-trap`: present when Tab stopped moving, or went round fewer elements than can take focus
+  without passing the page itself; `in-a-dialog` marks a dialog, where holding the focus is right
+  if Escape closes it. Absent means none within those presses.
 - `structure`: landmarks (`header`, `nav`, `main`, `aside`, `footer`, or their roles), the
   heading outline with skipped levels marked, images without `alt`, the page language, and the
   ARIA roles beyond landmarks (`dialog`, `tab`, `menu`, …) with the count of `aria-*` attributes.
@@ -65,7 +72,9 @@ Per template, on its first page; then say where the other templates differ (a me
    Name content outside every landmark (the `region` rule) and duplicate landmarks
    (`landmark-unique`, `landmark-no-duplicate-banner`). Check icon components hide their
    ligature text (`aria-hidden="true"` in their template) so "search" or "menu" is not read twice.
-4. **The keyboard path.** What a Tab press meets, in order: a skip link
+4. **The keyboard path.** What a Tab press meets, in order (the `tab order` and `focus-trap`
+   items; with no keyboard pass, infer it and say so, or capture the page again with
+   `--keyboard`): a skip link
    (`inspect code <main> --find "Skip to"`, and what it focuses), the navigation, the main
    content's links and controls, widgets. Per custom widget in `structure` roles (`tablist`,
    `menu`, `dialog`, `combobox`), find its key handling with `inspect code <script> --find

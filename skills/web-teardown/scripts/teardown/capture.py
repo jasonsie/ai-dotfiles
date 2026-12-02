@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
 
-from . import Refusal, addresses, browser, discovery, fingerprints, redact, runs, trace
+from . import Refusal, addresses, browser, discovery, fingerprints, keyboard, redact, runs, trace
 from .paths import private_folder
 from .questions.auth_signals import bot_checks
 from .questions.code import map_reference, scripts
@@ -45,8 +45,9 @@ CACHE_STATE = (  # what the browser kept after the second load: how each resourc
     'return {resources, workers, caches: stores}; })()')
 
 
-def capture(given: list[str], announce: bool = True, revisit: bool = True) -> int:
-    """`revisit` loads each page a second time, as a returning visitor would; the crawl skips it."""
+def capture(given: list[str], announce: bool = True, revisit: bool = True, tabbed: bool = False) -> int:
+    """`revisit` loads each page a second time, as a returning visitor would; the crawl skips it.
+    `tabbed` adds the keyboard pass."""
     run = runs.require_current()
     data = runs.notes(run)
     for url in given:
@@ -63,7 +64,9 @@ def capture(given: list[str], announce: bool = True, revisit: bool = True) -> in
         page = f"p{data['pages'].index(url) + 1:02d}"
         record = {'page': page, 'url': url, **first_load(run, private_folder(folder / page), url,
                                                           data.get('mobile', False), revisit,
-                                                          traced=starts_a_template(data['pages'], url))}
+                                                          traced=starts_a_template(data['pages'], url),
+                                                          tabbed=tabbed,
+                                                          signed_in=data.get('sign_in') or data.get('signed_in'))}
         index[page] = record
         if 'first.har' in record['files']:
             discovery.fetch_once(run, record['final_url'])
@@ -84,7 +87,8 @@ def starts_a_template(pages: list[str], url: str) -> bool:
         (str(number), address) for number, address in enumerate(earlier)).values())
 
 
-def first_load(run: Path, folder: Path, url: str, mobile: bool, revisit: bool, traced: bool) -> dict:
+def first_load(run: Path, folder: Path, url: str, mobile: bool, revisit: bool, traced: bool, tabbed: bool = False,
+               signed_in: bool = False) -> dict:
     """A page's first load with its traffic recorded, then its rendered HTML, cookies, storage, React tree and speed."""
     problems = []
     browser.run(run, ['open', 'about:blank'])  # launches the browser with nothing loaded yet
@@ -151,6 +155,8 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, revisit: bool, t
             problems.append('no JavaScript globals read')
     problems += source_maps(run, folder) + blocked_by_bot_check(folder)
     final = last_line(browser.run(run, ['get', 'url']).stdout)
+    if tabbed:
+        problems += keyboard.walk(run, folder, url, signed_in)
     if revisit:
         problems += second_load(run, folder, url)
     files = sorted(p.name for p in folder.iterdir())

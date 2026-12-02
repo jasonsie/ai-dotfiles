@@ -40,7 +40,7 @@ def analyze(run_name: str | None) -> int:
                  'a11y': load_json(folder / 'a11y.json'), 'storage': load_json(folder / 'storage.json'),
                  'globals': load_json(folder / 'globals.json'),
                  'page_log': load_json(folder / 'page-log.json'), 'second_har': load_json(folder / 'second.har'),
-                 'trace': load_json(folder / 'trace-summary.json'),
+                 'trace': load_json(folder / 'trace-summary.json'), 'keyboard': load_json(folder / 'keyboard.json'),
                  'cache_state': load_json(folder / 'cache-state.json'),
                  'maps': [{**m, 'map': load_json(folder / m['file'])} for m in load_json(folder / 'maps.json') or []
                           if m.get('file')]}
