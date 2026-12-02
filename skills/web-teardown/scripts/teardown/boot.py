@@ -40,6 +40,10 @@ ROUTE_OBJECT = re.compile(
     r'(?:redirectTo\s*:\s*(["\'`])([\w\-./:*]{0,120})\3|component\s*:\s*(?!function\b|async\b)([A-Za-z_$][\w$.]{0,60})(?![\w$.]|\s*\())')
 LAZY = re.compile(r'(?<![\w$])(?:React\.)?(lazy|defineAsyncComponent)\(\s*(?:async\s*)?\(\)\s*=>\s*import\(\s*(["\'`])([^"\'`]{1,200})\2')
 DEFER_NAMED = 'ɵɵdefer'
+TRIGGER = r'ɵɵdefer(?P<kind>Prefetch|Hydrate)?(?:On(?P<on>Idle|Immediate|Timer|Hover|Interaction|Viewport)|(?P<other>When|Never))'
+RENAMED_TRIGGER = re.compile(TRIGGER + r'["\']?\s*:\s*(?P<local>[A-Za-z_$][\w$]*)')  # the compiler's own export table
+NAMED_TRIGGER = re.compile(rf'(?<![\w$]){TRIGGER}(?![\w$])')
+AFTER_BLOCK = 600  # characters after a block's instruction in which its triggers are called
 IMPORT = re.compile(r'\bimport\(\s*(["\'`])([^"\'`$\s]{1,200})\1')
 
 
@@ -258,20 +262,52 @@ def defer_functions(text: str) -> set[str]:
     return found
 
 
-def deferred(text: str, instructions: set[str]) -> list[tuple[int, dict]]:
-    """Deferred blocks and lazy components, each with the modules it loads."""
+def trigger_words(found: re.Match) -> str:
+    what = f"on {found['on'].lower()}" if found['on'] else found['other'].lower()
+    return f"{found['kind'].lower()} {what}" if found['kind'] else what
+
+
+def trigger_functions(text: str) -> dict[str, str]:
+    """The names under which a bundle calls Angular's defer triggers: their own, where the code keeps
+    them, and the short ones the compiler's export table ties to them."""
+    found = {hit.group(0): trigger_words(hit) for hit in NAMED_TRIGGER.finditer(text)}
+    found.update((hit['local'], trigger_words(hit)) for hit in RENAMED_TRIGGER.finditer(text))
+    return found
+
+
+def triggers_after(text: str, at: int, until: int, triggers: dict[str, str]) -> list[str]:
+    """The triggers called between a block's instruction and the next block or function."""
+    if not triggers:
+        return []
+    reach = text[at:min(until, at + AFTER_BLOCK)].split('function ', 1)[0]
+    names = '|'.join(re.escape(name) for name in sorted(triggers, key=len, reverse=True))
     found = []
-    for name in instructions:
-        for at, arguments in calls_of(name, text):
-            shape = re.match(r'\d+,\d+(?:,([\w$]+))?', arguments)
-            if not shape:
-                continue
-            loads = []
-            if shape.group(1):
-                resolver = re.search(rf'(?<![\w$.]){re.escape(shape.group(1))}=\(\)=>\[', text)
-                if resolver:
-                    loads = [hit.group(2) for hit in IMPORT.finditer(bracketed(text, resolver.end() - 1, '[', ']'))]
-            found.append((at, {'how': 'Angular @defer block', 'loads': loads}))
+    for hit in re.finditer(rf'(?<![\w$])({names})\((\d{{1,9}}(?=[,)]))?', reach):
+        name, number = hit.group(1), hit.group(2)
+        if reach[hit.start() - 1:hit.start()] == '.' and not name.startswith('ɵ'):
+            continue  # another object's method that happens to share a short name
+        words = triggers[name] + (f'({number} ms)' if number and triggers[name].endswith('timer') else '')
+        if words not in found:
+            found.append(words)
+    return found
+
+
+def deferred(text: str, instructions: set[str], triggers: dict[str, str]) -> list[tuple[int, dict]]:
+    """Deferred blocks, each with the modules it loads and the triggers the code names, and lazy components."""
+    blocks = sorted((at, len(name) + len(arguments) + 2, arguments)
+                    for name in instructions for at, arguments in calls_of(name, text)
+                    if re.match(r'\d+,\d+', arguments))
+    found = []
+    for number, (at, length, arguments) in enumerate(blocks):
+        shape = re.match(r'\d+,\d+(?:,([\w$]+))?', arguments)
+        loads = []
+        if shape.group(1):
+            resolver = re.search(rf'(?<![\w$.]){re.escape(shape.group(1))}=\(\)=>\[', text)
+            if resolver:
+                loads = [hit.group(2) for hit in IMPORT.finditer(bracketed(text, resolver.end() - 1, '[', ']'))]
+        until = blocks[number + 1][0] if number + 1 < len(blocks) else len(text)
+        found.append((at, {'how': 'Angular @defer block', 'loads': loads,
+                           'triggers': triggers_after(text, at + length, until, triggers)}))
     for hit in LAZY.finditer(text):
-        found.append((hit.start(), {'how': f'{hit.group(1)}()', 'loads': [hit.group(3)]}))
+        found.append((hit.start(), {'how': f'{hit.group(1)}()', 'loads': [hit.group(3)], 'triggers': []}))
     return sorted(found, key=lambda pair: pair[0])

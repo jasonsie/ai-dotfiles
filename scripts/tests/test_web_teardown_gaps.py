@@ -347,5 +347,42 @@ class HydrationProofTest(Gaps):
         self.assertIn('withIncrementalHydration() (on: 1 ngb block in the server HTML)', value)
 
 
+class DeferTriggerTest(Gaps):
+    MAIN = ('const env={ɵɵdefer:Lv,ɵɵdeferWhen:Pv,ɵɵdeferOnViewport:tE,ɵɵdeferOnTimer:qv,ɵɵdeferPrefetchOnIdle:Bv,'
+            'ɵɵdeferHydrateOnInteraction:eE,ɵɵdeferOnHover:Yv};\n'
+            'function Lv(a,b){le("NgDefer")}\n'
+            'function A(e){e&1&&(Lv(2,1,Qn),Bv(),tE(0,-1)),e&2&&Pv(t.show())}\n'
+            'function B(e){Lv(5,3),qv(500),eE()}\n'
+            'function C(e){Lv(9,4)}\n'
+            'export{Lv as Nr,Yv as zz}')
+    CHUNK = 'import{Nr as q,zz as h}from"./main.js";\nfunction D(e){q(7,4),h(0)}'
+    HTML = ('<html><body><div ngb="d0" jsaction="click:;keydown:;">a</div><p ngb="d0" jsaction="click:;keydown:;">b</p>'
+            '<div ngb="d1" jsaction="mouseenter:;mouseover:;focusin:;">c</div><div ngb="d2">d</div>'
+            '<script src="main.js" type="module"></script><script src="chunk.js" type="module"></script></body></html>')
+
+    def load(self):
+        self.captured(har(entry(SHOP + '/', 'Document', self.HTML), entry(SHOP + '/main.js', text=self.MAIN, at=10),
+                          entry(SHOP + '/chunk.js', text=self.CHUNK, at=20)), self.HTML)
+        return self.analyzed()
+
+    def test_each_deferred_block_lists_the_triggers_the_compiled_code_names(self):
+        self.load()
+        scripts = json.loads((self.run_folder / 'anatomy/p01/scripts.json').read_text())['scripts']
+        found = {s['name']: [(d['line'], d['triggers']) for d in s['deferred']] for s in scripts}
+        self.assertEqual(found['main.js'], [(3, ['prefetch on idle', 'on viewport', 'when']),
+                                            (4, ['on timer(500 ms)', 'hydrate on interaction']), (5, [])])
+        self.assertEqual(found['chunk.js'], [(2, ['on hover'])], 'a trigger imported under another name')
+        self.assertIn('| none named |', self.artifact('scripts.md'))
+
+    def test_the_html_names_the_triggers_of_its_incremental_hydration_blocks(self):
+        evidence = self.load()
+        [marker] = [i for i in evidence['rendering'] if i['name'] == 'incremental-hydration']
+        self.assertEqual(marker['value'], '3 blocks: d0 hydrate on interaction, d1 hydrate on hover, '
+                                          'd2 with no trigger named in the HTML')
+        [blocks] = [i for i in evidence['rendering'] if i['kind'] == 'deferred']
+        self.assertIn('4 deferred blocks', blocks['value'])
+        self.assertIn('on viewport 1', blocks['value'])
+
+
 if __name__ == '__main__':
     unittest.main()
