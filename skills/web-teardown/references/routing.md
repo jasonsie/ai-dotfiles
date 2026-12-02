@@ -33,7 +33,9 @@ by route. The section follows
   data requests), grouped into kinds: numbers, ids, hashes, slugs and code identifiers (`Toolbar`,
   `provideRouter`, `LISTBOX`) are `*`, query values drop and their names stay. Five or more one-word
   pages under one parent count as one kind too, and so do five or more sections of pages below the
-  first level (`/api/core/*`, `/api/router/*`, … become `/api/*/*`).
+  first level (`/api/core/*`, `/api/router/*`, … become `/api/*/*`). Single pages deeper down join such a shared kind, or
+  one another where their names show one shape (`/cli/*/*`, `/api/aria/*/guide/aria/*`), and the
+  sections' own pages become one kind too (`/guide/*`).
 - `navigation`: History API calls during each first load (a router settling its address), and
   how the journey steps moved: `full load`, `client-side`, `address change` or `none`.
 - `chunks`: the scripts a client-side journey step loaded, which is code splitting seen at work.

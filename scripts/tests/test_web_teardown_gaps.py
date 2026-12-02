@@ -453,5 +453,23 @@ class UnknownPathTest(Gaps):
         self.assertEqual([call for call in self.calls('agent-browser') if 'no-such-page' in ' '.join(call[1])], [])
 
 
+class SiblingKindTest(Gaps):
+    def test_leaves_that_are_one_kind_of_page_group_together(self):
+        paths = (FIXTURES / 'gaps/docs-site.txt').read_text().split()
+        html = ''.join(f'<a href="{path}">x</a>' for path in paths)
+        self.captured(har(entry(SHOP + '/', 'Document', html)), html)
+        self.analyzed()
+        kinds = json.loads((self.run_folder / 'anatomy/routes.json').read_text())['kinds']
+        self.assertEqual(kinds, {
+            '/': 1, '/cli': 1,
+            '/cli/*': 6,  # add, build and the four sections' own pages
+            '/cli/*/*': 14,  # a section of many beside sections that repeat each other's commands
+            '/api/aria/*/guide/aria/*': 5,  # one shape under different names
+            '/guide/*': 6, '/guide/*/*': 6,  # a stray deeper page joins the sections' shared kind
+            '/dashboard/settings/profile': 1, '/dashboard/settings/security': 1, '/dashboard/billing/invoices': 1,
+            '/dashboard/billing/plans': 1, '/dashboard/team/members': 1,  # five different pages stay five
+        })
+
+
 if __name__ == '__main__':
     unittest.main()
