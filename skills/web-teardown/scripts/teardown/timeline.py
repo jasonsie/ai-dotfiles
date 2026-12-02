@@ -1,0 +1,147 @@
+"""The load timeline of each page template: every request of its first page's first load, in order,
+with its times, size, cache status, priority and trigger.
+
+A template is a kind of address among the captured pages; its artifacts sit under anatomy/<the id of
+its first page>/: timeline.md, with its graphs, in the report folder, and timeline.json for the agent
+in the run's private folder. Every address written has passed redaction.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from datetime import datetime
+import json
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from . import addresses, redact, runs, timeline_report
+from .paths import private_folder
+from .questions.caching import CDN_HEADERS, CDN_WORDS, resource_type
+from .questions.security_headers import header_map, main_document
+from .questions.stack import site
+from .triggers import Attribution, Served
+
+FIRST_PARTY = 'first party'
+
+
+def analyze_run(run: Path, evidence) -> None:
+    pages = load(run / 'capture/pages.json') or []
+    report = Path(runs.notes(run)['report_dir'])
+    for template, members in templates(pages):
+        first = members[0]
+        folder = run / 'capture' / first['page']
+        found = build(first, load(folder / 'first.har'), load(folder / 'trace-summary.json'), load(folder / 'page-log.json'))
+        if found is None:
+            continue
+        found = {'page': first['page'], 'template': template, 'pages': [p['page'] for p in members], **found}
+        where = f"anatomy/{first['page']}/timeline"
+        private = private_folder(run / 'anatomy' / first['page'])
+        (private / 'timeline.json').write_text(json.dumps(found, indent=1, ensure_ascii=False) + '\n')
+        target = report / f'{where}.md'
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(timeline_report.markdown(found))
+        add_evidence(evidence, found, f'{where}.md')
+        print(f'load timeline of {template}: {target}')
+
+
+def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
+    """(kind of address, its pages in the run's order), by each template's first page."""
+    number = lambda page: int(page['page'].lstrip('p'))  # noqa: E731
+    groups = addresses.group(page['url'] for page in pages)
+    found = [(redact.url(kind) if '?' in kind else kind, sorted((p for p in pages if p['url'] in members), key=number))
+             for kind, members in groups.items()]
+    return sorted(found, key=lambda group: number(group[1][0]))
+
+
+def build(page: dict, har: dict | None, summary: dict | None, log: dict | None) -> dict | None:
+    entries = [e for e in (har or {}).get('log', {}).get('entries', [])
+               if urlsplit(e['request']['url']).scheme in ('http', 'https')]
+    document = main_document([e for e in entries if e['response'].get('status', 0) < 300] or entries, page)
+    if document is None:
+        return None
+    served = Served(entries, document)
+    attribution = Attribution(served, summary, (log or {}).get('calls') or [])
+    own = site(urlsplit(served.document).hostname or '')
+    party = lambda address: FIRST_PARTY if site(urlsplit(address).hostname or '') == own \
+        else site(urlsplit(address).hostname or '')  # noqa: E731
+    evaluated = {e['url']: e['ms'] for e in (summary or {}).get('evaluations', [])}
+    began = min(moment(e) for e in entries)
+    rows = []
+    for entry in sorted(entries, key=moment):
+        request, response = entry['request'], entry['response']
+        kind = resource_type(entry)
+        traced = None if request['method'] == 'OPTIONS' else attribution.traced_request(request['method'], request['url'])
+        asked, written = attribution.of(entry, kind, traced)
+        size = response.get('content', {}).get('size')
+        rows.append({
+            'url': request['url'], 'method': request['method'], 'type': kind, 'status': response.get('status'),
+            'start_ms': round((moment(entry) - began) * 1000), 'duration_ms': round(max(entry.get('time') or 0, 0)),
+            'size': size if isinstance(size, int) and size > 0 else max(response.get('bodySize') or 0, 0),
+            'transfer': (traced or {}).get('transfer'), 'cache': cache_status(response, traced),
+            'render_blocking': (traced or {}).get('render_blocking'), 'priority': (traced or {}).get('priority'),
+            'party': party(request['url']), 'evaluation_ms': evaluated.pop(request['url'], None),
+            'trigger': asked, 'named': written,
+        })
+    for call in attribution.unrecorded_sockets():
+        asked, written = attribution.called(call, call['url'])
+        rows.append({'url': call['url'], 'method': 'GET', 'type': call['type'], 'status': None,
+                     'start_ms': round(call.get('at') or 0), 'duration_ms': None, 'size': 0, 'transfer': None,
+                     'cache': None, 'render_blocking': None, 'priority': None, 'party': party(call['url']),
+                     'evaluation_ms': None, 'trigger': asked, 'named': written})
+    rows.sort(key=lambda row: row['start_ms'])
+    return redacted({
+        'url': page.get('final_url') or page['url'], 'document': served.document,
+        'traced': bool((summary or {}).get('requests')), 'recorder': 'calls' in (log or {}),
+        'milestones': (summary or {}).get('paint', {}), 'long_tasks': (summary or {}).get('long_tasks', []),
+        'evaluations': (summary or {}).get('evaluations', []),
+        'requests': [{'n': n, **row} for n, row in enumerate(rows, 1)],
+    })
+
+
+def moment(entry: dict) -> float:
+    return datetime.fromisoformat(entry['startedDateTime'].replace('Z', '+00:00')).timestamp()
+
+
+def cache_status(response: dict, traced: dict | None) -> str | None:
+    """How the response was served: from the browser, from a service worker, or what a CDN says of it."""
+    words = []
+    if response.get('status') == 304:
+        words.append('revalidated (304)')
+    elif (traced or {}).get('from_service_worker'):
+        words.append('from a service worker')
+    elif (traced or {}).get('from_cache'):
+        words.append('from the browser cache')
+    headers = header_map(response.get('headers', []))
+    for name in CDN_HEADERS:
+        found = CDN_WORDS.findall(' '.join(headers.get(name, [])))
+        if found:
+            words.append(f'CDN {found[0].upper()}')
+            break
+    age = next((value for value in headers.get('age', []) if value.isdigit() and int(value) > 0), None)
+    if age:
+        words.append(f'age {age} s')
+    return ', '.join(words) or None
+
+
+def redacted(value, name: str = ''):
+    """The timeline with every address in it redacted."""
+    if isinstance(value, dict):
+        return {key: redacted(item, key) for key, item in value.items()}
+    if isinstance(value, list):
+        return [redacted(item, name) for item in value]
+    return redact.url(value) if name in ('url', 'file', 'document') and isinstance(value, str) else value
+
+
+def add_evidence(evidence, found: dict, artifact: str) -> None:
+    how = Counter(row['trigger']['how'] for row in found['requests'])
+    counts = f"{how['observed']} triggers observed, {how['inferred']} inferred, {how[None]} unknown"
+    evidence.add('rendering', kind='timeline', page=found['page'], name=found['template'], present=True,
+                 value=f"{len(found['requests'])} requests: {counts}; {artifact}",
+                 flags={'traced': found['traced'], 'pages': found['pages']},
+                 source={'load': 'first', 'file': 'first.har'})
+
+
+def load(path: Path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None

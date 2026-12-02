@@ -15,6 +15,11 @@ costs. Judge it per page; a site often mixes strategies.
 - `vitals`: first and largest contentful paint, layout shift, time to first byte, and hydration
   time. Production builds report no hydration time; say so as an open point.
 - `hint`: a candidate strategy computed from the rest. Confirm it or overrule it with your reasons.
+- `timeline`: one per page template. It names `anatomy/<page>/timeline.md` in the report folder
+  (waterfall, request graph, bytes, every request with its trigger); the same as JSON is under
+  `anatomy/<page>/` in the run's private folder. A trigger marked observed was seen by the
+  recording, the trace or the page recorder; one marked inferred is where the address is written
+  in served code, so cite it as inferred. Lines and columns count from 1.
 
 ## Strategies and their signals
 

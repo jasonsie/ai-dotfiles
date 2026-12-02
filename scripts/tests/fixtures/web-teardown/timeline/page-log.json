@@ -1,0 +1,64 @@
+{
+ "nav": [],
+ "ws": [],
+ "sse": [],
+ "calls": [
+  {
+   "type": "fetch",
+   "url": "https://shop.example/assets/versions.json",
+   "method": "GET",
+   "at": 219,
+   "stack": [
+    {
+     "file": "https://shop.example/vendor-http.js?key=SECRET-TIMELINE-FRAME",
+     "line": 12,
+     "column": 7
+    },
+    {
+     "file": "https://shop.example/main.js",
+     "line": 9,
+     "column": 2
+    }
+   ]
+  },
+  {
+   "type": "xhr",
+   "url": "https://shop.example/api/cart?token=SECRET-TIMELINE-TOKEN",
+   "method": "GET",
+   "at": 229,
+   "stack": [
+    {
+     "file": "https://shop.example/main.js",
+     "line": 5,
+     "column": 18
+    }
+   ]
+  },
+  {
+   "type": "beacon",
+   "url": "https://stats.vendor.test/collect",
+   "method": "POST",
+   "at": 319,
+   "stack": [
+    {
+     "file": "https://shop.example/",
+     "line": 6,
+     "column": 1
+    }
+   ]
+  },
+  {
+   "type": "websocket",
+   "url": "wss://live.shop.example/socket?token=SECRET-TIMELINE-TOKEN",
+   "method": "GET",
+   "at": 325,
+   "stack": [
+    {
+     "file": "https://shop.example/chunk-SHARED.js",
+     "line": 1,
+     "column": 20
+    }
+   ]
+  }
+ ]
+}
