@@ -26,6 +26,9 @@ and the other companies' services each page calls. The section follows [report.m
   or `implied by` another technology. `weak` (confidence 25): its only matches are script addresses
   that fit its rule through the site's own host name, as `angular.dev` fits AngularJS's; leave it out
   of the verdict unless something else shows it.
+- Libraries inside chunks (Shiki, OGL, three.js, Monaco, CodeMirror, D3 and the like) are `library`
+  items too, named by a marker in the shipped code; `inspect code` says when a match lies in encoded
+  data rather than in code.
 - `library` and `source-map`: what the served JavaScript and its source maps show (see the code
   items under "Code-level questions" in the skill). A library item backs a fingerprint match or
   adds a version a fingerprint could not read.

@@ -117,13 +117,13 @@ def code_lines(analyzed: Analyzed, argument: str, wanted: str, context: int) -> 
     else:
         page, address, codes, left_out = inline(analyzed, argument)
         what = f'the inline scripts of {address}'
-    found, hidden, lines = code_window.windows(codes, wanted, context, column=bool(matched))
+    found, hidden, lines, embedded = code_window.windows(codes, wanted, context, column=bool(matched))
     if not found:
         unread = f' (inline scripts left unread because they carry page state: {left_out})' if left_out else ''
         raise Refusal(f'that text is not in {what}{unread}')
     head = f"code of {what} (first load of {page}): found {found} time{'s' if found != 1 else ''}"
     more = [f'{hidden} more matches are not shown; a longer text picks one out'] if hidden else []
-    return [head, *quoted('site code', lines), *more]
+    return [head, *(quoted('site code', lines) if lines else []), *embedded, *more]
 
 
 def inline(analyzed: Analyzed, argument: str) -> tuple[str, str, list, int]:

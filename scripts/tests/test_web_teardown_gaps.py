@@ -287,5 +287,30 @@ class BundledLibraryTest(Gaps):
         self.assertEqual([i for i in self.analyzed().get('stack-and-hosting', []) if i['kind'] == 'library'], [])
 
 
+class EncodedDataWindowTest(Gaps):
+    BLOB = ('H4sIAAAAAAAAA8y9' + 'DZAl13Uedu7t' * 60 + 'ogl' + 'B3G4OiVlyd7mU' * 60 + 'ogl' + 'gFkIgqC5CHdm' * 20)
+
+    def test_a_match_in_the_code_shows_and_matches_inside_encoded_data_are_counted_as_such(self):
+        code = 'const ogl=new Renderer();var w=atob(`' + self.BLOB + '`);' + 'x();' * 100 + 'ogl.render()'
+        self.captured(har(entry(SHOP + '/', 'Document', '<html></html>'), entry(SHOP + '/gl.js', text=code, at=10)))
+        self.analyzed()
+        out = self.command('inspect', 'code', 'gl.js', '--find', 'ogl')
+        self.assertIn('found 4 times', out)
+        self.assertIn('const ogl=new Renderer()', out)
+        self.assertIn('ogl.render()', out)
+        self.assertIn(f'2 more lie inside {len(self.BLOB):,} characters of encoded data (line 1)', out)
+        self.assertNotIn(self.BLOB[40:80], out)
+
+    def test_a_text_found_only_inside_encoded_data_says_it_names_nothing_in_the_code(self):
+        code = 'var w=atob(`' + self.BLOB + '`);'
+        self.captured(har(entry(SHOP + '/', 'Document', '<html></html>'), entry(SHOP + '/wasm.js', text=code, at=10)))
+        self.analyzed()
+        out = self.command('inspect', 'code', 'wasm.js', '--find', 'ogl')
+        self.assertIn('found 2 times', out)
+        self.assertIn('all of them lie inside', out)
+        self.assertIn('not names in the code', out)
+        self.assertNotIn('<redacted>', out)
+
+
 if __name__ == '__main__':
     unittest.main()
