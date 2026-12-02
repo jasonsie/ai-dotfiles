@@ -47,7 +47,7 @@ def short(url: str) -> str:
     return last if '.' in last else f'{parts.netloc}{parts.path}'
 
 
-def scripts_of(page_url: str, entries: list[dict], server: Node) -> list[Script]:
+def scripts_of(base: str, entries: list[dict], server: Node) -> list[Script]:
     found, seen = [], set()
     for entry in script_entries(entries):
         url = entry['request']['url']
@@ -56,13 +56,13 @@ def scripts_of(page_url: str, entries: list[dict], server: Node) -> list[Script]
             found.append(Script(short(url), url, entry['response'].get('content', {}).get('text') or '', url, entry=entry))
     for node in server.elements():
         if node.tag == 'script' and 'src' not in node.attrs and not DATA_TYPES.search(node.attrs.get('type', '')):
-            found.append(Script(f'inline script, server HTML line {node.line}', page_url, node.raw(), None, node.line))
+            found.append(Script(f'inline script, server HTML line {node.line}', base, node.raw(), None, node.line))
     return found
 
 
-def roles(page_url: str, entries: list[dict], server: Node, rendered: Node) -> list[dict]:
-    scripts = scripts_of(page_url, entries, server)
-    loaders = relations(page_url, scripts, server, rendered)
+def roles(base: str, entries: list[dict], server: Node, rendered: Node) -> list[dict]:
+    scripts = scripts_of(base, entries, server)
+    loaders = relations(base, scripts, server, rendered)
     instructions = defer_names(scripts)
     requests = [e for e in entries if e.get('_resourceType') in REQUESTS]
     found = []
@@ -100,7 +100,7 @@ def runtime(text: str) -> list[str]:
     return list(dict.fromkeys(name for name, marker, _ in RUNTIMES if re.search(marker, text)))
 
 
-def relations(page_url: str, scripts: list[Script], server: Node, rendered: Node) -> dict[str, list[str]]:
+def relations(base: str, scripts: list[Script], server: Node, rendered: Node) -> dict[str, list[str]]:
     """Per script address, what names it: the server HTML, importing scripts, islands; failing those,
     a script element only the rendered page has, or its address inside other code."""
     found: dict[str, list[str]] = {}
@@ -113,7 +113,7 @@ def relations(page_url: str, scripts: list[Script], server: Node, rendered: Node
     for node in server.elements():
         attrs = node.attrs
         if node.tag == 'script' and 'src' in attrs:
-            url = urljoin(page_url, attrs['src'])
+            url = urljoin(base, attrs['src'])
             in_server.add(url)
             modes = [word for word, on in (('module', attrs.get('type') == 'module'), ('async', 'async' in attrs),
                                            ('defer', 'defer' in attrs)) if on]
@@ -124,19 +124,19 @@ def relations(page_url: str, scripts: list[Script], server: Node, rendered: Node
             rel = next((r for r in rels if r in ('modulepreload', 'prefetch')
                         or r == 'preload' and attrs.get('as') == 'script'), None)
             if rel:
-                add(urljoin(page_url, attrs['href']), f'{rel} in the server HTML, line {node.line}')
+                add(urljoin(base, attrs['href']), f'{rel} in the server HTML, line {node.line}')
         elif node.tag == 'astro-island':
             for key in ('component-url', 'renderer-url'):
                 if attrs.get(key):
                     client = re.sub(r'[^\w-]', '', attrs.get('client', 'none'))
-                    add(urljoin(page_url, attrs[key]), f'astro-island {key} (client:{client})')
+                    add(urljoin(base, attrs[key]), f'astro-island {key} (client:{client})')
     for script in scripts:
         for how, pattern in (('static import', STATIC), ('dynamic import()', boot.IMPORT)):
             for hit in pattern.finditer(script.text):
                 url = urljoin(script.base, hit.group(2))
                 if url != script.url:
                     add(url, f'{how} in {script.name}{"" if script.url is None else f" line {script.line(hit.start())}"}')
-    at_run_time = {urljoin(page_url, node.attrs['src']) for node in rendered.elements()
+    at_run_time = {urljoin(base, node.attrs['src']) for node in rendered.elements()
                    if node.tag == 'script' and 'src' in node.attrs} - in_server
     for script in scripts:
         if script.url is None or script.url in found:

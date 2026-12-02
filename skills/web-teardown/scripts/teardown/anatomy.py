@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import urldefrag, urljoin, urlsplit
 
 from . import additions, addresses, dom, loading, payloads, redact, regions, runs, script_roles
 from .paths import private_folder
@@ -35,7 +35,7 @@ def analyze_run(run: Path, evidence) -> None:
         head = {'page': members[0]['page'], 'template': template, 'pages': [m['page'] for m in members],
                 'url': redact.url(first.url)}
         document = {**head, **document_anatomy(first)}
-        roles = {**head, 'scripts': script_roles.roles(first.url, first.entries, first.server, first.rendered)}
+        roles = {**head, 'scripts': script_roles.roles(first.base, first.entries, first.server, first.rendered)}
         write(run, report, head['page'], 'document', document, document_markdown(document))
         write(run, report, head['page'], 'scripts', roles, scripts_markdown(roles))
         diff = {**head, **server_against_rendered(first, quote)}
@@ -59,12 +59,15 @@ def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
 
 
 class Page:
-    """A captured page's first load: its entries, the main document, and the server and rendered trees."""
+    """A captured page's first load: its entries, the main document, the server and rendered trees, and
+    the address the document's relative references resolve against (its <base href>, if it has one)."""
 
     def __init__(self, url: str, entries: list[dict], document: dict, rendered: str):
         self.url, self.entries, self.document = url, entries, document
         self.server = dom.parse(document['response']['content'].get('text') or '')
         self.rendered = dom.parse(rendered)
+        base = next((node.attrs['href'] for node in self.server.elements() if node.tag == 'base' and 'href' in node.attrs), '')
+        self.base = urljoin(url, base)
 
 
 def load(run: Path, page: dict) -> Page | None:
@@ -73,7 +76,9 @@ def load(run: Path, page: dict) -> Page | None:
         entries = json.loads((folder / 'first.har').read_text())['log']['entries']
     except (OSError, ValueError, KeyError):
         return None
-    document = main_document(entries, page)
+    landed = urldefrag(page.get('final_url') or page['url']).url
+    document = next((e for e in entries if e['request']['url'] == landed and e.get('_resourceType') == 'Document'
+                     and not 300 <= (e['response'].get('status') or 0) < 400), None) or main_document(entries, page)
     if document is None:
         return None
     rendered = folder / 'rendered.html'
@@ -82,7 +87,7 @@ def load(run: Path, page: dict) -> Page | None:
 
 
 def document_anatomy(page: Page) -> dict:
-    elements = loading.loading_elements(page.server, page.url)
+    elements = loading.loading_elements(page.server, page.base)
     sides = [body_of(page.server), body_of(page.rendered)]
     return {'response': first_response(page.document), 'styles': styles(elements), 'loading': elements,
             'markers': payloads.markers(page.server, page.rendered), 'payloads': payloads.payloads(page.server),

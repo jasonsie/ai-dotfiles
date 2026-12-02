@@ -11,6 +11,7 @@ from urllib.parse import urljoin
 
 from . import redact
 from .dom import Node
+from .regions import public_words
 
 HINTS = ('preconnect', 'dns-prefetch', 'preload', 'modulepreload', 'prefetch')
 LINKS = HINTS + ('stylesheet', 'manifest', 'canonical', 'alternate')
@@ -43,7 +44,7 @@ def element(node: Node, base: str) -> dict | None:
     if node.tag == 'meta' and node.within('head'):
         name = next((attrs[key] for key in ('name', 'property', 'http-equiv') if key in attrs),
                     'charset' if 'charset' in attrs else 'unnamed')
-        return {'element': 'meta', 'name': name}
+        return {'element': 'meta', 'name': public_words(name)}
     if node.tag == 'title' and node.within('head'):
         return {'element': 'title'}
     if node.tag == 'base' and 'href' in attrs:
@@ -70,7 +71,7 @@ def link(node: Node, base: str) -> dict | None:
     if rel == 'stylesheet':
         found['loading'] = style_loading(node)
     if attrs.get('as'):
-        found['as'] = attrs['as']
+        found['as'] = public_words(attrs['as'])
     if 'crossorigin' in attrs:
         found['crossorigin'] = True
     return found
@@ -102,9 +103,9 @@ def script(node: Node, base: str) -> dict:
     text = node.raw()
     found = {'element': 'inline data' if DATA_TYPES.search(kind) else 'inline script', 'bytes': len(text.encode())}
     if attrs.get('id'):
-        found['id'] = attrs['id']
+        found['id'] = public_words(attrs['id'])
     if kind and kind != 'text/javascript':
-        found['type'] = kind
+        found['type'] = public_words(kind)
     if found['element'] == 'inline script':
         found['loading'] = 'module (deferred)' if kind == 'module' else 'runs where it stands'
         found['purpose'] = purpose(text, attrs.get('id', ''), node.within('head') and kind != 'module')

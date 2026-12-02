@@ -114,6 +114,46 @@ class DocumentTest(Anatomy):
         self.assertLess(markdown.index('themePreference'), markdown.index('fonts.gstatic.com'))
         self.assertIn('media-swapped', markdown)
 
+    def changed_site(self, change):
+        """The angular fixture with its HAR's entries changed; the run captured and analyzed at the address `change` gives."""
+        self.site('angular')
+        path = self.root / 'angular.har'
+        har = json.loads(path.read_text())
+        address, final = change(har['log']['entries'])
+        path.write_text(json.dumps(har))
+        self.env['STUB_URL'] = final
+        self.run = self.start(url=address)
+        self.assertEqual(self.run_cmd('capture')[0], 0)
+        self.analyzed()
+
+    def test_a_deep_page_resolves_addresses_against_its_base(self):
+        deep = 'https://ng.example/docs/guide/intro'
+
+        def change(entries):
+            document = entries[0]
+            document['request']['url'] = deep
+            content = document['response']['content']
+            content['text'] = content['text'].replace('<meta charset="utf-8">', '<meta charset="utf-8"><base href="/">')
+            return deep, deep
+
+        self.changed_site(change)
+        urls = [i.get('url') for i in self.json_of('document')['loading']]
+        self.assertIn('https://ng.example/main-QC4S.js', urls)
+        main = next(s for s in self.json_of('scripts')['scripts'] if s['name'] == 'main-QC4S.js')
+        self.assertTrue(main['loaded_by'][0].startswith('script element in the server HTML body'), main['loaded_by'])
+
+    def test_a_redirected_page_is_read_at_the_address_it_landed_on(self):
+        def change(entries):
+            entries.insert(0, {'_resourceType': 'Document',
+                               'request': {'method': 'GET', 'url': 'https://ng.example/old', 'headers': []},
+                               'response': {'status': 301, 'headers': [{'name': 'location', 'value': '/'}],
+                                            'content': {'size': 0, 'mimeType': 'text/html', 'text': ''}}})
+            return 'https://ng.example/old', 'https://ng.example/'
+
+        self.changed_site(change)
+        document = self.json_of('document')
+        self.assertEqual((document['response']['status'], document['url']), (200, 'https://ng.example/'))
+
     def test_the_body_as_a_region_tree_with_server_and_rendered_text(self):
         self.captured('angular')
         body = self.json_of('document')['body']
