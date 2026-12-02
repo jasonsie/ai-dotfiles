@@ -51,9 +51,11 @@ change. Every fact gets its anchor ([report.md](report.md), "Anchors").
    `*` may not crawl, named AI crawlers (`GPTBot`, `CCBot`, `Google-Extended`, `ClaudeBot`) and
    the Sitemap lines. **Check that the file is a robots file:** a status of 200 with zero groups
    and zero rules often means the host answered with its app shell (a single-page fallback
-   rewrite serves `index.html` for every unknown path). Compare its type and size in
-   `capture/discovery/index.json`: `text/html` and tens of KB is the app shell, so crawlers get
-   no rules and no sitemap pointer. For each sitemap: format (`urlset` or index), address count,
+   rewrite serves `index.html` for every unknown path). The `discovery` item does not yet carry
+   the file's type and size; read them in the private `capture/discovery/index.json` and write
+   only the conclusion, marked inferred ("served as HTML, 102 KB: the app shell, not a robots
+   file"), quoting nothing from the file. The app shell gives crawlers no rules and no sitemap
+   pointer. For each sitemap: format (`urlset` or index), address count,
    `lastmod` coverage, and the kinds of address it lists against the templates the run captured
    (`run.templates`). Kinds the sitemap lists and the run never opened are open points; kinds the
    run found that the sitemap omits are pages only links can reveal.
@@ -140,8 +142,8 @@ On angular.dev, for instance: every template's tags are `js_off: same` and the s
 from 68% (home, E437) to 99% (`/api`, E461) of the rendered text; the same 55-character
 description on every template (E431, E471 on 14 pages); canonicals match each page; no JSON-LD
 anywhere (E436); one `og:image` for every page (E434); `sitemap.xml` lists 1,636 addresses, all
-with `lastmod` (E487); robots.txt answered 200 with zero groups (E486), and `index.json` shows it
-as `text/html`, 102 KB: the app shell, not a robots file.
+with `lastmod` (E487); robots.txt answered 200 with zero groups (E486), served as `text/html`, 102 KB:
+the app shell, not a robots file (inferred from the discovery index).
 
 ## Open points
 
