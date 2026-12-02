@@ -471,5 +471,21 @@ class SiblingKindTest(Gaps):
         })
 
 
+class KnownHostTest(Gaps):
+    HOSTS = {'fonts.googleapis.com': 'Google Fonts', 'fonts.gstatic.com': 'Google Fonts', 'cdn.jsdelivr.net': 'jsDelivr',
+             'cdnjs.cloudflare.com': 'cdnjs', 'unpkg.com': 'unpkg', 'ajax.googleapis.com': 'Google Hosted Libraries',
+             'd111abcdef8.cloudfront.net': 'Amazon CloudFront', 'use.typekit.net': 'Adobe Fonts',
+             'o42.ingest.us.sentry.io': 'Sentry', 'fonts.unknown.example': 'unknown service',
+             'notunpkg.com': 'unknown service', 'unpkg.com.evil.test': 'unknown service'}
+
+    def test_common_hosts_get_a_service_without_a_fingerprint(self):
+        self.captured(har(entry(SHOP + '/', 'Document', '<html></html>'),
+                          *(entry(f'https://{host}/a.woff2', 'Font', at=10 + n) for n, host in enumerate(self.HOSTS))))
+        found = {i['name']: i for i in self.analyzed()['stack-and-hosting'] if i['kind'] == 'third-party'}
+        self.assertEqual({host: item['value'] for host, item in found.items()}, self.HOSTS)
+        self.assertEqual(found['unpkg.com']['flags']['named-by'], 'its host name')
+        self.assertNotIn('named-by', found['notunpkg.com']['flags'])
+
+
 if __name__ == '__main__':
     unittest.main()

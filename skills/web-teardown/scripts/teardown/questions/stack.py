@@ -27,6 +27,20 @@ EDGES = (  # (header, who sends it, the edge location in its value)
 )
 SECOND_LEVEL = {'ac', 'co', 'com', 'edu', 'go', 'gov', 'ne', 'net', 'or', 'org'}  # example.co.uk is one site
 FILE_SIGNALS = {'cookies': 'cookies.json', 'meta': 'rendered.html', 'html': 'rendered.html', 'js': 'globals.json'}
+KNOWN_HOSTS = {  # services the host alone names; a leading dot takes every host under the name
+    'fonts.googleapis.com': 'Google Fonts', 'fonts.gstatic.com': 'Google Fonts', 'fonts.bunny.net': 'Bunny Fonts',
+    'use.typekit.net': 'Adobe Fonts', 'p.typekit.net': 'Adobe Fonts', 'use.fontawesome.com': 'Font Awesome',
+    'kit.fontawesome.com': 'Font Awesome', 'cdn.jsdelivr.net': 'jsDelivr', 'cdnjs.cloudflare.com': 'cdnjs',
+    'unpkg.com': 'unpkg', 'esm.sh': 'esm.sh', 'cdn.skypack.dev': 'Skypack', 'ajax.googleapis.com': 'Google Hosted Libraries',
+    'code.jquery.com': 'jQuery CDN', 'maxcdn.bootstrapcdn.com': 'BootstrapCDN', 'stackpath.bootstrapcdn.com': 'BootstrapCDN',
+    '.cloudfront.net': 'Amazon CloudFront', '.akamaized.net': 'Akamai', '.b-cdn.net': 'bunny.net',
+    'www.googletagmanager.com': 'Google Tag Manager', '.google-analytics.com': 'Google Analytics',
+    'analytics.google.com': 'Google Analytics', '.doubleclick.net': 'Google DoubleClick',
+    'connect.facebook.net': 'Meta Pixel and SDKs', 'static.cloudflareinsights.com': 'Cloudflare Web Analytics',
+    'challenges.cloudflare.com': 'Cloudflare Turnstile', 'js.stripe.com': 'Stripe', '.sentry.io': 'Sentry',
+    '.algolia.net': 'Algolia', '.algolianet.com': 'Algolia', 'www.youtube.com': 'YouTube',
+    'www.youtube-nocookie.com': 'YouTube', 'i.ytimg.com': 'YouTube', 'player.vimeo.com': 'Vimeo',
+}
 FRAMEWORK_GLOBALS = {'next.version': 'Next.js', 'React.version': 'React'}
 REACT_DOM = re.compile(r'version:["\'`](\d+\.\d+\.\d+[\w.-]{0,40})["\'`],rendererPackageName:["\'`]react-dom["\'`]')
 VERSION = re.compile(r'\d{1,4}(?:\.\d{1,6}){1,3}(?:-[\w.]{1,40})?')
@@ -139,8 +153,15 @@ def third_parties(add, entries: list[dict], address: str, found: dict, host_sour
             counts[host] = counts.get(host, 0) + 1
             kinds.setdefault(host, set()).add(str(entry.get('_resourceType') or 'other').lower())
     for host in sorted(counts, key=lambda h: (not services.get(h), ', '.join(services.get(h, [])), h)):
-        add('third-party', host, value=', '.join(services.get(host, [])) or 'unknown service',
-            flags={'requests': counts[host], 'types': sorted(kinds[host])}, source=host_sources.get(host))
+        by_name = None if services.get(host) else known_host(host)
+        add('third-party', host, value=', '.join(services.get(host, [])) or by_name or 'unknown service',
+            flags={'requests': counts[host], 'types': sorted(kinds[host]),
+                   **({'named-by': 'its host name'} if by_name else {})}, source=host_sources.get(host))
+
+
+def known_host(host: str) -> str | None:
+    return KNOWN_HOSTS.get(host) or next(
+        (service for name, service in KNOWN_HOSTS.items() if name.startswith('.') and host.endswith(name)), None)
 
 
 def site(host: str) -> str:

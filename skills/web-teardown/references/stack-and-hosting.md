@@ -33,7 +33,8 @@ and the other companies' services each page calls. The section follows [report.m
   items under "Code-level questions" in the skill). A library item backs a fingerprint match or
   adds a version a fingerprint could not read.
 - `third-party`: each host on another site the page called, with the service the fingerprints tie
-  it to, or `unknown service`; with its request count and resource types.
+  it to, else the one a common host's name gives (`named-by`: fonts, CDNs, analytics), or
+  `unknown service`; with its request count and resource types.
 - `hosting`: the `Server`, `Via` and `X-Powered-By` headers, and edge headers that name the CDN
   or platform and, where the value carries one, the edge location that answered.
 
