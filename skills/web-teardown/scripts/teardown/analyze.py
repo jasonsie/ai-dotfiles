@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import Refusal, checks, openapi, redact, runs
+from . import Refusal, addresses, checks, openapi, redact, runs
 from .evidence import Evidence
 from .paths import state_root
 from .questions import (accessibility, api, authentication, caching, code, data_flow, design_system, flows,
@@ -55,6 +55,9 @@ def analyze(run_name: str | None) -> int:
                    'final_url': redact.url(p.get('final_url') or p['url']),
                    'problems': [redact.text(problem) for problem in p.get('problems', [])]} for p in pages],
     }
+    templates = addresses.templates((p['page'], p['final_url']) for p in summary['pages'])
+    summary['templates'] = [{'template': name, 'pages': ids} for name, ids in templates.items()]
+    evidence.merge(templates)
     report = Path(notes['report_dir'])
     questions = evidence.write(run / 'evidence.json', report / 'evidence.md', summary)
     total = sum(len(items) for items in questions.values())

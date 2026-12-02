@@ -29,6 +29,13 @@ One `##` section per question the evidence answers, in the summary's order. Each
 - **Run notes:** the run's name and date, its pages, signed in or not, extra checks on or off,
   and the tool versions, all from the evidence's `run` block.
 
+## Evidence per page template
+
+Pages of one kind of address are one template (`run.templates`). Items that repeat across its pages
+are one item: the reading most pages share, `pages` (how many it was read on), `on` (which, when not
+all) and `differs` (the pages that read otherwise, with what differs). An item with no `template`
+speaks for its own page only; a technology, library or bundle filed once for the run is one of those.
+
 ## Observed and inferred
 
 - **Observed:** the evidence shows it. Cite the ids inline: "HSTS with preload (E3)".

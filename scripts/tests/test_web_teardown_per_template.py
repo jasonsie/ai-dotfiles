@@ -1,0 +1,99 @@
+"""web-teardown: evidence merged per page template, and the fixes from the first acceptance run
+(ticket #176), tested through the command as the rest are.
+
+Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_per_template.py' -v
+"""
+import json
+from pathlib import Path
+import unittest
+
+from test_web_teardown import FIXTURES, Teardown
+
+PER_TEMPLATE = FIXTURES / 'per-template'
+SECRETS = ('SECRET-PT-SESSION', 'SECRET-PT-TOKEN')
+SHOP = 'https://shop.example'
+
+
+class Analyzed(Teardown):
+    def setUp(self):
+        super().setUp()
+        self.env.update(STUB_HAR=str(PER_TEMPLATE / 'product.har'), STUB_HTML=str(PER_TEMPLATE / 'product.html'),
+                        STUB_URL='')  # each page lands where it was asked for
+
+    def captured(self, *paths, start=()):
+        """A run that captured these pages, each with the product page's traffic under its own address."""
+        pages = [SHOP + path for path in paths]
+        run = self.start(*start, *[arg for page in pages for arg in ('--page', page)], url=pages[0])
+        self.command('capture')
+        for number, page in enumerate(pages, 1):
+            for name in ('first.har', 'second.har'):
+                har = run / f'capture/p{number:02d}' / name
+                har.write_text(har.read_text().replace(SHOP + '/product/1"', page + '"'))
+        return run
+
+    def command(self, *args):
+        code, out, err = self.run_cmd(*args)
+        self.assertEqual(code, 0, out + err)
+        return out
+
+    def analyze(self, run):
+        """The evidence JSON and Markdown; no planted secret in either, or in the command's output."""
+        out = self.command('analyze')
+        text = (run / 'evidence.json').read_text()
+        markdown = (Path(self.notes(run)['report_dir']) / 'evidence.md').read_text()
+        for secret in SECRETS:
+            self.assertNotIn(secret, text + markdown + out)
+        return json.loads(text), markdown
+
+
+def edit_document(run, page, change):
+    """Rewrite the response headers of one captured page's document."""
+    path = run / f'capture/{page}/first.har'
+    har = json.loads(path.read_text())
+    response = har['log']['entries'][0]['response']
+    response['headers'] = change(response['headers'])
+    path.write_text(json.dumps(har))
+
+
+class TemplateEvidenceTest(Analyzed):
+    def test_twenty_one_pages_of_one_template_give_one_item_per_template_not_twenty_one(self):
+        run = self.captured('/product/1')
+        alone, _ = self.analyze(run)
+        self.command('end')
+        run = self.captured(*[f'/product/{n}' for n in range(1, 22)])
+        edit_document(run, 'p07', lambda headers: [h for h in headers if h['name'] != 'strict-transport-security'])
+        evidence, markdown = self.analyze(run)
+        for question in ('security-headers', 'caching', 'rendering', 'seo', 'accessibility'):
+            self.assertEqual(len(evidence['questions'][question]), len(alone['questions'][question]), question)
+        headers = {i['name']: i for i in evidence['questions']['security-headers'] if i['kind'] == 'header'}
+        nosniff = headers['x-content-type-options']
+        self.assertEqual((nosniff['template'], nosniff['pages'], nosniff.get('differs')), ('/product/*', 21, None))
+        hsts = headers['strict-transport-security']
+        self.assertEqual((hsts['present'], hsts['value'], hsts['pages']), (True, 'max-age=63072000', 21))
+        self.assertEqual([(d['page'], d['present'], d['value']) for d in hsts['differs']], [('p07', False, None)])
+        self.assertEqual(evidence['run']['templates'],
+                         [{'template': '/product/*', 'pages': [f'p{n:02d}' for n in range(1, 22)]}])
+        ids = [i['id'] for items in evidence['questions'].values() for i in items]
+        self.assertEqual(ids, [f'E{n}' for n in range(1, len(ids) + 1)], 'one unbroken sequence')
+        row = next(line for line in markdown.splitlines() if 'strict-transport-security' in line)
+        self.assertIn('/product/* ×21', row)
+        self.assertIn('differs on p07: (absent)', row)
+        self.assertEqual(sum('x-content-type-options' in line for line in markdown.splitlines()), 1)
+
+    def test_templates_stay_apart_and_what_only_some_pages_have_names_them(self):
+        run = self.captured('/product/1', '/product/2', '/product/3', '/about')
+        edit_document(run, 'p02', lambda headers: headers + [{'name': 'content-security-policy-report-only',
+                                                              'value': "default-src 'self'"}])
+        edit_document(run, 'p03', lambda headers: headers + [{'name': 'content-security-policy-report-only',
+                                                              'value': "default-src 'none'"}])
+        evidence, _ = self.analyze(run)
+        items = evidence['questions']['security-headers']
+        nosniff = [(i['page'], i.get('template'), i.get('pages')) for i in items if i['name'] == 'x-content-type-options']
+        self.assertEqual(nosniff, [('p01', '/product/*', 3), ('p04', None, None)])
+        report_only = next(i for i in items if i['name'] == 'content-security-policy-report-only')
+        self.assertEqual((report_only['pages'], report_only['on']), (2, ['p02', 'p03']))
+        self.assertEqual([(d['page'], d['value']) for d in report_only['differs']], [('p03', "default-src 'none'")])
+
+
+if __name__ == '__main__':
+    unittest.main()
