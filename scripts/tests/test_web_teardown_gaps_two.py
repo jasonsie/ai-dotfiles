@@ -65,5 +65,23 @@ class CorsTest(GapsTwo):
         self.assertNotIn('credentials-header', found['flags'])
 
 
+class DashedFindTest(GapsTwo):
+    SCRIPT = 'const theme = "--mat-sys-primary";'
+
+    def test_find_takes_a_text_that_starts_with_a_dash(self):
+        self.load(entry(SHOP + '/main.js', text=self.SCRIPT))
+        for given in (('--find', '--mat-sys'), ('--find=--mat-sys',), ('--find', '-sys-primary', '--context', '1')):
+            self.assertIn('--mat-sys-primary', self.command('inspect', 'code', 'main.js', *given), given)
+
+    def test_the_help_says_so(self):
+        self.assertIn('may start with a dash', ' '.join(self.command('inspect', 'code', '--help').split()))
+
+    def test_a_find_left_empty_before_another_option_is_still_refused(self):
+        self.load(entry(SHOP + '/main.js', text=self.SCRIPT))
+        code, _, err = self.run_cmd('inspect', 'code', 'main.js', '--find', '--context', '1')
+        self.assertEqual(code, 2)
+        self.assertIn('--find', err)
+
+
 if __name__ == '__main__':
     unittest.main()

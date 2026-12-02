@@ -16,6 +16,7 @@ from . import Refusal, addresses, anatomy, code_window, payloads, redact, runs, 
 from .paths import state_root
 from .questions.code import scripts as script_entries
 
+OWN_OPTIONS = ('-h', '--help', '--find', '--context', '--run')
 HOPS = 20
 FRAMES = 6
 CANDIDATES = 8
@@ -41,12 +42,26 @@ def add_parser(steps) -> None:
         added[name].add_argument('page', help='a page id, a template or a captured address')
     code = views.add_parser('code', help='the lines of a served script around a text: short, numbered, redacted')
     code.add_argument('script', help="a script's address, path or file name; a page's address for its inline scripts")
-    code.add_argument('--find', required=True, help='the text to look for, as the code writes it')
+    code.add_argument('--find', required=True,
+                      help='the text to look for, as the code writes it; it may start with a dash (--find --mat-sys)')
     code.add_argument('--context', type=int, default=code_window.CONTEXT,
                       help=f'lines shown around each match (default {code_window.CONTEXT}, at most {code_window.MOST_CONTEXT})')
     code.add_argument('--run', help='a kept run (default: the run in progress)')
     added['why'].add_argument('url', help='the address, its path or its file name')
     added['why'].add_argument('--page', help="a page of the template whose load to read (default: the first template that has the request)")
+
+
+def keep_dashed_text(argv: list[str]) -> list[str]:
+    """argparse takes a word starting with a dash for an option, so such a text is joined to its --find."""
+    if argv[:2] != ['inspect', 'code']:
+        return argv
+    out = []
+    for word in argv:
+        if out and out[-1] == '--find' and word.startswith('-') and word.split('=', 1)[0] not in OWN_OPTIONS:
+            out[-1] = f'--find={word}'
+        else:
+            out.append(word)
+    return out
 
 
 def inspect(args) -> int:

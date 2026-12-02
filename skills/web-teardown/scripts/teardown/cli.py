@@ -59,7 +59,7 @@ def main(argv: list[str]) -> int:
     try:
         if argv[:1] == ['ab']:  # everything after `ab` belongs to agent-browser, flags included
             return browser.exec_ab(argv[1:])
-        args = parser().parse_args(argv)
+        args = parser().parse_args(inspect.keep_dashed_text(argv))
         if args.command == 'start':
             return runs.start(args.url, args.report_dir, args.page, args.mobile, args.journey, args.headed,
                               args.extra_checks, args.crawl_budget, args.sign_in)

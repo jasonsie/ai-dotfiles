@@ -97,8 +97,8 @@ path. Every fact gets its anchor ([report.md](report.md), "Anchors").
 5. **Type and spacing scales.** `font-stack` (the families by role: body, headings, code,
    icons), `font` (weights per family and files), and tokens named for size or space
    (`--font-size-*`, `--space-*`, `--radius-*`). Where the scale is not in tokens, read it from
-   component styles in the scripts (`inspect code <main> --find=font-size:`; use `--find=` when
-   the text starts with a dash). Write the scale as a list of steps, and say whether it is
+   component styles in the scripts (`inspect code <main> --find font-size:`; a text may start
+   with a dash, as in `--find --mat-sys`). Write the scale as a list of steps, and say whether it is
    regular (a ratio or a 4 or 8 px grid) or ad hoc.
 6. **Breakpoints and media features.** The widths, with min and max pairs (`700px` and `701px`
    is one breakpoint written twice), container queries, and the user-preference features the site
