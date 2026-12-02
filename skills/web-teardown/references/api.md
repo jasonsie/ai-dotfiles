@@ -1,8 +1,21 @@
 # API
 
-How the pages talk to their servers: which API styles, which endpoints and operations, what the
-requests and responses look like, and the conventions behind them. Every body, variable set,
-input and message in the evidence is cut to its shape: keys and types, never values.
+How the pages talk to their servers: which API styles, which endpoints and operations, which code
+calls each one and when, what travels with it (credentials, cache rules) and what comes back. Every
+body, variable set, input and message in the evidence is cut to its shape: keys and types, never
+values. The section follows [report.md](report.md).
+
+## Contents
+
+- The evidence
+- The OpenAPI file
+- Walkthrough
+- Client wrappers and their markers
+- Graphs
+- Why this and not the alternatives
+- What it means
+- Depth checklist
+- The verdict
 
 ## The evidence
 
@@ -11,7 +24,8 @@ input and message in the evidence is cut to its shape: keys and types, never val
 - `endpoint`: a REST endpoint, as method and path with ids, UUIDs, hashes and long tokens as
   `{id}`, `{uuid}`, `{hash}`, `{token}`; the host shows when it is not the page's. Its value is
   the response shape; flags give the calls, statuses, query parameter names, pagination style
-  and request-body shape.
+  and request-body shape. It names no caller, credential or cache rule: those come from the
+  timeline and `inspect` (walkthrough steps 2 to 6).
 - `error-shape`: the body shape of each error status an endpoint returned, flagged when it is
   RFC 9457 problem details (`application/problem+json`).
 - `convention`: versioning (path, header, query, media type), pagination (page number, offset,
@@ -35,6 +49,8 @@ input and message in the evidence is cut to its shape: keys and types, never val
   found, as public addresses.
 - `api-path`: addresses found in the served code (see "Code-level questions" in the skill),
   which include calls the run never triggered.
+- In the anatomy: `scripts.md`, "Calls" per script (the address, the line, and whether the page
+  made the request); `timeline.md`, each call's start, size, cache status and trigger.
 
 ## The OpenAPI file
 
@@ -45,18 +61,159 @@ formats survive and no value does. Link it from the report's appendix. It holds 
 run triggered: endpoints behind other journeys are missing, and parameters seen once may be
 marked required.
 
-## Reading it
+## Walkthrough
 
-- **The style first:** REST with versioned paths, one GraphQL endpoint with named operations, a
-  tRPC router, or a mix; say which serves the pages and which serves live data.
-- **Where it runs:** the hosts say whether the API is the site's own (same site or an `api.`
-  subdomain), a backend-as-a-service, or a third party's (search, payments, CMS).
-- **Conventions:** naming, versioning, pagination and error shapes show how disciplined the API
-  is; a mix of styles suggests several teams or a migration.
-- **Live data:** WebSocket and event streams show what updates without a reload; name the
-  protocol and what the messages carry by their shapes.
-- A diagram helps when several services meet: a Mermaid flowchart of the page, its API hosts
-  and the live connections.
+Do it per endpoint (or operation, procedure, channel) the page's own code calls; telemetry gets
+one line per host. Every fact gets its anchor ([report.md](report.md), "Anchors").
+
+1. **The inventory.** The `style` items, then every `endpoint`, `graphql-operation`,
+   `trpc-procedure`, `grpc-web-method`, `websocket` and `event-stream`. Make one table: the
+   endpoint, its host (own, an `api.` subdomain, a backend-as-a-service, a third party), its calls
+   and statuses, and the templates that call it (`inspect why <path>` names the loads that
+   requested it). Done when every non-telemetry call in the timelines has a row.
+2. **The code that calls it.** `inspect why <path>`. An observed trigger (`fetch`, `xhr`,
+   `beacon`, `websocket`, `eventsource`) carries the page recorder's stack, up to six frames:
+   the top frame is often the HTTP library itself (Angular's fetch backend, axios's adapter, an
+   Apollo link), so walk down to the first frame in the app's own code and cite that file and
+   line. The stack stops at an `await` or a scheduler, so a caller behind one is not in it. An
+   inferred trigger (`address in code in main.js:2703`) is where the address is written, not
+   proof that line ran. Either way, read the call site: `inspect code <script> --find <a fixed
+   part of the path>`. A path built from parts (`${base}/items/${id}`) has no full string to
+   find: search for its longest fixed segment.
+3. **The client wrapper.** From the call site, name the code between the component and the
+   network ("Client wrappers and their markers"), and its options as written: base address,
+   interceptors, credentials mode, retries, client cache policy, transfer cache. Check a marker
+   with `inspect code --find`; one name found in a bundle shows the library ships, not that this
+   call uses it. A name in a string (a docs site lists API names as data) is not a call: read the
+   code around it.
+4. **When it is called.** The call's start time in the timeline against the milestones (first
+   paint, the main script's end), and what led there: the bootstrap, a route's resolver or
+   component, a deferred block, a timer (`polling`), or a person's action (a journey `step`).
+   Write it as a cause: "at bootstrap, from the version picker's resource", not "at 543 ms".
+5. **What it sends: credentials and headers.** The HAR holds request headers except `Cookie`;
+   cookies come from `cookies.json` (see [authentication.md](authentication.md)). Per call, say
+   which of these rides on it: a `bearer-header` to this host, an API key header or query name
+   (`apikey`, `x-api-key`, `x-algolia-api-key`), cookies (same-site calls send them; a cross-site
+   call sends them only with `credentials: 'include'` or `withCredentials: true` in the code),
+   a CSRF header (`csrf` items), or nothing. A `CORS preflight` trigger in the timeline means a
+   cross-origin call with a non-simple header or method. A public key in a browser call is
+   normal for search and maps services; say what it can reach, never its value.
+6. **What it gets back: caching and shapes.** The response's cache column and headers in the
+   timeline (`cache-control`, `etag`, `age`, an edge's hit or miss) and the client's own cache
+   rule from step 3 (`staleTime`, `fetchPolicy`, a fetch `cache:` mode). Then the shape: the
+   `endpoint` value and flags, `error-shape`, and `openapi.yaml`. For GraphQL, the operation's
+   variables and data shapes and whether it was persisted. [caching.md](caching.md) owns the
+   layers; here write only what this call's freshness is.
+7. **What ships but did not run.** `api-path` items and the wrappers' base addresses found with
+   `inspect code`: endpoints behind a search box, a form or a signed-in page. List them as shipped,
+   not seen, with their lines, and name the journey that would call them.
+
+## Client wrappers and their markers
+
+What to `--find` in the code at the call site, and what each choice implies.
+
+| Wrapper | Markers in served code | On the wire | What it decides |
+|---|---|---|---|
+| `fetch` helper | `fetch(` beside a base address, a small `request(` function | nothing fixed | everything is the app's: headers, errors, retries |
+| Angular `HttpClient` | `withFetch`, `withInterceptors`, `HttpHeaders`, `observe:`, `responseType:` | `Accept: application/json, text/plain, */*` | interceptors add auth headers; transfer cache replays server responses on hydration |
+| Angular `httpResource` | `transferCache:`, `parse:`, a request factory `()=>({url:…})`, `.hasValue()`, `.value()` | as `HttpClient` | a signal that refetches when its inputs change |
+| axios | `axios.create`, `baseURL`, `interceptors.request.use`, `withCredentials` | `Accept: application/json, text/plain, */*` | interceptors, a base address, cookies cross-site only with `withCredentials` |
+| ky, ofetch, `$fetch` | `prefixUrl`, `ky.create`, `ofetch.create`, `$fetch(`, `baseURL` | nothing fixed | retries and hooks; `$fetch` is Nuxt's, also used on the server |
+| TanStack Query | `queryKey`, `queryFn`, `staleTime`, `gcTime`, `refetchOnWindowFocus` | refetches on focus and reconnect | a client cache keyed by `queryKey` |
+| SWR | `useSWR`, `dedupingInterval`, `revalidateOnFocus` | refetches on focus | stale-while-revalidate in the client |
+| RTK Query | `createApi`, `fetchBaseQuery`, `reducerPath`, `providesTags` | nothing fixed | a Redux slice per API; tags invalidate |
+| Apollo Client | `ApolloClient`, `InMemoryCache`, `fetchPolicy`, `__APOLLO_STATE__` | `POST` with `operationName`; `extensions.persistedQuery` | a normalized cache by `__typename` and id |
+| urql, Relay | `cacheExchange`, `fetchExchange`; `RecordSource`, `Network.create` | as GraphQL | document or normalized cache |
+| tRPC | `createTRPCClient`, `createTRPCProxyClient`, `httpBatchLink` | `/api/trpc/a.b,c.d?batch=1&input=` | typed procedures, calls batched in one request |
+| gRPC-web, Connect | `grpc-web`, `connectrpc`, `createPromiseClient` | `content-type: application/grpc-web+proto`, `x-grpc-web: 1` | a binary protocol from generated stubs |
+| Framework actions and loaders | Next.js `Next-Action` header; Remix and React Router `?_data=`, `.data`; SvelteKit `?/name`, `__data.json` | `POST` to the page's own address, `text/x-component` (Next.js) | the server function is the API; no public endpoint design |
+| Backend-as-a-service SDK | `firebase/firestore`, `firestore.googleapis.com`; `supabase`, `/rest/v1/`, `apikey` header; `appwrite` | the vendor's host and SDK headers | the browser talks to the database's API; access rules live in the vendor |
+| Third-party SDK | `algoliasearch`, `x-algolia-application-id`; `stripe.js`; `maps.googleapis.com` | the vendor's host, a public key | a vendor feature called from the browser |
+
+## Graphs
+
+- **The calls of one page** (`sequenceDiagram`, you draw it): the page's code, each API host,
+  one message per call in start order, labelled with the endpoint and its trigger (file and line),
+  a `Note` for the cause (bootstrap, deferred block, a click) and for the client cache when it
+  answers without the network. This is the section's required graph.
+- **The request graph** (generated, `timeline.md`), trimmed to the document, the scripts on the
+  path, and the calls: it shows which chunk asked for which endpoint.
+- **API hosts** (`flowchart LR`) when several meet: the page, each host with its style and
+  credential, and the live channels; dashed for shipped but not seen.
+
+```mermaid
+sequenceDiagram
+    participant P as Page code (main.js)
+    participant E as angular.dev edge
+    Note over P: bootstrap, version picker created
+    Note over P: transferCache off: no server answer replayed
+    P->>E: GET /assets/others/versions.json (main.js:2703, httpResource)
+    E-->>P: 200 JSON array, max-age=3600, x-cache HIT
+    Note over P: picker shows the fetched list, else the bundled one
+```
+
+```mermaid
+flowchart LR
+    page["Page"] -->|"REST, cookie session"| api["api.shop.example/v1"]
+    page -->|"GraphQL, bearer"| gql["gql.shop.example"]
+    page -->|"public key"| search["Algolia"]
+    page -.->|"shipped, not seen"| pay["payments host"]
+    page -->|"WebSocket, Socket.IO"| live["live.shop.example"]
+```
+
+## Why this and not the alternatives
+
+One row per model in the report; a site often has several, one per row that holds.
+
+| Model | Proves it | Rules it out |
+|---|---|---|
+| The site's own REST API | `endpoint` items on the page's host or an `api.` subdomain; JSON bodies; versioned paths or a `convention` | calls only to vendors' hosts |
+| GraphQL | one endpoint, `POST` with `query` or `operationName`; `graphql-operation` items; a persisted hash | many paths each with its own resource |
+| Typed RPC (tRPC, gRPC-web, Connect) | `trpc-procedure` or `grpc-web-method` items; batched `input=`; `application/grpc-web+proto` | resource-shaped paths with JSON bodies |
+| Framework actions and loaders | `Next-Action` headers, `text/x-component` answers, `?_data=`, `.data`, `__data.json` | calls to an API host separate from the pages |
+| Backend-as-a-service from the browser | the vendor's host (`firestore.googleapis.com`, `*.supabase.co`) with its SDK headers | an own host between the browser and the data |
+| Backend for frontend | same-origin `/api/*` paths that front other services (vendor names in shapes, one host for all) | the browser calling each service's host |
+| Static files as data | JSON under `/assets/` or `/data/`, no query, no credential, a CDN `HIT`, the same body for everyone | per-user shapes, `private` or `no-store`, writes |
+| Third-party APIs only | every call to a vendor (search, maps, payments), each with a public key | an endpoint on the site's own host |
+| No API | no calls outside telemetry on every template, checked with the timeline's call rows | any call row with a JSON answer |
+
+## What it means
+
+- **Coupling:** whose servers the page depends on at load, and what breaks when one is down (a
+  fallback in the code, like a bundled list, or an empty region).
+- **Cost per page:** calls at load and their bytes; calls on the critical path against those
+  after first paint; a chatty page (many small calls) against one aggregate call.
+- **Freshness:** which data the server baked into the HTML and which the browser fetches, and how
+  long each answer may be reused (server cache rule and client cache rule together).
+- **Exposure:** what a visitor can call directly with what the page holds (a public key, a cookie,
+  a bearer token); an introspection schema or API docs left open; error shapes that leak internals.
+- **Discipline:** consistent naming, versioning and error shapes, or a mix that suggests several
+  teams or a migration.
+- **What to copy or avoid,** for example "a static JSON file behind the CDN for data that changes
+  per release, fetched fresh by a resource with a bundled fallback".
+
+## Depth checklist
+
+- [ ] An inventory table: every non-telemetry call, its host, style, calls, statuses, templates.
+- [ ] Per call, the code that calls it with file and line (observed stack or inferred address),
+      and the call site read with `inspect code`.
+- [ ] Per call, the client wrapper and its options, checked in code, shipped kept apart from used.
+- [ ] Per call, when and why: bootstrap, route, deferred block, timer or a step.
+- [ ] Per call, credentials (cookie, bearer, key, none) and the cache rule on both sides.
+- [ ] Request and response shapes, error shapes, conventions; `openapi.yaml` linked when written.
+- [ ] Endpoints shipped but not called, with lines and the journey that would call them.
+- [ ] A sequence of the page's calls; a host flowchart when several hosts meet.
+- [ ] A why-not table with this site's markers in every row.
+
+On angular.dev, for instance: one endpoint, `GET /assets/others/versions.json` (E120), on every
+template, returns `[{version: string, url: string}]` with `cache-control: max-age=3600` and a
+Fastly `HIT`. `inspect why versions.json` gives `main-QC4SN65M.js:2703` (inferred: the run predates
+the recorder), and `inspect code main-QC4SN65M.js --find versions.json` shows the call: an
+`httpResource` request with `transferCache:!1` and `cache:'no-cache'`, a `parse` that rejects a
+non-array, and the bundled list while it has no value. The request's `Accept: application/json,
+text/plain, */*` fits `HttpClient`. No credential rides on it. The search dialog's Algolia client
+ships in `main-QC4SN65M.js:260` but made no call on load: shipped, not seen. Google Analytics
+beacons are telemetry (E125).
 
 ## The verdict
 
