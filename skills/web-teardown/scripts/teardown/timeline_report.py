@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from urllib.parse import urlsplit
 
+from . import timeline_graphs
 from .evidence import cell
 
 QUERY_SHOWN = 60  # characters of a query kept in a table
@@ -18,6 +19,11 @@ def markdown(found: dict) -> str:
     if found['milestones']:
         lines += ['Milestones: ' + ', '.join(f"{name.replace('_', ' ')} {ms:g} ms"
                                              for name, ms in found['milestones'].items()) + '.', '']
+    lines += ['## Waterfall', '', *timeline_graphs.waterfall(found),
+              '## Request graph', '', 'Solid edges were observed; dashed ones are inferred, or have no seen origin.', '',
+              *timeline_graphs.request_graph(found),
+              '## Bytes (decoded)', '', *timeline_graphs.bytes_by(found, 'type', 'Bytes by type'),
+              *timeline_graphs.bytes_by(found, 'party', 'Bytes by party')]
     lines += ['## Requests', '',
               '| # | Start | Duration | Type | Size | Cache | Blocking | Priority | Address | Trigger |',
               '|---|---|---|---|---|---|---|---|---|---|']

@@ -7,6 +7,7 @@ Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_timelin
 """
 import json
 from pathlib import Path
+import re
 import unittest
 
 from test_web_teardown import FIXTURES, Teardown
@@ -182,6 +183,53 @@ class TriggerTest(Timeline):
         self.assertEqual([(i['page'], i['name']) for i in items], [('p01', '/'), ('p02', '/product/*')])
         self.assertIn('anatomy/p02/timeline.md', items[1]['value'])
         self.assertIn('anatomy', self.output)
+
+
+class GraphTest(Timeline):
+    """timeline.md's Mermaid: the waterfall, the request graph and the bytes."""
+
+    def blocks(self):
+        self.analyzed()
+        text = (self.report / 'anatomy/p01/timeline.md').read_text()
+        found = re.findall(r'^```mermaid\n(.*?)^```$', text, re.M | re.S)
+        self.assertEqual([block.split()[0] for block in found], ['gantt', 'flowchart', 'pie', 'pie'])
+        return [[line.strip() for line in block.splitlines()] for block in found]
+
+    def test_the_waterfall_places_each_request_in_milliseconds(self):
+        waterfall = self.blocks()[0]
+        for line in ('dateFormat x', '1 / :r1, 0, 80', '3 styles.css :crit, r3, 91, 121', '4 main.js :r4, 92, 152',
+                     'first contentful paint :milestone, 145, 145'):
+            self.assertIn(line, waterfall)
+        socket = next(line for line in waterfall if 'socket' in line)
+        self.assertTrue(socket.endswith(', 325, 326'), 'a bar needs a length')
+
+    def test_the_request_graph_labels_each_edge_with_trigger_and_line_and_dashes_what_is_inferred(self):
+        graph = self.blocks()[1]
+        nodes = dict(re.match(r'(\w+)\["(.*)"\]$', line).groups() for line in graph if line.endswith('"]'))
+        edges = set()
+        for line in graph:
+            found = re.match(r'(\w+) (-->|-\.->)\|"(.*)"\| (\w+)$', line)
+            if found:
+                source, arrow, label, target = found.groups()
+                edges.add((nodes[source], arrow, label, nodes[target]))
+        for edge in (('/', '-->', 'parser L6', 'main.js'),
+                     ('/', '-->', 'preload L3', 'chunk-HOME.js'),
+                     ('main.js', '-->', 'static import L1', 'chunk-SHARED.js'),
+                     ('main.js', '-.->', 'dynamic import L4, inferred', 'chunk-LAZY.js'),
+                     ('main.js', '-->', 'xhr L5', 'cart'),
+                     ('vendor-http.js', '-->', 'fetch L12', 'versions.json'),
+                     ('main.js', '-.->', 'address written L3', 'versions.json'),
+                     ('/', '-->', 'beacon L6', 'stats.vendor.test/collect'),
+                     ('chunk-SHARED.js', '-->', 'websocket L1', 'live.shop.example/socket')):
+            self.assertIn(edge, edges)
+        self.assertNotIn('hero.png', nodes.values(), 'images and fonts stay in the table')
+
+    def test_bytes_are_drawn_by_type_and_by_party(self):
+        _, _, types, parties = self.blocks()
+        self.assertIn('"image" : 9000', types)
+        self.assertIn('"everything else" : 2', types)
+        self.assertIn('"vendor.test" : 2', parties)
+        self.assertTrue(any(line.startswith('"first party" : ') for line in parties))
 
 
 class InferenceTest(Timeline):
