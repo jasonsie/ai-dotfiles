@@ -7,13 +7,15 @@ stub records. The end-to-end test needs the pinned tools and serves its own site
 Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_inspect.py' -v
 """
 from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import shutil
+import threading
 import unittest
 from urllib.parse import urljoin
 
-from test_web_teardown import FIXTURES, SECRETS, Teardown
+from test_web_teardown import FIXTURES, SECRETS, TOOLS, Teardown
 
 SHOP_FIXTURE = FIXTURES / 'inspect/shop'
 SHOP = 'https://shop.example'
@@ -308,6 +310,102 @@ class CodeTest(Inspect):
         self.kept('--sign-in')
         self.assertIn('signed in', self.inspect('code', '/', '--find', 'getItem', expect=2))
         self.assertIn('> 2 |', self.inspect('code', 'chunk-feature.js', '--find', 'import('))
+
+
+class InspectSite:
+    """A local page whose module script imports a feature that, on demand, loads a chunk which fetches."""
+
+    FILES = {
+        '/': ('text/html; charset=utf-8',
+              '<!DOCTYPE html><html><head><title>Inspect</title>\n'
+              '<script>document.documentElement.className = localStorage.getItem("theme") || "dark-theme"</script>\n'
+              '</head><body><app-root ng-server-context="ssg" ngh="0"><main><h1>Heading from the server</h1></main></app-root>\n'
+              '<img src="/old-logo.png" alt="">\n'
+              '<script type="module" src="/main.js"></script></body></html>'),
+        '/main.js': ('text/javascript',
+                     'import {feature} from "./chunk-feature.js";\n'
+                     'const settings = {apiKey: "SECRET-E2E-BEARER"};\n'
+                     'await feature(settings);\n'),
+        '/chunk-feature.js': ('text/javascript',
+                              'export async function feature() {\n'
+                              '  return (await import("./chunk-lazy.js")).default();\n'
+                              '}\n'),
+        '/chunk-lazy.js': ('text/javascript',
+                           'export default async function () {\n'
+                           '  const found = await (await fetch("/api/items?token=SECRET-E2E-TOKEN")).json();\n'
+                           '  const banner = document.createElement("app-banner");\n'
+                           '  banner.textContent = "Banner added after scripts ran, listing " + found.count + " items";\n'
+                           '  document.querySelector("app-root").append(banner);\n'
+                           '}\n'),
+        '/api/items': ('application/json', '{"count": 3}'),
+        '/logo.png': ('image/png', ''),
+    }
+
+    def __init__(self):
+        files = self.FILES
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                path = self.path.split('?', 1)[0]
+                if path == '/old-logo.png':
+                    self.send_response(301)
+                    self.send_header('Location', '/logo.png')
+                    self.end_headers()
+                    return
+                found = files.get(path)
+                self.send_response(200 if found else 404)
+                if found:
+                    self.send_header('Content-Type', found[0])
+                    self.send_header('Cache-Control', 'max-age=60')
+                self.end_headers()
+                self.wfile.write(found[1].encode() if found else b'')
+
+            def log_message(self, *args):
+                pass
+
+        self.httpd = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.httpd.server_address[1]}'
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+@unittest.skipUnless(TOOLS, 'needs the pinned tools: web-teardown tools install, or WEB_TEARDOWN_TEST_TOOLS')
+class InspectEndToEndTest(Inspect):
+    """A real run with the pinned agent-browser and Chrome for Testing, inspected after it ended."""
+
+    def setUp(self):
+        super().setUp()
+        self.tools.parent.mkdir(parents=True)
+        self.tools.symlink_to(TOOLS, target_is_directory=True)
+        self.site = InspectSite()
+        self.addCleanup(self.site.close)
+
+    def test_a_real_page_is_inspected_down_to_the_line_that_asked(self):
+        origin = self.site.url
+        code, out, err = self.run_cmd('start', origin + '/')
+        self.assertEqual(code, 0, out + err)
+        self.run_folder = self.state / 'runs' / (self.state / 'current').read_text().strip()
+        self.addCleanup(self.run_cmd, 'end')
+        for command in ('capture', 'analyze', 'end'):
+            code, out, err = self.run_cmd(command)
+            self.assertEqual(code, 0, out + err)
+        chain = self.inspect('why', '/api/items')
+        for hop in (r'1\. /api/items\?token=<redacted>  fetch', r'fetch in /chunk-lazy\.js:2:\d+ \(observed\)',
+                    r'2\. /chunk-lazy\.js', r'dynamic import in /chunk-feature\.js:2 \(inferred\)',
+                    r'3\. /chunk-feature\.js', r'static import in /main\.js:1', r'4\. /main\.js',
+                    r'parser in /:5(:\d+)? \(observed\): <script type=module>', r'5\. /  document'):
+            self.assertRegex(chain, hop)
+        self.assertIn('redirect in /old-logo.png (observed)', self.inspect('why', '/logo.png'))
+        code = self.inspect('code', 'chunk-lazy.js', '--find', 'fetch(')
+        self.assertIn('> 2 |   const found = await (await fetch("/api/items?token=<redacted>")).json();', code)
+        self.assertIn('apiKey: "<redacted>"', self.inspect('code', 'main.js', '--find', 'settings'))
+        self.assertIn('> 2 |', self.inspect('code', '/', '--find', 'theme'))
+        self.assertIn('traced', self.inspect('timeline', 'p01'))
+        self.assertIn('ng-server-context ssg', self.inspect('anatomy', 'p01'))
+        self.assertIn('Banner added after scripts ran, listing 3 items', self.inspect('diff', 'p01'))
 
 
 if __name__ == '__main__':
