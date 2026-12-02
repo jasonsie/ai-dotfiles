@@ -25,7 +25,7 @@ class Analyzed(Teardown):
 
     def captured(self, *paths, start=()):
         """A run that captured these pages, each with the product page's traffic under its own address."""
-        pages = [SHOP + path for path in paths]
+        pages = [path if path.startswith('https://') else SHOP + path for path in paths]
         run = self.start(*start, *[arg for page in pages for arg in ('--page', page)], url=pages[0])
         self.command('capture')
         for number, page in enumerate(pages, 1):
@@ -96,6 +96,27 @@ class TemplateEvidenceTest(Analyzed):
         report_only = next(i for i in items if i['name'] == 'content-security-policy-report-only')
         self.assertEqual((report_only['pages'], report_only['on']), (2, ['p02', 'p03']))
         self.assertEqual([(d['page'], d['value']) for d in report_only['differs']], [('p03', "default-src 'none'")])
+
+
+class TwoHostsTest(Analyzed):
+    HELP = 'https://help.shop.example'
+
+    def test_another_hosts_pages_are_their_own_template_named_with_the_host(self):
+        evidence, _ = self.analyze(self.captured('/product/1', '/product/2', self.HELP + '/product/3',
+                                                 self.HELP + '/product/4'))
+        self.assertEqual([(t['template'], t['pages']) for t in evidence['run']['templates']],
+                         [('/product/*', ['p01', 'p02']), ('help.shop.example/product/*', ['p03', 'p04'])])
+
+    def test_each_origins_discovery_files_are_kept_apart(self):
+        answers = self.root / 'fetch.json'
+        answers.write_text(json.dumps({
+            f'{origin}/robots.txt': {'status': 200, 'type': 'text/plain', 'text': 'User-agent: *\n' + rules}
+            for origin, rules in ((SHOP, 'Disallow: /cart\n'), (self.HELP, 'Disallow: /a\nDisallow: /b\n'))}))
+        self.env['STUB_FETCH'] = str(answers)
+        evidence, _ = self.analyze(self.captured('/product/1', self.HELP + '/product/3'))
+        robots = [i['value'] for i in evidence['questions']['seo'] if i['kind'] == 'discovery' and i['name'] == 'robots.txt']
+        self.assertEqual(robots, ['1 user-agent group; 1 Disallow and 0 Allow rules',
+                                  '1 user-agent group; 2 Disallow and 0 Allow rules'])
 
 
 class AddressKindTest(Analyzed):

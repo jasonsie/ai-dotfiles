@@ -94,14 +94,14 @@ def fold(kinds: dict[str, list[str]], keys: list[str], into: str) -> None:
 
 def templates(pages: Iterable[tuple[str, str]]) -> dict[str, list[str]]:
     """The page templates among captured pages, given as (page id, address): each kind of address with
-    its page ids. The kinds carry their host when the pages span more than one."""
+    its page ids, by first page. A kind on another host than the first page's is named with that host."""
     hosts: dict[str, list[tuple[str, str]]] = {}
     for page, address in pages:
         hosts.setdefault(urlsplit(address).netloc, []).append((page, address))
     found = {}
-    for host, members in hosts.items():
+    for number, (host, members) in enumerate(hosts.items()):
         for name, addresses in group(address for _, address in members).items():
-            found[(host if len(hosts) > 1 else '') + name] = [page for page, address in members if address in addresses]
+            found[(host if number else '') + name] = [page for page, address in members if address in addresses]
     return dict(sorted(found.items(), key=lambda pair: pair[1]))
 
 

@@ -31,7 +31,7 @@ One `##` section per question the evidence answers, in the summary's order. Each
 
 ## Evidence per page template
 
-Pages of one kind of address are one template (`run.templates`). Items that repeat across its pages
+Pages of one kind of address are one template (`run.templates`; another host's kinds carry its name). Items that repeat across its pages
 are one item: the reading most pages share, `pages` (how many it was read on), `on` (which, when not
 all) and `differs` (the pages that read otherwise, with what differs). An item with no `template`
 speaks for its own page only; a technology, library or bundle filed once for the run is one of those.
