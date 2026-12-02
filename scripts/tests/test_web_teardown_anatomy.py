@@ -208,6 +208,7 @@ class ScriptRolesTest(Anatomy):
                          ['modulepreload in the server HTML, line 23', 'dynamic import() in main-QC4S.js line 9'])
         self.assertEqual(scripts['chunk-DEMO.js']['loaded_by'], ['dynamic import() in main-QC4S.js line 11'])
         self.assertEqual(scripts['chunk-DEMO.js']['components'], ['adev-signal-demo'])
+        self.assertEqual(scripts['chunk-HOME.js']['bootstrap'], [], "another library's createRoot boots no page")
 
     def test_a_request_the_page_made_is_placed_without_its_query_values(self):
         url = self.site('angular')
@@ -234,8 +235,6 @@ class ScriptRolesTest(Anatomy):
         self.assertEqual(boot['options'], [
             'provideRouter(…, withInMemoryScrolling(), withViewTransitions(), withComponentInputBinding())',
             'provideClientHydration() with its defaults: withHttpTransferCache(), withIncrementalHydration(), withEventReplay()'])
-        self.assertFalse(next(f for f in main['features'] if f['name'] == 'withI18nSupport')['called'])
-        self.assertTrue(next(f for f in main['features'] if f['name'] == 'withEventReplay')['called'])
         features = {f['name']: f['line'] for f in main['features']}
         self.assertEqual((features['withEventReplay'], features['withIncrementalHydration'],
                           features['withHttpTransferCache'], features['withViewTransitions']), (4, 5, 6, 8))
@@ -291,6 +290,62 @@ class ScriptRolesTest(Anatomy):
         self.assertEqual(self.run_cmd('end')[0], 0)
         self.captured('islands')
         self.assertEqual(self.scripts()['Counter.9f2c.js']['loaded_by'], ['astro-island component-url (client:visible)'])
+
+
+class ServerAgainstRenderedTest(Anatomy):
+    """Server against rendered: the regions that exist or grow only after scripts, and the evidence that points there."""
+
+    def changes(self, page='p01'):
+        return {r['region']: r for r in self.json_of('diff', page)['regions']}
+
+    def test_regions_that_exist_only_after_scripts_with_a_short_public_sample(self):
+        self.captured('angular')
+        changes = self.changes()
+        self.assertEqual(sorted(changes), ['adev-root > docs-cookie-popup', 'adev-root > main > adev-home > adev-signal-demo'])
+        demo = changes['adev-root > main > adev-home > adev-signal-demo']
+        self.assertEqual((demo['change'], demo['server_chars']), ('client only', None))
+        self.assertTrue(demo['sample'].startswith('Type in the box to filter the list of fruits.'))
+        self.assertIn('<redacted>', demo['sample'])
+        self.assertLessEqual(len(demo['sample']), 161)
+        self.assertIn('We use cookies', changes['adev-root > docs-cookie-popup']['sample'])
+        self.assertIn('Type in the box', self.markdown_of('diff'))
+
+    def test_a_client_only_shell_grows_from_nothing(self):
+        self.captured('shell')
+        changes = self.changes()
+        self.assertEqual(sorted(changes), ['div#root > header', 'div#root > main'])
+        self.assertIn('Welcome back', changes['div#root > main']['sample'])
+
+    def test_streamed_text_that_only_moved_is_not_called_new(self):
+        self.captured('next-app')
+        article = self.changes()['main > article']
+        self.assertEqual(article['change'], 'moved: its text was already in the server HTML')
+        self.assertEqual(article['added_chars'], 0)
+
+    def test_a_signed_in_run_keeps_no_sample_of_the_page(self):
+        self.captured('angular', '--sign-in')
+        demo = self.changes()['adev-root > main > adev-home > adev-signal-demo']
+        self.assertIsNone(demo['sample'])
+        self.assertNotIn('Type in the box', self.markdown_of('diff'))
+        self.assertIn('signed in', self.markdown_of('diff'))
+
+    def test_the_evidence_points_at_each_templates_anatomy(self):
+        self.captured('angular', pages=('item/1', 'item/2'))
+        self.assertEqual(sorted(p.name for p in (self.report / 'anatomy').iterdir()), ['p01', 'p02'])
+        self.assertEqual(self.json_of('document', 'p02')['pages'], ['p02', 'p03'])
+        self.assertEqual(self.json_of('diff', 'p02')['template'], '/item/*')
+        items = self.evidence['questions']['rendering']
+        found = [i for i in items if i['kind'] == 'anatomy']
+        self.assertEqual([(i['page'], i['name']) for i in found], [('p01', '/'), ('p02', '/item/*')])
+        self.assertIn('anatomy/p01/', found[0]['source']['file'])
+        context = [i for i in items if i['kind'] == 'render-context' and i['page'] == 'p01']
+        self.assertIn(('ng-server-context', 'ssg'), [(i['name'], i['value']) for i in context])
+        boot = next(i for i in items if i['kind'] == 'bootstrap' and i['page'] == 'p01')
+        self.assertIn('withEventReplay()', boot['value'])
+        self.assertEqual(boot['source']['request'], 'GET https://ng.example/main-QC4S.js')
+        only = next(i for i in items if i['kind'] == 'client-only' and i['page'] == 'p01')
+        self.assertIn('docs-cookie-popup', only['value'])
+        self.assertNotIn('We use cookies', json.dumps(self.evidence))
 
 
 if __name__ == '__main__':

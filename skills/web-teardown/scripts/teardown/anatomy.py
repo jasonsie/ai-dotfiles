@@ -9,10 +9,11 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
-from . import addresses, dom, loading, payloads, redact, regions, runs, script_roles
+from . import additions, addresses, dom, loading, payloads, redact, regions, runs, script_roles
 from .paths import private_folder
-from .questions.security_headers import header_map, main_document
+from .questions.security_headers import header_map, main_document, source
 
 CACHE_HEADERS = ('cache-control', 'age', 'etag', 'last-modified', 'expires', 'vary', 'content-encoding',
                  'x-nextjs-cache', 'x-nextjs-prerender', 'cdn-cache-control')
@@ -24,7 +25,9 @@ def analyze_run(run: Path, evidence) -> None:
     pages_path = run / 'capture/pages.json'
     if not pages_path.is_file():
         return
-    report = Path(runs.notes(run)['report_dir'])
+    notes = runs.notes(run)
+    report = Path(notes['report_dir'])
+    quote = not (notes.get('sign_in') or notes.get('signed_in'))
     for template, members in templates(json.loads(pages_path.read_text())):
         first = load(run, members[0])
         if first is None:
@@ -35,16 +38,23 @@ def analyze_run(run: Path, evidence) -> None:
         roles = {**head, 'scripts': script_roles.roles(first.url, first.entries, first.server, first.rendered)}
         write(run, report, head['page'], 'document', document, document_markdown(document))
         write(run, report, head['page'], 'scripts', roles, scripts_markdown(roles))
+        diff = {**head, **server_against_rendered(first, quote)}
+        write(run, report, head['page'], 'diff', diff, diff_markdown(diff, quote))
+        file_evidence(evidence, document, roles, diff, first)
 
 
 def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
-    """Each kind of address among the captured pages with its pages, in capture order."""
-    by_address: dict[str, list[dict]] = {}
+    """Each kind of address among the captured pages with its pages, in capture order. The same path on
+    another host than the first page's is a template of its own, named with its host."""
+    hosts: dict[str, dict[str, list[dict]]] = {}
     for page in pages:
-        by_address.setdefault(page.get('final_url') or page['url'], []).append(page)
+        address = page.get('final_url') or page['url']
+        hosts.setdefault(urlsplit(address).netloc, {}).setdefault(address, []).append(page)
     found = []
-    for kind, members in addresses.group(by_address).items():
-        found.append((kind, sorted((p for a in members for p in by_address[a]), key=lambda p: p['page'])))
+    for number, (host, by_address) in enumerate(hosts.items()):
+        for kind, members in addresses.group(by_address).items():
+            found.append((kind if number == 0 else host + kind,
+                          sorted((p for a in members for p in by_address[a]), key=lambda p: p['page'])))
     return sorted(found, key=lambda pair: pair[1][0]['page'])
 
 
@@ -79,6 +89,47 @@ def document_anatomy(page: Page) -> dict:
             'body': {'server_chars': regions.chars(sides[0]), 'rendered_chars': regions.chars(sides[1]),
                      'totals': regions.attributes(sides[:1]),
                      'regions': [region.data() for region in regions.tree(*sides)]}}
+
+
+def server_against_rendered(page: Page, quote: bool) -> dict:
+    server, rendered = body_of(page.server), body_of(page.rendered)
+    return {'server_chars': regions.chars(server), 'rendered_chars': regions.chars(rendered),
+            'regions': additions.additions(server, rendered, regions.tree(server, rendered), quote)}
+
+
+def file_evidence(evidence, document: dict, roles: dict, diff: dict, page: Page) -> None:
+    """The facts a rendering answer cites, pointing at the template's artifacts."""
+    first, folder = document['page'], f"anatomy/{document['page']}/"
+    add = lambda kind, name, value, where, **flags: evidence.add(  # noqa: E731
+        'rendering', kind=kind, page=first, name=name, present=True, value=value, flags=flags,
+        source={'load': 'first', **where})
+    add('anatomy', document['template'], f'document.md, scripts.md and diff.md in {folder}', {'file': folder},
+        pages=document['pages'])
+    for marker in document['markers']:
+        add('render-context', marker['name'], marker['value'], {'file': 'server HTML (HAR)'}, line=marker.get('line'))
+    raw = {redact.url(e['request']['url']): e for e in page.entries}
+    for script in roles['scripts']:
+        for item in script['bootstrap']:
+            where = source(raw[script['url']]) if script['url'] in raw else {'file': script['name']}
+            add('bootstrap', item['call'], '; '.join(item['options']) or 'no options read', where,
+                line=item['line'], basis=item['basis'])
+    if diff['regions']:
+        listed = ', '.join(f"{r['region'].rsplit(' > ', 1)[-1]} ({r['change'].split(':', 1)[0]}, "
+                           f"{r['added_chars']} new characters)" for r in diff['regions'][:8])
+        add('client-only', document['template'], listed, {'file': f'{folder}diff.md'}, regions=len(diff['regions']))
+
+
+def diff_markdown(diff: dict, quote: bool) -> str:
+    lines = [f"# Server against rendered: {diff['page']} {diff['url']}", '',
+             f"Page template `{diff['template']}`, captured as {', '.join(diff['pages'])}. Text on screen: "
+             f"{diff['server_chars']} characters in the server's HTML, {diff['rendered_chars']} in the rendered page.", '']
+    if not quote:
+        lines += ['No page text is quoted: this run signed in.', '']
+    if not diff['regions']:
+        return '\n'.join(lines + ['No region exists or grows only after scripts run.', ''])
+    rows = [(r['region'], r['change'], 'none' if r['server_chars'] is None else r['server_chars'], r['rendered_chars'],
+             r['added_chars'], r['sample']) for r in diff['regions']]
+    return '\n'.join(lines + table(('Region', 'Change', 'Server text', 'Rendered text', 'New', 'Sample of the new text'), rows)) + '\n'
 
 
 def body_of(document: dom.Node) -> dom.Node:
