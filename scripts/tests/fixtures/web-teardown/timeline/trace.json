@@ -1,6 +1,7 @@
 {"traceEvents": [
 {"name": "thread_name", "ph": "M", "ts": 0, "pid": 7, "tid": 70, "args": {"name": "CrRendererMain"}},
-{"name": "ResourceSendRequest", "ph": "I", "ts": 5000000, "pid": 7, "tid": 70, "args": {"data": {"requestId": "7.1", "url": "https://shop.example/", "requestMethod": "GET", "resourceType": "Document", "priority": "VeryHigh", "frame": "MAIN", "isLinkPreload": false}}},
+{"name": "navigationStart", "ph": "R", "ts": 5000000, "pid": 7, "tid": 70, "args": {"data": {"navigationId": "7.1", "documentLoaderURL": "https://shop.example/"}}},
+{"name": "ResourceSendRequest", "ph": "I", "ts": 5060000, "pid": 7, "tid": 70, "args": {"data": {"requestId": "7.1", "url": "https://shop.example/", "requestMethod": "GET", "resourceType": "Document", "priority": "VeryHigh", "frame": "MAIN", "isLinkPreload": false}}},
 {"name": "firstPaint", "ph": "R", "ts": 5020000, "pid": 7, "tid": 70, "args": {"data": {"navigationId": "BLANK-TAB"}}},
 {"name": "ResourceReceiveResponse", "ph": "I", "ts": 5070000, "pid": 7, "tid": 70, "args": {"data": {"requestId": "7.1", "statusCode": 200}}},
 {"name": "ResourceSendRequest", "ph": "I", "ts": 5090000, "pid": 7, "tid": 70, "args": {"data": {"requestId": "7.2", "url": "https://shop.example/chunk-HOME.js", "requestMethod": "GET", "resourceType": "Script", "priority": "High", "frame": "MAIN", "isLinkPreload": true, "initiator": {"type": "parser", "fetchType": "other", "url": "https://shop.example/", "lineNumber": 2, "columnNumber": 10}, "renderBlocking": "non_blocking"}}},

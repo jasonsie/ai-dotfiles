@@ -14,7 +14,7 @@ def markdown(found: dict) -> str:
     shown = lambda address: short(address, own)  # noqa: E731
     lines = [f"# Load timeline: {found['template']}", '',
              f"Page {found['page']} {shown_page(found['url'])}, first load; the template's pages: {', '.join(found['pages'])}. "
-             'Times are milliseconds from the document\'s request. '
+             'Times are milliseconds from the start of the navigation. '
              + ('Traced.' if found['traced'] else 'Not traced: every trigger but a recorded call is inferred.'), '']
     if found['milestones']:
         lines += ['Milestones: ' + ', '.join(f"{name.replace('_', ' ')} {ms:g} ms"

@@ -6,8 +6,9 @@ written to trace-summary.json beside the page's recording, and the trace itself 
 written into the browser's profile folder, so that `end` and the sweep delete it even when a capture
 dies before it can.
 
-Times are milliseconds from the document's request. The trace counts lines and columns from 0; the
-summary counts them from 1.
+Times are milliseconds from the start of the navigation, which is where the recording's first request
+starts too: the renderer reports the document's own request only once the answer has arrived. The
+trace counts lines and columns from 0; the summary counts them from 1.
 """
 from __future__ import annotations
 
@@ -47,7 +48,7 @@ def summarize(events: list[dict]) -> dict:
     document = next((e for e in sends if data(e).get('resourceType') == 'Document'), None)
     if document is None:
         return {'document': None, 'requests': [], 'evaluations': [], 'long_tasks': [], 'paint': {}}
-    zero, frame = document['ts'], data(document).get('frame')
+    zero, frame = navigation_start(events, document), data(document).get('frame')
     answered = answer_time(events, document)
     main = main_thread(events, document)
     since = lambda ts: round((ts - zero) / 1000, 1)  # noqa: E731
@@ -80,7 +81,14 @@ def summarize(events: list[dict]) -> dict:
                             sorted(evaluations.items(), key=lambda pair: -pair[1])],
             'long_tasks': [{'start_ms': since(start), 'ms': round(length / 1000, 1)}
                            for start, length in long_tasks(events, main) if start >= answered],
-            'paint': paint_times(events, document, frame, answered)}
+            'paint': paint_times(events, document, frame, zero, answered)}
+
+
+def navigation_start(events: list[dict], document: dict) -> int:
+    """When the navigation to the document began."""
+    asked = data(document).get('requestId')
+    return next((e['ts'] for e in events
+                 if e.get('name') == 'navigationStart' and data(e).get('navigationId') == asked), document['ts'])
 
 
 def answer_time(events: list[dict], document: dict) -> int:
@@ -90,7 +98,7 @@ def answer_time(events: list[dict], document: dict) -> int:
                  and data(e).get('requestId') == data(document).get('requestId')), document['ts'])
 
 
-def paint_times(events: list[dict], document: dict, frame: str | None, answered: int) -> dict[str, float]:
+def paint_times(events: list[dict], document: dict, frame: str | None, zero: int, answered: int) -> dict[str, float]:
     """The page's own milestones, in its frame."""
     asked = data(document).get('requestId')
     found: dict[str, float] = {}
@@ -99,7 +107,7 @@ def paint_times(events: list[dict], document: dict, frame: str | None, answered:
         own = name and (event.get('args', {}).get('frame') or data(event).get('frame')) in (None, frame) \
             and data(event).get('navigationId') in (None, asked) and event['ts'] >= answered
         if own and (name == 'largest_contentful_paint' or name not in found):  # a later candidate replaces it
-            found[name] = round((event['ts'] - document['ts']) / 1000, 1)
+            found[name] = round((event['ts'] - zero) / 1000, 1)
     return found
 
 
