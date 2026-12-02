@@ -98,7 +98,11 @@ def build(page: dict, har: dict | None, summary: dict | None, log: dict | None) 
 
 
 def moment(entry: dict) -> float:
-    return datetime.fromisoformat(entry['startedDateTime'].replace('Z', '+00:00')).timestamp()
+    """When the request started; an entry without a start time (some recorders omit it) counts as the first."""
+    try:
+        return datetime.fromisoformat(entry['startedDateTime'].replace('Z', '+00:00')).timestamp()
+    except (KeyError, AttributeError, ValueError):
+        return 0.0
 
 
 def cache_status(response: dict, traced: dict | None) -> str | None:
