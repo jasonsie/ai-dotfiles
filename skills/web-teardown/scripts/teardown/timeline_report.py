@@ -22,14 +22,13 @@ def markdown(found: dict) -> str:
     lines += ['## Waterfall', '', *timeline_graphs.waterfall(found),
               '## Request graph', '', 'Solid edges were observed; dashed ones are inferred, or have no seen origin.', '',
               *timeline_graphs.request_graph(found),
-              '## Bytes (decoded)', '', *timeline_graphs.bytes_by(found, 'type', 'Bytes by type'),
-              *timeline_graphs.bytes_by(found, 'party', 'Bytes by party')]
+              '## Bytes', '', *timeline_graphs.bytes_graphs(found)]
     lines += ['## Requests', '',
-              '| # | Start | Duration | Type | Size | Cache | Blocking | Priority | Address | Trigger |',
-              '|---|---|---|---|---|---|---|---|---|---|']
+              '| # | Start | Duration | Type | Wire size | Decoded size | Cache | Blocking | Priority | Address | Trigger |',
+              '|---|---|---|---|---|---|---|---|---|---|---|']
     for row in found['requests']:
         lines.append('| ' + ' | '.join(cell(value) for value in (
-            row['n'], row['start_ms'], row['duration_ms'], row['type'], row['size'] or '', row['cache'],
+            row['n'], row['start_ms'], row['duration_ms'], row['type'], row['size'] or '', row['decoded'] or '', row['cache'],
             (row['render_blocking'] or '').replace('_', ' '), row['priority'],
             ('' if row['method'] == 'GET' else row['method'] + ' ') + shown(row['url']),
             described(row, shown))) + ' |')

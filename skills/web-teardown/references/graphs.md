@@ -42,7 +42,7 @@ the full graph is. Do not redraw them by hand.
 |---|---|---|---|
 | Load waterfall | `gantt` | `anatomy/<page>/timeline.md`, "Waterfall" | when each request started and how long it took; render-blocking bars are marked `crit` (red) on a traced run |
 | Request graph | `flowchart LR` | `timeline.md`, "Request graph" | what asked for what: document → scripts → chunks → calls, each edge labelled with its trigger and line; dashed when inferred |
-| Bytes by type, bytes by party | `pie showData` | `timeline.md`, "Bytes (decoded)" | where the weight is: scripts against fonts and images, first party against each third party |
+| Bytes by type, bytes by party | `pie showData` | `timeline.md`, "Bytes": decoded sizes where known, as the titles say | where the weight is: scripts against fonts and images, first party against each third party |
 | Region tree | `flowchart LR` | `anatomy/<page>/document.md`, "Body: regions and components" | the component tree with server text against rendered text; dashed boxes exist only after scripts |
 
 ## What you draw

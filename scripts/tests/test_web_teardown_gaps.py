@@ -1,0 +1,120 @@
+"""web-teardown: the gaps the walkthroughs found (ticket #182), tested through the command as the rest are.
+
+Recordings are built here, entry by entry, so each expected value is written beside what produces it.
+
+Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_gaps.py' -v
+"""
+import json
+from pathlib import Path
+import re
+import unittest
+
+from test_web_teardown import Teardown
+
+SHOP = 'https://shop.example'
+SECRETS = ('SECRET-GAPS-QUERY', 'SECRET-GAPS-BODY')
+
+
+def entry(url, kind='Script', text='', wire=None, status=200, mime=None, headers=(), at=0, method='GET'):
+    """One HAR entry as agent-browser records it: `content.size` and `bodySize` count wire bytes."""
+    mime = mime or {'Document': 'text/html', 'Script': 'text/javascript', 'Stylesheet': 'text/css',
+                    'Image': 'image/png', 'Font': 'font/woff2', 'Fetch': 'application/json'}.get(kind, 'text/plain')
+    size = len(text.encode()) if wire is None else wire
+    content = {'size': size, 'mimeType': mime}
+    if text:
+        content['text'] = text
+    return {'startedDateTime': f'2026-12-02T10:00:{at // 1000:02d}.{at % 1000:03d}Z', 'time': 10, '_resourceType': kind,
+            'request': {'method': method, 'url': url, 'headers': []},
+            'response': {'status': status, 'bodySize': size, 'content': content,
+                         'headers': [{'name': name, 'value': value} for name, value in headers]}}
+
+
+def har(*entries):
+    return {'log': {'entries': list(entries)}}
+
+
+class Gaps(Teardown):
+    def captured(self, first, html='<html><body>x</body></html>', url=SHOP + '/', start=(), files=None):
+        """A run that captured one page with this traffic and rendered HTML, then these capture files."""
+        recording, rendered = self.root / 'first.har', self.root / 'rendered.html'
+        recording.write_text(json.dumps(first))
+        rendered.write_text(html)
+        self.env.update(STUB_HAR=str(recording), STUB_HTML=str(rendered), STUB_URL=url)
+        self.run_folder = self.start(*start, url=url)
+        self.command('capture')
+        for name, data in (files or {}).items():
+            path = self.run_folder / 'capture/p01' / name
+            path.write_text(data if isinstance(data, str) else json.dumps(data))
+        return self.run_folder
+
+    def command(self, *args):
+        code, out, err = self.run_cmd(*args)
+        self.assertEqual(code, 0, out + err)
+        return out
+
+    def analyzed(self):
+        """The evidence by question; no planted secret in it, in the report folder, in the agent's anatomy or output."""
+        self.output = self.command('analyze')
+        self.report = Path(self.notes(self.run_folder)['report_dir'])
+        written = [self.output] + [path.read_text() for path in (
+            self.run_folder / 'evidence.json', *self.report.rglob('*'), *(self.run_folder / 'anatomy').rglob('*.json'))
+            if path.is_file()]
+        for secret in SECRETS:
+            for text in written:
+                self.assertNotIn(secret, text)
+        return json.loads((self.run_folder / 'evidence.json').read_text())['questions']
+
+    def artifact(self, name, page='p01'):
+        return (self.report / 'anatomy' / page / name).read_text()
+
+    def blocks(self, text, kind=None):
+        found = [[line.strip() for line in block.splitlines()]
+                 for block in re.findall(r'^```mermaid\n(.*?)^```$', text, re.M | re.S)]
+        return [block for block in found if not kind or block[0].split()[0] == kind]
+
+
+class TimelineSizeTest(Gaps):
+    DOCUMENT = '<html><body>' + 'a' * 87 + '</body></html>'  # 113 bytes
+
+    def load(self, **files):
+        self.captured(har(
+            entry(SHOP + '/', 'Document', self.DOCUMENT, wire=60),
+            entry(SHOP + '/main.js?token=SECRET-GAPS-QUERY', text='x' * 5000, wire=900, at=20),
+            entry(SHOP + '/hero.png', 'Image', wire=800, at=30),
+            entry('https://fonts.vendor.test/a.woff2', 'Font', wire=700, at=40)), files={
+                'cache-state.json': {'resources': [
+                    {'name': SHOP + '/hero.png', 'type': 'img', 'transfer': 0, 'encoded': 800, 'decoded': 2500,
+                     'delivery': 'cache', 'status': 200},
+                    {'name': 'https://fonts.vendor.test/a.woff2', 'type': 'css', 'transfer': 0, 'encoded': 0,
+                     'decoded': 0, 'delivery': '', 'status': 0}], 'workers': [], 'caches': []}, **files})
+        self.analyzed()
+        return self.artifact('timeline.md')
+
+    def test_the_timeline_says_which_size_is_on_the_wire_and_which_decoded(self):
+        text = self.load()
+        self.assertIn('| Wire size | Decoded size |', text)
+        self.assertRegex(text, r'\| script \| 900 \| 5000 \|')
+        self.assertRegex(text, r'\| image \| 800 \| 2500 \|', 'Resource Timing has the size the HAR holds no body for')
+        self.assertRegex(text, r'\| font \| 700 \|  \|', 'a cross-origin resource may report no decoded size')
+
+    def test_the_pies_chart_decoded_sizes_and_say_where_only_the_wire_size_was_known(self):
+        text = self.load()
+        types, parties = self.blocks(text, 'pie')[:2]
+        self.assertEqual(types[1], 'title Bytes by type, decoded')
+        self.assertEqual(sorted(types[2:]), ['"document" : 113', '"font" : 700', '"image" : 2500', '"script" : 5000'])
+        self.assertEqual(sorted(parties[2:]), ['"first party" : 7613', '"vendor.test" : 700'])
+        self.assertIn('1 request has no decoded size and is counted by its wire size', text)
+
+    def test_inspect_timeline_names_both_sizes(self):
+        self.load()
+        out = self.command('inspect', 'timeline', 'p01')
+        self.assertIn('900 B wire, 4.9 KB decoded', out)
+
+    def test_an_untraced_waterfall_says_nothing_of_render_blocking(self):
+        text = self.load()
+        self.assertEqual(self.blocks(text, 'gantt')[0][1], 'title Load waterfall (ms)')
+        self.assertNotIn('red bars', text)
+
+
+if __name__ == '__main__':
+    unittest.main()

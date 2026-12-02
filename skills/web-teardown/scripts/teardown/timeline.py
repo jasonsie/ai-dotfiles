@@ -7,6 +7,7 @@ in the run's private folder. Every address written has passed redaction.
 """
 from __future__ import annotations
 
+import base64
 from collections import Counter
 from datetime import datetime
 import json
@@ -29,7 +30,8 @@ def analyze_run(run: Path, evidence) -> None:
     for template, members in templates(pages):
         first = members[0]
         folder = run / 'capture' / first['page']
-        found = build(first, load(folder / 'first.har'), load(folder / 'trace-summary.json'), load(folder / 'page-log.json'))
+        found = build(first, load(folder / 'first.har'), load(folder / 'trace-summary.json'), load(folder / 'page-log.json'),
+                      load(folder / 'cache-state.json'))
         if found is None:
             continue
         found = {'page': first['page'], 'template': template, 'pages': [p['page'] for p in members], **found}
@@ -47,7 +49,7 @@ def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
     return addresses.page_templates(pages)
 
 
-def build(page: dict, har: dict | None, summary: dict | None, log: dict | None) -> dict | None:
+def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, state: dict | None) -> dict | None:
     entries = [e for e in (har or {}).get('log', {}).get('entries', [])
                if urlsplit(e['request']['url']).scheme in ('http', 'https')]
     document = main_document([e for e in entries if e['response'].get('status', 0) < 300] or entries, page)
@@ -60,6 +62,7 @@ def build(page: dict, har: dict | None, summary: dict | None, log: dict | None) 
         else site(urlsplit(address).hostname or '')  # noqa: E731
     evaluated = {e['url']: e['ms'] for e in (summary or {}).get('evaluations', [])}
     began = min(moment(e) for e in entries)
+    measured = {r.get('name'): r.get('decoded') for r in (state or {}).get('resources') or []}
     rows = []
     for entry in sorted(entries, key=moment):
         request, response = entry['request'], entry['response']
@@ -71,6 +74,7 @@ def build(page: dict, har: dict | None, summary: dict | None, log: dict | None) 
             'url': request['url'], 'method': request['method'], 'type': kind, 'status': response.get('status'),
             'start_ms': round((moment(entry) - began) * 1000), 'duration_ms': round(max(entry.get('time') or 0, 0)),
             'size': size if isinstance(size, int) and size > 0 else max(response.get('bodySize') or 0, 0),
+            'decoded': decoded_size(entry, measured),
             'transfer': (traced or {}).get('transfer'), 'cache': cache_status(response, traced),
             'render_blocking': (traced or {}).get('render_blocking'), 'priority': (traced or {}).get('priority'),
             'party': party(request['url']), 'evaluation_ms': evaluated.pop(request['url'], None),
@@ -79,7 +83,7 @@ def build(page: dict, har: dict | None, summary: dict | None, log: dict | None) 
     for call in attribution.unrecorded_sockets():
         asked, written = attribution.called(call, call['url'])
         rows.append({'url': call['url'], 'method': 'GET', 'type': call['type'], 'status': None,
-                     'start_ms': round(call.get('at') or 0), 'duration_ms': None, 'size': 0, 'transfer': None,
+                     'start_ms': round(call.get('at') or 0), 'duration_ms': None, 'size': 0, 'decoded': None, 'transfer': None,
                      'cache': None, 'render_blocking': None, 'priority': None, 'party': party(call['url']),
                      'evaluation_ms': None, 'trigger': asked, 'named': written})
     rows.sort(key=lambda row: row['start_ms'])
@@ -90,6 +94,16 @@ def build(page: dict, har: dict | None, summary: dict | None, log: dict | None) 
         'evaluations': (summary or {}).get('evaluations', []),
         'requests': [{'n': n, **row} for n, row in enumerate(rows, 1)],
     })
+
+
+def decoded_size(entry: dict, measured: dict) -> int | None:
+    """The body's size after decompression: of the text the recording holds, else what Resource Timing
+    measured. The recording's own sizes count wire bytes."""
+    content = entry['response'].get('content', {})
+    text = content.get('text')
+    if text:
+        return len(base64.b64decode(text)) if content.get('encoding') == 'base64' else len(text.encode())
+    return measured.get(entry['request']['url']) or None
 
 
 def moment(entry: dict) -> float:

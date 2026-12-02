@@ -227,9 +227,14 @@ def timeline_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
         asked = row['trigger']
         origin = asked['kind'] + (f" in {shown(asked['file'])}{place(asked)}" if asked['file'] else '')
         method = '' if row['method'] == 'GET' else row['method'] + ' '
-        rows.append(f"  {row['n']:>3}  {row['start_ms']} ms  {row['type']}  {anatomy.size(row['size']) if row['size'] else '-'}  "
+        rows.append(f"  {row['n']:>3}  {row['start_ms']} ms  {row['type']}  {sizes(row)}  "
                     f"{method}{shown(row['url'])} <- {origin}" + (f" ({asked['how']})" if asked['how'] else ''))
     return lines + some(rows, REQUESTS, 'requests', f'anatomy/{page}/timeline.md')
+
+
+def sizes(row: dict) -> str:
+    found = [f'{anatomy.size(count)} {unit}' for count, unit in ((row['size'], 'wire'), (row.get('decoded'), 'decoded')) if count]
+    return ', '.join(found) or '-'
 
 
 def diff_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
