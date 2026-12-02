@@ -27,6 +27,23 @@ EDGES = (  # (header, who sends it, the edge location in its value)
 )
 SECOND_LEVEL = {'ac', 'co', 'com', 'edu', 'go', 'gov', 'ne', 'net', 'or', 'org'}  # example.co.uk is one site
 FILE_SIGNALS = {'cookies': 'cookies.json', 'meta': 'rendered.html', 'html': 'rendered.html', 'js': 'globals.json'}
+KNOWN_HOSTS = {  # services the host alone names; a leading dot takes every host under the name
+    'fonts.googleapis.com': 'Google Fonts', 'fonts.gstatic.com': 'Google Fonts', 'fonts.bunny.net': 'Bunny Fonts',
+    'use.typekit.net': 'Adobe Fonts', 'p.typekit.net': 'Adobe Fonts', 'use.fontawesome.com': 'Font Awesome',
+    'kit.fontawesome.com': 'Font Awesome', 'cdn.jsdelivr.net': 'jsDelivr', 'cdnjs.cloudflare.com': 'cdnjs',
+    'unpkg.com': 'unpkg', 'esm.sh': 'esm.sh', 'cdn.skypack.dev': 'Skypack', 'ajax.googleapis.com': 'Google Hosted Libraries',
+    'code.jquery.com': 'jQuery CDN', 'maxcdn.bootstrapcdn.com': 'BootstrapCDN', 'stackpath.bootstrapcdn.com': 'BootstrapCDN',
+    '.cloudfront.net': 'Amazon CloudFront', '.akamaized.net': 'Akamai', '.b-cdn.net': 'bunny.net',
+    'www.googletagmanager.com': 'Google Tag Manager', '.google-analytics.com': 'Google Analytics',
+    'analytics.google.com': 'Google Analytics', '.doubleclick.net': 'Google DoubleClick',
+    'connect.facebook.net': 'Meta Pixel and SDKs', 'static.cloudflareinsights.com': 'Cloudflare Web Analytics',
+    'challenges.cloudflare.com': 'Cloudflare Turnstile', 'js.stripe.com': 'Stripe', '.sentry.io': 'Sentry',
+    '.algolia.net': 'Algolia', '.algolianet.com': 'Algolia', 'www.youtube.com': 'YouTube',
+    'www.youtube-nocookie.com': 'YouTube', 'i.ytimg.com': 'YouTube', 'player.vimeo.com': 'Vimeo',
+}
+FRAMEWORK_GLOBALS = {'next.version': 'Next.js', 'React.version': 'React'}
+REACT_DOM = re.compile(r'version:["\'`](\d+\.\d+\.\d+[\w.-]{0,40})["\'`],rendererPackageName:["\'`]react-dom["\'`]')
+VERSION = re.compile(r'\d{1,4}(?:\.\d{1,6}){1,3}(?:-[\w.]{1,40})?')
 LABELS = {'headers': 'header {}', 'cookies': 'cookie {}', 'meta': 'meta {}', 'js': 'global {}', 'url': 'url',
           'html': 'html', 'xhr': 'request host {}', 'implied': 'implied by {}'}
 
@@ -81,6 +98,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         add('technology', name, value=tech['version'] or 'version unknown', source=where(tech['signals'][0]),
             flags={'categories': tech['categories'], 'confidence': tech['confidence'], 'signals': labels,
                    **({'weak': True} if tech['weak'] else {})})
+    framework_versions(add, tags, server_html, document, capture, entries)
     third_parties(add, entries, address, found, host_sources)
     where_document = source(document) if document else None
     for name in SERVER_HEADERS:
@@ -91,6 +109,31 @@ def analyze(page: dict, capture: dict, evidence) -> None:
             location = re.search(pattern, headers[name][0]) if pattern else None
             add('hosting', name, value=f'{provider}, edge {location.group(1)}' if location else provider,
                 source=where_document)
+
+
+def framework_versions(add, rendered, server_html: str, document: dict | None, capture: dict, entries: list[dict]) -> None:
+    """The framework's own version, where a marker of the rendered page or its code gives it."""
+    def framework(name: str, version: str, marker: str, where: dict | None) -> None:
+        found = VERSION.match(version)
+        if found:
+            add('framework', name, value=found.group(0), flags={'from': marker}, source=where)
+
+    server = Tags()
+    server.feed(server_html)
+    for tags, where in ((rendered, {'load': 'first', 'file': 'rendered.html'}),
+                        (server, source(document) if document else None)):
+        if tags.angular:
+            framework('Angular', tags.angular, 'the ng-version attribute', where)
+    for chain, name in FRAMEWORK_GLOBALS.items():
+        value = (capture.get('globals') or {}).get(chain)
+        if isinstance(value, str):
+            framework(name, value, f'window.{chain}', {'load': 'first', 'file': 'globals.json'})
+    for entry in scripts(entries):
+        text = entry['response'].get('content', {}).get('text') or ''
+        hit = REACT_DOM.search(text)
+        if hit:
+            framework('React', hit.group(1), "react-dom's own version in the served code",
+                      {**source(entry), 'line': text.count('\n', 0, hit.start()) + 1})
 
 
 def third_parties(add, entries: list[dict], address: str, found: dict, host_sources: dict) -> None:
@@ -110,8 +153,15 @@ def third_parties(add, entries: list[dict], address: str, found: dict, host_sour
             counts[host] = counts.get(host, 0) + 1
             kinds.setdefault(host, set()).add(str(entry.get('_resourceType') or 'other').lower())
     for host in sorted(counts, key=lambda h: (not services.get(h), ', '.join(services.get(h, [])), h)):
-        add('third-party', host, value=', '.join(services.get(host, [])) or 'unknown service',
-            flags={'requests': counts[host], 'types': sorted(kinds[host])}, source=host_sources.get(host))
+        by_name = None if services.get(host) else known_host(host)
+        add('third-party', host, value=', '.join(services.get(host, [])) or by_name or 'unknown service',
+            flags={'requests': counts[host], 'types': sorted(kinds[host]),
+                   **({'named-by': 'its host name'} if by_name else {})}, source=host_sources.get(host))
+
+
+def known_host(host: str) -> str | None:
+    return KNOWN_HOSTS.get(host) or next(
+        (service for name, service in KNOWN_HOSTS.items() if name.startswith('.') and host.endswith(name)), None)
 
 
 def site(host: str) -> str:
@@ -136,9 +186,11 @@ class Tags(HTMLParser):
         super().__init__()
         self.meta: dict[str, list[str]] = {}
         self.scripts: list[str] = []
+        self.angular: str | None = None
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
+        self.angular = self.angular or attributes.get('ng-version')
         if tag == 'meta':
             key = attributes.get('name') or attributes.get('property')
             if key and attributes.get('content') is not None:

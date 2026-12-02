@@ -6,14 +6,15 @@ from __future__ import annotations
 import json
 import re
 
-from . import redact
+from . import proof, redact
+from .brackets import balanced
 from .dom import Node
 from .loading import DATA_TYPES
-from .questions.routing import balanced
 from .regions import attributes, public_words, word
 
 ASSIGNED = re.compile(r'\b(?:window|self|globalThis)\.(__[A-Za-z0-9_]{2,40}|[A-Z][A-Z0-9_]{3,40})\s*=\s*(?=[\[{])')
 SWAP = re.compile(r'\$R[CRS]\(\s*"([\w:-]{1,20})"\s*,\s*"([\w:-]{1,20})"')
+BLOCKS_LISTED = 12
 CONTEXTS = {'ssg': 'Angular prerendered this page at build time', 'ssr': 'Angular rendered this page for this request',
             'isg': 'Angular rendered this page on demand and cached it'}
 
@@ -74,6 +75,12 @@ def markers(server: Node, rendered: Node) -> list[dict]:
     if counts.get('events', {}).get('jsaction'):
         add('event-replay', f"{counts['events']['jsaction']} jsaction elements",
             'events on these elements before hydration are recorded and replayed')
+    deferred = proof.blocks(server)
+    if deferred:
+        listed = ', '.join(f'{word(block)} {hydrates(nodes)}' for block, nodes in list(deferred.items())[:BLOCKS_LISTED])
+        add('incremental-hydration', f"{len(deferred)} block{'s' if len(deferred) != 1 else ''}: {listed}",
+            'Angular: each block of server HTML hydrates on its own trigger, read from its jsaction events',
+            next(iter(deferred.values()))[0])
     for node, text in inline:
         if node.attrs.get('id') == '__NEXT_DATA__':
             add('__NEXT_DATA__', next_data(text), 'Next.js pages router: the data the page hydrates with', node)
@@ -106,6 +113,16 @@ def markers(server: Node, rendered: Node) -> list[dict]:
         if node is not None:
             add(name, attribute, meaning, node)
     return found
+
+
+def hydrates(nodes: list[Node]) -> str:
+    """The hydrate trigger a block's root elements name: Angular listens for these events to wake it."""
+    events = {name for node in nodes for name in re.findall(r'(\w+):', node.attrs.get('jsaction', ''))}
+    if 'mouseenter' in events:
+        return 'hydrate on hover'
+    if {'click', 'keydown'} <= events:
+        return 'hydrate on interaction'
+    return 'with no trigger named in the HTML'
 
 
 def island_name(node: Node) -> str:

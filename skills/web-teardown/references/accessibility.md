@@ -25,6 +25,8 @@ follows [report.md](report.md).
 - `violation`: each rule the page breaks, with its impact (`minor`, `moderate`, `serious`,
   `critical`) and how many elements it flags. The elements themselves stay in the private
   folder: on a signed-in page they can hold the person's own data.
+- `by-impact`: the run's violated rules counted once each by impact, charted in
+  `anatomy/accessibility.md`.
 - `incomplete`: checks axe could not decide (often contrast over an image or gradient); a person
   has to look.
 - `structure`: landmarks (`header`, `nav`, `main`, `aside`, `footer`, or their roles), the
@@ -93,8 +95,8 @@ Per template, on its first page; then say where the other templates differ (a me
 
 ## Graphs
 
-- **Findings by impact** (`xychart-beta`, you draw it until the analyzer does): the section's
-  required graph, counts of elements or rules per impact across templates.
+- **Findings by impact** (`xychart-beta`): the section's required graph. `anatomy/accessibility.md`
+  charts rules per impact over the run; draw elements per impact yourself when they say more.
 
   ```mermaid
   xychart-beta

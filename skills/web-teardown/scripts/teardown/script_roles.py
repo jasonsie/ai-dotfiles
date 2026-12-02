@@ -10,7 +10,7 @@ import bisect
 import re
 from urllib.parse import urljoin, urlsplit
 
-from . import boot, redact
+from . import boot, proof, redact
 from .dom import Node
 from .loading import DATA_TYPES
 from .questions.code import LIBRARIES, scripts as script_entries
@@ -63,17 +63,19 @@ def scripts_of(base: str, entries: list[dict], server: Node) -> list[Script]:
 def roles(base: str, entries: list[dict], server: Node, rendered: Node) -> list[dict]:
     scripts = scripts_of(base, entries, server)
     loaders = relations(base, scripts, server, rendered)
-    instructions = defer_names(scripts)
+    instructions = across(scripts, {s.name: dict.fromkeys(boot.defer_functions(s.text), True) for s in scripts})
+    triggers = across(scripts, {s.name: boot.trigger_functions(s.text) for s in scripts})
+    proven = proof.hydration(server)
     requests = [e for e in entries if e.get('_resourceType') in REQUESTS]
     found = []
     for script in scripts:
         facts = {
-            'bootstrap': [{**item, 'line': script.line(at)} for at, item in boot.bootstraps(script.text)],
-            'features': [{**item, 'line': script.line(at)} for at, item in boot.features(script.text)],
+            'bootstrap': [{**item, 'line': script.line(at)} for at, item in boot.bootstraps(script.text, proven)],
+            'features': [{**item, 'line': script.line(at)} for at, item in boot.features(script.text, proven)],
             'routes': [{**item, 'chunk': target(script, item['chunk']), 'line': script.line(at)}
                        for at, item in boot.routes(script.text)],
             'deferred': [{**item, 'loads': [target(script, spec) for spec in item['loads']], 'line': script.line(at)}
-                         for at, item in boot.deferred(script.text, instructions.get(script.name, set()))],
+                         for at, item in boot.deferred(script.text, set(instructions[script.name]), triggers[script.name])],
             'calls': calls(script, requests),
             'components': list(dict.fromkeys(hit.group(2) for hit in COMPONENT.finditer(script.text))),
         }
@@ -160,25 +162,24 @@ def relations(base: str, scripts: list[Script], server: Node, rendered: Node) ->
     return found
 
 
-def defer_names(scripts: list[Script]) -> dict[str, set[str]]:
-    """Per script, the names under which Angular's deferred-block instruction is called there:
-    its own, and those an import gave it from the script that declares it."""
-    own = {s.name: boot.defer_functions(s.text) for s in scripts}
+def across(scripts: list[Script], own: dict[str, dict]) -> dict[str, dict]:
+    """Per script, what is known of the names it calls: its own, and those an import gave it from the
+    script that holds them."""
     by_url = {s.url: s for s in scripts if s.url}
     exported = {}
     for script in scripts:
         for clause in re.findall(r'\bexport\{([^}]*)\}', script.text) if own[script.name] else []:
             for local, _, public in (item.strip().partition(' as ') for item in clause.split(',')):
                 if local in own[script.name]:
-                    exported[(script.url, public or local)] = True
-    found = {name: set(values) for name, values in own.items()}
+                    exported[(script.url, public or local)] = own[script.name][local]
+    found = {name: dict(values) for name, values in own.items()}
     for script in scripts:
         for clause, _, specifier in re.findall(r'\bimport\{([^}]*)\}\s*from\s*(["\'`])([^"\'`]+)\2', script.text):
             url = urljoin(script.base, specifier)
             if url in by_url:
                 for public, _, local in (item.strip().partition(' as ') for item in clause.split(',')):
                     if (url, public) in exported:
-                        found[script.name].add(local or public)
+                        found[script.name][local or public] = exported[(url, public)]
     return found
 
 

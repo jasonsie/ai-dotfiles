@@ -45,7 +45,8 @@ def kind(address: str) -> str:
 def group(addresses: Iterable[str]) -> dict[str, list[str]]:
     """Kinds with their addresses, after a sibling pass: five or more literal leaves under one parent
     below the first level (/docs/intro, /docs/setup, ...) are one kind too, and so is a hyphenated
-    leaf beside a kind of slugs. So are five or more sections that each hold such a kind (see sections)."""
+    leaf beside a kind of slugs. So are five or more sections that each hold such a kind (see sections),
+    and then those sections' own pages (see section_pages)."""
     kinds: dict[str, list[str]] = {}
     for address in addresses:
         found = kinds.setdefault(kind(address), [])
@@ -67,22 +68,62 @@ def group(addresses: Iterable[str]) -> dict[str, list[str]]:
             continue
         fold(kinds, keys, star)
     sections(kinds)
+    section_pages(kinds)
     return kinds
 
 
 def sections(kinds: dict[str, list[str]]) -> None:
-    """/api/core/*, /api/router/* and three more are one kind, /api/*/*: sections that differ only in
-    their names, below the first level (the second under a locale, whose sections are the site's own)."""
-    alike: dict[tuple[tuple[str, ...], int, str], list[str]] = {}
+    """Pages below the first level (the second under a locale, whose sections are the site's own) that
+    sit in sections alike. /api/core/*, /api/router/* and three more are one kind, /api/*/*: sections
+    that differ only in their names. A single page of that depth joins them, or five single pages join
+    one section of many, where their names show one shape (see alike)."""
+    pools: dict[tuple[tuple[str, ...], int, str], list[str]] = {}
+    paths = [k.partition('?')[0] for k in kinds]
     for key in kinds:
         path, _, query = key.partition('?')
         segments = path.split('/')[1:]
         fixed = 2 if LOCALE.fullmatch(segments[0]) else 1
-        if segments[-1] == '*' and len(segments) > fixed + 1:
-            alike.setdefault((tuple(segments[:fixed]), len(segments), query), []).append(key)
-    for (head, length, query), keys in alike.items():
-        if len(keys) >= SIBLINGS:
-            fold(kinds, keys, '/' + '/'.join([*head, *'*' * (length - len(head))]) + (f'?{query}' if query else ''))
+        if len(segments) > fixed + 1 and (segments[-1] == '*' or not any(p.startswith(path + '/') for p in paths)):
+            pools.setdefault((tuple(segments[:fixed]), len(segments), query), []).append(key)
+    for (head, length, query), keys in pools.items():
+        tail = f'?{query}' if query else ''
+        generic = '/' + '/'.join([*head, *'*' * (length - len(head))]) + tail
+        split = [key.partition('?')[0].split('/')[1:] for key in keys]
+        leaves = [segments for segments in split if segments[-1] != '*']
+        if len(keys) - len(leaves) >= SIBLINGS or generic in kinds:
+            fold(kinds, keys, generic)
+        elif len(leaves) >= SIBLINGS and alike(leaves):
+            shared = [column[0] if len(set(column)) == 1 else '*' for column in zip(*split)]
+            fold(kinds, keys, '/' + '/'.join(shared) + tail)
+
+
+def alike(leaves: list[list[str]]) -> bool:
+    """Whether single pages under different parents are one kind: a page name that repeats between
+    parents (cache/enable, analytics/enable), or parents that differ before a part they all go on to
+    share (listbox/guide/aria, tree/guide/aria). Pages that merely sit at one depth stay apart."""
+    parents: dict[str, set[tuple[str, ...]]] = {}
+    for segments in leaves:
+        parents.setdefault(segments[-1], set()).add(tuple(segments[:-1]))
+    if any(len(found) > 1 for found in parents.values()):
+        return True
+    columns = list(zip(*(segments[:-1] for segments in leaves)))
+    differs = next((number for number, column in enumerate(columns) if len(set(column)) > 1), len(columns))
+    return any(len(set(column)) == 1 and column[0] != '*' for column in columns[differs + 1:])
+
+
+def section_pages(kinds: dict[str, list[str]]) -> None:
+    """Where sections became one kind (/guide/*/*), the pages one level up, each section's own, are one
+    kind too: /guide/*, when it is there already or there are five."""
+    for key in list(kinds):
+        path, mark, query = key.partition('?')
+        head = path.removesuffix('/*/*')
+        if head == path or not head or head.endswith('*'):
+            continue
+        star = f'{head}/*{mark}{query}'
+        own = [other for other in kinds if other.partition('?')[2] == query
+               and other.partition('?')[0].rpartition('/')[0] == head and not other.partition('?')[0].endswith('/*')]
+        if own and (star in kinds or len(own) >= SIBLINGS):
+            fold(kinds, own, star)
 
 
 def fold(kinds: dict[str, list[str]], keys: list[str], into: str) -> None:

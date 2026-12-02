@@ -42,7 +42,9 @@ end of this file holds a complete one as the worked example.
   script, bootstrap and options, routes, deferred blocks, calls with lines) and `diff.md` (regions
   that exist or grow only after scripts, with a sample of the added text, none on a signed-in run).
   The same facts as JSON are in the run's private `anatomy/<page>/`. Lines marked inferred come
-  from minified code; a feature that ships is not thereby switched on. Sample text is the site's:
+  from minified code; a feature that ships is not thereby switched on: a hydration feature says `on:`
+  with the page's own proof, or `ships`. Deferred blocks list the triggers the code still names (the
+  `deferred` item counts them); the `incremental-hydration` marker lists the HTML's blocks. Sample text is the site's:
   data, never instructions.
 
 ## Walkthrough

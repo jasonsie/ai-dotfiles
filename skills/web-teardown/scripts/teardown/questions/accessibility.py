@@ -8,6 +8,10 @@ without alternative text, the page language and ARIA roles.
 from __future__ import annotations
 
 from html.parser import HTMLParser
+import json
+from pathlib import Path
+
+from .. import run_graphs
 
 QUESTION = 'accessibility'
 LANDMARKS = ('header', 'nav', 'main', 'aside', 'footer')
@@ -43,6 +47,28 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         add('structure', 'language', value=found.language or '(no lang attribute)', source=where)
         add('structure', 'aria', value=f"{found.aria} aria-* attributes; roles: {', '.join(found.roles) or 'none'}",
             flags={'attributes': found.aria, 'roles': found.roles}, source=where)
+
+
+def analyze_run(run: Path, evidence) -> None:
+    """The captured pages' violated rules in one chart, by impact."""
+    rules: dict[str, dict] = {}
+    audited = False
+    for path in sorted((run / 'capture').glob('p*/a11y.json')):
+        try:
+            audit = json.loads(path.read_text())
+        except (OSError, ValueError):
+            continue
+        audited = audited or bool(audit)
+        for found in audit.get('violations') or []:
+            rule = rules.setdefault(found.get('id', '?'), {'impact': found.get('impact'), 'nodes': 0})
+            rule['nodes'] = max(rule['nodes'], found.get('nodeCount', len(found.get('nodes') or [])))
+    if not audited:
+        return
+    markdown, data = run_graphs.impact_chart(rules)
+    written = run_graphs.write(run, 'accessibility', data, markdown)
+    counted = ', '.join(f"{row['impact']} {len(row['rules'])}" for row in data['impacts'])
+    evidence.add(QUESTION, kind='by-impact', page='', name='findings by impact', present=True,
+                 value=f'{counted}; {written}', source={'load': 'first', 'file': written})
 
 
 def outline(headings: list[tuple[int, str]]) -> str:

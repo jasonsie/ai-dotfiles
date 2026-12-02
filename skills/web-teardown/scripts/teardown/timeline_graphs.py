@@ -18,7 +18,8 @@ MILESTONES = ('first_contentful_paint', 'largest_contentful_paint', 'dom_content
 
 
 def waterfall(found: dict) -> list[str]:
-    lines = ['gantt', '    title Load waterfall (ms; red bars block rendering)', '    dateFormat x', '    axisFormat %S.%L']
+    title = 'Load waterfall (ms; red bars block rendering)' if found['traced'] else 'Load waterfall (ms)'
+    lines = ['gantt', f'    title {title}', '    dateFormat x', '    axisFormat %S.%L']
     for row in found['requests'][:BARS]:
         start = row['start_ms']
         end = start + max(row['duration_ms'] or 0, 1)
@@ -63,17 +64,41 @@ def edge(source: str, target: str, words: str, dashed: bool) -> str:
     return f'    {source} {"-.->" if dashed else "-->"}|"{plain(words)}"| {target}'
 
 
-def bytes_by(found: dict, field: str, title: str) -> list[str]:
+def bytes_graphs(found: dict) -> list[str]:
+    """The bytes by type and by party, decoded where that size is known, saying where it is not."""
+    sized = [row for row in found['requests'] if row['decoded'] or row['size']]
+    wire = sum(1 for row in sized if row['decoded'] is None)
+    unit = 'decoded' if wire < len(sized) else 'on the wire'
+    lines = bytes_by(sized, 'type', f'Bytes by type, {unit}') + (bytes_by(sized, 'party', f'Bytes by party, {unit}') if sized else [])
+    if 0 < wire < len(sized):
+        one = wire == 1
+        lines += [f"{wire} {'request has' if one else 'requests have'} no decoded size and "
+                  f"{'is counted by its' if one else 'are counted by their'} wire size.", '']
+    return lines
+
+
+def bytes_by(rows: list[dict], field: str, title: str) -> list[str]:
     totals: dict[str, int] = {}
-    for row in found['requests']:
-        if row['size']:
-            totals[row[field]] = totals.get(row[field], 0) + row['size']
+    for row in rows:
+        totals[row[field]] = totals.get(row[field], 0) + (row['decoded'] or row['size'])
     if not totals:
         return ['No response sizes were recorded.', '']
     ranked = sorted(totals.items(), key=lambda pair: -pair[1])
     if len(ranked) > SLICES:
         ranked = ranked[:SLICES] + [('everything else', sum(size for _, size in ranked[SLICES:]))]
-    return fenced(['pie showData', f'    title {title}'] + [f'    "{plain(name)}" : {size}' for name, size in ranked])
+    return pie(title, ranked)
+
+
+def pie(title: str, slices: list[tuple[str, int]]) -> list[str]:
+    return fenced(['pie showData', f'    title {title}'] + [f'    "{plain(name)}" : {value}' for name, value in slices])
+
+
+def second_visit(found: dict) -> list[str]:
+    sources = found['second_visit']
+    if sources is None:
+        return ['No second load was recorded, so what a returning visit reuses is unknown.', '']
+    total = sum(count for _, count in sources)
+    return pie(f'Second visit, {total} resources', sources) if sources else ['The second load reported no resources.', '']
 
 
 def label(address: str, document: str) -> str:

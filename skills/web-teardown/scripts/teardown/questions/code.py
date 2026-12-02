@@ -8,8 +8,9 @@ packages it bundles; its sources stay in the private folder.
 from __future__ import annotations
 
 import re
+from urllib.parse import urljoin
 
-from .. import redact
+from .. import boot, redact
 from .security_headers import source
 
 LIBRARIES = (  # (name, marker the minified code keeps, version pattern or None)
@@ -37,6 +38,21 @@ LIBRARIES = (  # (name, marker the minified code keeps, version pattern or None)
     ('i18next', r'i18next::', None),
     ('Next.js', r'__NEXT_DATA__|__next_f|next/dist', None),
     ('Nuxt', r'__NUXT__', None),
+    # inside chunks: what each library's shipped code keeps, so that a mention of its name is not enough
+    ('Shiki', r'__shiki_resolved|ShikiError\b|\[Shiki\]', None),
+    ('Oniguruma (WebAssembly)', r'\bgetWasmInstance\b[^}]{0,80}\bwasmBinary', None),
+    ('OGL', r'Active uniform \$\{[\w$.]{1,40}\} has not been supplied|uniform is missing a value parameter', None),
+    ('three.js', r'\b__THREE__\b|THREE\.WebGLRenderer', None),
+    ('Monaco', r'\bMonacoEnvironment\b', None),
+    ('CodeMirror', r'Unrecognized extension value in extension set|["\'`]CodeMirror-(?:scroll|linenumber)\b', None),
+    ('highlight.js', r'\bhighlightAuto\b|One of your code blocks includes unescaped HTML', None),
+    ('Prism', r'\bdisableWorkerMessageHandler\b', None),
+    ('Lottie', r'\bbodymovin\b', None),
+    ('GSAP', r'\bgsapVersions\b|\bGreenSockGlobals\b', None),
+    ('Chart.js', r'Canvas is already in use\. Chart with ID', None),
+    ('D3', r'too late; already (?:scheduled|started|running)', None),
+    ('Leaflet', r'["\'`]leaflet-(?:pane|zoom-animated)\b', None),
+    ('Mapbox GL', r'["\'`]mapboxgl-(?:canvas|ctrl|marker)\b', None),
 )
 ROUTE = re.compile(r'\bpath\s*:\s*["\'](/[^"\'\s]{0,120})["\']')
 API = re.compile(r'["\'`]((?:https?://[a-z0-9.-]+)?/(?:api|graphql|gql|rest|trpc|v\d+)\b[^"\'`\s]{0,120})["\'`]'
@@ -84,6 +100,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         for hit in API.finditer(text):
             path = redact.url((hit.group(1) or hit.group(2)).split('?', 1)[0])
             add('api', 'api-path', path, value='an address the code calls', source=where(hit.start()))
+    route_definitions(page, entries, evidence)
     for item in capture.get('maps') or []:
         sources = (item.get('map') or {}).get('sources') or []
         packages, folders = bundled(sources)
@@ -94,6 +111,22 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         add('stack-and-hosting', 'source-map', redact.url(item['script']),
             value=f"{len(sources)} sources: {tree or 'no first-party folders'}; packages: {', '.join(packages) or 'none'}",
             flags={'sources': len(sources), 'packages': packages}, source={'load': 'first', 'file': item['file']})
+
+
+def route_definitions(page: dict, entries: list[dict], evidence) -> None:
+    """The routes the scripts declare, each once with where its code loads from or where it leads."""
+    known = {(i['name'], i['value']) for i in evidence.items['routing'] if i['kind'] == 'route-definition'}
+    for entry in scripts(entries):
+        text = entry['response'].get('content', {}).get('text') or ''
+        address = entry['request']['url']
+        lazy = [(at, {'path': item['path'], 'how': f"{item['load']}: {redact.url(urljoin(address, item['chunk']))}"})
+                for at, item in boot.routes(text)]
+        for at, item in sorted(lazy + boot.route_objects(text), key=lambda found: found[0]):
+            name = '(a computed path)' if item['path'] is None else item['path'] or "''"
+            if (name, item['how']) not in known and len(known) < SAMPLE:
+                known.add((name, item['how']))
+                evidence.add('routing', kind='route-definition', page=page['page'], name=name, present=True,
+                             value=item['how'], source={**source(entry), 'line': text.count('\n', 0, at) + 1})
 
 
 def bundled(sources: list[str]) -> tuple[list[str], list[tuple[str, int]]]:

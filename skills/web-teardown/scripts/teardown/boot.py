@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import re
 
-from .questions.routing import balanced
+from . import proof
+from .brackets import balanced
 from .regions import public_words
 
 NAMED = re.compile(r'(?<![\w$"\'`])(bootstrapApplication|bootstrapModule|hydrateRoot|createRoot|createSSRApp|createApp'
@@ -34,13 +35,20 @@ ROUTE_LOAD = re.compile(r'\b(loadComponent|loadChildren|lazy|component)\s*:\s*(?
                         r'import\(\s*(["\'`])([^"\'`]{1,200})\2')
 PATH = re.compile(r'\bpath\s*:\s*(["\'`])([^"\'`]{0,120})\1')
 COMPUTED_PATH = re.compile(r'\bpath\s*:\s*([A-Za-z_$][\w$.]{0,60})')
+ROUTE_OBJECT = re.compile(
+    r'\{[^{}]{0,80}?(?<![\w$])path\s*:\s*(["\'`])([\w\-./:*$\[\]]{0,120})\1\s*,[^{}]{0,120}?(?<![\w$])'
+    r'(?:redirectTo\s*:\s*(["\'`])([\w\-./:*]{0,120})\3|component\s*:\s*(?!function\b|async\b)([A-Za-z_$][\w$.]{0,60})(?![\w$.]|\s*\())')
 LAZY = re.compile(r'(?<![\w$])(?:React\.)?(lazy|defineAsyncComponent)\(\s*(?:async\s*)?\(\)\s*=>\s*import\(\s*(["\'`])([^"\'`]{1,200})\2')
 DEFER_NAMED = 'ɵɵdefer'
+TRIGGER = r'ɵɵdefer(?P<kind>Prefetch|Hydrate)?(?:On(?P<on>Idle|Immediate|Timer|Hover|Interaction|Viewport)|(?P<other>When|Never))'
+RENAMED_TRIGGER = re.compile(TRIGGER + r'["\']?\s*:\s*(?P<local>[A-Za-z_$][\w$]*)')  # the compiler's own export table
+NAMED_TRIGGER = re.compile(rf'(?<![\w$]){TRIGGER}(?![\w$])')
+AFTER_BLOCK = 600  # characters after a block's instruction in which its triggers are called
 IMPORT = re.compile(r'\bimport\(\s*(["\'`])([^"\'`$\s]{1,200})\1')
 
 
 def bracketed(text: str, at: int, opening: str, closing: str) -> str:
-    """routing.balanced, read no further than a call or list is long: a regex literal's quote or
+    """balanced, read no further than a call or list is long: a regex literal's quote or
     bracket in minified code must not send each reading to the end of the file."""
     return balanced(text[at:at + LONGEST], 0, opening, closing)
 
@@ -53,7 +61,7 @@ def calls_of(name: str, text: str):
         yield hit.start(), bracketed(text, hit.end() - 1, '(', ')')[1:-1]
 
 
-def bootstraps(text: str) -> list[tuple[int, dict]]:
+def bootstraps(text: str, proven: dict[str, str]) -> list[tuple[int, dict]]:
     found = []
     for hit in NAMED.finditer(text):
         before = text[max(0, hit.start() - 9):hit.start()]
@@ -67,7 +75,7 @@ def bootstraps(text: str) -> list[tuple[int, dict]]:
         found.append((hit.start(), {'call': name, 'basis': 'observed: called by name',
                                     'options': options(name, arguments, after, text)}))
     if not any(item['call'] == 'bootstrapApplication' for _, item in found):
-        found += minified_angular(text)
+        found += minified_angular(text, proven)
     return found
 
 
@@ -141,17 +149,17 @@ def chain(after: str) -> list[str]:
     return ([f'use ×{used}'] if used else []) + ([f'mount {mounted}'] if mounted else [])
 
 
-def minified_angular(text: str) -> list[tuple[int, dict]]:
+def minified_angular(text: str, proven: dict[str, str]) -> list[tuple[int, dict]]:
     for hit in MAIN_TS.finditer(text):
         providers = provider_list(hit.group(1), text)
         if providers and 'ɵ' in text:
-            return [(hit.start(), {'call': 'bootstrapApplication', 'options': minified_providers(text),
+            return [(hit.start(), {'call': 'bootstrapApplication', 'options': minified_providers(text, proven),
                                    'basis': 'inferred: minified; the CLI main.ts shape x(App, config).catch(console.error) '
                                             'with a providers config'})]
     return []
 
 
-def minified_providers(text: str) -> list[str]:
+def minified_providers(text: str, proven: dict[str, str]) -> list[str]:
     """provideRouter and provideClientHydration found by the shape of their own bodies."""
     found = []
     router = re.search(r'function ([\w$]+)\(([\w$]+),\.\.\.[\w$]+\)\{return [\w$]+\(\[\{provide:[\w$]+,multi:!0,useValue:\2\}', text)
@@ -171,7 +179,7 @@ def minified_providers(text: str) -> list[str]:
                 if arguments.strip():
                     found.append('provideClientHydration(…)')
                 else:
-                    defaults = hydration_defaults(body, text)
+                    defaults = [f"{name}() ({proof.state(name, proven)})" for name in hydration_defaults(body, text)]
                     found.append('provideClientHydration()' + (f" with its defaults: {', '.join(defaults)}" if defaults else ''))
                 break
     return found
@@ -182,10 +190,10 @@ def hydration_defaults(body: str, text: str) -> list[str]:
     the feature that turns it off, which minifying keeps (an enum member)."""
     found = []
     for off, function in re.findall(r'\.No(HttpTransferCache|IncrementalHydration)\)(?:\|\|[\w$]+)?\?\[\]:([\w$]+)\(', body):
-        found.append(f'with{off}()')
+        found.append(f'with{off}')
         inner = declaration(function, text)
         if any(f'NgEventReplay' in declaration(called, text) for called in re.findall(r'(?<![\w$.])([\w$]+)\(\)', inner)):
-            found.append('withEventReplay()')
+            found.append('withEventReplay')
     return found
 
 
@@ -207,14 +215,15 @@ def router_features(text: str) -> dict[str, str]:
     return found
 
 
-def features(text: str) -> list[tuple[int, dict]]:
-    """Angular's usage marks: each says the feature's code ships in this bundle. Shipping is not the
-    same as being switched on; the bootstrap's options say what is."""
+def features(text: str, proven: dict[str, str]) -> list[tuple[int, dict]]:
+    """Angular's usage marks: each says the feature's code ships in this bundle, and the page's proof
+    whether it is on."""
     found = []
     for mark, name in MARKS:
         hit = re.search(rf'["\'`]{mark}["\'`]', text)
         if hit:
-            found.append((hit.start(), {'name': name, 'basis': f'inferred: the shipped code keeps its usage mark {mark}'}))
+            found.append((hit.start(), {'name': name, 'state': proof.state(name, proven),
+                                       'basis': f'inferred: the shipped code keeps its usage mark {mark}'}))
     return found
 
 
@@ -233,6 +242,15 @@ def routes(text: str) -> list[tuple[int, dict]]:
     return found
 
 
+def route_objects(text: str) -> list[tuple[int, dict]]:
+    """Route entries that load nothing on demand: a redirect, or a component the same script holds."""
+    found = []
+    for hit in ROUTE_OBJECT.finditer(text):
+        how = f'redirects to {public_words(hit.group(4))}' if hit.group(3) else f'component {public_words(hit.group(5))}'
+        found.append((hit.start(), {'path': public_words(hit.group(2)), 'how': how}))
+    return found
+
+
 def defer_functions(text: str) -> set[str]:
     """The names a bundle gave Angular's deferred-block instruction: the function that records NgDefer."""
     found = {DEFER_NAMED} if f'{DEFER_NAMED}(' in text else set()
@@ -244,20 +262,52 @@ def defer_functions(text: str) -> set[str]:
     return found
 
 
-def deferred(text: str, instructions: set[str]) -> list[tuple[int, dict]]:
-    """Deferred blocks and lazy components, each with the modules it loads."""
+def trigger_words(found: re.Match) -> str:
+    what = f"on {found['on'].lower()}" if found['on'] else found['other'].lower()
+    return f"{found['kind'].lower()} {what}" if found['kind'] else what
+
+
+def trigger_functions(text: str) -> dict[str, str]:
+    """The names under which a bundle calls Angular's defer triggers: their own, where the code keeps
+    them, and the short ones the compiler's export table ties to them."""
+    found = {hit.group(0): trigger_words(hit) for hit in NAMED_TRIGGER.finditer(text)}
+    found.update((hit['local'], trigger_words(hit)) for hit in RENAMED_TRIGGER.finditer(text))
+    return found
+
+
+def triggers_after(text: str, at: int, until: int, triggers: dict[str, str]) -> list[str]:
+    """The triggers called between a block's instruction and the next block or function."""
+    if not triggers:
+        return []
+    reach = text[at:min(until, at + AFTER_BLOCK)].split('function ', 1)[0]
+    names = '|'.join(re.escape(name) for name in sorted(triggers, key=len, reverse=True))
     found = []
-    for name in instructions:
-        for at, arguments in calls_of(name, text):
-            shape = re.match(r'\d+,\d+(?:,([\w$]+))?', arguments)
-            if not shape:
-                continue
-            loads = []
-            if shape.group(1):
-                resolver = re.search(rf'(?<![\w$.]){re.escape(shape.group(1))}=\(\)=>\[', text)
-                if resolver:
-                    loads = [hit.group(2) for hit in IMPORT.finditer(bracketed(text, resolver.end() - 1, '[', ']'))]
-            found.append((at, {'how': 'Angular @defer block', 'loads': loads}))
+    for hit in re.finditer(rf'(?<![\w$])({names})\((\d{{1,9}}(?=[,)]))?', reach):
+        name, number = hit.group(1), hit.group(2)
+        if reach[hit.start() - 1:hit.start()] == '.' and not name.startswith('ɵ'):
+            continue  # another object's method that happens to share a short name
+        words = triggers[name] + (f'({number} ms)' if number and triggers[name].endswith('timer') else '')
+        if words not in found:
+            found.append(words)
+    return found
+
+
+def deferred(text: str, instructions: set[str], triggers: dict[str, str]) -> list[tuple[int, dict]]:
+    """Deferred blocks, each with the modules it loads and the triggers the code names, and lazy components."""
+    blocks = sorted((at, len(name) + len(arguments) + 2, arguments)
+                    for name in instructions for at, arguments in calls_of(name, text)
+                    if re.match(r'\d+,\d+', arguments))
+    found = []
+    for number, (at, length, arguments) in enumerate(blocks):
+        shape = re.match(r'\d+,\d+(?:,([\w$]+))?', arguments)
+        loads = []
+        if shape.group(1):
+            resolver = re.search(rf'(?<![\w$.]){re.escape(shape.group(1))}=\(\)=>\[', text)
+            if resolver:
+                loads = [hit.group(2) for hit in IMPORT.finditer(bracketed(text, resolver.end() - 1, '[', ']'))]
+        until = blocks[number + 1][0] if number + 1 < len(blocks) else len(text)
+        found.append((at, {'how': 'Angular @defer block', 'loads': loads,
+                           'triggers': triggers_after(text, at + length, until, triggers)}))
     for hit in LAZY.finditer(text):
-        found.append((hit.start(), {'how': f'{hit.group(1)}()', 'loads': [hit.group(3)]}))
+        found.append((hit.start(), {'how': f'{hit.group(1)}()', 'loads': [hit.group(3)], 'triggers': []}))
     return sorted(found, key=lambda pair: pair[0])

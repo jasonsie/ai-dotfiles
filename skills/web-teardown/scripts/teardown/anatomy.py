@@ -7,6 +7,7 @@ attribute values that carry data, no body values.
 """
 from __future__ import annotations
 
+from collections import Counter
 import json
 from pathlib import Path
 from urllib.parse import urldefrag, urljoin
@@ -107,6 +108,14 @@ def file_evidence(evidence, document: dict, roles: dict, diff: dict, page: Page)
             where = source(raw[script['url']]) if script['url'] in raw else {'file': script['name']}
             add('bootstrap', item['call'], '; '.join(item['options']) or 'no options read', where,
                 line=item['line'], basis=item['basis'])
+    blocks = [item for script in roles['scripts'] for item in script['deferred'] if '@defer' in item['how']]
+    if blocks:
+        named = Counter(words.partition('(')[0] for item in blocks for words in item['triggers'])
+        listed = ', '.join(f'{words} {count}' for words, count in named.items())
+        add('deferred', document['template'],
+            f"{len(blocks)} deferred block{'s' if len(blocks) != 1 else ''}; "
+            f"{f'triggers named in the code: {listed}' if listed else 'no trigger named in the code'}; {folder}scripts.md",
+            {'file': f'{folder}scripts.md'}, blocks=len(blocks))
     if diff['regions']:
         listed = ', '.join(f"{r['region'].rsplit(' > ', 1)[-1]} ({r['change'].split(':', 1)[0]}, "
                            f"{r['added_chars']} new characters)" for r in diff['regions'][:8])
@@ -287,12 +296,13 @@ def more(script: dict, key: str) -> str:
 SECTIONS = (
     ('bootstrap', 'Bootstrap', ('Line', 'Call', 'Options', 'Basis'),
      lambda b: (b['line'], b['call'], '; '.join(b['options']), b['basis'])),
-    ('features', 'Framework features in the shipped code', ('Line', 'Feature', 'Basis'),
-     lambda f: (f['line'], f['name'], f['basis'])),
+    ('features', 'Framework features in the shipped code', ('Line', 'Feature', 'State', 'Basis'),
+     lambda f: (f['line'], f['name'], f['state'], f['basis'])),
     ('routes', 'Routes loaded on demand', ('Line', 'Path', 'How', 'Module'),
      lambda r: (r['line'], '(a computed path)' if r['path'] is None else r['path'] or "'' (the root)", r['load'], r['chunk'])),
-    ('deferred', 'Deferred blocks and lazy components', ('Line', 'How', 'Modules'),
-     lambda d: (d['line'], d['how'], ', '.join(d['loads']) or 'none of their own')),
+    ('deferred', 'Deferred blocks and lazy components', ('Line', 'How', 'Triggers', 'Modules'),
+     lambda d: (d['line'], d['how'], ', '.join(d['triggers']) or ('none named' if '@defer' in d['how'] else ''),
+                ', '.join(d['loads']) or 'none of their own')),
     ('calls', 'Calls', ('Line', 'Call', 'Address', 'Basis'),
      lambda c: (c['line'], c['call'], c['address'], c['basis'])),
 )

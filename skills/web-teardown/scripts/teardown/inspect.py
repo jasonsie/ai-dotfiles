@@ -117,13 +117,13 @@ def code_lines(analyzed: Analyzed, argument: str, wanted: str, context: int) -> 
     else:
         page, address, codes, left_out = inline(analyzed, argument)
         what = f'the inline scripts of {address}'
-    found, hidden, lines = code_window.windows(codes, wanted, context, column=bool(matched))
+    found, hidden, lines, embedded = code_window.windows(codes, wanted, context, column=bool(matched))
     if not found:
         unread = f' (inline scripts left unread because they carry page state: {left_out})' if left_out else ''
         raise Refusal(f'that text is not in {what}{unread}')
     head = f"code of {what} (first load of {page}): found {found} time{'s' if found != 1 else ''}"
     more = [f'{hidden} more matches are not shown; a longer text picks one out'] if hidden else []
-    return [head, *quoted('site code', lines), *more]
+    return [head, *(quoted('site code', lines) if lines else []), *embedded, *more]
 
 
 def inline(analyzed: Analyzed, argument: str) -> tuple[str, str, list, int]:
@@ -227,9 +227,15 @@ def timeline_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
         asked = row['trigger']
         origin = asked['kind'] + (f" in {shown(asked['file'])}{place(asked)}" if asked['file'] else '')
         method = '' if row['method'] == 'GET' else row['method'] + ' '
-        rows.append(f"  {row['n']:>3}  {row['start_ms']} ms  {row['type']}  {anatomy.size(row['size']) if row['size'] else '-'}  "
-                    f"{method}{shown(row['url'])} <- {origin}" + (f" ({asked['how']})" if asked['how'] else ''))
+        rows.append(f"  {row['n']:>3}  {row['start_ms']} ms  {row['type']}  {sizes(row)}  "
+                    f"{method}{shown(row['url'])} <- {origin}" + (f" ({asked['how']})" if asked['how'] else '')
+                    + (f"; second visit: {row['second_visit']}" if row.get('second_visit') else ''))
     return lines + some(rows, REQUESTS, 'requests', f'anatomy/{page}/timeline.md')
+
+
+def sizes(row: dict) -> str:
+    found = [f'{anatomy.size(count)} {unit}' for count, unit in ((row['size'], 'wire'), (row.get('decoded'), 'decoded')) if count]
+    return ', '.join(found) or '-'
 
 
 def diff_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:

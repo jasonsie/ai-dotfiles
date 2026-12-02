@@ -18,6 +18,7 @@ and the other companies' services each page calls. The section follows [report.m
 
 ## The evidence
 
+- `framework`: Angular's, Next.js's or React's own version, and the marker that gives it.
 - `technology`: a match from webappanalyzer's fingerprints, with its version when a rule captures
   one, its categories, a confidence (100 unless the rule says less) and the signals that matched:
   `header`, `cookie` (by name; the value never leaves the private folder), `meta`, `script`
@@ -25,11 +26,15 @@ and the other companies' services each page calls. The section follows [report.m
   or `implied by` another technology. `weak` (confidence 25): its only matches are script addresses
   that fit its rule through the site's own host name, as `angular.dev` fits AngularJS's; leave it out
   of the verdict unless something else shows it.
+- Libraries inside chunks (Shiki, OGL, three.js, Monaco, CodeMirror, D3 and the like) are `library`
+  items too, named by a marker in the shipped code; `inspect code` says when a match lies in encoded
+  data rather than in code.
 - `library` and `source-map`: what the served JavaScript and its source maps show (see the code
   items under "Code-level questions" in the skill). A library item backs a fingerprint match or
   adds a version a fingerprint could not read.
 - `third-party`: each host on another site the page called, with the service the fingerprints tie
-  it to, or `unknown service`; with its request count and resource types.
+  it to, else the one a common host's name gives (`named-by`: fonts, CDNs, analytics), or
+  `unknown service`; with its request count and resource types.
 - `hosting`: the `Server`, `Via` and `X-Powered-By` headers, and edge headers that name the CDN
   or platform and, where the value carries one, the edge location that answered.
 

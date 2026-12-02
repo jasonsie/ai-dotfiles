@@ -16,6 +16,8 @@ from . import redact
 MATCHES, LINES = 5, 40  # windows and code lines shown per call
 CONTEXT, MOST_CONTEXT = 2, 10
 SIDE = 120  # characters shown on each side of a match; a context line shows twice as many
+DATA = 1000  # characters: a redacted run this long is data the code embeds, such as compressed WebAssembly
+ENCODED = re.compile(r'[A-Za-z0-9+/_=-]+')
 
 NAMES = (r'(?:token|secret|passw(?:or)?d|passphrase|api[-_]?key|access[-_]?key|auth|session|csrf|xsrf'
          r'|signature|credential|private[-_]?key|bearer|cookie)')
@@ -114,11 +116,18 @@ class Code:
         return self.starts[index], end
 
 
-def windows(scripts: list[Code], wanted: str, context: int, column: bool = True) -> tuple[int, int, list[str]]:
-    """(times found, times not shown, the lines to print)."""
+def holding(spans: list[tuple[int, int]], at: int) -> tuple[int, int] | None:
+    index = bisect.bisect_right(spans, (at, float('inf'))) - 1
+    return spans[index] if index >= 0 and at < spans[index][1] else None
+
+
+def windows(scripts: list[Code], wanted: str, context: int,
+            column: bool = True) -> tuple[int, int, list[str], list[str]]:
+    """(times found, times not shown, the lines to print, notes on the matches inside embedded data)."""
     context = min(max(context, 0), MOST_CONTEXT)
     out: list[str] = []
     found = hidden = shown = printed = 0
+    embedded: dict[tuple[str, int, int], int] = {}  # (script's line, characters of data) to matches inside
     for code in scripts:
         places = code.occurrences(wanted)
         found += len(places)
@@ -128,6 +137,11 @@ def windows(scripts: list[Code], wanted: str, context: int, column: bool = True)
             if any(low <= at < high for low, high in seen):
                 continue
             index = bisect.bisect_right(code.starts, at) - 1
+            span = holding(spans, at)
+            if span and span[1] - span[0] >= DATA and ENCODED.fullmatch(code.text, *span):
+                key = (code.name, code.first + index, span[1] - span[0])
+                embedded[key] = embedded.get(key, 0) + 1
+                continue
             around = range(max(index - context, 0), min(index + context + 1, len(code.starts)))
             if shown == MATCHES or printed + len(around) > LINES:
                 hidden += 1
@@ -143,4 +157,10 @@ def windows(scripts: list[Code], wanted: str, context: int, column: bool = True)
                 seen.append((low, high))
                 text = ('…' if low > start else '') + cut(code.text, low, high, spans) + ('…' if high < end else '')
                 out.append(f"{'>' if number == index else ' '} {code.first + number:>{width}} | {text}")
-    return found, hidden, out
+    inside = sum(embedded.values())
+    notes = [f"{'all of them' if count == found else f'{count} more'} lie inside {size:,} characters of encoded data "
+             f'(line {line}), which stays redacted: bytes of that data, not names in the code'
+             for (_, line, size), count in list(embedded.items())[:MATCHES]]
+    if len(embedded) > MATCHES:
+        notes.append(f'{inside} matches lie inside {len(embedded)} stretches of encoded data in all')
+    return found, hidden, out, notes

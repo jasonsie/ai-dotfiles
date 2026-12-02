@@ -16,7 +16,8 @@ from pathlib import Path
 import re
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
-from .. import addresses, redact
+from .. import addresses, redact, run_graphs
+from ..brackets import balanced
 from . import flows
 from .security_headers import source
 
@@ -94,6 +95,10 @@ def analyze_run(run: Path, evidence) -> None:
     for item in evidence.items[QUESTION]:
         if item['kind'] == 'route-string':
             route(item['name'], 'code', item.get('source'))
+    for item in evidence.items[QUESTION]:
+        if item['kind'] == 'route-definition' and not item['name'].startswith(('{', '(', "'")) \
+                and not item['value'].startswith('redirects '):
+            route('/' + item['name'].lstrip('/'), 'route definition in code', item.get('source'))
     moves, chunked = journeys(run, own, seen)
     crawled = json.loads((run / 'crawl/log.json').read_text()) if (run / 'crawl/log.json').is_file() else None
     for members in (crawled or {}).get('found', {}).values():
@@ -123,6 +128,12 @@ def analyze_run(run: Path, evidence) -> None:
             f"{len(members)} address{'es' if len(members) != 1 else ''}",
             examples=[flows.short(a, own) for a in members[:3]], seen=hows_here,
             crawled=bool(visited & set(members)) or None)
+    if own and groups:
+        unseen = sorted(kind for kind, found in table.items() if not found['observed'])
+        markdown, data = run_graphs.route_tree(own, {kind: len(members) for kind, members in groups.items()}, unseen)
+        written = run_graphs.write(run, 'routes', data, markdown)
+        add('route-tree', 'route tree', f'{len(groups)} kinds of address, drawn as a mindmap in {written}',
+            {'load': 'first', 'file': written})
     if crawled:
         add('crawl', 'crawl', f"{len(crawled['visited'])} pages, one per kind, of {crawled['kinds']} kinds found; "
             f"{crawled['stopped']}", {'load': 'crawl', 'file': 'crawl/log.json'}, budget=crawled['budget'],
@@ -152,25 +163,6 @@ def journeys(run: Path, own: str, seen: list) -> tuple[Counter, list[tuple[str, 
         if scripts and found['navigation'] != 'full load':
             chunked.append((f"{step['record']['step']} {step['record']['label']}", scripts))
     return moves, chunked
-
-
-def balanced(text: str, start: int, opening: str, closing: str) -> str:
-    """The bracketed text from `start` (at an opening bracket) to its match, skipping strings."""
-    depth, quote, escaped = 0, None, False
-    for index in range(start, len(text)):
-        char = text[index]
-        if quote:
-            escaped, quote = (not escaped and char == '\\'), (None if char == quote and not escaped else quote)
-            continue
-        if char in '"\'`':
-            quote = char
-        elif char == opening:
-            depth += 1
-        elif char == closing:
-            depth -= 1
-            if depth == 0:
-                return text[start:index + 1]
-    return text[start:]
 
 
 def next_routes(text: str) -> list[tuple[str, list[str]]]:

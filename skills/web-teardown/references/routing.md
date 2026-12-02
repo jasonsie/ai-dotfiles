@@ -26,14 +26,21 @@ by route. The section follows
   where it came from (a manifest, `code`, or both), its kind, its chunk count, whether it is
   prerendered, served by data requests, and observed (an address the run saw matches it).
 - `route-string`: a path in a route table of the served code, with its file and line.
+- `route-definition`: a route object in a script (`loadComponent`, `loadChildren`, `lazy`, `component`,
+  `redirectTo`) with its path as written (it may be relative to a parent; `{Name}` is computed), file
+  and line.
 - `address-kind`: addresses the run saw (pages, links on them, History API calls, journey steps,
   data requests), grouped into kinds: numbers, ids, hashes, slugs and code identifiers (`Toolbar`,
   `provideRouter`, `LISTBOX`) are `*`, query values drop and their names stay. Five or more one-word
   pages under one parent count as one kind too, and so do five or more sections of pages below the
-  first level (`/api/core/*`, `/api/router/*`, … become `/api/*/*`).
+  first level (`/api/core/*`, `/api/router/*`, … become `/api/*/*`). Single pages deeper down join such a shared kind, or
+  one another where their names show one shape (`/cli/*/*`, `/api/aria/*/guide/aria/*`), and the
+  sections' own pages become one kind too (`/guide/*`).
 - `navigation`: History API calls during each first load (a router settling its address), and
   how the journey steps moved: `full load`, `client-side`, `address change` or `none`.
 - `chunks`: the scripts a client-side journey step loaded, which is code splitting seen at work.
+- `unknown-path` (extra checks only): the answer to one made-up address: a real 404, a soft 404
+  (200 with a page), a single-page-app fallback (200 with the shell) or a redirect.
 - `crawl` (extra checks only): how many pages the crawl opened, one per kind, of how many kinds it
   found, why it stopped, and where its addresses came from (links, manifests, sitemaps,
   robots.txt). Address kinds it opened carry `crawled`; its pages feed every other answer.
@@ -92,7 +99,7 @@ Every fact gets its anchor ([report.md](report.md), "Anchors").
 - **A client navigation** (`sequenceDiagram`, you draw it): click, router, `pushState`, chunk,
   data request, render. With no journey, draw it from the code and caption it inferred. This is
   the section's required graph.
-- **The route tree** (`mindmap`, you draw it from `address-kind` and the route table): templates
+- **The route tree** (`mindmap`, generated in `anatomy/routes.md` from the kinds of address): templates
   with counts; mark declared-but-unreached routes in the label.
 - **A deep link** (`flowchart LR`) when the server side matters: edge, then a file per route or a
   single fallback shell, then the client router.

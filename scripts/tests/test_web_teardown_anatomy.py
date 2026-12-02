@@ -276,7 +276,8 @@ class ScriptRolesTest(Anatomy):
         self.assertTrue(boot['basis'].startswith('inferred'))
         self.assertEqual(boot['options'], [
             'provideRouter(…, withInMemoryScrolling(), withViewTransitions(), withComponentInputBinding())',
-            'provideClientHydration() with its defaults: withHttpTransferCache(), withIncrementalHydration(), withEventReplay()'])
+            'provideClientHydration() with its defaults: withHttpTransferCache() (ships), withIncrementalHydration() (ships), '
+            "withEventReplay() (on: the HTML's dispatch contract)"])
         features = {f['name']: f['line'] for f in main['features']}
         self.assertEqual((features['withEventReplay'], features['withIncrementalHydration'],
                           features['withHttpTransferCache'], features['withViewTransitions']), (4, 5, 6, 8))
@@ -393,7 +394,7 @@ class ServerAgainstRenderedTest(Anatomy):
 
     def test_the_evidence_points_at_each_templates_anatomy(self):
         self.captured('angular', pages=('item/1', 'item/2'))
-        self.assertEqual(sorted(p.name for p in (self.report / 'anatomy').iterdir()), ['p01', 'p02'])
+        self.assertEqual(sorted(p.name for p in (self.report / 'anatomy').iterdir() if p.is_dir()), ['p01', 'p02'])
         self.assertEqual(self.json_of('document', 'p02')['pages'], ['p02', 'p03'])
         self.assertEqual(self.json_of('diff', 'p02')['template'], '/item/*')
         items = self.evidence['questions']['rendering']

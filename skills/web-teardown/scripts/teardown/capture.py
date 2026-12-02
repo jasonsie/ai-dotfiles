@@ -17,6 +17,7 @@ from .paths import private_folder
 from .questions.auth_signals import bot_checks
 from .questions.code import map_reference, scripts
 from .questions.rendering import DEVICE
+from .questions.stack import FRAMEWORK_GLOBALS
 
 MAPS_PER_PAGE = 10
 MAP_LIMIT = 20_000_000  # characters; a larger map is noted, not kept
@@ -139,7 +140,7 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, revisit: bool, t
         (folder / 'a11y.json').write_text(json.dumps(audit, indent=1, ensure_ascii=False) + '\n')
     except (ValueError, KeyError, TypeError):
         problems.append('no accessibility audit')
-    chains = fingerprints.chains()
+    chains = sorted({*fingerprints.chains(), *FRAMEWORK_GLOBALS})
     if chains:
         answer = browser.run(run, ['--json', 'eval', '--stdin'], stdin=GLOBALS.format(chains=json.dumps(chains)))
         try:

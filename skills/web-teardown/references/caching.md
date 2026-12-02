@@ -27,7 +27,8 @@ names: never an ETag, a body or a cached address. The section follows [report.md
 - `asset-naming`: of the scripts, stylesheets and fonts, how many carry a content hash and how many are
   cached for 30 days or more, plus `long-lived-unhashed`: files cached for long under a name that never
   changes. The hash is a heuristic: a name part of eight or more letters and digits, with at least two of
-  each. A framework's hash that happens to be all letters is missed.
+  each, or a bundler's eight-character ending in capitals or in mixed case no word has. An
+  all-lowercase letter hash is missed.
 - `cdn`: one item per cache-status header and load (`cf-cache-status`, `x-vercel-cache`,
   `x-nextjs-cache`, `x-cache`, `x-cache-status`, `x-proxy-cache`, `cdn-cache-status`, `cache-status`),
   with the words counted (`HIT ×4; DYNAMIC ×2`), and an `age` item per load when responses carry `Age`.
@@ -70,8 +71,8 @@ second. Every fact gets its anchor ([report.md](report.md), "Anchors").
 3. **The assets.** `cache-policy` per type and `asset-naming`. The standard pattern is a content
    hash in the name with `immutable` or a year's `max-age`: a new release ships new names, so old
    names can live forever. Check the hash with `inspect timeline` (the names) rather than trusting
-   `hashed-name` alone: the heuristic misses hashes made only of letters (`chunk-CLPOnGin.js`), so
-   `long-lived-unhashed` can count real hashes. Long lifetimes on names that never change can
+   `hashed-name` alone: the heuristic cannot tell an all-lowercase letter hash from a word, so
+   `long-lived-unhashed` can still count a real hash. Long lifetimes on names that never change can
    serve old files after a release; hashed names with short lifetimes waste the hash.
 4. **The API and data.** `cache-policy` named `fetch` or `xhr`, and the calls in `scripts.md`.
    `no-store` keeps data out of every cache; `private, max-age=N` is a per-user cache;
@@ -102,8 +103,8 @@ second. Every fact gets its anchor ([report.md](report.md), "Anchors").
 - **The request path** (`flowchart LR`, you draw it): browser cache → service worker → edge →
   shield → origin, each node labelled with what it keeps and for how long, dashed for a layer the
   run did not see answer. This is the section's required graph.
-- **Second-visit sources** (`pie showData`, from `second-load` `all`; you draw it until the analyzer
-  does).
+- **Second-visit sources** (`pie showData`): in `anatomy/<page>/timeline.md`, "Second visit", with
+  each request's own source in that table's column and in `inspect timeline`.
 - **A cache entry's states** (`stateDiagram-v2`) when the document or the API revalidates: fresh,
   stale, revalidating, back to fresh on 304 or a new body. [graphs.md](graphs.md) has examples of
   all three.

@@ -201,7 +201,7 @@ class GraphTest(Timeline):
         self.analyzed()
         text = (self.report / 'anatomy/p01/timeline.md').read_text()
         found = re.findall(r'^```mermaid\n(.*?)^```$', text, re.M | re.S)
-        self.assertEqual([block.split()[0] for block in found], ['gantt', 'flowchart', 'pie', 'pie'])
+        self.assertEqual([block.split()[0] for block in found], ['gantt', 'flowchart', 'pie', 'pie', 'pie'])
         return [[line.strip() for line in block.splitlines()] for block in found]
 
     def test_the_waterfall_places_each_request_in_milliseconds(self):
@@ -234,7 +234,7 @@ class GraphTest(Timeline):
         self.assertNotIn('hero.png', nodes.values(), 'images and fonts stay in the table')
 
     def test_bytes_are_drawn_by_type_and_by_party(self):
-        _, _, types, parties = self.blocks()
+        _, _, types, parties, _ = self.blocks()
         self.assertIn('"image" : 9000', types)
         self.assertIn('"everything else" : 2', types)
         self.assertIn('"vendor.test" : 2', parties)
