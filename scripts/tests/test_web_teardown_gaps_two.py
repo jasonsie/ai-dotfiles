@@ -83,5 +83,45 @@ class DashedFindTest(GapsTwo):
         self.assertIn('--find', err)
 
 
+class DiscoveryAnswerTest(GapsTwo):
+    SHELL = '<!DOCTYPE html><html><head><title>app</title></head><body><app-root></app-root></body></html>'
+
+    def discovery(self, robots, sitemap):
+        answers = self.root / 'fetch.json'
+        answers.write_text(json.dumps({SHOP + '/robots.txt': robots, SHOP + '/sitemap.xml': sitemap}))
+        self.env['STUB_FETCH'] = str(answers)
+        self.load()
+        return self.items('seo', 'discovery')
+
+    def answer(self, text, kind, status=200):
+        return {'status': status, 'type': kind, 'text': text}
+
+    def test_an_app_shell_in_place_of_the_files_is_said_to_be_neither(self):
+        shell = self.answer(self.SHELL, 'text/html; charset=utf-8')
+        found = self.discovery(shell, shell)
+        self.assertEqual(found['robots.txt']['value'], 'not a robots file: the answer is HTML')
+        self.assertEqual(found['sitemap.xml']['value'], 'not a sitemap: the answer is HTML')
+        flags = found['robots.txt']['flags']
+        self.assertEqual((flags['status'], flags['type'], flags['bytes']), (200, 'text/html; charset=utf-8', len(self.SHELL)))
+        self.assertNotIn('agents', flags)
+        self.assertEqual(self.items('seo', 'hint')['indexability']['flags']['robots_txt'], 'unknown')
+
+    def test_real_files_carry_the_type_and_size_of_the_answer(self):
+        robots = 'User-agent: *\nDisallow: /private/\n'
+        sitemap = '<?xml version="1.0"?><urlset><url><loc>https://shop.example/a</loc></url></urlset>'
+        found = self.discovery(self.answer(robots, 'text/html'), self.answer(sitemap, 'application/xml'))
+        self.assertIn('1 user-agent group', found['robots.txt']['value'], 'a robots file under a wrong type is read')
+        self.assertEqual(found['robots.txt']['flags']['type'], 'text/html')
+        self.assertEqual((found['sitemap.xml']['flags']['type'], found['sitemap.xml']['flags']['bytes']),
+                         ('application/xml', len(sitemap)))
+
+    def test_a_missing_file_is_missing_whatever_its_error_page_is(self):
+        gone = self.answer(self.SHELL, 'text/html', status=404)
+        found = self.discovery(gone, gone)['robots.txt']
+        self.assertFalse(found['present'])
+        self.assertIsNone(found['value'])
+        self.assertEqual((found['flags']['status'], found['flags']['type']), (404, 'text/html'))
+
+
 if __name__ == '__main__':
     unittest.main()

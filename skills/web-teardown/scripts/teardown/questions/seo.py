@@ -78,14 +78,18 @@ def analyze_run(run: Path, evidence) -> None:
     for found in index:
         name = urlsplit(found['address']).path.lstrip('/')
         body = (folder / found['name']).read_text() if found['name'] else ''
-        if name == 'robots.txt':
+        answered = {'status': found['status'], 'type': found.get('type') or None, 'bytes': found.get('bytes')}
+        what = 'robots file' if name == 'robots.txt' else 'sitemap'
+        if body and html_instead(body, answered['type'] or '', ROBOTS_LINE if name == 'robots.txt' else SITEMAP_ROOT):
+            line, flags = f'not a {what}: the answer is HTML', {}
+        elif name == 'robots.txt':
             robots = Robots(body) if body else None
             line, flags = robots.describe() if robots else ('', {})
         else:
             line, flags = describe_sitemap(body)
         evidence.add(QUESTION, kind='discovery', page='', name=name, present=bool(body), value=line or None,
-                     flags={'status': found['status'], **flags}, source={**where, 'request': f"GET {redact.url(found['address'])}",
-                                                                          'status': found['status']})
+                     flags={**answered, **flags}, source={**where, 'request': f"GET {redact.url(found['address'])}",
+                                                          'status': found['status']})
     try:
         pages = json.loads((run / 'capture/pages.json').read_text())
     except (OSError, ValueError):
@@ -111,6 +115,15 @@ def analyze_run(run: Path, evidence) -> None:
 
 
 NOINDEX = re.compile(r'\b(noindex|none)\b', re.I)
+ROBOTS_LINE = re.compile(r'^\s*(?:user-agent|sitemap|disallow|allow)\s*:', re.I | re.M)
+SITEMAP_ROOT = re.compile(r'<(?:urlset|sitemapindex)\b')
+
+
+def html_instead(body: str, kind: str, expected: re.Pattern) -> bool:
+    """Whether the answer is a web page where a file was asked for: single-page apps answer any address
+    with their shell. A file served under a wrong type is still that file."""
+    page = 'html' in kind.lower() or body.lstrip()[:200].lower().startswith(('<!doctype html', '<html'))
+    return page and not expected.search(body)
 
 
 class Robots:
