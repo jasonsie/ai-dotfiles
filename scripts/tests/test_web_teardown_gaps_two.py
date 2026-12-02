@@ -197,5 +197,22 @@ class SubresourceIntegrityTest(GapsTwo):
         self.assertNotIn(SHOP + '/own.js', self.sri())
 
 
+class StylesheetCodeTest(GapsTwo):
+    def test_inspect_code_reads_a_captured_stylesheet(self):
+        sheet = ':root{--mat-sys-primary:#005cbb}\n.title{font-size:1.5rem;background:url(/bg.png?token=SECRET-TWO-QUERY)}'
+        self.load(entry(SHOP + '/styles-AB12CD34.css', 'Stylesheet', sheet))
+        out = self.command('inspect', 'code', 'styles-AB12CD34.css', '--find', 'font-size')
+        self.assertIn('code of https://shop.example/styles-AB12CD34.css', out)
+        self.assertIn('line 2', out)
+        self.assertIn('font-size:1.5rem', out)
+        self.assert_no_secret(out)
+
+    def test_an_unknown_name_says_neither_a_script_nor_a_stylesheet_is_there(self):
+        self.load()
+        code, _, err = self.run_cmd('inspect', 'code', 'nothing.css', '--find', 'x')
+        self.assertEqual(code, 2)
+        self.assertIn('no script or stylesheet at nothing.css', err)
+
+
 if __name__ == '__main__':
     unittest.main()

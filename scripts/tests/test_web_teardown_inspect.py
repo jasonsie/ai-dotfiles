@@ -306,10 +306,10 @@ class CodeTest(Inspect):
         minimal = self.inspect('code', 'long.js', '--find', 'step7();', '--context', '0')
         self.assertEqual(len(self.code_lines(minimal)), 1)
 
-    def test_only_served_scripts_are_read_and_unknown_ones_refused(self):
+    def test_only_served_scripts_and_stylesheets_are_read_and_unknown_ones_refused(self):
         self.kept()
-        for name in ('nope.js', SHOP + '/api/items?token=SECRET-INSPECT-QUERY&page=2', SHOP + '/styles.css'):
-            self.assertIn('no script', self.inspect('code', name, '--find', 'items', expect=2))
+        for name in ('nope.js', SHOP + '/api/items?token=SECRET-INSPECT-QUERY&page=2'):
+            self.assertIn('no script or stylesheet', self.inspect('code', name, '--find', 'items', expect=2))
         self.assertIn('is not in', self.inspect('code', 'main.js', '--find', 'no such text', expect=2))
         self.inspect('code', 'main.js', '--find', '', expect=2)
 

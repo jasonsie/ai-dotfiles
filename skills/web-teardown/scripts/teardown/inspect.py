@@ -14,7 +14,9 @@ from urllib.parse import urldefrag, urlsplit
 
 from . import Refusal, addresses, anatomy, code_window, payloads, redact, runs, script_roles, timeline_report
 from .paths import state_root
+from .questions.caching import resource_type
 from .questions.code import scripts as script_entries
+from .questions.design_system import stylesheet_text
 
 OWN_OPTIONS = ('-h', '--help', '--find', '--context', '--run')
 HOPS = 20
@@ -40,8 +42,10 @@ def add_parser(steps) -> None:
         added[name].add_argument('--run', help='a kept run (default: the run in progress)')
     for name in ('anatomy', 'timeline', 'diff'):
         added[name].add_argument('page', help='a page id, a template or a captured address')
-    code = views.add_parser('code', help='the lines of a served script around a text: short, numbered, redacted')
-    code.add_argument('script', help="a script's address, path or file name; a page's address for its inline scripts")
+    code = views.add_parser('code', help='the lines of a served script or stylesheet around a text: short, numbered, '
+                            'redacted')
+    code.add_argument('script', help="a script's or stylesheet's address, path or file name; a page's address for its "
+                      'inline scripts')
     code.add_argument('--find', required=True,
                       help='the text to look for, as the code writes it; it may start with a dash (--find --mat-sys)')
     code.add_argument('--context', type=int, default=code_window.CONTEXT,
@@ -117,13 +121,12 @@ def code_lines(analyzed: Analyzed, argument: str, wanted: str, context: int) -> 
     served: dict[str, tuple[str, str]] = {}  # address, redacted: (the page whose load first had it, its text)
     for page in analyzed.pages:
         har = read(analyzed.run / 'capture' / page['page'] / 'first.har') or {}
-        for entry in script_entries(har.get('log', {}).get('entries', [])):
-            address, text = entry['request']['url'], entry['response'].get('content', {}).get('text')
+        for address, text in code_files(har.get('log', {}).get('entries', [])):
             if text and not address.startswith('data:'):
                 served.setdefault(redact.url(address), (page['page'], text))
     matched = named(argument, list(served))
     if len(matched) > 1:
-        raise Refusal(f'{redact.url(argument)} fits {len(matched)} scripts that differ in their query; '
+        raise Refusal(f'{redact.url(argument)} fits {len(matched)} files that differ in their query; '
                       f'name one in full:\n  ' + '\n  '.join(matched[:CANDIDATES]))
     left_out = 0
     if matched:
@@ -141,6 +144,15 @@ def code_lines(analyzed: Analyzed, argument: str, wanted: str, context: int) -> 
     return [head, *(quoted('site code', lines) if lines else []), *embedded, *more]
 
 
+def code_files(entries: list[dict]):
+    """(address, text) of each script and stylesheet a load recorded."""
+    for entry in script_entries(entries):
+        yield entry['request']['url'], entry['response'].get('content', {}).get('text')
+    for entry in entries:
+        if resource_type(entry) == 'stylesheet':
+            yield entry['request']['url'], stylesheet_text(entry['response'].get('content', {}))
+
+
 def inline(analyzed: Analyzed, argument: str) -> tuple[str, str, list, int]:
     """(page, address, its inline scripts, how many are left out) for the page whose document is named.
     Only code is read: no data block, no markup, and no script that carries the page's state."""
@@ -150,7 +162,8 @@ def inline(analyzed: Analyzed, argument: str) -> tuple[str, str, list, int]:
     matched = named(argument, list(addresses_of))
     loaded = anatomy.load(analyzed.run, addresses_of[matched[0]]) if matched else None
     if loaded is None:
-        raise Refusal(f'no script at {redact.url(argument)} in the captured loads; `web-teardown inspect timeline <page>` '
+        raise Refusal(f'no script or stylesheet at {redact.url(argument)} in the captured loads; '
+                      '`web-teardown inspect timeline <page>` '
                       'lists what each load asked for')
     notes = runs.notes(analyzed.run)
     if notes.get('sign_in') or notes.get('signed_in'):

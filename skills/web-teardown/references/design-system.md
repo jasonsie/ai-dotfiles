@@ -46,7 +46,8 @@ stay in the private folder. The section follows [report.md](report.md).
 - Artifacts: `anatomy/<page>/document.md`, the head in order (inline scripts with their purpose,
   inline styles with size and purpose, stylesheets and how they load) and the region tree with
   `_ngcontent`/`_nghost` (or `data-v-*`, `svelte-*`) counts per region; `inspect code` reads the
-  page's inline scripts (`/`) and served scripts, where component styles compiled into JS live.
+  page's inline scripts (`/`), served scripts (component styles compiled into JS) and captured
+  stylesheets (`inspect code styles-ABC.css --find font-size`).
 
 Only the stylesheets the HAR holds are read, plus inline blocks in the rendered page. A site that
 builds its styles at run time (CSS-in-JS with `insertRule`) shows its markers but not its tokens
