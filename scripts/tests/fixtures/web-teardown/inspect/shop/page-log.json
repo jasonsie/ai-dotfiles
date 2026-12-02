@@ -1,0 +1,4 @@
+{"nav": [], "ws": [], "sse": [], "calls": [
+ {"type": "fetch", "method": "GET", "url": "https://shop.example/api/items?token=SECRET-INSPECT-QUERY&page=2", "at": 300,
+  "stack": [{"file": "https://shop.example/chunk-lazy.js", "line": 6, "column": 10},
+            {"file": "https://shop.example/chunk-feature.js", "line": 2, "column": 10}]}]}
