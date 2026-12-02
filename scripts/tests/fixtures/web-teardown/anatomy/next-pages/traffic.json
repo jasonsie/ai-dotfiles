@@ -23,6 +23,18 @@
    "type": "Script",
    "file": "cart.js",
    "mime": "application/javascript"
+  },
+  {
+   "path": "/assets/webpack.js",
+   "type": "Script",
+   "file": "webpack.js",
+   "mime": "application/javascript"
+  },
+  {
+   "path": "/assets/972.d10c430071e5a41c.js",
+   "type": "Script",
+   "file": "972.d10c430071e5a41c.js",
+   "mime": "application/javascript"
   }
  ]
 }

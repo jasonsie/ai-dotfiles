@@ -16,6 +16,7 @@ from .regions import public_words
 
 NAMED = re.compile(r'(?<![\w$"\'`])(bootstrapApplication|bootstrapModule|hydrateRoot|createRoot|createSSRApp|createApp'
                    r'|ReactDOM\.render|ReactDOM\.hydrate|kit\.start)\)?\s*\(')
+REACT_OPTIONS = ('onRecoverableError', 'onCaughtError', 'onUncaughtError', 'identifierPrefix', 'formState')
 LONGEST = 20_000  # characters of one call, list or function body worth reading
 DOM_CONTAINER = re.compile(r'\s*(?:document\b|[\w$.]*getElementById\(|[\w$.]*querySelector\()')
 REACT = re.compile(r'rendererPackageName:\s*["\'`]react-dom|__REACT_DEVTOOLS_GLOBAL_HOOK__|react\.element|react\.transitional')
@@ -72,9 +73,11 @@ def bootstraps(text: str) -> list[tuple[int, dict]]:
 
 def boots_a_page(name: str, arguments: str, after: str, text: str) -> bool:
     """createRoot and createApp are common method names (a syntax highlighter has its own), so each
-    needs a container, a mount, or its framework's runtime beside it."""
-    if name.endswith('createRoot') or name.endswith('hydrateRoot'):
-        return not re.match(r'\s*["\'`]', arguments) and bool(DOM_CONTAINER.match(arguments) or REACT.search(text))
+    needs a container, a mount, or its framework's runtime beside it; hydrateRoot is React's alone."""
+    if name.endswith(('createRoot', 'hydrateRoot')):
+        if re.match(r'\s*["\'`]', arguments):
+            return False
+        return name.endswith('hydrateRoot') or bool(DOM_CONTAINER.match(arguments) or REACT.search(text))
     if name == 'createApp':
         return bool(re.search(r'\.mount\(', after) or VUE.search(text))
     return True
@@ -86,13 +89,8 @@ def options(name: str, arguments: str, after: str, text: str) -> list[str]:
         providers = arguments + (provider_list(config.group(1), text) if config else '')
         return providers_in(providers)
     if name.endswith(('hydrateRoot', 'createRoot', '.render', '.hydrate')):
-        if re.match(r'\s*document\s*,', arguments):
-            return ['container document']
-        element = re.search(r'getElementById\(\s*["\'`]([\w:-]{1,40})["\'`]', arguments)
-        if element:
-            return [f'container #{element.group(1)}']
-        selector = re.search(r'querySelector\(\s*["\'`]([#.\w-]{1,40})["\'`]', arguments)
-        return [f'container {selector.group(1)}'] if selector else []
+        settings = [f'option {key}' for key in REACT_OPTIONS if re.search(rf'[{{,]\s*{key}\s*[:,}}]', arguments)]
+        return container(arguments) + settings
     if name in ('createApp', 'createSSRApp'):
         return chain(after)
     keys = [key for key in ('node_ids', 'data', 'form', 'error', 'status', 'params', 'route')
@@ -115,6 +113,16 @@ def providers_in(text: str) -> list[str]:
         covered = hit.end() - 1 + len(whole)
         found.append(f"{hit.group(1)}({', '.join(providers_in(whole[1:-1]))})")
     return found
+
+
+def container(arguments: str) -> list[str]:
+    if re.match(r'\s*document\s*,', arguments):
+        return ['container document']
+    element = re.search(r'getElementById\(\s*["\'`]([\w:-]{1,40})["\'`]', arguments)
+    if element:
+        return [f'container #{element.group(1)}']
+    selector = re.search(r'querySelector\(\s*["\'`]([#.\w-]{1,40})["\'`]', arguments)
+    return [f'container {selector.group(1)}'] if selector else []
 
 
 def chain(after: str) -> list[str]:

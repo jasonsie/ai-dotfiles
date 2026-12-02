@@ -265,6 +265,14 @@ class ScriptRolesTest(Anatomy):
         self.assertIn(('sendBeacon', '/metrics?session=<redacted>', 5),
                       [(c['call'], c['address'], c['line']) for c in main['calls']])
 
+    def test_next_js_own_minified_boot_and_webpack_chunks(self):
+        self.captured('next-pages')
+        scripts = self.scripts()
+        self.assertEqual([(b['call'], b['options']) for b in scripts['webpack.js']['bootstrap']],
+                         [('hydrateRoot', ['option onRecoverableError'])])
+        self.assertEqual(scripts['972.d10c430071e5a41c.js']['loaded_by'],
+                         ['inferred: its content hash appears in webpack.js line 1 (a bundler\'s chunk map)'])
+
     def test_a_client_only_shell_boot_routes_and_static_imports(self):
         self.captured('shell')
         scripts = self.scripts()

@@ -27,6 +27,7 @@ LITERAL_CALLS = (
     ('EventSource', re.compile(r'\bnew EventSource\(\s*(["\'`])([^"\'`\s]{1,200})\1')),
     ('XHR', re.compile(r'\.open\(\s*["\'](?:GET|POST|PUT|PATCH|DELETE|HEAD)["\']\s*,\s*(["\'`])([^"\'`\s]{1,200})\1')))
 REQUESTS = {'Fetch', 'XHR', 'EventSource', 'WebSocket', 'Ping'}
+CONTENT_HASH = re.compile(r'[.-]([0-9a-f]{12,40})\.m?js$')
 LIMITS = {'calls': 25, 'routes': 60, 'deferred': 40, 'components': 30}
 
 
@@ -143,11 +144,14 @@ def relations(page_url: str, scripts: list[Script], server: Node, rendered: Node
         if script.url in at_run_time:
             add(script.url, 'script element added after load (only the rendered page has it)')
         parts = urlsplit(script.url)
-        needle = f'{parts.netloc}{parts.path}'
-        for other in scripts:
-            at = other.text.find(needle) if other is not script and len(parts.path) > 3 else -1
-            if at >= 0:
-                add(script.url, f'inferred: its address appears in {other.name} line {other.line(at)}')
+        hashed = CONTENT_HASH.search(parts.path)
+        needles = [(f'{parts.netloc}{parts.path}', 'address appears in {} line {}')] if len(parts.path) > 3 else []
+        if hashed:
+            needles.append((hashed.group(1), "content hash appears in {} line {} (a bundler's chunk map)"))
+        for needle, how in needles:
+            other = next((other for other in scripts if other is not script and needle in other.text), None)
+            if other is not None:
+                add(script.url, 'inferred: its ' + how.format(other.name, other.line(other.text.find(needle))))
                 break
         found.setdefault(script.url, ['not named by the HTML or by the scripts read'])
     for url, names in found.items():
