@@ -52,6 +52,11 @@ def installed() -> bool:
     return all((folder() / name).is_file() for name in FILES)
 
 
+def matched_at(receipt: dict) -> dict[str, str]:
+    """The commit of the fingerprints an analysis matches with, for the evidence's run block."""
+    return {'fingerprints': receipt['fingerprints']} if installed() and receipt.get('fingerprints') else {}
+
+
 def problems(installed_commit: str | None) -> list[str]:
     commit = pin()['commit']
     if installed_commit and installed_commit != commit:

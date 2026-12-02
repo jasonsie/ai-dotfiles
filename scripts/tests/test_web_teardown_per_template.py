@@ -201,5 +201,11 @@ class MultilingualHintTest(Analyzed):
         self.assertEqual(hint, 'multilingual: an i18n library (Angular i18n)')
 
 
+class RunBlockTest(Analyzed):
+    def test_the_run_block_names_the_fingerprints_commit(self):
+        evidence, _ = self.analyze(self.captured('/product/1'))
+        self.assertEqual(evidence['run']['tools']['fingerprints'], PINS['fingerprints']['commit'])
+
+
 if __name__ == '__main__':
     unittest.main()
