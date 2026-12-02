@@ -3,7 +3,7 @@
 
   web-teardown tools install [--yes] | check | remove [--yes]    the pinned tools, in their own folder
   web-teardown start <url> [--report-dir DIR] [--page URL ...]   a run: its private folder and notes
-                    [--journey NAME ...] [--headed] [--mobile] [--extra-checks] [--crawl-budget N]
+                    [--journey NAME ...] [--headed] [--sign-in] [--mobile] [--extra-checks] [--crawl-budget N]
   web-teardown ab <agent-browser args ...>                       the pinned browser, kept in the run's folder
   web-teardown capture [<page> ...]                              the baseline pass on each named page
   web-teardown journey <name>                                    open a journey; its steps follow
