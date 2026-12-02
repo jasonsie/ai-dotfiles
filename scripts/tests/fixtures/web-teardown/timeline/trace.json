@@ -1,6 +1,8 @@
 {"traceEvents": [
 {"name": "thread_name", "ph": "M", "ts": 0, "pid": 7, "tid": 70, "args": {"name": "CrRendererMain"}},
 {"name": "ResourceSendRequest", "ph": "I", "ts": 5000000, "pid": 7, "tid": 70, "args": {"data": {"requestId": "7.1", "url": "https://shop.example/", "requestMethod": "GET", "resourceType": "Document", "priority": "VeryHigh", "frame": "MAIN", "isLinkPreload": false}}},
+{"name": "firstPaint", "ph": "R", "ts": 5020000, "pid": 7, "tid": 70, "args": {"data": {"navigationId": "BLANK-TAB"}}},
+{"name": "ResourceReceiveResponse", "ph": "I", "ts": 5070000, "pid": 7, "tid": 70, "args": {"data": {"requestId": "7.1", "statusCode": 200}}},
 {"name": "ResourceSendRequest", "ph": "I", "ts": 5090000, "pid": 7, "tid": 70, "args": {"data": {"requestId": "7.2", "url": "https://shop.example/chunk-HOME.js", "requestMethod": "GET", "resourceType": "Script", "priority": "High", "frame": "MAIN", "isLinkPreload": true, "initiator": {"type": "parser", "fetchType": "other", "url": "https://shop.example/", "lineNumber": 2, "columnNumber": 10}, "renderBlocking": "non_blocking"}}},
 {"name": "ResourceSendRequest", "ph": "I", "ts": 5091000, "pid": 7, "tid": 70, "args": {"data": {"requestId": "7.3", "url": "https://shop.example/styles.css", "requestMethod": "GET", "resourceType": "Stylesheet", "priority": "VeryHigh", "frame": "MAIN", "isLinkPreload": false, "initiator": {"type": "parser", "fetchType": "link", "url": "https://shop.example/", "lineNumber": 3, "columnNumber": 10}, "renderBlocking": "blocking"}}},
 {"name": "ResourceSendRequest", "ph": "I", "ts": 5092000, "pid": 7, "tid": 70, "args": {"data": {"requestId": "7.4", "url": "https://shop.example/main.js", "requestMethod": "GET", "resourceType": "Script", "priority": "High", "frame": "MAIN", "isLinkPreload": false, "initiator": {"type": "parser", "fetchType": "script", "url": "https://shop.example/", "lineNumber": 5, "columnNumber": 10}, "renderBlocking": "non_blocking"}}},
@@ -13,7 +15,7 @@
 {"name": "ThreadControllerImpl::RunTask", "ph": "X", "ts": 5189000, "pid": 7, "tid": 70, "args": {"data": {}}, "dur": 62000},
 {"name": "ThreadControllerImpl::RunTask", "ph": "X", "ts": 5260000, "pid": 7, "tid": 70, "args": {"data": {}}, "dur": 12000},
 {"name": "ThreadControllerImpl::RunTask", "ph": "X", "ts": 5189000, "pid": 99, "tid": 990, "args": {"data": {}}, "dur": 900000},
-{"name": "firstContentfulPaint", "ph": "R", "ts": 5145000, "pid": 7, "tid": 70, "args": {"data": {}}},
+{"name": "firstContentfulPaint", "ph": "R", "ts": 5145000, "pid": 7, "tid": 70, "args": {"data": {"navigationId": "7.1"}}},
 {"name": "largestContentfulPaint::Candidate", "ph": "R", "ts": 5200000, "pid": 7, "tid": 70, "args": {"data": {}}},
 {"name": "domContentLoadedEventEnd", "ph": "R", "ts": 5255000, "pid": 7, "tid": 70, "args": {"data": {}}},
 {"name": "loadEventEnd", "ph": "R", "ts": 5345000, "pid": 7, "tid": 70, "args": {"data": {}}},

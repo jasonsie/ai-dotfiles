@@ -74,21 +74,28 @@ def summarize(events: list[dict]) -> dict:
         if event.get('name') in EVALUATIONS and event.get('ph') == 'X' and web(url):
             url = redact.scrub_address(url)
             evaluations[url] = evaluations.get(url, 0) + event.get('dur', 0) / 1000
-    paint = {}
-    for event in sorted(events, key=lambda e: e.get('ts', 0)):
-        name = PAINT.get(event.get('name'))
-        own_frame = (event.get('args', {}).get('frame') or data(event).get('frame')) in (None, frame)
-        if name and own_frame and event['ts'] >= zero:
-            if name == 'largest_contentful_paint':  # each later candidate replaces the one before it
-                paint[name] = since(event['ts'])
-            else:
-                paint.setdefault(name, since(event['ts']))
     return {'document': redact.scrub_address(data(document)['url']), 'requests': requests,
             'evaluations': [{'url': url, 'ms': round(ms, 1)} for url, ms in
                             sorted(evaluations.items(), key=lambda pair: -pair[1])],
             'long_tasks': [{'start_ms': since(start), 'ms': round(length / 1000, 1)}
                            for start, length in long_tasks(events, main) if start >= zero],
-            'paint': paint}
+            'paint': paint_times(events, document, frame)}
+
+
+def paint_times(events: list[dict], document: dict, frame: str | None) -> dict[str, float]:
+    """The page's own milestones: in its frame, and not before its document answered, since until then
+    the blank tab it replaces is still the one painting."""
+    asked = data(document).get('requestId')
+    answered = next((e['ts'] for e in events if e.get('name') == 'ResourceReceiveResponse'
+                     and data(e).get('requestId') == asked), document['ts'])
+    found: dict[str, float] = {}
+    for event in sorted(events, key=lambda e: e.get('ts', 0)):
+        name = PAINT.get(event.get('name'))
+        own = name and (event.get('args', {}).get('frame') or data(event).get('frame')) in (None, frame) \
+            and data(event).get('navigationId') in (None, asked) and event['ts'] >= answered
+        if own and (name == 'largest_contentful_paint' or name not in found):  # a later candidate replaces it
+            found[name] = round((event['ts'] - document['ts']) / 1000, 1)
+    return found
 
 
 def data(event: dict) -> dict:
