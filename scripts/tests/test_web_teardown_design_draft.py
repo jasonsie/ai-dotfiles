@@ -353,6 +353,47 @@ class ProductTest(Drafted):
         self.assertIn('thin', page_)
 
 
+class InspectDesignTest(Drafted):
+    def shown(self, *args):
+        code, out, err = self.run_cmd('inspect', 'design', *args)
+        self.assertEqual(code, 0, out + err)
+        self.assert_no_secret(out)
+        self.assertNotIn('PLAINVALUE-', out)
+        self.assertLessEqual(len(out.splitlines()), 50, out)
+        return out
+
+    def test_the_overview_names_the_guess_the_focus_and_what_each_part_holds(self):
+        self.drafted('shop', 'https://shop.example/', '--focus', 'how the cart works')
+        out = self.shown()
+        for words in ('product type: commerce (inferred', 'focus: how the cart works', 'features', 'components', 'entities',
+                      'inspect design features'):
+            self.assertIn(words, out)
+
+    def test_each_part_is_read_short_with_its_citations(self):
+        self.drafted('shop', 'https://shop.example/')
+        self.assertRegex(self.shown('features'), r'F\d+ search \[observed\].*p01 rendered\.html:\d+')
+        components = self.shown('components')
+        self.assertIn('article.card ×8', components)
+        self.assertIn('client only', components)
+        self.assertRegex(self.shown('entities'), r'Item .*seller: Seller')
+        self.assertRegex(self.shown('product'), r'1\. commerce \d+: .*product-jsonld 4')
+
+    def test_a_kept_run_is_read_after_it_ended_and_a_run_not_analyzed_is_refused(self):
+        run = self.drafted('shop', 'https://shop.example/')
+        self.assertEqual(self.run_cmd('end')[0], 0)
+        self.assertIn('commerce', self.shown('product', '--run', run.name))
+        shutil.rmtree(run / 'design')
+        code, out, err = self.run_cmd('inspect', 'design', '--run', run.name)
+        self.assertEqual(code, 2)
+        self.assertIn('web-teardown analyze', err)
+
+    def test_help_says_how_to_read_it(self):
+        code, out, _ = self.run_cmd('inspect', 'design', '--help')
+        self.assertEqual(code, 0)
+        for words in ('features', 'components', 'entities', 'product', '--run'):
+            self.assertIn(words, out)
+
+
 class FocusTest(Drafted):
     def test_focus_is_kept_in_the_run_notes_and_the_evidence(self):
         run = self.drafted('bare', 'https://thin.example/', '--focus', 'how the list stays fast')
