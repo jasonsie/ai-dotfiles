@@ -3,7 +3,7 @@
 What happens, request by request and state by state, when someone uses the site: each journey the
 owner named in the opening question (sign-in, search to cart, checkout), walked step by step in the
 run's browser, and told as what the person does, what the browser sends, what changes and what the
-person sees. The section follows [report.md](report.md).
+person sees. It is the recipe for this deep dive and its verdict line ([report.md](report.md)).
 
 ## Contents
 
@@ -70,10 +70,10 @@ step's anchor is its evidence id, and a request's is its method and path.
    document, each route chunk (`chunks`), and the telemetry beacons as one count. For each API
    call, name the code that made it (the step's `triggers`, read with `inspect code`; else found
    with `inspect code --find`, inferred) and what it sent: the
-   request shape from the API section, a write marked as one.
+   request shape from the API answer, a write marked as one.
 4. **Per step, the state change.** Cookies and storage keys added or removed, the title, the text
    gained or lost, and `served by` from `step-flow`: a change with no request means the page's own
-   state or cache served it (inferred; name the holder from the data-flow section).
+   state or cache served it (inferred; name the holder from the data-flow answer).
 5. **Per step, what the person sees.** The page's change in plain terms, from the text change
    and the address: a results list, a new page, a dialog, an error. Say whether something showed
    before the answer arrived (an optimistic change, a spinner) when the step's order shows it.
@@ -103,7 +103,7 @@ step's anchor is its evidence id, and a request's is its method and path.
   the page (the browser and its code), and each host the steps called. Per step: the action as a
   message from the person, each request as a message to its host with its status, the answer back,
   then a `Note over` the page for the move and state change, and one for what the person sees.
-  Put the step's evidence id in its first message. This is the section's required graph.
+  Put the step's evidence id in its first message. This is the deep dive's required graph.
 - **States** (`stateDiagram-v2`) for a multi-step form, a cart or a wizard.
 - **A journey map** (`flowchart LR`) when a journey crosses several templates or hosts: pages as
   nodes, edges labelled `full load` or `client-side`.
@@ -170,13 +170,13 @@ One row per shape in the report; a site often has several, one per journey.
 - [ ] Error and branch paths seen, or named as open points.
 - [ ] One sequence diagram per journey; a state diagram for a multi-step form or cart.
 - [ ] A why-not table with this site's markers in every row.
-- [ ] With no journey: the section says "not covered", names the journeys that would cover it,
+- [ ] With no journey: the verdict line says "not covered", names the journeys that would cover it,
       and lists what the code shows they would call.
 
 On angular.dev, for instance: the run walked no journey, so the evidence has no `flows` entry and
-the section is "not covered". The pages offer three journeys worth walking: search (the dialog's
+the verdict line is "not covered". The pages offer three journeys worth walking: search (the dialog's
 Algolia client ships in `main-QC4SN65M.js:260`; history kept in `docs-search-history-v1`), a move
-between guide pages (client-side through `provideRouter`, inferred in the routing section), and
+between guide pages (client-side through `provideRouter`, inferred in the routing answer), and
 switching docs version (the picker fed by `versions.json`, whose `url` field suggests a `full
 load` to another address, inferred). None needs an account or money.
 

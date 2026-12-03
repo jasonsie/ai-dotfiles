@@ -2,8 +2,8 @@
 
 How the site maps addresses to pages: its route table, the kinds of address it serves, whether
 moving between pages loads a new document or happens in the browser, and how its code is split
-by route. The section follows
-[report.md](report.md).
+by route. It is the recipe for this deep dive and its verdict line
+([report.md](report.md)).
 
 ## Contents
 
@@ -98,7 +98,7 @@ Every fact gets its anchor ([report.md](report.md), "Anchors").
 
 - **A client navigation** (`sequenceDiagram`, you draw it): click, router, `pushState`, chunk,
   data request, render. With no journey, draw it from the code and caption it inferred. This is
-  the section's required graph.
+  the deep dive's required graph.
 - **The route tree** (`mindmap`, generated in `anatomy/routes.md` from the kinds of address): templates
   with counts; mark declared-but-unreached routes in the label.
 - **A deep link** (`flowchart LR`) when the server side matters: edge, then a file per route or a

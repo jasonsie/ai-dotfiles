@@ -3,8 +3,8 @@
 What a search engine or link preview can read from each page template, and what the site tells
 crawlers in its public discovery files. Each page's tags are read twice: from the HTML the server
 sent (the view of a crawler that runs no JavaScript) and from the rendered page. Evidence holds
-tag text, never a body: addresses are redacted, structured data shows its types only. The section
-follows [report.md](report.md).
+tag text, never a body: addresses are redacted, structured data shows its types only. It is the
+recipe for this deep dive and its verdict line ([report.md](report.md)).
 
 ## Contents
 
@@ -86,7 +86,7 @@ change. Every fact gets its anchor ([report.md](report.md), "Anchors").
 
 - **What a crawler receives** (`flowchart LR`, you draw it): robots.txt and sitemap feeding the
   crawl queue; the served HTML per template with the tags it holds; a dashed branch for what
-  only scripts add. The section's required graph.
+  only scripts add. The deep dive's required graph.
 
   ```mermaid
   flowchart LR
