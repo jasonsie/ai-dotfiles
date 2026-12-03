@@ -7,6 +7,7 @@ Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_fix_out
 """
 import json
 from pathlib import Path
+import re
 import unittest
 from urllib.parse import quote
 
@@ -251,6 +252,26 @@ class PaintTimesTest(FixOutput):
         found = self.measured(200.0, 230.0)
         self.assertEqual(found['flags']['loads'], 'agree')
         self.assertNotIn('disagree', found['value'])
+
+
+class RunBeforeViewTest(FixOutput):
+    def shown(self, *args):
+        return re.sub(r'\b[0-9a-f]{8}\b', 'nonce', self.command('inspect', *args))  # each quoting marks its own fence
+
+    def test_the_run_may_be_named_before_the_view_or_after_it(self):
+        self.captured(har(entry(f'{SITE}/', 'Document', page('x')), entry(f'{SITE}/a.css', 'Stylesheet', ':root{--ink:red}')),
+                      page('x'), url=f'{SITE}/')
+        self.analyzed()
+        name = self.run_folder.name
+        views = (('timeline', 'p01'), ('design',), ('why', '/a.css'), ('code', 'a.css', '--find', '--ink'))
+        for view in views:
+            with self.subTest(view=view[0]):
+                after = self.shown(*view, '--run', name)
+                self.assertEqual(self.shown('--run', name, *view), after)
+                self.assertEqual(self.shown(f'--run={name}', *view), after)
+        code, out, err = self.run_cmd('inspect', '--run', 'no.such.run', 'timeline', 'p01')
+        self.assertNotEqual(code, 0, out)
+        self.assertIn('no.such.run', out + err)
 
 
 class RedactionTest(FixOutput):
