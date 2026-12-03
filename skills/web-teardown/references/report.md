@@ -183,7 +183,7 @@ Close the part with an **overall approach** table: decision, choice, basis, evid
 | Data fetching | `style`, `endpoint`, `hydration`, `client-cache`, `polling`, `channel` | `scripts.md` "Calls", `timeline.md` triggers, `inspect why` |
 | State | `state-library`, `client-cache`, `storage`, `hydration` `holds` | `document.md` "Inline payloads", `inspect code` |
 | Styling | `component-library`, `token`, `palette`, `stylesheets`, `font`, `icon-set` | `document.md` (style blocks, encapsulation attributes) |
-| Hosting and edge | `hosting`, `technology`, `cdn`, `cache-policy`, `third-party` | `document.md` "First response" |
+| Hosting and edge | `hosting`, `technology`, `cdn`, `cache-policy`, `third-party`, `asset-host` | `document.md` "First response" |
 | The type's own | what its playbook's "Decisions" lists for it | the options table's "Look in" column; the own dive's **Look in** |
 
 **When the run cannot show it.** A decision with no evidence (state with no store found, data

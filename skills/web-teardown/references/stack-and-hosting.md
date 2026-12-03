@@ -26,7 +26,8 @@ line ([report.md](report.md)).
   (a script address), `html`, `url`, `request host`, `global` (a JavaScript global the page set),
   or `implied by` another technology. `weak` (confidence 25): its only matches are script addresses
   that fit its rule through the site's own host name, as `angular.dev` fits AngularJS's; leave it out
-  of the verdict unless something else shows it.
+  of the verdict unless something else shows it. `allowed-only`: only the `Content-Security-Policy`
+  header names it, so the page may call it and the run did not see it used.
 - Libraries inside chunks (Shiki, OGL, three.js, Monaco, CodeMirror, D3 and the like) are `library`
   items too, named by a marker in the shipped code; `inspect code` says when a match lies in encoded
   data rather than in code.
@@ -36,6 +37,8 @@ line ([report.md](report.md)).
 - `third-party`: each host on another site the page called, with the service the fingerprints tie
   it to, else the one a common host's name gives (`named-by`: fonts, CDNs, analytics), or
   `unknown service`; with its request count and resource types.
+- `asset-host`: an otherwise unknown host on a site the page takes its icons or share images
+  (`og:image`, `twitter:image`) from: the site's own asset or image domain, inferred.
 - `hosting`: the `Server`, `Via` and `X-Powered-By` headers, and edge headers that name the CDN
   or platform and, where the value carries one, the edge location that answered.
 

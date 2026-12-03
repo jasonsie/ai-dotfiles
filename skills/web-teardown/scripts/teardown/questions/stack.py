@@ -42,6 +42,8 @@ KNOWN_HOSTS = {  # services the host alone names; a leading dot takes every host
     'www.youtube-nocookie.com': 'YouTube', 'i.ytimg.com': 'YouTube', 'player.vimeo.com': 'Vimeo',
 }
 FRAMEWORK_GLOBALS = {'next.version': 'Next.js', 'React.version': 'React'}
+POLICY = 'content-security-policy'  # and its report-only twin: a host it names may never be asked
+SHARE_IMAGES = ('og:image', 'og:image:secure_url', 'twitter:image')
 REACT_DOM = re.compile(r'version:["\'`](\d+\.\d+\.\d+[\w.-]{0,40})["\'`],rendererPackageName:["\'`]react-dom["\'`]')
 VERSION = re.compile(r'\d{1,4}(?:\.\d{1,6}){1,3}(?:-[\w.]{1,40})?')
 LABELS = {'headers': 'header {}', 'cookies': 'cookie {}', 'meta': 'meta {}', 'js': 'global {}', 'url': 'url',
@@ -95,11 +97,13 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     for name, tech in sorted(found.items(), key=lambda pair: (-pair[1]['confidence'], pair[0].lower())):
         labels = [f'script {redact.url(key)}' if kind == 'scriptSrc' else LABELS.get(kind, kind).format(key)
                   for kind, key in tech['signals']]
+        allowed = all(kind == 'headers' and key.lower().startswith(POLICY) for kind, key in tech['signals'])
         add('technology', name, value=tech['version'] or 'version unknown', source=where(tech['signals'][0]),
             flags={'categories': tech['categories'], 'confidence': tech['confidence'], 'signals': labels,
-                   **({'weak': True} if tech['weak'] else {})})
+                   **({'allowed-only': True} if allowed else {}), **({'weak': True} if tech['weak'] else {})})
     framework_versions(add, tags, server_html, document, capture, entries)
-    third_parties(add, entries, address, found, host_sources)
+    assets = declared_asset_sites(address, tags, server_html)
+    third_parties(add, entries, address, found, host_sources, assets)
     where_document = source(document) if document else None
     for name in SERVER_HEADERS:
         if headers.get(name):
@@ -136,8 +140,18 @@ def framework_versions(add, rendered, server_html: str, document: dict | None, c
                       {**source(entry), 'line': text.count('\n', 0, hit.start()) + 1})
 
 
-def third_parties(add, entries: list[dict], address: str, found: dict, host_sources: dict) -> None:
-    """Each host on another site, with the service the fingerprints tie it to; unknown ones as they are."""
+def declared_asset_sites(address: str, rendered: 'Tags', server_html: str) -> set[str]:
+    """The sites the page's own icons and share images come from."""
+    server = Tags()
+    server.feed(server_html)
+    return {site(host) for tags in (rendered, server)
+            for found in tags.icons + [value for name in SHARE_IMAGES for value in tags.meta.get(name, [])]
+            if (host := urlsplit(urljoin(address, found)).hostname)}
+
+
+def third_parties(add, entries: list[dict], address: str, found: dict, host_sources: dict, assets: set[str]) -> None:
+    """Each host on another site, with the service the fingerprints tie it to; unknown ones as they are, apart
+    from those on a site the page takes its icons or share images from, which are the site's own."""
     own = site(urlsplit(address).hostname or '')
     services: dict[str, list[str]] = {}
     for name, tech in found.items():
@@ -154,6 +168,10 @@ def third_parties(add, entries: list[dict], address: str, found: dict, host_sour
             kinds.setdefault(host, set()).add(str(entry.get('_resourceType') or 'other').lower())
     for host in sorted(counts, key=lambda h: (not services.get(h), ', '.join(services.get(h, [])), h)):
         by_name = None if services.get(host) else known_host(host)
+        if not services.get(host) and not by_name and site(host) in assets:
+            add('asset-host', host, value="the site's own, by where its icons or share images come from (inferred)",
+                flags={'requests': counts[host], 'types': sorted(kinds[host])}, source=host_sources.get(host))
+            continue
         add('third-party', host, value=', '.join(services.get(host, [])) or by_name or 'unknown service',
             flags={'requests': counts[host], 'types': sorted(kinds[host]),
                    **({'named-by': 'its host name'} if by_name else {})}, source=host_sources.get(host))
@@ -187,6 +205,7 @@ class Tags(HTMLParser):
         self.meta: dict[str, list[str]] = {}
         self.scripts: list[str] = []
         self.angular: str | None = None
+        self.icons: list[str] = []
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
@@ -195,5 +214,7 @@ class Tags(HTMLParser):
             key = attributes.get('name') or attributes.get('property')
             if key and attributes.get('content') is not None:
                 self.meta.setdefault(key.lower(), []).append(attributes['content'])
+        elif tag == 'link' and 'icon' in (attributes.get('rel') or '').lower() and attributes.get('href'):
+            self.icons.append(attributes['href'])
         elif tag == 'script' and attributes.get('src'):
             self.scripts.append(attributes['src'])

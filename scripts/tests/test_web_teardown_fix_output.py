@@ -49,6 +49,17 @@ class FixOutput(Gaps):
             if at >= 0:
                 self.fail(f'a secret shows: …{text[max(at - 200, 0):at + 40]}…')
 
+    def markers(self):
+        product = json.loads((self.run_folder / 'design/product.json').read_text())['product']
+        return {marker['marker'] for kind in product['ranking'] for marker in kind['markers']}
+
+    def visit(self, body, path='/', headers=(), requests=()):
+        """Capture and analyze one page with this body, then say which product markers it showed."""
+        html = page(body)
+        self.captured(har(entry(SITE + path, 'Document', html, headers=headers), *requests), html, url=SITE + path)
+        self.analyzed()
+        return self.markers()
+
     def items(self, question, kind, name=None):
         return [item for item in self.data['questions'].get(question, [])
                 if item['kind'] == kind and (name is None or item['name'] == name)]
@@ -222,7 +233,7 @@ class PaginationTest(FixOutput):
                                  **{f'GET /api/{name}': None for name in self.NOT_PAGED}})
         self.assertEqual(self.one('api', 'graphql-operation', 'Feed')['flags']['pagination'], 'cursor')
         self.assertEqual(self.one('api', 'convention', 'pagination')['value'], 'cursor')
-        self.assertIn('paged-calls', json.dumps(json.loads((self.run_folder / 'design/product.json').read_text())))
+        self.assertIn('paged-calls', self.markers())
 
 
 class PaintTimesTest(FixOutput):
@@ -272,6 +283,110 @@ class RunBeforeViewTest(FixOutput):
         code, out, err = self.run_cmd('inspect', '--run', 'no.such.run', 'timeline', 'p01')
         self.assertNotEqual(code, 0, out)
         self.assertIn('no.such.run', out + err)
+
+
+class MarkedStack(FixOutput):
+    """Fingerprints for a payment provider, and for two names that hold an editor library's letters."""
+
+    TECHNOLOGIES = {
+        'Acme Pay': {'cats': [41], 'headers': {'Content-Security-Policy': r'pay\.acme\.example'},
+                     'xhr': r'pay\.acme\.example'},
+        'Acme Translate': {'cats': [5], 'html': 'acme-translate'},
+        'Slate': {'cats': [5], 'html': 'slate-lib'},
+    }
+
+    def upstream(self):
+        found = super().upstream()
+        for letters in found.rglob('_.json'):
+            letters.write_text(json.dumps({**json.loads(letters.read_text()), **self.TECHNOLOGIES}))
+        for categories in found.rglob('categories.json'):
+            categories.write_text(json.dumps({**json.loads(categories.read_text()),
+                                              '41': {'name': 'Payment processors', 'priority': 8}}))
+        return found
+
+
+class PaymentMarkerTest(MarkedStack):
+    CSP = [('Content-Security-Policy', 'script-src https://pay.acme.example')]
+
+    def test_a_host_the_security_policy_only_allows_is_no_payment_provider_in_use(self):
+        self.assertNotIn('payment-sdk', self.visit('words', headers=self.CSP))
+        found = self.one('stack-and-hosting', 'technology', 'Acme Pay')
+        self.assertEqual(found['flags']['allowed-only'], True)
+
+    def test_a_provider_the_page_called_is_one(self):
+        called = entry('https://pay.acme.example/v1', 'Fetch', '{}')
+        self.assertIn('payment-sdk', self.visit('words', headers=self.CSP, requests=[called]))
+        self.assertNotIn('allowed-only', self.one('stack-and-hosting', 'technology', 'Acme Pay')['flags'])
+
+
+class EditorMarkerTest(MarkedStack):
+    def test_translate_is_not_slate(self):
+        self.assertNotIn('editor-library', self.visit('<div class="acme-translate">words</div>'))
+
+    def test_slate_is(self):
+        self.assertIn('editor-library', self.visit('<div class="slate-lib">words</div>'))
+
+
+def selects(*names):
+    return ''.join(f'<select name="{name}"><option>a</option></select>' for name in names)
+
+
+class FacetMarkerTest(FixOutput):
+    def test_two_selects_on_an_ordinary_page_are_no_facets(self):
+        self.assertNotIn('facets', self.visit(selects('size', 'colour'), '/about'))
+
+    def test_choosers_of_language_and_theme_are_no_facets_even_beside_results(self):
+        self.assertNotIn('facets', self.visit(selects('language', 'theme'), '/search?q=a'))
+
+    def test_two_selects_on_a_results_page_are(self):
+        self.assertIn('facets', self.visit(selects('size', 'colour'), '/search?q=a'))
+
+    def test_two_selects_among_filters_are(self):
+        self.assertIn('facets', self.visit(f'<div class="SearchFilters">{selects("size", "colour")}</div>', '/shoes'))
+
+
+class CartMarkerTest(FixOutput):
+    def test_other_uses_of_buy_and_check_out_are_no_cart(self):
+        buttons = ('Buy me a coffee', 'Check out date', 'Check-out date', 'Check out our blog', 'Why people buy')
+        self.assertNotIn('add-to-cart', self.visit(''.join(f'<button>{words}</button>' for words in buttons)))
+
+    def test_add_to_cart_is_read_in_other_languages(self):
+        buttons = ('In den Warenkorb', 'Ajouter au panier', 'Añadir al carrito', 'Aggiungi al carrello',
+                   'Adicionar ao carrinho', 'カートに入れる', '加入购物车', '장바구니 담기', 'В корзину')
+        self.visit(''.join(f'<button>{words}</button>' for words in buttons))
+        rows = json.loads((self.run_folder / 'design/features.json').read_text())['features']
+        signals = next(row['signals'] for row in rows if row['feature'] == 'add to the cart')
+        self.assertEqual(signals[-1], f'{len(buttons) - len(signals) + 1} more', 'every button was read as one')
+
+    def test_add_to_cart_is_read_from_markup_when_the_button_says_nothing_known(self):
+        self.assertIn('add-to-cart', self.visit('<form action="/cart/add" method="post"><button>+</button></form>'))
+
+    def test_an_icon_button_named_by_its_test_id_adds_to_the_cart(self):
+        self.assertIn('add-to-cart', self.visit('<button data-testid="add-to-cart"><svg></svg></button>'))
+
+    def test_checkout_and_buy_buttons_still_count(self):
+        self.assertIn('add-to-cart', self.visit('<button>Proceed to checkout</button><button>Buy now</button>'))
+
+
+class DatePickerMarkerTest(FixOutput):
+    def test_checking_is_not_check_in(self):
+        self.assertNotIn('date-picker', self.visit('<input aria-label="Checking account" name="checking">'
+                                                   '<div class="spell-checking">words</div>'))
+
+    def test_a_check_in_date_field_is(self):
+        self.assertIn('date-picker', self.visit('<input name="checkInDate">'))
+
+
+class AssetHostTest(FixOutput):
+    def test_hosts_the_sites_icons_and_share_images_come_from_are_its_own(self):
+        head = ('<link rel="apple-touch-icon" href="https://s.fiximg.example/icon.png">'
+                '<meta property="og:image" content="https://img.fixcdn.example/share.jpg">')
+        calls = [entry('https://s.fiximg.example/main.js'), entry('https://i.fiximg.example/1.jpg', 'Image'),
+                 entry('https://img.fixcdn.example/2.jpg', 'Image'), entry('https://other.example/t.js')]
+        self.visit(head, requests=calls)
+        self.assertEqual({item['name'] for item in self.items('stack-and-hosting', 'asset-host')},
+                         {'s.fiximg.example', 'i.fiximg.example', 'img.fixcdn.example'})
+        self.assertEqual({item['name'] for item in self.items('stack-and-hosting', 'third-party')}, {'other.example'})
 
 
 class RedactionTest(FixOutput):

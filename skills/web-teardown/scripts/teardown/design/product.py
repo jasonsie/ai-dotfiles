@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 
 from .. import dom, redact
+from .features import field_words, is_search, label_of
 from .rows import Cited, INFERRED, basis_cell, table, where_cell
 from .site import Page, Site, walk
 
@@ -24,7 +25,8 @@ MAPS = r'mapbox|leaflet|google maps|maplibre|openlayers'
 MAP_MARKUP = r'mapboxgl-map|maplibregl-map|leaflet-container|\bgm-style\b|\bol-viewport\b'
 PLAYERS = r'hls\.?js|shaka|video\.?js|dash\.?js|plyr|jw ?player|flowplayer|mux'
 PLAYER_MARKUP = r'\bvideo-js\b|\bplyr\b|jwplayer|shaka-video|mux-player'
-EDITOR_LIBRARIES = r'prosemirror|slate|lexical|quill|codemirror|monaco|tiptap|ckeditor|tinymce|draft\.?js'
+EDITOR_LIBRARIES = (r'(?<![a-z])(?:prosemirror|slate(?:\.?js)?|lexical|quill(?:\.?js)?|codemirror|monaco|tiptap|ckeditor'
+                    r'|tinymce|draft\.?js)(?![a-z])')  # whole names: Translate holds "slate"
 SIDEBAR = re.compile(r'side|secondary|toc|menu|docs-nav|navigation-list', re.I)
 DOCS_SECTIONS = re.compile(r'^/(?:docs?|guides?|learn|tutorials?|reference|api|blog|manual|handbook)(?:/|$)')
 PLACE_DATE = re.compile(r'(?:[?&]|^)(?:check_?-?in|check_?-?out_?date|checkout_?date|arrive|depart|departure|arrival|guests|adults|rooms'
@@ -34,6 +36,8 @@ SEARCH_QUERY = re.compile(r'\?(?:[^=&]*=\*&)*(?:q|query|search|s|keywords?)=\*',
 SEARCH_PATH = re.compile(r'/(?:search|query|suggest|autocomplete|typeahead)(?:/|$|\?)', re.I)
 MESSAGE_KEYS = re.compile(r'\b(?:message|messages|text|channel|sender|author|room|conversation|chat)\b\s*:', re.I)
 OPERATION_KEYS = re.compile(r'\b(?:ops?|operations?|delta|steps|revision|clientid|awareness)\b\s*:', re.I)
+FILTERS = re.compile(r'filter|facet|refine', re.I)
+CHOOSER = re.compile(r'lang|locale|currency|country|region|theme|version', re.I)  # picks how the site reads, not what it lists
 IMAGE_RESIZE = re.compile(r'[?&](?:w|width|q|quality|fit|auto|fm|format|dpr)=', re.I)
 
 
@@ -50,7 +54,8 @@ class Seen:
 
     def technology(self, names: str | None = None, categories: tuple = ()) -> Cited | None:
         pattern = re.compile(names, re.I) if names else None
-        return self.items('stack-and-hosting', None, lambda item: item.get('present', True) and (
+        return self.items('stack-and-hosting', None, lambda item: item.get('present', True)
+                          and not (item.get('flags') or {}).get('allowed-only') and (
             bool(pattern and pattern.search(item['name']))
             or bool(set(categories) & set((item.get('flags') or {}).get('categories') or []))))
 
@@ -140,6 +145,29 @@ def sidebar(node: dom.Node) -> bool:
     return sum(1 for n in node.elements() if n.tag == 'a') >= 10
 
 
+def results_page(page: Page) -> bool:
+    return bool(SEARCH_QUERY.search(page.template) or '/search' in page.template)
+
+
+def among_filters(node: dom.Node) -> bool:
+    while node is not None:
+        if FILTERS.search(' '.join(node.attrs.get(key, '') for key in ('class', 'id', 'aria-label'))):
+            return True
+        node = node.parent
+    return False
+
+
+def facets(seen: Seen) -> Cited | None:
+    for page in seen.site.pages:
+        found = [node for node in walk(page.rendered)
+                 if (node.tag == 'select' or node.attrs.get('role') == 'combobox') and not is_search(node)
+                 and not CHOOSER.search(' '.join([field_words(node), node.attrs.get('class', ''), label_of(page, node)]))
+                 and (results_page(page) or among_filters(node))]
+        if len(found) >= 2:
+            return cited(anchors=[page.anchor(found[0])])
+    return None
+
+
 def prices(seen: Seen) -> Cited | None:
     for page in seen.site.pages:
         found = [node for node in walk(page.rendered) if node.tag not in ('pre', 'code')
@@ -227,7 +255,7 @@ MARKERS = (  # (type, marker id, weight, what it sees, how to find it)
     ('booking', 'date-picker', 3, 'a date picker', lambda s: s.elements(
         lambda n: n.tag == 'input' and n.attrs.get('type') in ('date', 'datetime-local') or bool(
             re.search(r'date-?picker|calendar', n.attrs.get('class', ''), re.I))
-        or words(r'check-?in|check-?out date')(n))),
+        or words(r'check[-_ ]?in(?:[-_ ]?date|(?-i:(?![a-z]))(?![-_ ](?:store|the|with)\b))|check[-_ ]?out[-_ ]?date')(n))),
     ('booking', 'place-date-parameters', 3, 'place, date or guest parameters', lambda s: s.addresses(
         re.compile(r'[?&](?:check_?-?in|check_?-?out|arrive|depart|guests|adults|rooms|lat|lng|location|destination)=', re.I))
      or s.traffic(lambda e: bool(PLACE_DATE.search('?' + e['request']['url'].partition('?')[2])))),
@@ -243,8 +271,7 @@ MARKERS = (  # (type, marker id, weight, what it sees, how to find it)
         lambda i: bool(SEARCH_PATH.search(i['name'])) or bool(re.search(r'\b(?:hits|results)\b', str(i.get('value')))))),
     ('search', 'search-field', 2, 'a search field', lambda s: s.elements(
         lambda n: n.tag == 'input' and (n.attrs.get('type') == 'search' or n.attrs.get('role') == 'searchbox'))),
-    ('search', 'facets', 2, 'two or more filters beside the results', lambda s: s.elements(
-        lambda n: n.tag == 'select' or n.attrs.get('role') == 'combobox', 2)),
+    ('search', 'facets', 2, 'two or more filters beside the results', facets),
     ('search', 'result-list', 1, 'a list of results', lambda s: s.structures(
         8, lambda row, found: any(SEARCH_QUERY.search(t) or '/search' in t for t in found['templates']))),
 )
