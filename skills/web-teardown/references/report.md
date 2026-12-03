@@ -113,7 +113,7 @@ asked, answered from the run.
 
 | Quality | Measured by |
 |---|---|
-| Speed | `vitals` (first and largest contentful paint, layout shift, time to first byte) per template; `timeline.md` "Bytes" (by type, by party) and "Long tasks"; script sizes in `scripts.md` |
+| Speed | `vitals` (first and largest contentful paint, layout shift, time to first byte) per template, each paint time with its load (`first_load_*` against the reload); `timeline.md` "Bytes" (by type, by party) and "Long tasks"; script sizes in `scripts.md` |
 | Crawlability | `seo` `content` (server characters against rendered), `tag` items, `discovery` (robots.txt, sitemap) |
 | Accessibility | `audit` and `by-impact`, `keyboard` (with `--keyboard`), `structure` |
 | Languages | `lang`, `hreflang-set`, i18n `hint`, `Vary: Accept-Language` headers |

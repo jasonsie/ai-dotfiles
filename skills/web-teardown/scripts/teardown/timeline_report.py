@@ -19,7 +19,7 @@ def markdown(found: dict) -> str:
              'Times are milliseconds from the start of the navigation. '
              + ('Traced.' if found['traced'] else 'Not traced: every trigger but a recorded call is inferred.'), '']
     if found['milestones']:
-        lines += ['Milestones: ' + ', '.join(f"{name.replace('_', ' ')} {ms:g} ms"
+        lines += ['First load (trace) milestones: ' + ', '.join(f"{name.replace('_', ' ')} {ms:g} ms"
                                              for name, ms in sorted(found['milestones'].items(), key=lambda m: m[1])) + '.', '']
     lines += ['## Waterfall', '', *timeline_graphs.waterfall(found),
               '## Request graph', '', 'Solid edges were observed; dashed ones are inferred, or have no seen origin.', '',

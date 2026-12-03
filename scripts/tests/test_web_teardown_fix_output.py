@@ -224,6 +224,35 @@ class PaginationTest(FixOutput):
         self.assertIn('paged-calls', json.dumps(json.loads((self.run_folder / 'design/product.json').read_text())))
 
 
+class PaintTimesTest(FixOutput):
+    """Two loads give two paint times: each says which it came from, and a gap between them is flagged."""
+
+    def measured(self, reloaded, first):
+        self.captured(har(entry(f'{SITE}/', 'Document', page('words'))), page('words'), url=f'{SITE}/', files={
+            'vitals.json': {'fcp': reloaded, 'lcp': {'startTime': reloaded}, 'ttfb': 49.58, 'cls': {'score': 0.0}},
+            'trace-summary.json': {'document': None, 'requests': [], 'evaluations': [], 'long_tasks': [],
+                                   'paint': {'first_contentful_paint': first, 'largest_contentful_paint': first}}})
+        self.analyzed()
+        return self.one('rendering', 'vitals')
+
+    def test_loads_that_disagree_are_named_and_flagged(self):
+        found = self.measured(111.34, 470.3)
+        self.assertEqual(found['source']['load'], 'reload')
+        self.assertTrue(found['value'].startswith('reload after the first load: fcp_ms 111.34'), found['value'])
+        self.assertIn('first load (trace): fcp 470.3 ms, lcp 470.3 ms', found['value'])
+        flags = found['flags']
+        self.assertEqual((flags['fcp_ms'], flags['first_load_fcp_ms'], flags['first_load_lcp_ms']), (111.34, 470.3, 470.3))
+        self.assertEqual(flags['loads'], 'disagree')
+        self.assertIn('the loads disagree', found['value'])
+        self.assertIn('First load (trace) milestones: ', self.artifact('timeline.md'))
+        self.assertIn('first load (trace) milestones: ', self.command('inspect', 'timeline', 'p01'))
+
+    def test_loads_that_are_close_agree(self):
+        found = self.measured(200.0, 230.0)
+        self.assertEqual(found['flags']['loads'], 'agree')
+        self.assertNotIn('disagree', found['value'])
+
+
 class RedactionTest(FixOutput):
     """Cloudflare's challenge parameters and any `tk` name are credentials wherever an address shows."""
 

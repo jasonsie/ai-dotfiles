@@ -33,6 +33,7 @@ HYDRATED = {'next-data', 'nuxt', 'remix', 'sveltekit', 'angular-hydration', 'gat
 CACHE_HINTS = ('x-nextjs-cache', 'x-nextjs-prerender', 'x-vercel-cache', 'cf-cache-status', 'x-cache', 'age',
                'cache-control')
 DEVICE = 'iPhone 12'
+PAINT_GAP_MS, PAINT_GAP_SHARE = 50, 0.25  # paint times closer than either are one measurement's noise
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
@@ -81,8 +82,10 @@ def analyze(page: dict, capture: dict, evidence) -> None:
             flags=react, source={'load': 'first', 'file': 'react-tree.txt, suspense.md'})
     speed = vitals_flags(capture.get('vitals') or {})
     if speed:
-        add('vitals', 'page-speed', value=', '.join(f'{k} {v}' for k, v in speed.items() if v is not None),
-            flags=speed, source={'load': 'first', 'file': 'vitals.json'})
+        measured = ', '.join(f'{k} {v}' for k, v in speed.items() if v is not None)
+        traced, loads = first_load_paint(speed, (capture.get('trace') or {}).get('paint') or {})
+        add('vitals', 'page-speed', value=f'reload after the first load: {measured}{loads}',
+            flags={**speed, **traced}, source={'load': 'reload', 'file': 'vitals.json'})
     add('hint', 'candidate-strategy', value=candidate(found, ratio),
         source={'load': 'first', 'file': 'computed from the items above'})
 
@@ -106,6 +109,22 @@ def candidate(found: set[str], ratio: float | None) -> str:
     if ratio >= 0.7:
         return 'server HTML (static or server-rendered)'
     return 'mixed: the server sends part of the page and scripts add the rest'
+
+
+def first_load_paint(reload: dict, paint: dict) -> tuple[dict, str]:
+    """The first load's paint times from its trace, and whether the reload's agree with them."""
+    first = {short: paint[name] for short, name in (('fcp', 'first_contentful_paint'),
+                                                   ('lcp', 'largest_contentful_paint')) if name in paint}
+    if not first:
+        return {}, ''
+    apart = any(isinstance(reload.get(f'{short}_ms'), (int, float))
+                and abs(reload[f'{short}_ms'] - ms) > max(PAINT_GAP_MS, PAINT_GAP_SHARE * max(reload[f'{short}_ms'], ms))
+                for short, ms in first.items())
+    said = '; first load (trace): ' + ', '.join(f'{short} {ms:g} ms' for short, ms in first.items())
+    if apart:
+        said += '; the loads disagree: the first is what an arriving visitor waited, the reload reuses its cache'
+    flags = {f'first_load_{short}_ms': ms for short, ms in first.items()}
+    return {**flags, 'loads': 'disagree' if apart else 'agree'}, said
 
 
 def react_flags(tree: str, suspense: str) -> dict:

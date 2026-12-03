@@ -262,7 +262,7 @@ def timeline_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
              f"{len(found['requests'])} requests of the first load; "
              + ('traced' if found['traced'] else 'not traced: every trigger but a recorded call is inferred')]
     if found['milestones']:
-        lines.append('milestones: ' + ', '.join(f"{name.replace('_', ' ')} {ms:g} ms"
+        lines.append('first load (trace) milestones: ' + ', '.join(f"{name.replace('_', ' ')} {ms:g} ms"
                                                 for name, ms in sorted(found['milestones'].items(), key=lambda m: m[1])))
     if found['long_tasks']:
         longest = max(task['ms'] for task in found['long_tasks'])
