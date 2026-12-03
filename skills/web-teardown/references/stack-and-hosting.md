@@ -1,7 +1,8 @@
 # Stack and hosting
 
-What the site is built with and where it runs: frameworks, servers, platforms, the CDN in front,
-and the other companies' services each page calls. It is the recipe for this deep dive and its verdict line ([report.md](report.md)).
+What the site is built with and where it runs: frameworks, servers, platforms, the CDN in front, and
+the other companies' services each page calls. It is the recipe for this deep dive and its verdict
+line ([report.md](report.md)).
 
 ## Contents
 

@@ -1,10 +1,10 @@
 # Design system
 
-How the site is styled and what its visual language is made of: the CSS approach, the token
-layers and how a theme switch reaches them, how components scope their styles, the type and
-spacing scales, breakpoints, fonts, component libraries and icons. The evidence names things and
-counts them; it never copies CSS. Token values, a stylesheet's text and the page's inline styles
-stay in the private folder. It is the recipe for this deep dive and its verdict line ([report.md](report.md)).
+How the site is styled and what its visual language is made of: the CSS approach, the token layers
+and how a theme switch reaches them, how components scope their styles, the type and spacing scales,
+breakpoints, fonts, component libraries and icons. The evidence names things and counts them; it
+never copies CSS. Token values, a stylesheet's text and the page's inline styles stay in the private
+folder. It is the recipe for this deep dive and its verdict line ([report.md](report.md)).
 
 ## Contents
 

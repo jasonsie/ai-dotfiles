@@ -185,10 +185,21 @@ navigation would fetch the fragment (inferred).
 **Reason.** Constraint 1, again: the content is the same for every reader, so it is resolved once,
 at build.
 
-### 4.4 to 4.6, in short
+### 4.4 to 4.6: state, styling, hosting
 
 *State, styling and hosting take the same block. Compact form for a decision with one clear
 answer:*
+
+**4.4 State.** Options: a store library, framework services and signals, server state only.
+**Chosen: Angular services and signals; no store library.** No `state-library` or `client-cache`
+item; the content service keeps answers in a `Map` (`main-5NWSGJGG.js:2702`); the theme lives in
+`localStorage` (`/:2`). Inferred from code. Trade-off: nothing to persist or sync, since nothing
+varies per reader. Reason: constraint 1.
+
+**4.5 Styling.** Options: utility classes, a component library over tokens, CSS-in-JS.
+**Chosen: Angular Material over the site's own tokens**, scoped by Angular's emulated
+encapsulation (18 Material class names, E1351; 223 custom properties in 26 groups, E1353).
+Observed. Trade-off: themes switch by a class on `<html>`, set before paint by the inline script.
 
 **4.6 Hosting.** Options: a server platform, static hosting, static hosting behind a CDN.
 **Chosen: Firebase Hosting behind Fastly** (`vary: x-fh-requested-host`, E1; `x-served-by` edge

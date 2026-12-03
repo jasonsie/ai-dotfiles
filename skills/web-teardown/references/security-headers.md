@@ -1,10 +1,10 @@
 # Security headers
 
 What the site tells the browser to enforce, read from the first load of each page: which scripts,
-frames and origins it lets in, how it guards its cookies, and what other sites may read from it.
-The run only reads what the site serves, so the answer describes the site's browser-side
-posture; it is not a security audit, and its verdict says so. It is the recipe for this deep dive and its verdict line
-([report.md](report.md)).
+frames and origins it lets in, how it guards its cookies, and what other sites may read from it. The
+run only reads what the site serves, so the answer describes the site's browser-side posture; it is
+not a security audit, and its verdict says so. It is the recipe for this deep dive and its verdict
+line ([report.md](report.md)).
 
 ## Contents
 

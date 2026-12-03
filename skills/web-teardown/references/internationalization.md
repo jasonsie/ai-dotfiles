@@ -3,9 +3,9 @@
 How the site serves more than one language: how it picks a locale, where the locale sits in the
 address, where the strings on screen come from (a build per locale, bundles loaded at run time, or
 the server's templates), and how numbers and dates are formatted. A run asks the site for one
-language, the browser's own; it never changes its language to compare. Every value here is a name,
-a code, a count or a shape; translated text never enters the evidence. It is the recipe for this deep dive and its verdict line
-([report.md](report.md)).
+language, the browser's own; it never changes its language to compare. Every value here is a name, a
+code, a count or a shape; translated text never enters the evidence. It is the recipe for this deep
+dive and its verdict line ([report.md](report.md)).
 
 ## Contents
 

@@ -1,10 +1,11 @@
 # Caching
 
-What keeps a repeat visit cheap: the lifetime each response declares, whether a CDN answered from its
-store, what the browser did with the resources the second time, and what a service worker or a client
-library keeps on top. Every page is loaded twice, the second time from a blank tab as a returning visitor
-would open it (not a reload, which revalidates everything). The evidence holds header words, counts and
-names: never an ETag, a body or a cached address. It is the recipe for this deep dive and its verdict line ([report.md](report.md)).
+What keeps a repeat visit cheap: the lifetime each response declares, whether a CDN answered from
+its store, what the browser did with the resources the second time, and what a service worker or a
+client library keeps on top. Every page is loaded twice, the second time from a blank tab as a
+returning visitor would open it (not a reload, which revalidates everything). The evidence holds
+header words, counts and names: never an ETag, a body or a cached address. It is the recipe for this
+deep dive and its verdict line ([report.md](report.md)).
 
 ## Contents
 

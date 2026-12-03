@@ -1,9 +1,9 @@
 # Rendering
 
 How each page's DOM gets built: by the server, at build time, in the browser, or a mix; what the
-browser has to fetch and run before the page responds; and what the choice costs. Judge it per
-page template; a site often mixes strategies. It is the recipe for this deep dive and its verdict line ([report.md](report.md)); the
-end of this file holds a complete one as the worked example.
+browser has to fetch and run before the page responds; and what the choice costs. Judge it per page
+template; a site often mixes strategies. It is the recipe for this deep dive and its verdict line
+([report.md](report.md)); the end of this file holds a complete one as the worked example.
 
 ## Contents
 

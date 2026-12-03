@@ -1,12 +1,12 @@
 # Authentication
 
-How a visitor becomes a known user and stays one: the sign-in protocol hop by hop, where the
-session and its tokens live and why there, how they are refreshed and ended, and what an attacker
-could reach. The evidence holds names, flags and shapes: never a password, a cookie or storage
-value, a token, a JWT claim value or signature, a client id, a state or a code. Addresses show
-every query value as `<redacted>` except protocol constants (`response_type`, `response_mode`,
-`scope`, `code_challenge_method`, `grant_type`, `prompt`). It is the recipe for this deep dive and its verdict line
-([report.md](report.md)).
+How a visitor becomes a known user and stays one: the sign-in protocol hop by hop, where the session
+and its tokens live and why there, how they are refreshed and ended, and what an attacker could
+reach. The evidence holds names, flags and shapes: never a password, a cookie or storage value, a
+token, a JWT claim value or signature, a client id, a state or a code. Addresses show every query
+value as `<redacted>` except protocol constants (`response_type`, `response_mode`, `scope`,
+`code_challenge_method`, `grant_type`, `prompt`). It is the recipe for this deep dive and its
+verdict line ([report.md](report.md)).
 
 ## Contents
 
