@@ -10,9 +10,11 @@ Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_design_
 import json
 from pathlib import Path
 import re
+import shutil
 import unittest
 
 from test_web_teardown import FIXTURES, Teardown
+import test_web_teardown_anatomy as anatomy_tests
 
 DRAFT = FIXTURES / 'design-draft'
 
@@ -121,6 +123,69 @@ class FeaturesTest(Drafted):
         self.assertNotIn('Account menu', page)
         self.assertNotIn('Search products', page)
         self.assertIn('open a menu', page)
+
+
+class ComponentsTest(Drafted):
+    def components(self, template='/'):
+        found = next(t for t in self.draft('components')['components']['templates'] if template in t['templates'])
+        return {row['name']: row for row in found['components']}
+
+    def test_regions_and_custom_elements_say_whether_the_server_sent_them(self):
+        self.drafted('shop', 'https://shop.example/')
+        found = self.components()
+        self.assertEqual((found['product-grid']['kind'], found['product-grid']['server']), ('custom element', 'sent by the server'))
+        self.assertEqual(found['recently-viewed']['server'], 'client only')
+        self.assertEqual(found['header']['kind'], 'landmark')
+        self.assertIn('p01 anatomy/p01/document.md', found['product-grid']['anchors'])
+        self.assertTrue(found['product-grid']['evidence'])
+
+    def test_a_repeated_card_is_one_component_with_its_count(self):
+        self.drafted('shop', 'https://shop.example/')
+        card = self.components()['article.card']
+        self.assertEqual((card['kind'], card['count'], card['server']), ('repeated structure', 8, 'sent by the server'))
+        self.assertIn('holds an image', card['markers'])
+        self.assertEqual((card['parent'], card['basis']), ('product-grid', 'inferred'))
+
+    def test_the_react_tree_gives_framework_components_without_keys(self):
+        self.drafted('shop', 'https://shop.example/')
+        found = self.components()
+        self.assertEqual((found['ProductCard']['kind'], found['ProductCard']['count']), ('React component', 3))
+        self.assertIn('Header', found)
+        self.assertNotIn('es', found)
+        self.assertRegex(found['ProductCard']['anchors'][0], r'^p01 react-tree\.txt:\d+$')
+
+    def test_the_markdown_holds_a_small_mermaid_tree_per_template(self):
+        self.drafted('shop', 'https://shop.example/')
+        page = self.markdown('components')
+        tree = page.split('```mermaid\n', 1)[1].split('```', 1)[0]
+        self.assertTrue(tree.startswith('flowchart'))
+        self.assertIn('product-grid', tree)
+        self.assertLessEqual(len(re.findall(r'^\s+\w+\["', tree, re.M)), 30)
+
+    def test_a_deferred_component_is_marked_with_its_trigger(self):
+        self.fixture('bare')
+        url = anatomy_tests.Anatomy.site(self, 'angular')
+        run = self.start(url=url)
+        for command in ('capture', 'analyze'):
+            code, out, err = self.run_cmd(command)
+            self.assertEqual(code, 0, out + err)
+        self.run_folder, self.report = run, Path(self.notes(run)['report_dir'])
+        self.assert_no_secret(*self.written())
+        markers = ' '.join(m for t in self.draft('components')['components']['templates']
+                           for row in t['components'] for m in row['markers'])
+        self.assertIn('Angular hydration', markers)
+        self.assertIn('deferred', markers)
+
+    def test_a_capture_without_anatomy_or_a_react_tree_still_drafts(self):
+        run = self.drafted('bare', 'https://thin.example/')
+        har = run / 'capture/p01/first.har'
+        har.write_text('{"log": {"entries": []}}')
+        shutil.rmtree(run / 'anatomy')
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        page = self.markdown('components')
+        self.assertIn('Not read', page)
+        self.assertIn('no document anatomy for p01', page)
 
 
 class FocusTest(Drafted):

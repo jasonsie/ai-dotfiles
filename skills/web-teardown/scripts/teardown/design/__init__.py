@@ -1,7 +1,7 @@
 """The design draft: what the report's system-design parts are built on (spec #143, "System-design
 structure").
 
-`analyze` writes it after the evidence is numbered, so each row can cite it: design/features.md in
+`analyze` writes it after the evidence is numbered, so each row can cite it: design/<part>.md in
 the report folder, with the same rows as JSON under design/ in the run's private folder. Like the
 evidence it holds names, shapes, counts and anchors, never a value.
 """
@@ -11,10 +11,10 @@ import json
 from pathlib import Path
 
 from ..paths import private_folder
-from . import features
+from . import components, features
 from .site import Site
 
-PARTS = (('features', 'Features', features),)
+PARTS = (('features', 'Features', features), ('components', 'Components', components))
 
 
 def write(run: Path, report: Path, questions: dict[str, list[dict]], notes: dict) -> str:
