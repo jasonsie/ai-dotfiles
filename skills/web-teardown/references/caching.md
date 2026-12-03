@@ -1,10 +1,11 @@
 # Caching
 
-What keeps a repeat visit cheap: the lifetime each response declares, whether a CDN answered from its
-store, what the browser did with the resources the second time, and what a service worker or a client
-library keeps on top. Every page is loaded twice, the second time from a blank tab as a returning visitor
-would open it (not a reload, which revalidates everything). The evidence holds header words, counts and
-names: never an ETag, a body or a cached address. The section follows [report.md](report.md).
+What keeps a repeat visit cheap: the lifetime each response declares, whether a CDN answered from
+its store, what the browser did with the resources the second time, and what a service worker or a
+client library keeps on top. Every page is loaded twice, the second time from a blank tab as a
+returning visitor would open it (not a reload, which revalidates everything). The evidence holds
+header words, counts and names: never an ETag, a body or a cached address. It is the recipe for this
+deep dive and its verdict line ([report.md](report.md)).
 
 ## Contents
 
@@ -102,7 +103,7 @@ second. Every fact gets its anchor ([report.md](report.md), "Anchors").
 
 - **The request path** (`flowchart LR`, you draw it): browser cache → service worker → edge →
   shield → origin, each node labelled with what it keeps and for how long, dashed for a layer the
-  run did not see answer. This is the section's required graph.
+  run did not see answer. This is the deep dive's required graph.
 - **Second-visit sources** (`pie showData`): in `anatomy/<page>/timeline.md`, "Second visit", with
   each request's own source in that table's column and in `inspect timeline`.
 - **A cache entry's states** (`stateDiagram-v2`) when the document or the API revalidates: fresh,

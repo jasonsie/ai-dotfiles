@@ -3,7 +3,7 @@
 How the pages talk to their servers: which API styles, which endpoints and operations, which code
 calls each one and when, what travels with it (credentials, cache rules) and what comes back. Every
 body, variable set, input and message in the evidence is cut to its shape: keys and types, never
-values. The section follows [report.md](report.md).
+values. It is the recipe for this deep dive and its verdict line ([report.md](report.md)).
 
 ## Contents
 
@@ -142,7 +142,7 @@ What to `--find` in the code at the call site, and what each choice implies.
 - **The calls of one page** (`sequenceDiagram`, you draw it): the page's code, each API host,
   one message per call in start order, labelled with the endpoint and its trigger (file and line),
   a `Note` for the cause (bootstrap, deferred block, a click) and for the client cache when it
-  answers without the network. This is the section's required graph.
+  answers without the network. This is the deep dive's required graph.
 - **The request graph** (generated, `timeline.md`), trimmed to the document, the scripts on the
   path, and the calls: it shows which chunk asked for which endpoint.
 - **API hosts** (`flowchart LR`) when several meet: the page, each host with its style and

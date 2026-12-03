@@ -5,7 +5,7 @@ screen and what makes it new again: what the server put in the HTML, what the co
 libraries hold the state and cache the answers, what survives a visit, what stays live, and what
 each step of a journey sets in motion. Every value in the evidence is a name or a shape: payload
 keys and types, store slice names, storage key names. A stored or served value never reaches the
-evidence. The section follows [report.md](report.md).
+evidence. It is the recipe for this deep dive and its verdict line ([report.md](report.md)).
 
 ## Contents
 
@@ -58,7 +58,7 @@ remembers that is not fixed markup: a list from an API, a signed-in name, a cart
 search history. Every fact gets its anchor ([report.md](report.md), "Anchors").
 
 1. **The pieces.** List them from four places: the inline payloads (`document.md`), the API calls
-   (the API section's inventory), the client-only and growing regions (`inspect diff <page>`), and
+   (the API answer's inventory), the client-only and growing regions (`inspect diff <page>`), and
    the `storage` and `channel` items. Start a table, one row per piece: source, holder, region it
    lands in, how it is made new. The next steps fill the columns. Done when every payload, call,
    storage key and channel has a row, or is named as not data (telemetry, a hydration map).
@@ -127,7 +127,7 @@ the HTML or storage is observed; one only in code ships, and is not proven on.
 - **The data flow** (`flowchart LR`, you draw it): sources on the left (server HTML, each API
   host, each channel), the browser's holders in the middle as a subgraph (cache, store, signals,
   storage), the regions on the right. Each edge names what travels and its anchor (`E12`,
-  `main.js:2703`); dashed for inferred. This is the section's required graph. Fifteen nodes or
+  `main.js:2703`); dashed for inferred. This is the deep dive's required graph. Fifteen nodes or
   fewer: group regions that read one holder.
 - **A cached piece's life** (`stateDiagram-v2`) when invalidation is the point: empty, loading,
   fresh, stale, refetching, with the rule on each edge.
