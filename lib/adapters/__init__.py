@@ -2,15 +2,17 @@
 
   get(cli)    the adapter of a CLI id (config/ai-clis.json); an unknown id gets one that knows nothing
   CLIS        the ids that have one
+  PluginTools what the plugins step hands a plugin manager (the release tag, a CLI's file path, a file edit)
 
 A feature does not name a CLI: scripts/tests/test_cli_rule.py fails when one does. The Event a feature receives
 (scripts/agent_hooks.py) gives it the command, its folder and the files a call names; what else a CLI
 can do is a named capability of its adapter. An install step asks the adapter how the CLI's files are
 edited (their format, the `mcp add` command, a file that would shadow ours, the hook file's shape, an extension
-file). Python 3.11+, stdlib only.
+file) and what its plugin manager is (the plugins step gives it the paths and the release tag it needs; an adapter
+imports nothing from lib/install). Python 3.11+, stdlib only.
 """
 from .agy import Antigravity
-from .base import Adapter
+from .base import Adapter, PluginTools
 from .claude import Claude
 from .codex import Codex
 from .pi import Pi

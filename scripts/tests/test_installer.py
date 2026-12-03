@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import support  # noqa: F401  (puts scripts/ on sys.path)
 import installer
+import adapters
 
 
 class InstallerTest(unittest.TestCase):
@@ -129,7 +130,7 @@ class InstallerTest(unittest.TestCase):
 
     def test_repo_registry_lists_the_four_clis(self):
         entries = installer.clis()
-        self.assertEqual(set(entries), set(installer.SUPPORTED))
+        self.assertEqual(set(entries), set(adapters.CLIS))
         self.assertTrue(all(entry['on'] for entry in entries.values()))
         self.assertEqual(entries['codex']['skills'], entries['pi']['skills'])  # Codex and Pi share one
         self.assertEqual(installer.path(self.home, 'claude', 'skills'), self.home / '.claude/skills')

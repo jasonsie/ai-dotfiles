@@ -23,10 +23,8 @@ import adapters  # noqa: E402
 import features  # noqa: E402
 
 # Code outside a feature folder that is a feature, until its folder moves (the layout's status ticket),
-# and the install steps that no longer branch on a CLI (the rest join as the layout's install ticket reaches them).
-FEATURE_FILES = ('skills/daily-log', 'scripts/statusline.py', 'scripts/cloud_session.py',
-                 'lib/install/settings.py', 'lib/install/mcp.py', 'lib/install/instructions.py',
-                 'lib/install/hooks.py', 'lib/install/skills.py')
+# and every install step: the whole folder, so a new step is covered without editing this list.
+FEATURE_FILES = ('skills/daily-log', 'scripts/statusline.py', 'scripts/cloud_session.py', 'lib/install')
 # (file, the string) -> why it may stay. A reason says what the string is, in a sentence.
 ALLOWED = {
     ('features/herdr-title/scripts/herdr_title.py', 'claude'):
@@ -37,6 +35,8 @@ ALLOWED = {
         'the name a model gateway gives Anthropic as a provider (`codex/gpt-6` names another); not a session\'s CLI',
     ('skills/daily-log/scripts/day_pass.py', 'Bash'):
         'the value of `claude --tools`, a flag of that same `claude -p` call: it lets the writer run one command',
+    ('lib/install/launchd.py', 'claude'):
+        'the `claude` binary the scheduled day pass runs, looked up on PATH; Claude Code run as a tool, not a session\'s CLI',
 }
 CLI_IDS = frozenset(adapters.CLIS)
 ACTIONS = frozenset(features.ACTIONS)
@@ -63,21 +63,46 @@ def names_a_cli(node):
             or (isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Constant) and node.slice.value == 'cli'))
 
 
-def is_fixed(node):
+def is_literal(node):
+    """Whether a value is written out in the code: a constant, or a tuple, list, set or dict of them."""
+    if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
+        return all(is_literal(item) for item in node.elts)
+    if isinstance(node, ast.Dict):
+        return all(key is not None and is_literal(key) and is_literal(value) for key, value in zip(node.keys, node.values))
+    return isinstance(node, ast.Constant)
+
+
+def computed_names(tree):
+    """The names the module assigns at top level a value that is not a literal (`CLIS = {c: m for c in adapters.CLIS}`)."""
+    found = set()
+    for node in tree.body:
+        if isinstance(node, ast.Assign):
+            targets = node.targets
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            targets = [node.target]
+        else:
+            continue
+        if not is_literal(node.value):
+            found |= {target.id for target in targets if isinstance(target, ast.Name)}
+    return found
+
+
+def is_fixed(node, computed=frozenset()):
     """Whether an operand is a value written in the code, not looked up in data: a string, a tuple, list or
-    set of constants, or an ALL_CAPS name (a module constant such as `TOML_CLIS`; any other bare name is a
-    parameter or a local holding data, such as `selected`)."""
+    set of constants, or an ALL_CAPS name (a module constant such as `TOML_CLIS`) unless the module itself computes it
+    (a name in `computed`, which is data). Any other bare name is a parameter or a local holding data, such as `selected`."""
     if isinstance(node, (ast.Tuple, ast.List, ast.Set)):
         return all(isinstance(item, ast.Constant) for item in node.elts)
-    return isinstance(node, ast.Constant) or (isinstance(node, ast.Name) and node.id.isupper())
+    return isinstance(node, ast.Constant) or (isinstance(node, ast.Name) and node.id.isupper() and node.id not in computed)
 
 
-def branches_on_a_cli(node):
+def branches_on_a_cli(node, computed=frozenset()):
     """Whether a comparison sets a CLI's id against a fixed value: `cli == 'x'`, `event.cli in ('x', 'y')`,
-    `cli in TOML_CLIS`. A lookup in data (a call, a subscript or an attribute on the other side) is not a branch."""
+    `cli in TOML_CLIS`. A lookup in data (a call, a subscript or an attribute on the other side, or a module
+    constant the module computes) is not a branch."""
     sides = [node.left, *node.comparators]
     return any(names_a_cli(side) for side in sides) and any(
-        is_fixed(side) for side in sides if not names_a_cli(side))
+        is_fixed(side, computed) for side in sides if not names_a_cli(side))
 
 
 def names_a_tool(node):
@@ -89,12 +114,13 @@ def violations(path):
     """[(line, what)] a feature's Python file names: every string and comparison, the list not yet applied."""
     tree = ast.parse(Path(path).read_text())
     prose = docstrings(tree)
+    computed = computed_names(tree)
     found = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Constant) and isinstance(node.value, str) and node not in prose:
             if node.value in CLI_IDS or node.value in TOOL_NAMES:
                 found.append((node.lineno, f'the string {node.value!r}'))
-        elif isinstance(node, ast.Compare) and branches_on_a_cli(node):
+        elif isinstance(node, ast.Compare) and branches_on_a_cli(node, computed):
             found.append((node.lineno, 'a comparison on a CLI id'))
         elif isinstance(node, ast.Compare) and any(names_a_tool(side) for side in [node.left, *node.comparators]):
             found.append((node.lineno, 'a comparison on a tool name'))  # event.action says what a tool does
@@ -145,6 +171,8 @@ class RuleTest(unittest.TestCase):
             (folder / 'scripts/rogue.py').write_text(textwrap.dedent('''
                 """Prose may say Claude Code, codex or agy: a docstring is not scanned."""
                 TABLE = {'codex': 1}
+                COMPUTED = {c: 1 for c in other}
+                FIXED = ('codex', 'pi')
 
 
                 def hook(event, server):
@@ -152,7 +180,9 @@ class RuleTest(unittest.TestCase):
                         return None
                     if cli in TOML_CLIS or event.cli in ('codex', 'pi'):
                         return None
-                    if cli in server.get('targets', [cli]) or cli in selected:
+                    if cli in server.get('targets', [cli]) or cli in selected or cli in COMPUTED:
+                        return None
+                    if cli in FIXED:
                         return None
                     if event.tool in names:
                         return 'bash' if event.tool == 'bash' else None
@@ -160,10 +190,9 @@ class RuleTest(unittest.TestCase):
             '''))
             found = named(Path(tmp))
         self.assertEqual(sorted(found.split(' ', 1)[1] for found in found),
-                         ['a comparison on a CLI id', 'a comparison on a CLI id', 'a comparison on a CLI id',
-                          'a comparison on a tool name', 'a comparison on a tool name', 'a comparison on a tool name',
-                          "the string 'Bash'", "the string 'apply_patch'",
-                          "the string 'codex'", "the string 'codex'", "the string 'pi'", "the string 'pi'"])
+                         ['a comparison on a CLI id'] * 4 + ['a comparison on a tool name'] * 3 +
+                         ["the string 'Bash'", "the string 'apply_patch'"] + ["the string 'codex'"] * 3 +
+                         ["the string 'pi'"] * 3)
         self.assertTrue(all(where.startswith('features/rogue/scripts/rogue.py:') for where in found))
 
     def test_a_fixture_feature_that_only_asks_the_event_passes(self):

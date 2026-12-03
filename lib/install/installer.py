@@ -3,7 +3,7 @@
 config/ai-clis.json lists each CLI: whether it is on, and where it reads things. The file is
 the desired state: a run installs for the CLIs switched on and removes what this repo put
 in place for those switched off. --target only narrows a run to one listed CLI. How each
-CLI's files are edited (TOML or JSON, `mcp add`, hook events) stays in the steps.
+CLI's files are edited (TOML or JSON, `mcp add`, hook events) is its adapter's (lib/adapters).
 
 A step plans changes as (path, before, after). A state is ('absent',), ('link', target),
 ('file', data, mode), or ('other',) for anything else, which is never replaced. apply()
@@ -29,11 +29,12 @@ import subprocess
 import sys
 import tempfile
 
-REGISTRY = Path(__file__).resolve().parents[2] / 'config/ai-clis.json'
+WORKSPACE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(WORKSPACE / 'lib'))
+import adapters  # noqa: E402  (what differs between the CLIs)
+REGISTRY = WORKSPACE / 'config/ai-clis.json'
 REQUIRED = ('instructions', 'settings', 'mcp', 'skills')
 OPTIONAL = ('hooks', 'extensions')  # a CLI lists the ones it has: a hook file, or an extension folder
-SUPPORTED = ('claude', 'codex', 'pi', 'agy')  # the CLIs whose formats the steps know
-OVERRIDES = {'claude': 'CLAUDE_CONFIG_DIR', 'codex': 'CODEX_HOME', 'pi': 'PI_CODING_AGENT_DIR'}
 STATE = '.local/state/ai-dotfiles'  # receipts and backups
 
 
@@ -43,7 +44,7 @@ def clis():
     if data.get('version') != 1 or not isinstance(data.get('clis'), dict):
         raise ValueError(f'{REGISTRY}: expected "version": 1 and a "clis" object')
     for cli, entry in data['clis'].items():
-        if cli not in SUPPORTED:
+        if cli not in adapters.CLIS:  # the CLIs whose formats the steps know
             raise ValueError(f'{REGISTRY}: no installer support for {cli!r} yet')
         if not isinstance(entry, dict) or not isinstance(entry.get('on'), bool):
             raise ValueError(f'{REGISTRY}: {cli} needs "on": true or false')
@@ -102,8 +103,9 @@ def split(selected):
 def check(home):
     """Warnings for a CLI folder override that config/ai-clis.json does not follow."""
     warnings = []
-    for cli, variable in OVERRIDES.items():
-        value = os.environ.get(variable)
+    for cli in adapters.CLIS:
+        variable = adapters.get(cli).config_dir_variable
+        value = os.environ.get(variable) if variable else None
         if value and cli in clis():
             settings = home / clis()[cli]['settings'][2:]
             if not settings.is_relative_to(Path(value).expanduser().resolve()):

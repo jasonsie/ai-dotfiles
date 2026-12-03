@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 # The lines of an apply_patch patch that name a file; the second group is the name.
 PATCH_HEADER = re.compile(r'^(\*\*\* (?:Add|Update|Delete) File: |\*\*\* Move to: )(.+)$', re.M)
@@ -21,6 +21,13 @@ class Extension(NamedTuple):
     name: str                   # the link's name in that folder
     target: str                 # the file it links, in this repo
     retired: tuple[str, ...] = ()  # names the installer linked there before; removed when found
+
+
+class PluginTools(NamedTuple):
+    """What a plugin manager takes from the install step that runs it, since lib/adapters imports nothing from lib/install."""
+    tag: Callable   # (name, entry) -> the release tag of a listed plugin at its pin
+    path: Callable  # (home, cli, kind) -> where the CLI reads that kind of file, under home
+    rewrite: Callable  # (home, path, transform) -> edit that file (transform: old bytes -> new bytes), backed up, printed
 
 
 class Adapter:
@@ -43,12 +50,20 @@ class Adapter:
     settings_format = 'json'               # its settings and MCP files: 'json' or 'toml'
     mcp_key = 'mcpServers'                 # the key of those files that holds the MCP servers
     mcp_lists = True                       # `<cli> mcp list` names its servers (else its file is read)
+    serves_cloud_sessions = False          # a cloud session runs this CLI (the install is then for it alone)
+    config_dir_variable = None             # the environment variable that moves its folder (check() warns when the registry ignores it)
     instructions_override = None           # a file next to its instructions that it reads first and would shadow ours
     extensions: tuple[Extension, ...] = ()  # the extension files it loads from a folder, where it has no hook file
     hook_shape = 'events'                  # its hook file: 'events' (event -> matcher groups) or 'named' (named entries)
     hook_entry_prefix = ''                 # 'named': an entry's name is this and the kind
     retired_hook_entries: tuple[str, ...] = ()  # 'named': entries of ours from before the door, taken out when found
     hooks_approval = None                  # what to tell the person after its hook file changed, when it asks to approve
+
+    def plugin_manager(self, tools):
+        """Its plugin manager (lib/install/plugins.py asks it five things: what is installed, a plugin's key and
+        pin, the command that installs or moves one, the command that removes one), or None when the step
+        cannot serve this CLI. `tools` is a PluginTools."""
+        return None
 
     def check_settings(self, data, keys):
         """Refuse managed `keys` that, merged into the settings `data`, this CLI would not honour."""

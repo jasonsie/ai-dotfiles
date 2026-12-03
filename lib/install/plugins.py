@@ -20,9 +20,10 @@ install, for every CLI and the shell; a name the step did not create is refused.
 plugin loses its links and checkout on a full run; --uninstall leaves them and lists them.
 
 Every outside command goes through one runner, `shell`, which tests replace. Each CLI's
-class answers the same five questions: what it has installed ({key: (marker, handle)}),
-the key a plugin has there, the marker that means "at its pin", the command (or step) that
-installs or moves one, and the command that removes one.
+plugin manager, which its adapter in lib/adapters supplies, answers the same five questions:
+what it has installed ({key: (marker, handle)}), the key a plugin has there, the marker that
+means "at its pin", the command (or step) that installs or moves one, and the command (or
+a tuple of commands, run in order) that removes one.
 """
 import json
 from pathlib import Path
@@ -31,11 +32,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
 
 import installer
 
 WORKSPACE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(WORKSPACE / 'lib'))
+import adapters  # noqa: E402  (what differs between the CLIs; each one's plugin manager)
 PLUGINS = WORKSPACE / 'config/plugins.json'
 RECEIPT = installer.STATE + '/plugins.json'
 KEYS = ('source', 'version', 'targets')
@@ -55,6 +57,14 @@ def shell(args):
 
 def tag(name, entry):
     return f'{name}--v{entry["version"]}'
+
+
+def rewrite(home, path, transform):
+    """Edit one CLI file through the installer's safe writes: show the change, print where its backup went."""
+    change = installer.edit(path, transform)
+    if change:
+        installer.show([change], True)
+        print(f'Backup: {installer.apply(home, [change], backup="settings")}')
 
 
 def plugins():
@@ -108,8 +118,10 @@ class Command:
 
 
 def step(command):
-    """The step for an action's command: a CLI's own step as is, a plain command wrapped."""
-    return command if hasattr(command, 'run') else Command(command)
+    """The step for an action's command: a CLI's own step as is, several commands (a tuple) in order, a plain command wrapped."""
+    if hasattr(command, 'run'):
+        return command
+    return Commands(*command) if isinstance(command, tuple) else Command(command)
 
 
 class Commands:
@@ -126,335 +138,8 @@ class Commands:
             command.run(runner)
 
 
-class Pi:
-    """Pi's packages: install and move with `pi install git:github.com/<repo>@<tag>`, which
-    replaces the entry and moves the checkout; remove with `pi remove`; read the installed
-    ones from the packages in Pi's settings, keyed by repo, the tag as their marker."""
-
-    GIT = re.compile(r'git:github\.com/([^@]+?)(?:\.git)?(?:@(.+))?')
-
-    def installed(self, home, runner):
-        """{owner/repo (lowercase): (ref or None, the source as Pi has it)}."""
-        path = installer.path(home, 'pi', 'settings')
-        data = json.loads(path.read_text() or '{}') if path.is_file() else {}
-        found = {}
-        for package in data.get('packages', []):
-            source = package if isinstance(package, str) else package.get('source', '')
-            match = self.GIT.fullmatch(source)
-            if match:
-                found[match[1].lower()] = (match[2], source)
-        return found
-
-    def key(self, name, repo):
-        return repo.lower()
-
-    def pin(self, name, entry):
-        return tag(name, entry)
-
-    def install(self, home, name, entry, current):
-        return ['pi', 'install', f'git:github.com/{entry["source"]}@{tag(name, entry)}']
-
-    def remove(self, source):
-        return ['pi', 'remove', source]
-
-
-class Antigravity:
-    """Antigravity's plugins: install and move with `agy plugin install <repo URL>/tree/<tag>`
-    (a `#<tag>` suffix is ignored and installs the latest), which replaces the installed copy
-    and keeps a plugin the user disabled disabled; remove with `agy plugin uninstall <name>`;
-    read the installed ones with `agy plugin list --json`, keyed by name, the version as their
-    marker. A plugin's name there is its manifest name, which the list uses as its key."""
-
-    def installed(self, home, runner):
-        """{name: (version or None, name)}."""
-        code, out, err = runner(['agy', 'plugin', 'list', '--json'])
-        if code != 0:
-            raise ValueError(f'agy plugin list --json failed: {(err or out).strip()}')
-        listing = json.loads(out or '[]')
-        return {p['name']: (p.get('version'), p['name']) for p in listing
-                if isinstance(p, dict) and isinstance(p.get('name'), str)}
-
-    def key(self, name, repo):
-        return name
-
-    def pin(self, name, entry):
-        return entry['version']
-
-    def install(self, home, name, entry, current):
-        return ['agy', 'plugin', 'install', f'https://github.com/{entry["source"]}/tree/{tag(name, entry)}']
-
-    def remove(self, name):
-        return ['agy', 'plugin', 'uninstall', name]
-
-
-def with_ref(text, marketplace, ref):
-    """Codex's config with `ref` set in one marketplace's table, every other line kept; checked
-    to parse to the same config but that key."""
-    lines = text.splitlines(keepends=True)
-    name = re.escape(marketplace)
-    header = re.compile(rf'\s*\[\s*marketplaces\s*\.\s*(?:"{name}"|{name})\s*\]\s*(?:#.*)?')
-    start = next((i for i, line in enumerate(lines) if header.fullmatch(line.rstrip('\r\n'))), None)
-    if start is None:
-        raise ValueError(f'Codex config has no [marketplaces.{marketplace}] table to pin')
-    end = next((i for i in range(start + 1, len(lines)) if lines[i].lstrip().startswith('[')), len(lines))
-    line = f'ref = {json.dumps(ref)}\n'
-    at = next((i for i in range(start + 1, end) if re.match(r'\s*ref\s*=', lines[i])), None)
-    if at is None:
-        at = max(i for i in range(start, end) if lines[i].strip()) + 1
-        if not lines[at - 1].endswith('\n'):
-            lines[at - 1] += '\n'
-        lines.insert(at, line)
-    else:
-        lines[at] = line
-    result = ''.join(lines)
-    before, after = tomllib.loads(text), tomllib.loads(result)
-    pinned = after['marketplaces'][marketplace].pop('ref', None)
-    before['marketplaces'][marketplace].pop('ref', None)
-    if pinned != ref or after != before:
-        raise ValueError(f'Codex config did not round-trip pinning {marketplace}')
-    return result
-
-
-class Codex:
-    """Codex's plugins, each from its GitHub marketplace pinned to the release tag. Install with
-    `codex plugin marketplace add <repo> --ref <tag> --json`, then `codex plugin add
-    <name>@<marketplace>`, the marketplace named by the first command's output. Move by setting
-    the marketplace's `ref` in Codex's config, backed up, then `codex plugin marketplace
-    upgrade`, which refreshes the installed plugin: Codex refuses a second `marketplace add`
-    with a new ref, and another `plugin add` would re-enable a plugin the user disabled. Remove
-    with `codex plugin remove <name>@<marketplace>`. Read `codex plugin list --json` and the
-    marketplaces in Codex's config, keyed by name and repo, (version, ref) as the marker."""
-
-    GITHUB = re.compile(r'https://github\.com/([^/]+/[^/]+?)(?:\.git)?/?')
-
-    def marketplaces(self, home):
-        """{owner/repo (lowercase): (marketplace, ref or None)} of Codex's GitHub marketplaces."""
-        path = installer.path(home, 'codex', 'settings')
-        data = tomllib.loads(path.read_text()) if path.is_file() else {}
-        found = {}
-        for marketplace, conf in (data.get('marketplaces') or {}).items():
-            match = self.GITHUB.fullmatch(str(conf.get('source', ''))) if isinstance(conf, dict) else None
-            if match:
-                found[match[1].lower()] = (marketplace, conf.get('ref'))
-        return found
-
-    def installed(self, home, runner):
-        """{(name, owner/repo): ((version, ref), (name, marketplace))}, plugins from those marketplaces."""
-        code, out, err = runner(['codex', 'plugin', 'list', '--json'])
-        if code != 0:
-            raise ValueError(f'codex plugin list --json failed: {(err or out).strip()}')
-        sources = {mp: (repo, ref) for repo, (mp, ref) in self.marketplaces(home).items()}
-        found = {}
-        for plugin in json.loads(out or '{}').get('installed', []):
-            repo, ref = sources.get(plugin.get('marketplaceName'), (None, None))
-            if repo and isinstance(plugin.get('name'), str):
-                found[(plugin['name'], repo)] = ((plugin.get('version'), ref), (plugin['name'], plugin['marketplaceName']))
-        return found
-
-    def key(self, name, repo):
-        return (name, repo.lower())
-
-    def pin(self, name, entry):
-        return (entry['version'], tag(name, entry))
-
-    def install(self, home, name, entry, current):
-        return CodexInstall(self, home, name, entry, installed=current is not None)
-
-    def remove(self, handle):
-        name, marketplace = handle
-        return ['codex', 'plugin', 'remove', f'{name}@{marketplace}']
-
-
-class CodexInstall:
-    """The step that installs or moves one plugin in Codex, as Codex's class says: the
-    marketplace's name comes from Codex, and a move edits Codex's config."""
-
-    def __init__(self, codex, home, name, entry, installed):
-        self.codex, self.home, self.name, self.entry, self.installed = codex, home, name, entry, installed
-        self.config = installer.path(home, 'codex', 'settings')
-
-    def todo(self):
-        """(marketplace or None until Codex names it, the operations in order)."""
-        want = tag(self.name, self.entry)
-        marketplace, ref = self.codex.marketplaces(self.home).get(self.entry['source'].lower(), (None, None))
-        if marketplace is None:
-            return None, ['add', 'plugin']
-        ops = (['ref'] if ref != want else []) + (['upgrade'] if self.installed or ref != want else [])
-        return marketplace, ops + ([] if self.installed else ['plugin'])
-
-    def command(self, op, marketplace):
-        if op == 'add':
-            return ['codex', 'plugin', 'marketplace', 'add', self.entry['source'], '--ref', tag(self.name, self.entry), '--json']
-        if op == 'upgrade':
-            return ['codex', 'plugin', 'marketplace', 'upgrade', marketplace]
-        return ['codex', 'plugin', 'add', f'{self.name}@{marketplace}', '--json']
-
-    def preview(self):
-        marketplace, ops = self.todo()
-        return [f'Would update: {self.config}' if op == 'ref' else
-                'Would run: ' + ' '.join(self.command(op, marketplace or '<its marketplace>')) for op in ops]
-
-    def run(self, runner):
-        marketplace, ops = self.todo()
-        for op in ops:
-            if op == 'ref':
-                self.pin_ref(marketplace)
-                continue
-            args = self.command(op, marketplace)
-            print('Run: ' + ' '.join(args))
-            code, out, err = runner(args)
-            if code != 0:
-                raise ValueError(f'{" ".join(args)} failed: {(err or out).strip()}')
-            if op == 'add':
-                marketplace = json.loads(out)['marketplaceName']
-        hooks = self.config.parent / 'plugins/cache' / marketplace / self.name / self.entry['version'] / 'hooks/hooks.json'
-        if hooks.is_file():
-            print(f"Codex: approve {self.name}'s hooks once with /hooks; Codex runs no unreviewed hook.")
-
-    def pin_ref(self, marketplace):
-        want = tag(self.name, self.entry)
-        change = installer.edit(self.config, lambda old: with_ref(old.decode(), marketplace, want).encode())
-        if change:
-            installer.show([change], True)
-            print(f'Backup: {installer.apply(self.home, [change], backup="settings")}')
-
-
-def with_declaration(text, marketplace, repo, ref):
-    """Claude's settings with one marketplace declared in `extraKnownMarketplaces`: its GitHub
-    source at `ref`, auto-update off; every other key and the entry's other fields kept."""
-    data = json.loads(text) if text.strip() else {}
-    declared = data.setdefault('extraKnownMarketplaces', {}) if isinstance(data, dict) else None
-    if not isinstance(declared, dict):
-        raise ValueError('Claude settings: "extraKnownMarketplaces" is not an object')
-    old = declared.get(marketplace) if isinstance(declared.get(marketplace), dict) else {}
-    declared[marketplace] = {**old, 'source': {'source': 'github', 'repo': repo, 'ref': ref}, 'autoUpdate': False}
-    return json.dumps(data, indent=2, ensure_ascii=False) + '\n'
-
-
-class Claude:
-    """Claude Code's plugins, each from its GitHub marketplace pinned to the release tag with
-    auto-update off, declared in `extraKnownMarketplaces` in Claude's settings. Install with
-    `claude plugin marketplace add '<repo>#<tag>' --json`, which names the marketplace and
-    declares it, turn auto-update off in that declaration, then `claude plugin install`. Move,
-    or take over a plugin from an unpinned marketplace (declared, or known from a git URL), by
-    writing the declaration, running the same `marketplace add`, then `claude plugin update`:
-    Claude refuses an add its declaration does not match, and removing a marketplace deletes its
-    plugins' data. Remove with `claude plugin uninstall`, then `claude plugin marketplace remove
-    --scope user` when no other plugin comes from that marketplace. Read `claude plugin
-    marketplace list --json`, the declarations and `claude plugin list --json` (user scope; a
-    version Claude resolved as a dependency carries a 12-character commit suffix), keyed by name
-    and repo, (version, ref, auto-update off) as the marker. installed() runs first in each plan
-    and keeps the marketplaces it found for install()."""
-
-    GITHUB = re.compile(r'https://github\.com/([^/]+/[^/]+?)(?:\.git)?/?')
-    SUFFIX = re.compile(r'-[0-9a-f]{12}$')
-
-    def __init__(self):
-        self.catalog = {}
-
-    def call(self, runner, args):
-        code, out, err = runner(args)
-        if code != 0:
-            raise ValueError(f'{" ".join(args)} failed: {(err or out).strip()}')
-        return json.loads(out or '[]')
-
-    def installed(self, home, runner):
-        """{(name, owner/repo): ((version, ref, auto-update off), (name, marketplace, alone))}."""
-        path = installer.path(home, 'claude', 'settings')
-        declared = (json.loads(path.read_text() or '{}') if path.is_file() else {}).get('extraKnownMarketplaces') or {}
-        self.catalog = {}
-        for m in self.call(runner, ['claude', 'plugin', 'marketplace', 'list', '--json']):
-            match = self.GITHUB.fullmatch(m.get('url') or '') if m.get('source') == 'git' else None
-            repo = m.get('repo') if m.get('source') == 'github' else (match[1] if match else None)
-            if repo:
-                off = (declared.get(m['name']) or {}).get('autoUpdate') is False
-                self.catalog[repo.lower()] = (m['name'], m.get('ref'), off)
-        repos = {mp: (repo, ref, off) for repo, (mp, ref, off) in self.catalog.items()}
-        listing = [p for p in self.call(runner, ['claude', 'plugin', 'list', '--json'])
-                   if isinstance(p, dict) and '@' in str(p.get('id', ''))]
-        found = {}
-        for plugin in listing:
-            name, marketplace = plugin['id'].rsplit('@', 1)
-            if plugin.get('scope') != 'user' or marketplace not in repos:
-                continue
-            repo, ref, off = repos[marketplace]
-            alone = all(p is plugin or not p['id'].endswith('@' + marketplace) for p in listing)
-            version = self.SUFFIX.sub('', str(plugin.get('version', '')))
-            found[(name, repo)] = ((version, ref, off), (name, marketplace, alone))
-        return found
-
-    def key(self, name, repo):
-        return (name, repo.lower())
-
-    def pin(self, name, entry):
-        return (entry['version'], tag(name, entry), True)
-
-    def install(self, home, name, entry, current):
-        return ClaudeInstall(home, name, entry, current, self.catalog.get(entry['source'].lower()))
-
-    def remove(self, handle):
-        name, marketplace, alone = handle
-        return Commands(['claude', 'plugin', 'uninstall', f'{name}@{marketplace}', '--json'],
-                        ['claude', 'plugin', 'marketplace', 'remove', marketplace, '--scope', 'user', '--json']
-                        if alone else None)
-
-
-class ClaudeInstall:
-    """The step that installs or moves one plugin in Claude Code, as Claude's class says. An
-    `add` that re-registers a marketplace rewrites its declaration without `autoUpdate`, so the
-    declaration is written again after it; `install` and `update` keep it."""
-
-    def __init__(self, home, name, entry, current, known):
-        self.home, self.name, self.entry, self.current, self.known = home, name, entry, current, known
-        self.settings = installer.path(home, 'claude', 'settings')
-
-    def todo(self):
-        """(marketplace or None until Claude names it, the operations in order)."""
-        if self.known is None:
-            return None, ['add', 'declare', 'install']
-        marketplace, ref, off = self.known
-        moved = ref != tag(self.name, self.entry)
-        ops = ['declare', 'add', 'declare'] if moved else ([] if off else ['declare'])
-        if self.current is None:
-            ops.append('install')
-        elif moved or self.current[0] != self.entry['version']:
-            ops.append('update')
-        return marketplace, ops
-
-    def command(self, op, marketplace):
-        if op == 'add':
-            return ['claude', 'plugin', 'marketplace', 'add', f'{self.entry["source"]}#{tag(self.name, self.entry)}', '--json']
-        return ['claude', 'plugin', op, f'{self.name}@{marketplace}', '--json']
-
-    def preview(self):
-        marketplace, ops = self.todo()
-        return [f'Would update: {self.settings}' if op == 'declare' else
-                'Would run: ' + ' '.join(self.command(op, marketplace or '<its marketplace>')) for op in ops]
-
-    def run(self, runner):
-        marketplace, ops = self.todo()
-        for op in ops:
-            if op == 'declare':
-                want = tag(self.name, self.entry)
-                change = installer.edit(self.settings, lambda old: with_declaration(
-                    old.decode(), marketplace, self.entry['source'], want).encode())
-                if change:
-                    installer.show([change], True)
-                    print(f'Backup: {installer.apply(self.home, [change], backup="settings")}')
-                continue
-            args = self.command(op, marketplace)
-            print('Run: ' + ' '.join(args))
-            code, out, err = runner(args)
-            if code != 0:
-                raise ValueError(f'{" ".join(args)} failed: {(err or out).strip()}')
-            result = json.loads(out.strip().splitlines()[-1]) if out.strip() else {}
-            if op == 'add':
-                marketplace = result['marketplace']
-            if op == 'update' and Claude.SUFFIX.sub('', str(result.get('newVersion', ''))) != self.entry['version']:
-                print(f'Claude: {result.get("message", "the update stopped short of the pin")}')
-
-
-CLIS = {'pi': Pi(), 'agy': Antigravity(), 'codex': Codex(), 'claude': Claude()}  # the CLIs this step serves
+TOOLS = adapters.PluginTools(tag, installer.path, rewrite)
+CLIS = {cli: manager for cli in adapters.CLIS if (manager := adapters.get(cli).plugin_manager(TOOLS))}
 
 
 def released(name, entry, runner):
@@ -473,14 +158,14 @@ def plan(home, selected, listed, owned, sources, which, runner):
         notes += [f'Left in place: {cli} plugin {name} ({cli} is switched off)'
                   for name in sorted(owned) if cli in owned[name]]
     for cli in on:
-        if cli not in CLIS:
+        manager = CLIS.get(cli)
+        if manager is None:
             continue
         if not any(cli in e['targets'] for e in listed.values()) and not any(cli in o for o in owned.values()):
             continue
         if not which(cli):
             notes.append(f'plugins: skip {cli} (not on PATH)')
             continue
-        manager = CLIS[cli]
         present = manager.installed(home, runner)
         for name, entry in listed.items():
             if cli not in entry['targets']:
@@ -684,9 +369,9 @@ def verify(home, listed, actions, runner):
     """Read each CLI back after the step installed or moved plugins in it; stop when one is not
     at its pin, since a CLI can report success and keep the old version."""
     acted = {}
-    for command, name, cli, record in actions:
-        if command and record and cli != 'bin':
-            acted.setdefault(cli, []).append(name)
+    for command, name, owner, record in actions:  # the owner is a CLI, or 'bin' for the PATH commands
+        if command and record and owner != 'bin':
+            acted.setdefault(owner, []).append(name)
     off = []
     for cli, names in acted.items():
         manager = CLIS[cli]
@@ -742,10 +427,10 @@ def run(home, target, write, uninstall, runner=shell, which=shutil.which):
     def content(done):
         after = recorded(owned, [a for a in done if a[2] != 'bin'])
         bins = dict(old.get('bin', {}))
-        for _, name, cli, record in done:
-            if cli == 'bin' and record is None:
+        for _, name, owner, record in done:
+            if owner == 'bin' and record is None:
                 bins.pop(name, None)
-            elif cli == 'bin':
+            elif owner == 'bin':
                 bins[name] = record
         data = {'version': 1, 'plugins': after,
                 'sources': {name: listed[name]['source'] if name in listed else sources[name] for name in after}}
