@@ -11,10 +11,11 @@ import json
 from pathlib import Path
 
 from ..paths import private_folder
-from . import components, features
+from . import components, entities, features
 from .site import Site
 
-PARTS = (('features', 'Features', features), ('components', 'Components', components))
+PARTS = (('features', 'Features', features), ('components', 'Components', components),
+         ('entities', 'Entities', entities))
 
 
 def write(run: Path, report: Path, questions: dict[str, list[dict]], notes: dict) -> str:

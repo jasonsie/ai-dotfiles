@@ -188,6 +188,52 @@ class ComponentsTest(Drafted):
         self.assertIn('no document anatomy for p01', page)
 
 
+class EntitiesTest(Drafted):
+    def entities(self):
+        self.drafted('shop', 'https://shop.example/')
+        return {e['name']: e for e in self.draft('entities')['entities']['entities']}
+
+    def related(self, entity):
+        return {(r['to'], r['kind'], r['basis']) for r in entity['relationships']}
+
+    def test_api_responses_give_entities_with_field_types_and_nested_ones(self):
+        found = self.entities()
+        item = found['Item']
+        self.assertEqual({k: item['fields'][k] for k in ('id', 'title', 'categoryId', 'tags', 'seller')},
+                         {'id': 'number', 'title': 'string', 'categoryId': 'number', 'tags': 'string[]', 'seller': 'Seller'})
+        self.assertIn(('Seller', 'has one', 'observed'), self.related(item))
+        self.assertIn(('Category', 'refers to', 'inferred'), self.related(item))
+        self.assertIn('API response', item['sources'])
+        self.assertIn('GET /api/products', ' '.join(item['held']))
+        self.assertNotIn('Total', found)
+        self.assertEqual(found['Cart']['fields']['lines'], 'Line[]')
+
+    def test_graphql_hydration_storage_and_json_ld_are_sources_too(self):
+        found = self.entities()
+        self.assertIn(('User', 'has one', 'observed'), self.related(found['Review']))
+        self.assertEqual((found['Review']['basis'], found['Review']['fields']['rating']), ('observed', 'number'))
+        self.assertIn('GraphQL', found['Review']['sources'])
+        self.assertEqual(set(found['Product']['sources']), {'hydration payload', 'JSON-LD'})
+        self.assertIn(('Offer', 'has one', 'observed'), self.related(found['Product']))
+        self.assertIn(('Category', 'has one', 'observed'), self.related(found['Product']))
+        self.assertIn('storage', found['Cart']['sources'])
+        self.assertTrue(any('localStorage cart' in held for held in found['Cart']['held']))
+
+    def test_every_entity_cites_evidence_or_an_anchor(self):
+        found = self.entities()
+        FeaturesTest.assert_cited(self, found.values())
+        self.assertTrue(found['Item']['evidence'])
+
+    def test_the_markdown_holds_a_table_and_an_er_diagram(self):
+        self.entities()
+        page = self.markdown('entities')
+        diagram = page.split('```mermaid\n', 1)[1].split('```', 1)[0]
+        self.assertTrue(diagram.startswith('erDiagram'))
+        self.assertIn('Item ||--|| Seller : "has one"', diagram)
+        self.assertIn('number id', diagram)
+        self.assertIn('| Item |', page)
+
+
 class FocusTest(Drafted):
     def test_focus_is_kept_in_the_run_notes_and_the_evidence(self):
         run = self.drafted('bare', 'https://thin.example/', '--focus', 'how the list stays fast')

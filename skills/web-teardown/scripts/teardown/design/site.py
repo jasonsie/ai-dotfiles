@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from .. import addresses, anatomy, dom, redact, regions
+from ..questions import api
 from ..questions.code import scripts as script_entries
 from ..questions.security_headers import main_document
 from ..questions.stack import site as registrable
@@ -49,7 +50,8 @@ class Page:
         return f'{self.id} {file}' + (f':{node.line}' if node is not None and node.line else '')
 
     def request(self, entry: dict) -> str:
-        return f"{self.id} {entry['request']['method']} {short_address(entry['request']['url'])}"
+        parts = urlsplit(short_address(entry['request']['url']))  # ids and tokens in a path show by their place
+        return f"{self.id} {entry['request']['method']} {parts.scheme}://{parts.netloc}{api.template(parts.path)}"
 
 
 class Site:
