@@ -51,6 +51,7 @@ def analyze(run_name: str | None) -> int:
     summary = {
         'run': notes['run'], 'url': redact.url(notes['url']), 'host': notes['host'], 'started': notes['started'],
         'signed_in': notes.get('signed_in', False), 'extra_checks': notes.get('extra_checks', False),
+        'focus': redact.text(notes['focus']) if notes.get('focus') else None,
         'tools': {**notes.get('tools', {}), **fingerprints.matched_at(tools.receipt())}, 'planned_journeys': notes.get('planned_journeys', []),
         'journeys': [{'id': j['id'], 'name': j['name'], 'steps': j['steps']} for j in notes.get('journeys', [])],
         'pages': [{'page': p['page'], 'url': redact.url(p['url']),
