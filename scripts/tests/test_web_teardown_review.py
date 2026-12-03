@@ -65,3 +65,24 @@ class AbStaysInTheRunTest(Teardown):
         self.allowed('find', 'text', 'connect', 'click')
         self.allowed('--max-output', '500', 'cookies', 'get')
         self.allowed('skills', 'get', 'core')
+
+
+class CrawlBudgetTest(Teardown):
+    """A crawl budget is a number of pages, at least one."""
+
+    def test_start_refuses_a_budget_below_one(self):
+        self.install_tools()
+        for budget in ('0', '-3'):
+            code, _, err = self.run_cmd('start', 'https://example.com/', '--extra-checks', '--crawl-budget', budget)
+            self.assertEqual(code, 2, budget)
+            self.assertIn('at least 1', err)
+            self.assertFalse((self.state / 'current').exists())
+
+    def test_crawl_refuses_a_budget_below_one_before_it_opens_a_page(self):
+        self.start('--extra-checks')
+        for budget in ('0', '-3'):
+            self.log.write_text('')
+            code, _, err = self.run_cmd('crawl', '--budget', budget)
+            self.assertEqual(code, 2, budget)
+            self.assertIn('at least 1', err)
+            self.assertEqual(self.calls('agent-browser'), [])

@@ -26,6 +26,8 @@ ADDRESSES = 5000  # addresses kept from sitemaps
 
 
 def crawl(budget: int | None, stop: bool) -> int:
+    if budget is not None:
+        runs.require_budget(budget)
     run = runs.require_current()
     notes = runs.notes(run)
     checks.gate(notes)
@@ -36,7 +38,7 @@ def crawl(budget: int | None, stop: bool) -> int:
         return 0
     if not (run / 'capture/pages.json').is_file():
         raise Refusal('nothing captured yet: run `web-teardown capture` first; the crawl starts from its pages')
-    budget = budget if budget is not None else notes.get('crawl_budget') or DEFAULT_BUDGET
+    budget = budget if budget is not None else notes.get('crawl_budget', DEFAULT_BUDGET)
     start = urlsplit(notes['url'])
     own = site(start.hostname or '')
     log = {'budget': budget, 'sources': {}, 'visited': [], 'stopped': None}
