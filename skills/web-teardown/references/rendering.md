@@ -180,16 +180,18 @@ Cover each of these with numbers from the run:
 
 ## Worked example: angular.dev
 
-The Rendering deep dive of the angular.dev report (run `angular.dev-2026-12-02`), in the contract's
-seven parts. Evidence ids are that run's.
+The Rendering deep dive of the angular.dev report (run `angular.dev-2026-12-02`), at the heading
+levels it takes inside part 8: the dive a `###`, its seven parts `####`. Evidence ids are that run's.
 
-### Verdict
+### Rendering: static generation, then hydration
+
+#### Verdict
 
 Static site generation with hydration. Every page is a prerendered HTML file served from the CDN;
 Angular hydrates it in place, defers its heavy interactive parts, and from then on runs as a
 single-page app.
 
-### What happens, step by step
+#### What happens, step by step
 
 **1. The first file: a prerendered page from the edge.** `GET /` returns `200` with 100 KB of HTML
 (15.4 KB Brotli on the wire), `cache-control: max-age=3600`, `x-cache: HIT` from Fastly's Singapore
@@ -270,7 +272,7 @@ chunk-CcHudHHV.js --find shiki` finds `__shiki_resolved` at line 3.
    E76): the live signals demo (`adev-signals-demo`, 856 new characters) and the cookie banner
    (`docs-cookie-popup`, 93).
 
-### Graphs
+#### Graphs
 
 The first load, from the edge to the client-only parts:
 
@@ -291,7 +293,7 @@ sequenceDiagram
 
 The region tree and the waterfall are in `anatomy/p01/document.md` and `anatomy/p01/timeline.md`.
 
-### Why this and not the alternatives
+#### Why this and not the alternatives
 
 | Model | What would show | What angular.dev shows |
 |---|---|---|
@@ -305,7 +307,7 @@ A hybrid in one sense: after hydration the site is a single-page app. The router
 with route-level code splitting (`loadComponent`) and view transitions, and some content exists
 only on the client.
 
-### What it means
+#### What it means
 
 - **First paint is as fast as static hosting gets** (FCP and LCP 126 ms, TTFB 63 ms, E19): the edge
   serves a finished page with its critical CSS inlined.
@@ -318,12 +320,12 @@ only on the client.
 - **Freshness is split on purpose:** pages are as fresh as the last deploy plus up to an hour of
   CDN cache; the version list is fetched live.
 
-### Evidence
+#### Evidence
 
 E11, E14, E17–E19, E71–E76, E189, E437; `anatomy/p01/document.md`, `scripts.md`, `diff.md`,
 `timeline.md`.
 
-### Open points
+#### Open points
 
 - The deferred blocks' triggers (idle, viewport, interaction) are read from timing, not from code.
 - A library hidden in an encoded blob (here, Oniguruma as base64 WebAssembly) is named only by reading the blob's imports; a string match on the encoded text misleads.
