@@ -96,7 +96,8 @@ def analyze(page: dict, capture: dict, evidence) -> None:
                 add('stack-and-hosting', 'library', name, value=found.group(1) if found else 'present',
                     source=where(hit.start()))
         for hit in ROUTE.finditer(text):
-            add('routing', 'route-string', hit.group(1), value='a path in a route table', source=where(hit.start()))
+            path = redact.url(hit.group(1)) if '=' in hit.group(1) else hit.group(1)  # a ? alone marks an optional segment
+            add('routing', 'route-string', path, value='a path in a route table', source=where(hit.start()))
         for hit in API.finditer(text):
             path = redact.url((hit.group(1) or hit.group(2)).split('?', 1)[0])
             add('api', 'api-path', path, value='an address the code calls', source=where(hit.start()))
