@@ -182,6 +182,19 @@ class ComponentsTest(Drafted):
         self.assertIn('Angular hydration', markers)
         self.assertIn('deferred', markers)
 
+    def test_ids_that_differ_by_a_counter_are_one_component(self):
+        body = page('<div id="live-announcer-31"></div><div id="live-announcer-32"></div><main><p>x</p></main>')
+        (self.root / 'first.har').write_text(json.dumps({'log': {'entries': [request('https://count.example/', body)]}}))
+        (self.root / 'rendered.html').write_text(body)
+        self.env.update(STUB_HAR=str(self.root / 'first.har'), STUB_HTML=str(self.root / 'rendered.html'),
+                        STUB_URL='https://count.example/')
+        run = self.start(url='https://count.example/')
+        for command in ('capture', 'analyze'):
+            code, out, err = self.run_cmd(command)
+            self.assertEqual(code, 0, out + err)
+        self.run_folder, self.report = run, Path(self.notes(run)['report_dir'])
+        self.assertEqual(self.components()['div#live-announcer-*']['count'], 2)
+
     def test_a_capture_without_anatomy_or_a_react_tree_still_drafts(self):
         run = self.drafted('bare', 'https://thin.example/')
         har = run / 'capture/p01/first.har'

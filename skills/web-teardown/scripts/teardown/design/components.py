@@ -22,6 +22,7 @@ NOT_CARDS = {'option', 'br', 'span', 'path', 'g', 'meta', 'link', 'source', 'td'
 SHARED_TEMPLATES, SHARED_PART = 4, 0.6  # from this many templates, a part on this share of them is listed once
 GENERIC = {'Root', 'Anonymous', 'Fragment', 'Suspense', 'StrictMode', 'Profiler', 'Context', 'Provider', 'Consumer'}
 WRAPPER = re.compile(r'(?:Forget|Memo|ForwardRef|Lazy)\((.*)\)')
+ID_COUNTER = re.compile(r'(#[\w-]*?)-\d+$')  # ids a library numbers anew on each load
 TREE_LINE = re.compile(r'\d+\s+\d+\s+(?:\d+|-)\s+(.+?)(?:\s+key=.*)?$')
 SENT, CLIENT, GONE, UNKNOWN = 'sent by the server', 'client only', 'gone after scripts', 'unknown'
 
@@ -81,7 +82,7 @@ def region_rows(site: Site, page: Page, template: str, notes: list[str]) -> list
     found: dict[str, dict] = {}
 
     def visit(region: dict, parent: str) -> None:
-        name, count = region['region'], region.get('count', 1)
+        name, count = ID_COUNTER.sub(r'\1-*', region['region']), region.get('count', 1)
         sent = CLIENT if region['server_chars'] is None else GONE if region['rendered_chars'] is None else SENT
         known = found.get(name)
         if known is None:
