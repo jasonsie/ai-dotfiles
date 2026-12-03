@@ -27,6 +27,8 @@ def parser() -> argparse.ArgumentParser:
     begin.add_argument('--sign-in', action='store_true', help='the owner signs in, in the browser window (implies --headed)')
     begin.add_argument('--extra-checks', action='store_true', help="the owner's yes to the extra checks (default: no)")
     begin.add_argument('--crawl-budget', type=int, default=crawl.DEFAULT_BUDGET, help='pages the crawl may open (default 50)')
+    begin.add_argument('--focus', help='what the owner most wants to learn, such as "how the feed loads" '
+                       '(a feature, a part of the page or a quality); the report puts its deep dive first')
     steps.add_parser('ab', help='the pinned agent-browser, kept in the run folder (args pass through)')
     capturing = steps.add_parser('capture', help='the baseline pass on each named page')
     capturing.add_argument('pages', nargs='*', help="pages to capture, added to the run's pages (default: the run's pages)")
@@ -64,7 +66,7 @@ def main(argv: list[str]) -> int:
         args = parser().parse_args(inspect.keep_dashed_text(argv))
         if args.command == 'start':
             return runs.start(args.url, args.report_dir, args.page, args.mobile, args.journey, args.headed,
-                              args.extra_checks, args.crawl_budget, args.sign_in)
+                              args.extra_checks, args.crawl_budget, args.sign_in, args.focus)
         if args.command == 'crawl':
             return crawl.crawl(args.budget, args.stop)
         if args.command == 'checks':

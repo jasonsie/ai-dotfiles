@@ -1,6 +1,6 @@
 """inspect: a closer look at a run, for the agent to check a mechanism before it writes it down.
 
-It reads what `analyze` wrote (anatomy/<page>/*.json in the run's private folder) and, for
+It reads what `analyze` wrote (anatomy/<page>/*.json and design/*.json in the run's private folder) and, for
 `code`, the scripts the capture recorded; it writes nothing. Output is short: the report folder's
 anatomy/ files hold everything.
 """
@@ -12,6 +12,7 @@ import re
 from urllib.parse import urldefrag, urlsplit
 
 from . import Refusal, a11y_inspect, addresses, anatomy, code_window, payloads, redact, runs, script_roles, timeline_report
+from .design import show
 from .paths import state_root
 from .quoting import quoted
 from .questions.caching import resource_type
@@ -54,6 +55,10 @@ def add_parser(steps) -> None:
     audit = views.add_parser('a11y', help="one page's accessibility rules with the elements they flag")
     audit.add_argument('page', help='a page id, a template or a captured address')
     audit.add_argument('--run', help='a kept run (default: the run in progress)')
+    draft = views.add_parser('design', help='the design draft: features, components, entities and the product type',
+                             description='Without a part: the product type guess, the focus and what each part holds.')
+    draft.add_argument('part', nargs='?', choices=show.PARTS, help='one part in short; all of it is in design/<part>.md')
+    draft.add_argument('--run', help='a kept run (default: the run in progress)')
     added['why'].add_argument('url', help='the address, its path or its file name')
     added['why'].add_argument('--page', help="a page of the template whose load to read (default: the first template that has the request)")
 
@@ -75,6 +80,9 @@ def inspect(args) -> int:
     run = state_root() / 'runs' / args.run if args.run else runs.require_current()
     if not (run / 'run.json').is_file():
         raise Refusal(f'no run named {args.run}')
+    if args.view == 'design':
+        print('\n'.join(CONTROL.sub('·', line) for line in show.lines(run, args.part)))
+        return 0
     analyzed = Analyzed(run)
     if args.view == 'why':
         lines = why(analyzed, args.url, args.page)
