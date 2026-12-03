@@ -4,7 +4,7 @@ How the site is styled and what its visual language is made of: the CSS approach
 layers and how a theme switch reaches them, how components scope their styles, the type and
 spacing scales, breakpoints, fonts, component libraries and icons. The evidence names things and
 counts them; it never copies CSS. Token values, a stylesheet's text and the page's inline styles
-stay in the private folder. The section follows [report.md](report.md).
+stay in the private folder. It is the recipe for this deep dive and its verdict line ([report.md](report.md)).
 
 ## Contents
 
@@ -130,7 +130,7 @@ path. Every fact gets its anchor ([report.md](report.md), "Anchors").
 
 - **From tokens to components and themes** (`flowchart LR`, you draw it): the theme source
   (saved choice, system preference) setting a class, the class redefining semantic tokens, those
-  reading reference tokens, and components reading them through `var()`. The section's required
+  reading reference tokens, and components reading them through `var()`. The deep dive's required
   graph.
 
   ```mermaid

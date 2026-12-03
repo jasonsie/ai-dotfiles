@@ -2,7 +2,7 @@
 
 How each page's DOM gets built: by the server, at build time, in the browser, or a mix; what the
 browser has to fetch and run before the page responds; and what the choice costs. Judge it per
-page template; a site often mixes strategies. The section follows [report.md](report.md); the
+page template; a site often mixes strategies. It is the recipe for this deep dive and its verdict line ([report.md](report.md)); the
 end of this file holds a complete one as the worked example.
 
 ## Contents
@@ -180,7 +180,7 @@ Cover each of these with numbers from the run:
 
 ## Worked example: angular.dev
 
-The Rendering section of the angular.dev report (run `angular.dev-2026-12-02`), in the contract's
+The Rendering deep dive of the angular.dev report (run `angular.dev-2026-12-02`), in the contract's
 seven parts. Evidence ids are that run's.
 
 ### Verdict

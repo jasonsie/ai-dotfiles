@@ -2,9 +2,9 @@
 
 What the site tells the browser to enforce, read from the first load of each page: which scripts,
 frames and origins it lets in, how it guards its cookies, and what other sites may read from it.
-The run only reads what the site serves, so the section describes the site's browser-side
-posture; it is not a security audit, and its verdict says so. The section follows
-[report.md](report.md).
+The run only reads what the site serves, so the answer describes the site's browser-side
+posture; it is not a security audit, and its verdict says so. It is the recipe for this deep dive and its verdict line
+([report.md](report.md)).
 
 ## Contents
 
@@ -107,7 +107,7 @@ what it loads and offers. A gap on a static docs site is not the same gap on a c
 
 - **What each header lets in or blocks** (`flowchart LR`, you draw it): the page in the middle;
   incoming arrows for scripts, frames and fetches, each labelled with the rule that lets it in or
-  blocks it; dashed for a path the run did not see but the missing header allows. The section's
+  blocks it; dashed for a path the run did not see but the missing header allows. The deep dive's
   required graph.
 
   ```mermaid

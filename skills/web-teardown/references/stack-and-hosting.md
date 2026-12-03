@@ -1,7 +1,7 @@
 # Stack and hosting
 
 What the site is built with and where it runs: frameworks, servers, platforms, the CDN in front,
-and the other companies' services each page calls. The section follows [report.md](report.md).
+and the other companies' services each page calls. It is the recipe for this deep dive and its verdict line ([report.md](report.md)).
 
 ## Contents
 
@@ -40,7 +40,8 @@ and the other companies' services each page calls. The section follows [report.m
 
 ## The layer map
 
-Fill these nodes of the summary's layer-map graph from this section:
+Fill these nodes of the component diagram's server and edge half (report.md, part 5) from this
+answer:
 
 - **CDN:** an edge header or a CDN-category technology, with the edge location.
 - **App servers:** the platform (PaaS, hosting) and server technologies, with the framework that
@@ -123,8 +124,8 @@ Every fact gets its anchor ([report.md](report.md), "Anchors").
 
 - **The request path** (`flowchart LR`, you draw it): browser, edge with its location and cache
   status, shield when seen, origin platform, and what the origin is (files or compute), each node
-  with the header that proves it. This is the section's required graph.
-- **The layer map** lives in the summary; this section supplies its edge, origin and third-party
+  with the header that proves it. This is the deep dive's required graph.
+- **The component diagram's server half** lives in the architecture part; this answer supplies its edge, origin and third-party
   nodes ([graphs.md](graphs.md) has the template).
 - **Bytes by party** (generated pie in `timeline.md`) when third parties weigh as much as the site.
 
@@ -159,7 +160,8 @@ with the header or marker that would prove it and what the site shows.
 - [ ] The build tool from asset paths, backed by a source map or a runtime marker where possible.
 - [ ] Heavy chunks with their library, role and size; libraries found by `inspect code` cited.
 - [ ] Third parties by role, what loads each, when, and their bytes.
-- [ ] The request-path graph, and the layer map's nodes for the summary.
+- [ ] The request-path graph, and the layer map's nodes for the architecture part's component
+      diagram.
 - [ ] A why-not table for any reading in doubt.
 
 On angular.dev, for instance: Fastly's Singapore edge answered with `x-cache: HIT` (E11); `vary:

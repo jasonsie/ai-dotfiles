@@ -5,8 +5,8 @@ session and its tokens live and why there, how they are refreshed and ended, and
 could reach. The evidence holds names, flags and shapes: never a password, a cookie or storage
 value, a token, a JWT claim value or signature, a client id, a state or a code. Addresses show
 every query value as `<redacted>` except protocol constants (`response_type`, `response_mode`,
-`scope`, `code_challenge_method`, `grant_type`, `prompt`). The section follows
-[report.md](report.md).
+`scope`, `code_challenge_method`, `grant_type`, `prompt`). It is the recipe for this deep dive and its verdict line
+([report.md](report.md)).
 
 ## Contents
 
@@ -98,7 +98,7 @@ flags, a storage key, a line of code.
 
 1. **Is there a session at all?** The `session` item. Signed out, say what was checked: cookies,
    web storage and token headers on every captured page, and whether any page offers a sign-in
-   (`form`, `protocol`, a link to an identity provider). With none, the section is the short
+   (`form`, `protocol`, a link to an identity provider). With none, the verdict line is the short
    "none" answer from [report.md](report.md), with the pages checked.
 2. **The sign-in, hop by hop.** The `hop` items in order. Per hop: who asked whom, what for, the
    parameter or field names it carried and each one's role ("What each protocol parameter does"),
@@ -178,7 +178,7 @@ The names the `hop`, `protocol` and `token-request` items show, and the role to 
   the browser, the site, the identity provider, each API host. One message per hop, labelled
   with what it was for, the parameter names and its status; a redirect is an arrow back to the
   browser with the target's host and path; a `Note over` the person for the owner's step. Cite
-  the hop ids. Show no value: a code or a state shows as its name only. This is the section's
+  the hop ids. Show no value: a code or a state shows as its name only. This is the deep dive's
   required graph.
 - **The session's life** (`stateDiagram-v2`): anonymous, signing in, signed in, refreshing,
   expired, signed out, with the call or timer on each edge; mark edges the run did not see as
@@ -262,7 +262,7 @@ Then: the user's experience (steps, providers offered, MFA), and what to copy or
 On angular.dev, for instance: the answer is "none". The `session` item (E13) is absent: no
 cookie, no token-like storage key and no Authorization header on any of the 21 captured pages, and
 the evidence has no `form`, `protocol` or `identity-provider` item. The site has no account to
-sign in to, so the section is the short "none" answer: the markers above, the pages, and that
+sign in to, so the verdict line is the short "none" answer: the markers above, the pages, and that
 the run was not signed in.
 
 ## The verdict

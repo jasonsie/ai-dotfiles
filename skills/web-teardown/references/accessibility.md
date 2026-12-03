@@ -3,8 +3,8 @@
 How well the site's pages work with assistive technology: what an automated audit flags, per
 finding the element, the cause and the fix; and the paths a keyboard user and a screen-reader
 user take through each page template. An automated audit finds roughly a third of real
-problems; say so in the section, and treat a clean audit as a floor, not a pass. The section
-follows [report.md](report.md).
+problems; say so in the answer, and treat a clean audit as a floor, not a pass. It is the
+recipe for this deep dive and its verdict line ([report.md](report.md)).
 
 ## Contents
 
@@ -106,7 +106,7 @@ Per template, on its first page; then say where the other templates differ (a me
 
 ## Graphs
 
-- **Findings by impact** (`xychart-beta`): the section's required graph. `anatomy/accessibility.md`
+- **Findings by impact** (`xychart-beta`): the deep dive's required graph. `anatomy/accessibility.md`
   charts rules per impact over the run; draw elements per impact yourself when they say more.
 
   ```mermaid
