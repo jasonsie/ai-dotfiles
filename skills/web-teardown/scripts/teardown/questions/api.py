@@ -401,6 +401,15 @@ def is_text(value) -> bool:
     return isinstance(value, str) or (isinstance(value, list) and bool(value) and all(isinstance(v, str) for v in value))
 
 
+def without_echo(body):
+    """An answer without the request it repeats: Pinterest returns the options it was sent as resource.options,
+    bookmarks and all, paged or not."""
+    echo = body.get('resource') if isinstance(body, dict) else None
+    if not (isinstance(echo, dict) and 'options' in echo):
+        return body
+    return {**body, 'resource': {key: value for key, value in echo.items() if key != 'options'}}
+
+
 def has_cursor(value, depth: int = 0) -> bool:
     if depth > CURSOR_DEPTH:
         return False
@@ -415,6 +424,6 @@ def pagination(params: list[tuple[str, str]], body, headers: dict) -> str | None
     fields = {str(key).lower() for key in body} if isinstance(body, dict) else set()
     for paging, query, response in PAGINATION:
         if names & query or fields & response or (paging == 'cursor' and (
-                has_cursor(body) or any(has_cursor(parsed(value)) for _, value in params if isinstance(value, str)))):
+                has_cursor(without_echo(body)) or any(has_cursor(parsed(value)) for _, value in params if isinstance(value, str)))):
             return paging
     return 'link header' if any('rel="next"' in value for value in headers.get('link', [])) else None

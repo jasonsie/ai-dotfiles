@@ -217,6 +217,8 @@ class PaginationTest(FixOutput):
     NOT_PAGED = {
         'saved': ('q=1', {'data': {'bookmark': True, 'bookmarks': 3}}),
         'info': ('q=1', {'pageInfo': {'title': 'About'}}),
+        'echoed': ('q=1', {'resource': {'name': 'ActivateExperiment', 'options': {'bookmarks': ['SECRET-ECHO']}},
+                           'resource_response': {'data': []}}),
         'filtered': ('data=' + quote(json.dumps({'options': {'page_title': 'x'}})), {'items': []}),
     }
 

@@ -27,7 +27,8 @@ values. It is the recipe for this deep dive and its verdict line ([report.md](re
   and request-body shape. A cursor counts at the top of the query or answer by its usual names,
   and at any depth, a JSON-valued query parameter included, as `bookmark`, `bookmarks`,
   `next_cursor`, `nextCursor`, `continuation` (each holding text, save the `next` pair) or a
-  `pageInfo` with `endCursor` or `hasNextPage`. From its calls on first loads: `trigger` (file,
+  `pageInfo` with `endCursor` or `hasNextPage`; an answer's `resource.options`, the request repeated
+  back, does not count. From its calls on first loads: `trigger` (file,
   line and column; a caller behind a known library says `through <library>`), `cache-control`
   and `edge` (the CDN's status
   and age), `credential-headers` (names only; the recording holds no `Cookie` header), `accept`, `content-type` and `preflight` (`yes, recorded`; `needed for its … (inferred)` when
