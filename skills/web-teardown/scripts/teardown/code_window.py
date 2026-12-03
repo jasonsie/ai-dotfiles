@@ -1,6 +1,6 @@
 """Short windows of served code around a text: numbered lines, with what looks like a secret removed.
 
-Recovered code belongs to the site (R5), so a call shows a few lines, and a minified line only the
+Recovered code belongs to the site, so a call shows a few lines, and a minified line only the
 characters around the match. Secrets are found over the whole script before anything is cut, so a
 window's edge never leaves part of one. Code is no list of named values: what is removed is what is
 assigned to a secret-sounding name, query values with such names, known key shapes, random-looking

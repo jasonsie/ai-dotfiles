@@ -1,4 +1,4 @@
-"""The public discovery files, robots.txt and sitemap.xml (R1): fetched once per run from the page.
+"""The public discovery files, robots.txt and sitemap.xml: fetched once per run from the page.
 
 A normal run may read them (they are published for crawlers), so no extra-checks gate applies. The
 fetch is the extra checks' one, a `fetch` in the page's own session and origin; each answer is kept

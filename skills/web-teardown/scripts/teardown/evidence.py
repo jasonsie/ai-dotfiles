@@ -11,7 +11,7 @@ from collections import Counter
 import json
 from pathlib import Path
 
-QUESTIONS = (  # the report's order (R2, R7); a question with no analyzer yet has no items
+QUESTIONS = (  # what the owner asks of a site, in the report's order; one with no analyzer has no items
     ('stack-and-hosting', 'Stack and hosting'), ('flows', 'Flows'), ('authentication', 'Authentication'),
     ('rendering', 'Rendering'), ('api', 'API'), ('routing', 'Routing'), ('data-flow', 'Data flow'),
     ('caching', 'Caching'), ('security-headers', 'Security headers'), ('seo', 'SEO'),

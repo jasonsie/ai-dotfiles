@@ -219,7 +219,7 @@ def second_load(run: Path, folder: Path, url: str) -> list[str]:
 
 def source_maps(run: Path, folder: Path) -> list[str]:
     """Each source map the page's scripts point to, fetched once from the page (its session, its
-    origin) and kept in the private folder: a published map is a public discovery file (R1)."""
+    origin) and kept in the private folder: a published map is public, so a run that only observes may read it."""
     try:
         entries = json.loads((folder / 'first.har').read_text())['log']['entries']
     except (OSError, ValueError, KeyError):

@@ -1,4 +1,5 @@
-"""The crawl, the extra checks' second part (R20): one page of each kind of address, in the run's browser.
+"""The crawl, the extra checks' second part: one page of each kind of address, in the run's browser,
+since how a site is built shows in its kinds of page, not their number.
 
 Addresses come from the links on every captured page, the route manifests, and the sitemap.xml and
 robots.txt the capture kept (its Allow and Disallow lines are addresses too: the owner chose no

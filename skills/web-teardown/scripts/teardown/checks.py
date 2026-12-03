@@ -1,4 +1,4 @@
-"""The extra checks (R16, R17): requests a visitor's browser would not make on its own.
+"""The extra checks: requests a visitor's browser would not make on its own, on any site the owner says yes for.
 
 They run only when the owner said yes at the opening question (`start --extra-checks`): the code
 refuses otherwise. This part makes one standard GraphQL introspection request per GraphQL

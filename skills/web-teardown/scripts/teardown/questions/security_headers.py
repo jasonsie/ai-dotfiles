@@ -1,4 +1,4 @@
-"""Security headers: what the site serves the browser, read from the first load. Never probed (R1).
+"""Security headers: what the site serves the browser, read from the first load. Never probed: a run only observes.
 
 Per page, the main document's security headers, each present or absent; a CSP set by a meta tag in
 the rendered page; the cookies' flags, never their values, from the browser's cookie jar and from
