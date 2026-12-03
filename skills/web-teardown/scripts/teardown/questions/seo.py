@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 
 from .. import addresses, redact
 from .rendering import text_share, visible_text
-from .security_headers import header_map, main_document, source
+from .security_headers import header_map, main_document, source, unloaded_view
 
 QUESTION = 'seo'
 TEXT_LIMIT = 200  # characters of a title, description or heading kept in the evidence
@@ -27,10 +27,16 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
     document = main_document(entries, page)
     server_html = (document or {}).get('response', {}).get('content', {}).get('text') or ''
-    server, rendered = Tags.read(server_html), Tags.read(capture.get('rendered') or '')
-    where = {'load': 'first', 'file': 'server HTML (HAR) and rendered.html'}
-    add = lambda kind, name, present=True, **item: evidence.add(  # noqa: E731
-        QUESTION, kind=kind, page=page['page'], name=name, present=present, **item)
+    unseen = unloaded_view(entries, page)  # then only what a crawler reads at the address asked for
+    rendered_html = server_html if unseen else capture.get('rendered') or ''
+    server, rendered = Tags.read(server_html), Tags.read(rendered_html)
+    where = {'load': 'first', 'file': 'server HTML (HAR)' if unseen else 'server HTML (HAR) and rendered.html'}
+
+    def add(kind, name, present=True, **item):
+        if unseen and 'js_off' in item.get('flags', {}):
+            item['flags'] = {**{k: v for k, v in item['flags'].items() if k != 'js_off'}, 'compared': False}
+        evidence.add(QUESTION, kind=kind, page=page['page'], name=name, present=present, **item)
+
     for name, shown in (('title', text), ('description', text), ('canonical', address), ('robots', text)):
         value, before = shown(rendered.single[name]), shown(server.single[name])
         found = rendered.single[name] is not None or server.single[name] is not None
@@ -57,11 +63,16 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     if rendered.hreflang or server.hreflang:  # i18n (#155) reads these; here, only as a signal to search engines
         add('tag', 'hreflang', value=', '.join(rendered.hreflang or server.hreflang),
             flags=compare_lists(server.hreflang, rendered.hreflang, {}), source=where)
-    server_text, rendered_text = visible_text(server_html), visible_text(capture.get('rendered') or '')
-    add('content', 'server-html-text', value=f'a crawler without JavaScript reads {len(server_text)} of '
-        f'{len(rendered_text)} characters of the rendered text', source=where,
-        flags={'server_chars': len(server_text), 'rendered_chars': len(rendered_text),
-               'ratio': text_share(server_text, rendered_text)})
+    server_text, rendered_text = visible_text(server_html), visible_text(rendered_html)
+    if unseen:
+        add('content', 'server-html-text', value=f'a crawler without JavaScript reads {len(server_text)} characters at '
+            f'the address asked for; not compared: {unseen}', source=where,
+            flags={'server_chars': len(server_text), 'compared': False})
+    else:
+        add('content', 'server-html-text', value=f'a crawler without JavaScript reads {len(server_text)} of '
+            f'{len(rendered_text)} characters of the rendered text', source=where,
+            flags={'server_chars': len(server_text), 'rendered_chars': len(rendered_text),
+                   'ratio': text_share(server_text, rendered_text)})
     if document is not None:
         for value in header_map(document['response'].get('headers', [])).get('x-robots-tag', []):
             add('header', 'x-robots-tag', value=redact.text(value), source=source(document))
@@ -95,12 +106,12 @@ def analyze_run(run: Path, evidence) -> None:
     except (OSError, ValueError):
         return
     for page in pages:
+        moved = any(i['kind'] == 'content' and i.get('page') == page['page'] and i['flags'].get('compared') is False
+                    for i in evidence.items[QUESTION])  # a view scripts moved to: a crawler asks the first address
+        parts = urlsplit(page['url'] if moved else page.get('final_url') or page['url'])
+        verdicts = robots.verdicts(parts.path + (f'?{parts.query}' if parts.query else '')) if robots else {}
+        refused = [agent for agent, (blocked, _) in verdicts.items() if blocked]
         reasons = []
-        address = page.get('final_url') or page['url']
-        parts = urlsplit(address)
-        blocked = robots.blocks(parts.path + (f'?{parts.query}' if parts.query else '')) if robots else None
-        if blocked:
-            reasons.append('robots.txt disallows it for every crawler')
         mine = [i for i in evidence.items[QUESTION] if i.get('page') == page['page']]
         for item in mine:
             if item['kind'] == 'header' and NOINDEX.search(item['value'] or ''):
@@ -108,12 +119,36 @@ def analyze_run(run: Path, evidence) -> None:
             elif item['name'] == 'robots' and NOINDEX.search(item['value'] or ''):
                 reasons.append('a robots meta tag says noindex' + ('' if item['flags'].get('js_off') == 'same'
                                                                    else ', but only once scripts have run'))
-        evidence.add(QUESTION, kind='hint', page=page['page'], name='indexability', present=True,
-                     value='not indexable: ' + '; '.join(reasons) if reasons else 'indexable',
-                     flags={'robots_txt': 'unknown' if blocked is None else 'blocked' if blocked else 'allowed'},
+        everyone = bool(refused) and len(refused) == len(verdicts)
+        if everyone:
+            reasons.insert(0, 'robots.txt disallows it for ' + ('every crawler' if robots.blocks_all(
+                parts.path + (f'?{parts.query}' if parts.query else '')) else named(refused)))
+        value = 'not indexable: ' + '; '.join(reasons) if reasons else 'indexable'
+        if refused and not everyone:
+            partly = f'robots.txt disallows it for {named(refused)}'
+            allowed = [agent for agent in verdicts if agent not in refused]
+            value = f"{value}; {partly}" if reasons else f"indexable for {named(allowed)}; {partly}"
+        flags = {'robots_txt': 'unknown' if not verdicts else 'blocked' if everyone else
+                 'blocked for some' if refused else 'allowed'}
+        if any(own for _, own in verdicts.values()):
+            flags['crawlers'] = [f"{agent}: {'disallowed' if blocked else 'allowed'}"
+                                 + ('' if agent == '*' else ' by its own group' if own else ', following *')
+                                 for agent, (blocked, own) in verdicts.items()]
+        evidence.add(QUESTION, kind='hint', page=page['page'], name='indexability', present=True, value=value,
+                     flags=flags,
                      source={'load': 'first', 'file': 'computed from the items above and robots.txt'})
 
 
+def listed(words: list[str]) -> str:
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} and {words[-1]}"
+
+
+def named(agents: list[str]) -> str:
+    own = [agent for agent in agents if agent != '*']
+    return listed(own + (['crawlers without a group of their own (*)'] if '*' in agents else []))
+
+
+SEARCH_ENGINES = ('Googlebot', 'Bingbot')  # judged beside `*`, each by its own group when the file has one
 NOINDEX = re.compile(r'\b(noindex|none)\b', re.I)
 ROBOTS_LINE = re.compile(r'^\s*(?:user-agent|sitemap|disallow|allow)\s*:', re.I | re.M)
 SITEMAP_ROOT = re.compile(r'<(?:urlset|sitemapindex)\b')
@@ -127,7 +162,7 @@ def html_instead(body: str, kind: str, expected: re.Pattern) -> bool:
 
 
 class Robots:
-    """robots.txt as rules per user agent; the rules for `*` decide whether a page is blocked."""
+    """robots.txt as rules per user agent; a crawler follows its own group, else the one for `*`."""
 
     def __init__(self, body: str):
         self.groups: list[tuple[list[str], list[tuple[str, str]]]] = []
@@ -152,12 +187,26 @@ class Robots:
                 self.groups[-1][1].append((name, value))
 
     def rules(self, agent: str = '*') -> list[tuple[str, str]]:
-        return [rule for agents, group in self.groups if agent in agents for rule in group]
+        return [rule for agents, group in self.groups if agent.lower() in map(str.lower, agents) for rule in group]
 
-    def blocks(self, path: str) -> bool:
-        """Whether the rules for every crawler disallow this path: the longest matching rule wins, Allow on a tie."""
+    def agents(self) -> list[str]:
+        return list(dict.fromkeys(agent for names, _ in self.groups for agent in names))
+
+    def verdicts(self, path: str) -> dict[str, tuple[bool, bool]]:
+        """For `*` and each search engine: whether it is disallowed this path, and by a group of its own."""
+        found = {'*': (self.blocks(path), True)}
+        for agent in SEARCH_ENGINES:
+            own = agent.lower() in map(str.lower, self.agents())
+            found[agent] = (self.blocks(path, agent if own else '*'), own)
+        return found
+
+    def blocks_all(self, path: str) -> bool:
+        return all(self.blocks(path, agent) for agent in self.agents())
+
+    def blocks(self, path: str, agent: str = '*') -> bool:
+        """Whether this group's rules disallow the path: the longest matching rule wins, Allow on a tie."""
         best = (-1, 'allow')
-        for kind, pattern in self.rules():
+        for kind, pattern in self.rules(agent):
             if not pattern:
                 continue
             expression = re.escape(pattern).replace(r'\*', '.*')

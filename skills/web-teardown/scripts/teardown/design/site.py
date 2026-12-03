@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from .. import addresses, anatomy, dom, redact, regions
 from ..questions import api
 from ..questions.code import scripts as script_entries
-from ..questions.security_headers import main_document
+from ..questions.security_headers import main_document, unloaded_view
 from ..questions.stack import site as registrable
 
 LABEL = 40  # characters of a quoted name
@@ -38,6 +38,7 @@ class Page:
         document = main_document(self.entries, record)
         self.server = dom.parse((document or {}).get('response', {}).get('content', {}).get('text') or '')
         self.has_server = document is not None
+        self.unseen = unloaded_view(self.entries, record)  # then its document is of another view than the rendered page
         self.log = read_json(folder / 'page-log.json') or {}
         if not self.log:
             self.missing.append('page recorder log (live channels, storage shapes)')

@@ -92,7 +92,7 @@ learn, or "none". Then a coverage table: area, covered or not, why, what would c
 | product type | `design/product.md` (ranked guess, inferred), confirmed against the playbook's signals |
 | size of the product | `discovery` (sitemap address count, kinds), `address-kind` counts, `route-tree` |
 | focus | the run block's `focus` (`start --focus`) |
-| coverage | the run block: `pages`, `templates`, `signed_in`, `extra_checks`, `journeys`, each page's `problems`; the crawl item |
+| coverage | the run block: `pages` (`redirected` ones with their `final-address` item), `templates`, `signed_in`, `extra_checks`, `journeys`, each page's `problems`; the crawl item |
 
 **When the run cannot show it.** Who uses the product is often a claim the pages make about
 themselves; say "the site describes itself as …" and cite the tag. A product type whose score is
@@ -113,7 +113,7 @@ asked, answered from the run.
 
 | Quality | Measured by |
 |---|---|
-| Speed | `vitals` (first and largest contentful paint, layout shift, time to first byte) per template; `timeline.md` "Bytes" (by type, by party) and "Long tasks"; script sizes in `scripts.md` |
+| Speed | `vitals` (first and largest contentful paint, layout shift, time to first byte) per template, each paint time with its load (`first_load_*` against the reload); `timeline.md` "Bytes" (by type, by party) and "Long tasks"; script sizes in `scripts.md` |
 | Crawlability | `seo` `content` (server characters against rendered), `tag` items, `discovery` (robots.txt, sitemap) |
 | Accessibility | `audit` and `by-impact`, `keyboard` (with `--keyboard`), `structure` |
 | Languages | `lang`, `hreflang-set`, i18n `hint`, `Vary: Accept-Language` headers |
@@ -183,7 +183,7 @@ Close the part with an **overall approach** table: decision, choice, basis, evid
 | Data fetching | `style`, `endpoint`, `hydration`, `client-cache`, `polling`, `channel` | `scripts.md` "Calls", `timeline.md` triggers, `inspect why` |
 | State | `state-library`, `client-cache`, `storage`, `hydration` `holds` | `document.md` "Inline payloads", `inspect code` |
 | Styling | `component-library`, `token`, `palette`, `stylesheets`, `font`, `icon-set` | `document.md` (style blocks, encapsulation attributes) |
-| Hosting and edge | `hosting`, `technology`, `cdn`, `cache-policy`, `third-party` | `document.md` "First response" |
+| Hosting and edge | `hosting`, `technology`, `cdn`, `cache-policy`, `third-party`, `asset-host` | `document.md` "First response" |
 | The type's own | what its playbook's "Decisions" lists for it | the options table's "Look in" column; the own dive's **Look in** |
 
 **When the run cannot show it.** A decision with no evidence (state with no store found, data

@@ -9,7 +9,7 @@ from __future__ import annotations
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
-from .. import redact
+from .. import addresses, redact
 
 QUESTION = 'security-headers'
 ISOLATED = 'crossOriginIsolated'  # the global the capture reads for this answer
@@ -92,10 +92,46 @@ def jar_flags(cookie: dict, domain: str) -> dict:
 
 
 def main_document(entries: list[dict], page: dict) -> dict | None:
-    documents = [e for e in entries if e.get('_resourceType') == 'Document'
-                 or e['response'].get('content', {}).get('mimeType', '').startswith('text/html')]
-    wanted = {page['url'], page.get('final_url')}
-    return next((e for e in documents if e['request']['url'] in wanted), documents[0] if documents else None)
+    """The document behind the rendered page: the one loaded at the address the page ended on, when
+    the server or the page sent the browser there; else the one at the address asked for."""
+    return (landed_document(entries, page) if addresses.moved(page) else None) or asked_document(entries, page)
+
+
+def documents(entries: list[dict]) -> list[dict]:
+    return [e for e in entries if e.get('_resourceType') == 'Document'
+            or e['response'].get('content', {}).get('mimeType', '').startswith('text/html')]
+
+
+def answered(entry: dict) -> bool:
+    return not 300 <= (entry['response'].get('status') or 0) < 400
+
+
+def asked_document(entries: list[dict], page: dict) -> dict | None:
+    """The document the load began with: the one at the address asked for, past an HTTP redirect."""
+    found = documents(entries)
+    at = lambda address: [e for e in found if address and addresses.same_address(e['request']['url'], address)]  # noqa: E731
+    matched = at(page['url']) + at(page.get('final_url'))
+    return next((e for e in matched if answered(e)), None) or next(iter(matched or [e for e in found if answered(e)]
+                                                                         or found), None)
+
+
+def landed_document(entries: list[dict], page: dict) -> dict | None:
+    """The last document loaded at the address the page ended on."""
+    found = [e for e in documents(entries) if e.get('_resourceType') in (None, 'Document') and answered(e)
+             and addresses.same_address(e['request']['url'], page.get('final_url') or page['url'])]
+    return found[-1] if found else None
+
+
+def unloaded_view(entries: list[dict], page: dict) -> str | None:
+    """Why the server's HTML and the rendered page are two views, when they are: scripts took the page
+    to another kind of address and no document was loaded for it."""
+    if not addresses.moved(page) or landed_document(entries, page) is not None:
+        return None
+    asked, ended = (addresses.kind(address).partition('?')[0] for address in (page['url'], page['final_url']))
+    if asked == ended:
+        return None
+    return (f"the page ended on {redact.url(page['final_url'])} without loading it, so the server's HTML "
+            f"(for {redact.url(page['url'])}) and the rendered page are two views")
 
 
 def header_map(headers: list[dict]) -> dict[str, list[str]]:

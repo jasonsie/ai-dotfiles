@@ -118,6 +118,9 @@ def markdown(questions: dict[str, list[dict]], run: dict) -> str:
              '`<redacted>`; bodies only by their shape.', '']
     if shared:
         lines += template_table(run)
+    moved = [f"{p['page']} asked {p['url']}, ended on {p['final_url']}" for p in run['pages'] if p.get('redirected')]
+    if moved:
+        lines += [f"Ended on another address than asked: {'; '.join(moved)}.", '']
     titles = dict(QUESTIONS)
     for key, items in questions.items():
         lines += [f'## {titles[key]}', '', '| Id | Page | Kind | Name | Value | Flags | Where |',

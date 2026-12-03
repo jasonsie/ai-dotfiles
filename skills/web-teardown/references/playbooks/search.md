@@ -26,7 +26,7 @@ leans on it.
 | `search-engine` | 3 | a stack-and-hosting item (technology, library, third-party host) whose name matches Algolia, Elasticsearch, Typesense, Meilisearch or Coveo, or in the "Search engines" category | its calls answer the page's queries; a docs search button is a feature, not the product |
 | `search-api` | 3 | an `endpoint` with a path segment `search`, `query`, `suggest`, `autocomplete` or `typeahead`, or a response shape holding the word `hits` or `results` | the answer is the list on screen |
 | `search-field` | 2 | an `input` with `type="search"` or `role="searchbox"` | it drives the results; a `textarea` or plain text input used as a search box is missed |
-| `facets` | 2 | two or more `select` elements or `role="combobox"` elements on one page, wherever they sit | they filter or sort the results; a combobox may be the search box itself or a language picker |
+| `facets` | 2 | two or more `select` or `role="combobox"` elements on one page that sits on a search address or inside a container named filter, facet or refine; search boxes and choosers of language, currency, country, theme or version are left out | they filter or sort the results; a combobox may pick what to search |
 | `result-list` | 1 | a repeated structure, eight or more, on a template whose address has a search query or `/search` | the repeated items are the results |
 
 For instance, on the kept run `hn.algolia.com-2026-12-01` the draft scores `search` 15 against

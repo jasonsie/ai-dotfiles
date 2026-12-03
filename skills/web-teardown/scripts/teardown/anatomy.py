@@ -10,11 +10,11 @@ from __future__ import annotations
 from collections import Counter
 import json
 from pathlib import Path
-from urllib.parse import urldefrag, urljoin
+from urllib.parse import urljoin
 
 from . import additions, addresses, dom, loading, payloads, redact, regions, runs, script_roles
 from .paths import private_folder
-from .questions.security_headers import header_map, main_document, source
+from .questions.security_headers import header_map, main_document, source, unloaded_view
 
 CACHE_HEADERS = ('cache-control', 'age', 'etag', 'last-modified', 'expires', 'vary', 'content-encoding',
                  'x-nextjs-cache', 'x-nextjs-prerender', 'cdn-cache-control')
@@ -56,6 +56,7 @@ class Page:
         self.url, self.entries, self.document = url, entries, document
         self.server = dom.parse(document['response']['content'].get('text') or '')
         self.rendered = dom.parse(rendered)
+        self.unseen: str | None = None  # why this document and the rendered page are two views
         base = next((node.attrs['href'] for node in self.server.elements() if node.tag == 'base' and 'href' in node.attrs), '')
         self.base = urljoin(url, base)
 
@@ -66,14 +67,14 @@ def load(run: Path, page: dict) -> Page | None:
         entries = json.loads((folder / 'first.har').read_text())['log']['entries']
     except (OSError, ValueError, KeyError):
         return None
-    landed = urldefrag(page.get('final_url') or page['url']).url
-    document = next((e for e in entries if e['request']['url'] == landed and e.get('_resourceType') == 'Document'
-                     and not 300 <= (e['response'].get('status') or 0) < 400), None) or main_document(entries, page)
+    document = main_document(entries, page)
     if document is None:
         return None
     rendered = folder / 'rendered.html'
-    return Page(document['request']['url'], entries, document,
-                rendered.read_text(errors='replace') if rendered.is_file() else '')
+    loaded = Page(document['request']['url'], entries, document,
+                  rendered.read_text(errors='replace') if rendered.is_file() else '')
+    loaded.unseen = unloaded_view(entries, page)
+    return loaded
 
 
 def document_anatomy(page: Page) -> dict:
@@ -88,8 +89,10 @@ def document_anatomy(page: Page) -> dict:
 
 def server_against_rendered(page: Page, quote: bool) -> dict:
     server, rendered = body_of(page.server), body_of(page.rendered)
-    return {'server_chars': regions.chars(server), 'rendered_chars': regions.chars(rendered),
-            'regions': additions.additions(server, rendered, regions.tree(server, rendered), quote)}
+    sizes = {'server_chars': regions.chars(server), 'rendered_chars': regions.chars(rendered)}
+    if page.unseen:
+        return {**sizes, 'not_compared': page.unseen, 'regions': []}
+    return {**sizes, 'regions': additions.additions(server, rendered, regions.tree(server, rendered), quote)}
 
 
 def file_evidence(evidence, document: dict, roles: dict, diff: dict, page: Page) -> None:
@@ -126,6 +129,8 @@ def diff_markdown(diff: dict, quote: bool) -> str:
     lines = [f"# Server against rendered: {diff['page']} {diff['url']}", '',
              f"Page template `{diff['template']}`, captured as {', '.join(diff['pages'])}. Text on screen: "
              f"{diff['server_chars']} characters in the server's HTML, {diff['rendered_chars']} in the rendered page.", '']
+    if diff.get('not_compared'):
+        return '\n'.join(lines + [f"Not compared: {diff['not_compared']}.", ''])
     if not quote:
         lines += ['No page text is quoted: this run signed in.', '']
     if not diff['regions']:

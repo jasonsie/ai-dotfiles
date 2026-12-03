@@ -6,6 +6,7 @@ anatomy/ files hold everything.
 """
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 import re
@@ -35,12 +36,15 @@ CONTROL = re.compile(r'[\x00-\x08\x0b-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u20
 
 def add_parser(steps) -> None:
     top = steps.add_parser('inspect', help='read an analyzed run closely: short, redacted, changes nothing')
+    kept_run = 'a kept run (default: the run in progress)'
+    top.add_argument('--run', help=kept_run)
+    after_view = {'default': argparse.SUPPRESS, 'help': kept_run}  # a view's own default would erase one named before it
     views = top.add_subparsers(dest='view', required=True)
     added = {}
     for name, summary in (('anatomy', "one template's document and scripts"), ('timeline', "one template's first load"),
                           ('diff', 'what only scripts put on one page'), ('why', 'what asked for a request, back to the document')):
         added[name] = views.add_parser(name, help=summary)
-        added[name].add_argument('--run', help='a kept run (default: the run in progress)')
+        added[name].add_argument('--run', **after_view)
     for name in ('anatomy', 'timeline', 'diff'):
         added[name].add_argument('page', help='a page id, a template or a captured address')
     code = views.add_parser('code', help='the lines of a served script or stylesheet around a text: short, numbered, '
@@ -51,21 +55,24 @@ def add_parser(steps) -> None:
                       help='the text to look for, as the code writes it; it may start with a dash (--find --mat-sys)')
     code.add_argument('--context', type=int, default=code_window.CONTEXT,
                       help=f'lines shown around each match (default {code_window.CONTEXT}, at most {code_window.MOST_CONTEXT})')
-    code.add_argument('--run', help='a kept run (default: the run in progress)')
+    code.add_argument('--run', **after_view)
     audit = views.add_parser('a11y', help="one page's accessibility rules with the elements they flag")
     audit.add_argument('page', help='a page id, a template or a captured address')
-    audit.add_argument('--run', help='a kept run (default: the run in progress)')
+    audit.add_argument('--run', **after_view)
     draft = views.add_parser('design', help='the design draft: features, components, entities and the product type',
                              description='Without a part: the product type guess, the focus and what each part holds.')
     draft.add_argument('part', nargs='?', choices=show.PARTS, help='one part in short; all of it is in design/<part>.md')
-    draft.add_argument('--run', help='a kept run (default: the run in progress)')
+    draft.add_argument('--run', **after_view)
     added['why'].add_argument('url', help='the address, its path or its file name')
     added['why'].add_argument('--page', help="a page of the template whose load to read (default: the first template that has the request)")
 
 
 def keep_dashed_text(argv: list[str]) -> list[str]:
     """argparse takes a word starting with a dash for an option, so such a text is joined to its --find."""
-    if argv[:2] != ['inspect', 'code']:
+    view = 1
+    while view < len(argv) and argv[view].startswith('--run'):
+        view += 1 if '=' in argv[view] else 2
+    if argv[:1] != ['inspect'] or argv[view:view + 1] != ['code']:
         return argv
     out = []
     for word in argv:
@@ -196,7 +203,8 @@ def inline(analyzed: Analyzed, argument: str) -> tuple[str, str, list, int]:
 
 def heading(view: str, analyzed: Analyzed, template: str, first: dict) -> str:
     members = next(members for name, members in analyzed.templates if name == template)
-    return (f"{view} of {first['page']}, template {template}: {redact.url(first.get('final_url') or first['url'])}"
+    asked = f" (asked for {redact.url(first['url'])})" if addresses.moved(first) else ''
+    return (f"{view} of {first['page']}, template {template}: {redact.url(first.get('final_url') or first['url'])}{asked}"
             + (f"; the template's pages: {', '.join(p['page'] for p in members)}" if members[1:] else ''))
 
 
@@ -261,7 +269,7 @@ def timeline_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
              f"{len(found['requests'])} requests of the first load; "
              + ('traced' if found['traced'] else 'not traced: every trigger but a recorded call is inferred')]
     if found['milestones']:
-        lines.append('milestones: ' + ', '.join(f"{name.replace('_', ' ')} {ms:g} ms"
+        lines.append('first load (trace) milestones: ' + ', '.join(f"{name.replace('_', ' ')} {ms:g} ms"
                                                 for name, ms in sorted(found['milestones'].items(), key=lambda m: m[1])))
     if found['long_tasks']:
         longest = max(task['ms'] for task in found['long_tasks'])
@@ -274,7 +282,8 @@ def timeline_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
         asked = row['trigger']
         origin = asked['kind'] + (f" in {shown(asked['file'])}{place(asked)}" if asked['file'] else '')
         method = '' if row['method'] == 'GET' else row['method'] + ' '
-        rows.append(f"  {row['n']:>3}  {row['start_ms']} ms  {row['type']}  {sizes(row)}  "
+        status = f" {row['status']}" if row['status'] and (row['type'] == 'document' or row['status'] >= 300) else ''
+        rows.append(f"  {row['n']:>3}  {row['start_ms']} ms  {row['type']}{status}  {sizes(row)}  "
                     f"{method}{shown(row['url'])} <- {origin}" + (f" ({asked['how']})" if asked['how'] else '')
                     + timeline_report.called_from(asked, shown)
                     + (f"; second visit: {row['second_visit']}" if row.get('second_visit') else ''))
@@ -291,6 +300,8 @@ def diff_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
     found = analyzed.view(page, 'diff')
     lines = [heading('diff', analyzed, template, first),
              f"text on screen: {found['server_chars']} characters in the server's HTML, {found['rendered_chars']} rendered"]
+    if found.get('not_compared'):
+        return lines + [f"not compared: {found['not_compared']}"]
     if not found['regions']:
         return lines + ['no region exists or grows only after scripts run']
     notes = runs.notes(analyzed.run)

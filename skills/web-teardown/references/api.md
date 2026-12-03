@@ -24,10 +24,14 @@ values. It is the recipe for this deep dive and its verdict line ([report.md](re
 - `endpoint`: a REST endpoint, as method and path with ids, UUIDs, hashes and long tokens as
   `{id}`, `{uuid}`, `{hash}`, `{token}`; the host shows when it is not the page's. Its value is
   the response shape; flags give the calls, statuses, query parameter names, pagination style
-  and request-body shape. From its calls on first loads: `trigger` (file, line and column; a
-  caller behind a known library says `through <library>`), `cache-control` and `edge` (the CDN's
-  status and age), `credential-headers` (names only; the recording holds no `Cookie` header),
-  `accept`, `content-type` and `preflight` (`yes, recorded`; `needed for its … (inferred)` when
+  and request-body shape. A cursor counts at the top of the query or answer by its usual names,
+  and at any depth, a JSON-valued query parameter included, as `bookmark`, `bookmarks`,
+  `next_cursor`, `nextCursor`, `continuation` (each holding text, save the `next` pair) or a
+  `pageInfo` with `endCursor` or `hasNextPage`; an answer's `resource.options`, the request repeated
+  back, does not count. From its calls on first loads: `trigger` (file,
+  line and column; a caller behind a known library says `through <library>`), `cache-control`
+  and `edge` (the CDN's status
+  and age), `credential-headers` (names only; the recording holds no `Cookie` header), `accept`, `content-type` and `preflight` (`yes, recorded`; `needed for its … (inferred)` when
   the request's method or headers call for one the recording does not hold; or `no`). Where
   calls differ, `trigger` and `edge` list up to three.
 - `error-shape`: the body shape of each error status an endpoint returned, flagged when it is
@@ -36,7 +40,8 @@ values. It is the recipe for this deep dive and its verdict line ([report.md](re
   cursor, link header), path naming and field naming, from the site's own REST calls only.
 - `graphql-operation`: each operation by name, with its type (query, mutation, subscription,
   or persisted when only a hash was sent), the variables' and data's shapes, the persisted-query
-  hash's first 12 characters, and whether it came in a batch or returned errors.
+  hash's first 12 characters, whether it came in a batch or returned errors, and the pagination
+  style its variables or data show.
 - `trpc-procedure`: each procedure, query or mutation, batched or not, with input and output shapes.
 - `grpc-web-method`: each service and method.
 - `websocket`: each connection the page recorder saw (the HAR holds none), what speaks over it

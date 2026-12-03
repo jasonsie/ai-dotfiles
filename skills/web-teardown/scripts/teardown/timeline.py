@@ -16,7 +16,7 @@ from urllib.parse import urlsplit
 from . import addresses, redact, runs, timeline_report
 from .paths import private_folder
 from .questions.caching import TIMED, arrivals, edge_words, entries_of
-from .questions.security_headers import header_map, main_document
+from .questions.security_headers import asked_document, header_map
 from .questions.stack import site
 from .triggers import Attribution, Served, moment
 
@@ -52,7 +52,7 @@ def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, 
           second: dict | None) -> dict | None:
     entries = [e for e in (har or {}).get('log', {}).get('entries', [])
                if urlsplit(e['request']['url']).scheme in ('http', 'https')]
-    document = main_document([e for e in entries if e['response'].get('status', 0) < 300] or entries, page)
+    document = asked_document(entries, page)  # the load's first document: the timeline starts there
     if document is None:
         return None
     served = Served(entries, document)
@@ -87,7 +87,8 @@ def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, 
                      'evaluation_ms': None, 'trigger': asked, 'named': written, 'second_visit': None})
     rows.sort(key=lambda row: row['start_ms'])
     return redacted({
-        'url': page.get('final_url') or page['url'], 'document': served.document,
+        'url': page.get('final_url') or page['url'], 'asked': page['url'] if addresses.moved(page) else None,
+        'document': served.document,
         'traced': bool((summary or {}).get('requests')), 'recorder': 'calls' in (log or {}),
         'milestones': (summary or {}).get('paint', {}), 'long_tasks': (summary or {}).get('long_tasks', []),
         'evaluations': (summary or {}).get('evaluations', []),
@@ -158,7 +159,7 @@ def redacted(value, name: str = ''):
         return {key: redacted(item, key) for key, item in value.items()}
     if isinstance(value, list):
         return [redacted(item, name) for item in value]
-    return redact.url(value) if name in ('url', 'file', 'document') and isinstance(value, str) else value
+    return redact.url(value) if name in ('url', 'asked', 'file', 'document') and isinstance(value, str) else value
 
 
 def add_evidence(evidence, found: dict, artifact: str) -> None:

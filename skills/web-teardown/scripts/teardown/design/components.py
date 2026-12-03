@@ -36,6 +36,10 @@ def build(site: Site) -> dict:
         found += repeated_rows(site, page, found)
         found += react_rows(site, page, notes)
         mark_deferred(site, page, found)
+        if page.unseen:
+            notes.append(f'{page.id}: what the server sent is unknown: {page.unseen}.')
+            for item in found:
+                item['server'] = UNKNOWN
         for item in found[:ROWS]:
             item.update(item.pop('cited').data())
         drafted.append({'templates': [template], 'page': page.id, 'pages': [m['page'] for m in members],

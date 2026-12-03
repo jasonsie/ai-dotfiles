@@ -19,7 +19,11 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
 ## The evidence
 
 - `text`: how much of the rendered page's text the server already sent. The server's side is the
-  main document as the first load recorded it, the exact bytes before any script ran.
+  main document as the first load recorded it, the exact bytes before any script ran. When the
+  page loaded a second document (a redirect, a stub), that one is the server's side. When scripts
+  moved it to another kind of address with no document, the flag `compared` is false: the two
+  views differ, so no share, shell marker, server-against-rendered diff or strategy hint is given
+  (routing's `final-address` says what happened).
 - `marker`: framework fingerprints in the server's HTML or the rendered page (see "Markers by
   framework").
 - `cache-hint`: the document's cache headers. A CDN hit with a large `age`, or
@@ -27,7 +31,11 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
 - `react`: the component tree's size, components the React Compiler memoized (`Forget(…)`), and
   Suspense boundaries, static or dynamic.
 - `vitals`: first and largest contentful paint, layout shift, time to first byte, and hydration
-  time. Production builds report no hydration time; say so as an open point.
+  time, from a reload after the first load (`reload` is its load name). `first_load_fcp_ms` and
+  `first_load_lcp_ms` are the first load's paints from its trace, the same as the timeline's
+  milestones; `loads` says whether the two `agree` or `disagree` (more than 50 ms and a quarter
+  apart). Quote the first load for what an arriving visitor waited, and name the load with any
+  paint time. Production builds report no hydration time; say so as an open point.
 - `hint`: a candidate strategy computed from the rest. Confirm it or overrule it with your reasons.
 - `timeline`: one per page template. It names `anatomy/<page>/timeline.md` in the report folder
   (waterfall, request graph, bytes, every request with its trigger); the same as JSON is under
@@ -89,7 +97,7 @@ names what to open and what to write down. Every fact you write gets its anchor
    what loads it (a deferred block, a lazy component, a consent script) and when (idle, viewport,
    interaction, a timer; read the timeline's start times against the paint milestones). This is
    what a crawler or a visitor without JavaScript does not get.
-7. **Timing.** The `vitals` item and the waterfall's milestones: when the first paint happened
+7. **Timing.** The waterfall's milestones (first load) and the `vitals` item (reload): when the first paint happened
    relative to the first script, and how long until the main script had run. A first paint before
    any app script is proof the HTML alone painted the page.
 

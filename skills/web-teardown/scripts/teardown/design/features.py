@@ -20,7 +20,12 @@ ROWS, SIGNALS, NAMES = 80, 6, 12
 SEARCH_NAMES = {'q', 'query', 'search'}
 CONTROL_PHRASES = (  # (the feature, the words in a control's accessible name), first match wins
     ('open or close the navigation', r'(?:open|toggle|close|show|hide)\b.*\b(?:navigation|menu|sidebar)'),
-    ('add to the cart', r'add to (?:the )?(?:cart|bag|basket)'), ('check out', r'\bcheck ?out\b|place (?:the )?order|\bbuy\b'),
+    ('add to the cart', r'add to (?:the )?(?:cart|bag|basket)|in den (?:warenkorb|einkaufswagen)|ajouter au panier'
+     r'|(?:añadir|agregar) (?:al|a la) (?:carrito|cesta)|aggiungi al carrello|(?:adicionar|colocar) (?:ao carrinho|[àa] (?:sacola|cesta))'
+     r'|in (?:de )?winkel(?:wagen|mand)|lägg i (?:varu|kund)(?:korgen|vagnen)|læg i kurven|legg i handle(?:kurv|vogn)'
+     r'|dodaj do koszyka|sepete ekle|в корзину|カートに(?:入れる|追加)|加入(?:购物车|購物車)|장바구니(?:에)? ?(?:담기|추가)'),
+    ('check out', r'\bcheck[ -]?out\b(?! (?:date|time|our|the|my|this|these|some|more|what|how|all)\b)'
+     r'|place (?:the |your )?order|^buy\b(?! (?:me|us)\b)'),
     ('accept or refuse cookies', r'cookie|got it|accept all|reject all'), ('change the theme', r'\btheme\b|dark mode|light mode'),
     ('change the language', r'\blanguage\b|\blocale\b'), ('choose a version', r'\bversion\b'),
     ('copy to the clipboard', r'\bcopy\b'), ('share', r'\bshare\b'), ('save or bookmark', r'^save\b|bookmark|wishlist|favou?rite'),
@@ -38,6 +43,8 @@ ADDRESS_PHRASES = (  # (the feature, a pattern on a kind of address)
     ('manage account settings', r'/(?:settings|account|profile|preferences)(?:/|\?|$)'),
     ('search', r'/search(?:/|\?|$)|\?(?:[^=&]*=\*&)*(?:q|query|search|s|keywords?)=\*'),
 )
+CART_ACTION = re.compile(r'/cart/add(?:\.js)?(?:[/?#]|$)', re.I)
+CART_NAME = re.compile(r'add[-_]?to[-_]?(?:cart|bag|basket)', re.I)
 SHORTCUT = re.compile(r'(⌘|\b(?:Command|Cmd|Control|Ctrl|Meta|Alt|Option|Shift)\b)[ +\-]*([A-Z0-9/?.]\b|[/?.])')
 EDITORS = (('edit rich text', re.compile(r'(?<![\w-])(?:ProseMirror|ql-editor|DraftEditor-root|tiptap)(?![\w-])'),
             ('data-slate-editor', 'data-lexical-editor')),
@@ -191,6 +198,14 @@ def accessible_name(node: dom.Node) -> str:
     return words or next((n.attrs['alt'] for n in node.elements() if n.tag == 'img' and n.attrs.get('alt')), '')
 
 
+def adds_to_cart(node: dom.Node) -> bool:
+    """Markup that says so in any language: a form posting to a cart's add address, or a control named for it."""
+    if node.tag == 'form':
+        return bool(CART_ACTION.search(node.attrs.get('action', '')))
+    return node.tag in ('button', 'input', 'a') and bool(CART_NAME.search(
+        ' '.join(node.attrs.get(key, '') for key in ('id', 'class', 'name', 'data-testid', 'data-action'))))
+
+
 def controls(found: Features, page: Page, in_forms: set[int]) -> None:
     site = found.site
     for node in walk(page.rendered):
@@ -207,6 +222,10 @@ def controls(found: Features, page: Page, in_forms: set[int]) -> None:
         elif popup == 'listbox' or role == 'combobox':
             found.add('choose from a drop-down list', 'menu', role or 'aria-haspopup=listbox', [page.id], anchors=anchors)
         shortcuts(found, page, node, name)
+        if adds_to_cart(node):
+            found.add('add to the cart', 'add to the cart', 'cart markup', [page.id], anchors=anchors, basis=INFERRED,
+                      why="a form's action or a control's id, class or test id")
+            continue
         button = node.tag in ('button', 'summary') or role == 'button' \
             or node.tag == 'input' and attrs.get('type', '').lower() in ('submit', 'button')
         if not button or popup or not name:

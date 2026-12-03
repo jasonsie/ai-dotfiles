@@ -13,11 +13,13 @@ def markdown(found: dict) -> str:
     own = found['document']
     shown = lambda address: short(address, own)  # noqa: E731
     lines = [f"# Load timeline: {found['template']}", '',
-             f"Page {found['page']} {shown_page(found['url'])}, first load; the template's pages: {', '.join(found['pages'])}. "
+             f"Page {found['page']} {shown_page(found['url'])}"
+             + (f" (asked for {shown_page(found['asked'])})" if found.get('asked') else '')
+             + f", first load; the template's pages: {', '.join(found['pages'])}. "
              'Times are milliseconds from the start of the navigation. '
              + ('Traced.' if found['traced'] else 'Not traced: every trigger but a recorded call is inferred.'), '']
     if found['milestones']:
-        lines += ['Milestones: ' + ', '.join(f"{name.replace('_', ' ')} {ms:g} ms"
+        lines += ['First load (trace) milestones: ' + ', '.join(f"{name.replace('_', ' ')} {ms:g} ms"
                                              for name, ms in sorted(found['milestones'].items(), key=lambda m: m[1])) + '.', '']
     lines += ['## Waterfall', '', *timeline_graphs.waterfall(found),
               '## Request graph', '', 'Solid edges were observed; dashed ones are inferred, or have no seen origin.', '',
@@ -25,11 +27,11 @@ def markdown(found: dict) -> str:
               '## Bytes', '', *timeline_graphs.bytes_graphs(found),
               '## Second visit', '', *timeline_graphs.second_visit(found)]
     lines += ['## Requests', '',
-              '| # | Start | Duration | Type | Wire size | Decoded size | Cache | Second visit | Blocking | Priority | Address | Trigger |',
-              '|---|---|---|---|---|---|---|---|---|---|---|---|']
+              '| # | Start | Duration | Status | Type | Wire size | Decoded size | Cache | Second visit | Blocking | Priority | Address | Trigger |',
+              '|---|---|---|---|---|---|---|---|---|---|---|---|---|']
     for row in found['requests']:
         lines.append('| ' + ' | '.join(cell(value) for value in (
-            row['n'], row['start_ms'], row['duration_ms'], row['type'], row['size'] or '', row['decoded'] or '', row['cache'], row['second_visit'],
+            row['n'], row['start_ms'], row['duration_ms'], row['status'], row['type'], row['size'] or '', row['decoded'] or '', row['cache'], row['second_visit'],
             (row['render_blocking'] or '').replace('_', ' '), row['priority'],
             ('' if row['method'] == 'GET' else row['method'] + ' ') + shown(row['url']),
             described(row, shown))) + ' |')

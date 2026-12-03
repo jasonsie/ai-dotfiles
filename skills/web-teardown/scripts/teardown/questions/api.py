@@ -43,12 +43,19 @@ PARAMETERS = (
 VERSION = re.compile(r'v\d+(?:\.\d+)?', re.I)
 PAGINATION = (  # (style, its query parameters, its response keys), lower-cased
     ('cursor', {'cursor', 'after', 'before', 'page_token', 'pagetoken', 'continuation', 'starting_after', 'ending_before'},
-     {'next_cursor', 'nextcursor', 'end_cursor', 'endcursor', 'has_more', 'hasmore', 'hasnextpage', 'pageinfo',
+     {'next_cursor', 'nextcursor', 'end_cursor', 'endcursor', 'has_more', 'hasmore', 'hasnextpage',
       'next_page_token', 'nextpagetoken'}),
     ('page number', {'page', 'page_number', 'pagenumber', 'per_page', 'perpage', 'page_size', 'pagesize'},
      {'total_pages', 'totalpages', 'page_count', 'pagecount', 'next_page', 'nextpage', 'current_page', 'currentpage'}),
     ('offset', {'offset', 'skip', 'start'}, {'offset'}),
 )
+NESTED_CURSORS = {  # names that mean a cursor at any depth, each with the values it must hold to mean it
+    'bookmark': lambda value: is_text(value), 'bookmarks': lambda value: is_text(value),  # Pinterest; not a saved flag
+    'continuation': lambda value: is_text(value),
+    'next_cursor': lambda value: True, 'nextcursor': lambda value: True,
+    'pageinfo': lambda value: isinstance(value, dict) and bool({str(k).lower() for k in value} & {'endcursor', 'hasnextpage'}),
+}
+CURSOR_DEPTH = 6  # data.feed.pageInfo is three deep, and wrappers add a few
 SOCKET_KINDS = (  # (what speaks over a WebSocket, a pattern on its address and subprotocols)
     ('GraphQL over WebSocket', r'graphql-(?:transport-)?ws'), ('Socket.IO', r'/socket\.io/'), ('Phoenix', r'/websocket\?vsn='),
     ('SignalR', r'signalr|/hubs?/'), ('Action Cable', r'/cable\b'), ('Pusher', r'pusher(?:app)?\.com'), ('Ably', r'ably\.io'),
@@ -281,7 +288,7 @@ class Calls:
             kind = (head.group(1) or 'query') if head else 'persisted' if persisted else 'unknown'
             name = op.get('operationName') or (head.group(2) if head and head.group(2) else None) or f'anonymous {kind}'
             found = self.record(self.operations, str(name), page, source(entry), value=kind, calls=0, endpoint=endpoint,
-                                variables=None, persisted=None, batch=False, response=None, errors=False)
+                                variables=None, persisted=None, batch=False, response=None, errors=False, pagination=None)
             found['calls'] += 1
             found['batch'] = found['batch'] or batch
             if isinstance(op.get('variables'), (dict, list)) and found['variables'] is None:
@@ -289,6 +296,9 @@ class Calls:
             if persisted:
                 found['persisted'] = str(persisted)[:12]
             reply = answers[index] if index < len(answers) else None
+            variables = op.get('variables') if isinstance(op.get('variables'), dict) else {}
+            data = reply.get('data') if isinstance(reply, dict) else None
+            found['pagination'] = pagination(list(variables.items()), data, {}) or found['pagination']
             if isinstance(reply, dict):
                 if reply.get('data') is not None and found['response'] is None:
                     found['response'] = redact.body_shape(json.dumps(reply['data']))
@@ -366,7 +376,7 @@ class Calls:
         for name, found in sorted(self.operations.items()):
             add('graphql-operation', name, found, found['value'], calls=found['calls'], endpoint=found['endpoint'],
                 variables=found['variables'], persisted=found['persisted'], batch=found['batch'] or None,
-                response=found['response'], errors=found['errors'] or None)
+                response=found['response'], errors=found['errors'] or None, pagination=found['pagination'])
         for name, found in sorted(self.procedures.items()):
             add('trpc-procedure', name, found, found['value'], calls=found['calls'], endpoint=found['endpoint'],
                 batch=', batched' in found['value'] or None, input=found['input'], output=found['output'])
@@ -387,10 +397,33 @@ class Calls:
         return out
 
 
+def is_text(value) -> bool:
+    return isinstance(value, str) or (isinstance(value, list) and bool(value) and all(isinstance(v, str) for v in value))
+
+
+def without_echo(body):
+    """An answer without the request it repeats: Pinterest returns the options it was sent as resource.options,
+    bookmarks and all, paged or not."""
+    echo = body.get('resource') if isinstance(body, dict) else None
+    if not (isinstance(echo, dict) and 'options' in echo):
+        return body
+    return {**body, 'resource': {key: value for key, value in echo.items() if key != 'options'}}
+
+
+def has_cursor(value, depth: int = 0) -> bool:
+    if depth > CURSOR_DEPTH:
+        return False
+    if isinstance(value, dict):
+        return any(str(key).lower() in NESTED_CURSORS and NESTED_CURSORS[str(key).lower()](item)
+                   or has_cursor(item, depth + 1) for key, item in value.items())
+    return isinstance(value, list) and any(has_cursor(item, depth + 1) for item in value[:5])
+
+
 def pagination(params: list[tuple[str, str]], body, headers: dict) -> str | None:
     names = {name.lower() for name, _ in params}
     fields = {str(key).lower() for key in body} if isinstance(body, dict) else set()
     for paging, query, response in PAGINATION:
-        if names & query or fields & response:
+        if names & query or fields & response or (paging == 'cursor' and (
+                has_cursor(without_echo(body)) or any(has_cursor(parsed(value)) for _, value in params if isinstance(value, str)))):
             return paging
     return 'link header' if any('rel="next"' in value for value in headers.get('link', [])) else None

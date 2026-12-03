@@ -11,7 +11,7 @@ from __future__ import annotations
 from html.parser import HTMLParser
 import re
 
-from .security_headers import header_map, main_document, source
+from .security_headers import header_map, main_document, source, unloaded_view
 
 QUESTION = 'rendering'
 SERVER_MARKERS = (  # (name, what it means, text found in the HTML the server sent)
@@ -33,6 +33,7 @@ HYDRATED = {'next-data', 'nuxt', 'remix', 'sveltekit', 'angular-hydration', 'gat
 CACHE_HINTS = ('x-nextjs-cache', 'x-nextjs-prerender', 'x-vercel-cache', 'cf-cache-status', 'x-cache', 'age',
                'cache-control')
 DEVICE = 'iPhone 12'
+PAINT_GAP_MS, PAINT_GAP_SHARE = 50, 0.25  # paint times closer than either are one measurement's noise
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
@@ -43,10 +44,12 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     add = lambda kind, name, **item: evidence.add(QUESTION, kind=kind, page=page['page'], name=name,  # noqa: E731
                                                   present=True, **item)
     server_text, rendered_text = visible_text(server), visible_text(rendered)
-    ratio = text_share(server_text, rendered_text)
-    add('text', 'server-vs-rendered', value=f'the server sent {len(server_text)} of {len(rendered_text)} '
-        f'characters of text ({ratio:.0%})',
-        flags={'server_chars': len(server_text), 'rendered_chars': len(rendered_text), 'ratio': ratio},
+    unseen = unloaded_view(entries, page)
+    ratio = None if unseen else text_share(server_text, rendered_text)
+    add('text', 'server-vs-rendered', value=f'not compared: {unseen}' if unseen else
+        f'the server sent {len(server_text)} of {len(rendered_text)} characters of text ({ratio:.0%})',
+        flags={'server_chars': len(server_text), 'compared': False} if unseen else
+        {'server_chars': len(server_text), 'rendered_chars': len(rendered_text), 'ratio': ratio},
         source={'load': 'first', 'file': 'server HTML (HAR) and rendered.html'})
     found = set()
     for name, meaning, needle in SERVER_MARKERS:
@@ -57,7 +60,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         if needle in rendered:
             found.add(name)
             add('marker', name, value=meaning, source={'load': 'first', 'file': 'rendered.html'})
-    if len(server_text) < 200 and len(rendered_text) >= 500:
+    if not unseen and len(server_text) < 200 and len(rendered_text) >= 500:
         found.add('empty-shell')
         add('marker', 'empty-shell', value='the server sends an empty shell; scripts build the page',
             source={'load': 'first', 'file': 'server HTML (HAR) and rendered.html'})
@@ -79,8 +82,10 @@ def analyze(page: dict, capture: dict, evidence) -> None:
             flags=react, source={'load': 'first', 'file': 'react-tree.txt, suspense.md'})
     speed = vitals_flags(capture.get('vitals') or {})
     if speed:
-        add('vitals', 'page-speed', value=', '.join(f'{k} {v}' for k, v in speed.items() if v is not None),
-            flags=speed, source={'load': 'first', 'file': 'vitals.json'})
+        measured = ', '.join(f'{k} {v}' for k, v in speed.items() if v is not None)
+        traced, loads = first_load_paint(speed, (capture.get('trace') or {}).get('paint') or {})
+        add('vitals', 'page-speed', value=f'reload after the first load: {measured}{loads}',
+            flags={**speed, **traced}, source={'load': 'reload', 'file': 'vitals.json'})
     add('hint', 'candidate-strategy', value=candidate(found, ratio),
         source={'load': 'first', 'file': 'computed from the items above'})
 
@@ -90,7 +95,9 @@ def text_share(server_text: str, rendered_text: str) -> float:
     return round(min(len(server_text) / len(rendered_text), 1.0), 2) if rendered_text else 0.0
 
 
-def candidate(found: set[str], ratio: float) -> str:
+def candidate(found: set[str], ratio: float | None) -> str:
+    if ratio is None:
+        return "not judged: the server's HTML and the rendered page are two views"
     if 'empty-shell' in found:
         return 'client-rendered: the server sends an empty shell and the browser builds the page'
     if 'astro-island' in found:
@@ -102,6 +109,22 @@ def candidate(found: set[str], ratio: float) -> str:
     if ratio >= 0.7:
         return 'server HTML (static or server-rendered)'
     return 'mixed: the server sends part of the page and scripts add the rest'
+
+
+def first_load_paint(reload: dict, paint: dict) -> tuple[dict, str]:
+    """The first load's paint times from its trace, and whether the reload's agree with them."""
+    first = {short: paint[name] for short, name in (('fcp', 'first_contentful_paint'),
+                                                   ('lcp', 'largest_contentful_paint')) if name in paint}
+    if not first:
+        return {}, ''
+    apart = any(isinstance(reload.get(f'{short}_ms'), (int, float))
+                and abs(reload[f'{short}_ms'] - ms) > max(PAINT_GAP_MS, PAINT_GAP_SHARE * max(reload[f'{short}_ms'], ms))
+                for short, ms in first.items())
+    said = '; first load (trace): ' + ', '.join(f'{short} {ms:g} ms' for short, ms in first.items())
+    if apart:
+        said += '; the loads disagree: the first is what an arriving visitor waited, the reload reuses its cache'
+    flags = {f'first_load_{short}_ms': ms for short, ms in first.items()}
+    return {**flags, 'loads': 'disagree' if apart else 'agree'}, said
 
 
 def react_flags(tree: str, suspense: str) -> dict:

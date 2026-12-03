@@ -56,9 +56,10 @@ def analyze(run_name: str | None) -> int:
         'journeys': [{'id': j['id'], 'name': j['name'], 'steps': j['steps']} for j in notes.get('journeys', [])],
         'pages': [{'page': p['page'], 'url': redact.url(p['url']),
                    'final_url': redact.url(p.get('final_url') or p['url']),
-                   'problems': [redact.text(problem) for problem in p.get('problems', [])]} for p in pages],
+                   'problems': [redact.text(problem) for problem in p.get('problems', [])],
+                   **({'redirected': True} if addresses.moved(p) else {})} for p in pages],
     }
-    templates = addresses.templates((p['page'], p['final_url']) for p in summary['pages'])
+    templates = {name: [p['page'] for p in members] for name, members in addresses.page_templates(pages)}
     summary['templates'] = [{'template': name, 'pages': ids} for name, ids in templates.items()]
     evidence.merge(templates)
     report = Path(notes['report_dir'])

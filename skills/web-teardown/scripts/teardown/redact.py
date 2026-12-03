@@ -18,7 +18,8 @@ SECRET_PARAMS = re.compile(r'(access_|id_|refresh_)?token|code|state|nonce|_?csr
                            r'|client_id|client[-_]request[-_]id|code_(?:challenge|verifier)|login_hint|id_token_hint|assertion|client_assertion'
                            r'|saml(?:request|response)|relaystate', re.I)  # an OAuth or SAML sign-in address's own values
 SECRET_PARAM_WORDS = re.compile(  # a compound name ending or starting in one of them: x-algolia-api-key, auth_code
-    r'(?:^|[-_.])(?:api[-_]?key|apikey|token|secret|password|signature|csrf|xsrf|session(?:id)?|auth|jwt)(?:$|[-_.])', re.I)
+    r'(?:^|[-_.])(?:api[-_]?key|apikey|token|tk|secret|password|signature|csrf|xsrf|session(?:id)?|auth|jwt'
+    r'|cf[-_]chl)(?:$|[-_.])', re.I)  # cf_chl: Cloudflare's challenge parameters, __cf_chl_rt_tk and its kin
 
 
 def header(name: str, value: str) -> str:

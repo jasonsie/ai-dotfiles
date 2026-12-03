@@ -36,6 +36,10 @@ by route. It is the recipe for this deep dive and its verdict line
   first level (`/api/core/*`, `/api/router/*`, … become `/api/*/*`). Single pages deeper down join such a shared kind, or
   one another where their names show one shape (`/cli/*/*`, `/api/aria/*/guide/aria/*`), and the
   sections' own pages become one kind too (`/guide/*`).
+- `final-address` (per page that ended elsewhere than asked): both addresses and what took it
+  there (an HTTP redirect, a second document such as a redirect stub, or the History API with no
+  document). The page stays under the template of the address asked for; `run.pages` marks it
+  `redirected`. `compared` false: server and rendered facts of that page are not paired.
 - `navigation`: History API calls during each first load (a router settling its address), and
   how the journey steps moved: `full load`, `client-side`, `address change` or `none`.
 - `chunks`: the scripts a client-side journey step loaded, which is code splitting seen at work.

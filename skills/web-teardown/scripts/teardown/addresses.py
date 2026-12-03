@@ -34,6 +34,18 @@ def variable(segment: str) -> bool:
     return (digits and letters and (len(text) > 6 or len(words) > 1)) or len(words) >= 3 or len(text) >= 25
 
 
+def same_address(left: str, right: str) -> bool:
+    """One address however it is written: the fragment, a bare or trailing slash and escapes aside."""
+    a, b = urlsplit(left), urlsplit(right)
+    read = lambda parts: (parts.hostname, unquote(parts.path).rstrip('/'), unquote(parts.query))  # noqa: E731
+    return read(a) == read(b)
+
+
+def moved(page: dict) -> bool:
+    """Whether a captured page ended on another address than the one asked for."""
+    return bool(page.get('final_url')) and not same_address(page['url'], page['final_url'])
+
+
 def kind(address: str) -> str:
     parts = urlsplit(address)
     segments = parts.path.rstrip('/').split('/') if parts.path not in ('', '/') else ['']

@@ -19,7 +19,7 @@ from urllib.parse import parse_qsl, urljoin, urlsplit
 from .. import addresses, redact, run_graphs
 from ..brackets import balanced
 from . import flows
-from .security_headers import source
+from .security_headers import asked_document, documents, landed_document, source, unloaded_view
 
 QUESTION = 'routing'
 NEXT_BUILD = re.compile(r'self\.__BUILD_MANIFEST\s*=')
@@ -92,6 +92,8 @@ def analyze_run(run: Path, evidence) -> None:
         for entry in log.get('nav') or []:
             on_load[str(entry.get('type'))] += 1
             seen.append((urljoin(address, str(entry.get('url', ''))), 'navigation'))
+        if addresses.moved(page):
+            final_address(page, entries, log, own, evidence)
     for item in evidence.items[QUESTION]:
         if item['kind'] == 'route-string':
             route(item['name'], 'code', item.get('source'))
@@ -147,6 +149,31 @@ def analyze_run(run: Path, evidence) -> None:
     for name, scripts in chunked:
         add('chunks', name, f"{len(scripts)} scripts loaded: {', '.join(scripts[:8])}",
             {'load': f"journey step {name.split(' ', 1)[0]}", 'file': 'requests.json'})
+
+
+def final_address(page: dict, entries: list[dict], log: dict, own: str, evidence) -> None:
+    """A page that ended on another address than asked for, and what took it there."""
+    asked, ended = flows.short(page['url'], own), flows.short(page['final_url'], own)
+    hop = next((e for e in documents(entries) if addresses.same_address(e['request']['url'], page['url'])
+                and 300 <= (e['response'].get('status') or 0) < 400), None)
+    first, landed = asked_document(entries, page), landed_document(entries, page)
+    if hop is not None:
+        how = f"the server redirected (status {hop['response']['status']})"
+    elif landed is not None and first is not None and first is not landed:
+        wire = first['response'].get('bodySize')
+        size = f', {wire:,} B' if wire and wire > 0 else ''
+        how = (f"the first answer was status {first['response'].get('status')}{size}, then the page loaded the final "
+               'address as a second document: a redirect the page made')
+    elif landed is not None:
+        how = 'the final address was loaded as a document'
+    else:
+        calls = Counter(str(entry.get('type')) for entry in log.get('nav') or [])
+        seen = ', '.join(f'{kind} {count}' for kind, count in calls.most_common())
+        how = 'the address changed without loading a new document' + (f' (History API: {seen})' if seen else '')
+    evidence.add(QUESTION, kind='final-address', page=page['page'], name=asked, present=True,
+                 value=f'asked for {asked}, ended on {ended}: {how}',
+                 flags={'final': ended, 'compared': unloaded_view(entries, page) is None},
+                 source=source(landed or first) if landed or first else {'load': 'first', 'file': 'first.har'})
 
 
 def journeys(run: Path, own: str, seen: list) -> tuple[Counter, list[tuple[str, list[str]]]]:
