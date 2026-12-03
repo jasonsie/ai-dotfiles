@@ -73,7 +73,8 @@ def components(data: dict) -> list[str]:
             shown += min(len(common), NAMED)
         for found in templates[:ROWS]:
             own = [named(r) for r in found['components'] if (r['name'], r['kind'], r['server']) not in common]
-            out.append(f"{listed(found['templates'], 2)} ({found['page']}): {listed(own, OWN) or 'no part of its own'}")
+            out.append(f"{listed(found['templates'], 2)} ({found['page']} anatomy/{found['page']}/document.md): "
+                       f"{listed(own, OWN) or 'no part of its own'}")
             shown += min(len(own), OWN)
     else:
         each = max(ROWS // max(len(templates), 1) - 1, 2)

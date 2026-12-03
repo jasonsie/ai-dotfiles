@@ -400,6 +400,23 @@ class InspectDesignTest(Drafted):
         self.assertEqual(code, 2)
         self.assertIn('web-teardown analyze', err)
 
+    def test_many_templates_are_summed_up_with_the_shared_parts_once(self):
+        kinds = [f'kind{letter}' for letter in 'abcdefghijkl']
+        self.fixture('bare')
+        run = self.start(*[word for kind in kinds for word in ('--page', f'https://shop.example/{kind}')],
+                         url=f'https://shop.example/{kinds[0]}')
+        for command in ('capture', 'analyze'):
+            code, out, err = self.run_cmd(command)
+            self.assertEqual(code, 0, out + err)
+        for number, kind in enumerate(kinds, 1):
+            (run / f'capture/p{number:02}/rendered.html').write_text(page(f'<header>h</header><main><{kind}-view>x</{kind}-view></main>'))
+        code, out, err = self.run_cmd('analyze')
+        self.assertEqual(code, 0, out + err)
+        shown = self.shown('components')
+        self.assertRegex(shown, r'on most templates: .*header')
+        self.assertEqual(shown.count('header'), 1, shown)
+        self.assertRegex(shown, r'/kindc \(p03 anatomy/p03/document\.md\): .*kindc-view')
+
     def test_help_says_how_to_read_it(self):
         code, out, _ = self.run_cmd('inspect', 'design', '--help')
         self.assertEqual(code, 0)
