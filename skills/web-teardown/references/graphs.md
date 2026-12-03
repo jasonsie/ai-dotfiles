@@ -1,21 +1,23 @@
 # Graphs
 
-Which picture explains what, which ones the analyzer already drew, and how to draw the rest. Every
-report section holds at least one graph ([report.md](report.md)); a graph goes wherever a picture
-explains faster than a paragraph: an order, a path, a split, a state.
+Which picture explains what, which ones the analyzer and the design draft already drew, and how to
+draw the rest. The architecture part holds the component diagram, and every deep dive at least one
+graph ([report.md](report.md)); a graph goes wherever a picture explains faster than a paragraph:
+an order, a path, a split, a state.
 
 ## Contents
 
 - Rules for every graph
 - What the analyzer generates
+- What the design draft generates
 - What you draw
-- Graphs per question
+- Graphs per part and per deep dive
 - Examples, one per type
 
 ## Rules for every graph
 
 - **Mermaid, in a fenced `mermaid` block.** Types that render on GitHub, Obsidian and VS Code:
-  `flowchart`, `sequenceDiagram`, `gantt`, `pie`, `stateDiagram-v2`, `mindmap`. Use `xychart-beta`
+  `flowchart`, `sequenceDiagram`, `erDiagram`, `gantt`, `pie`, `stateDiagram-v2`, `mindmap`. Use `xychart-beta`
   only for a chart with axes (counts per category).
 - **A caption above it:** one line saying what to look at ("dashed boxes exist only after scripts
   run").
@@ -27,10 +29,12 @@ explains faster than a paragraph: an order, a path, a split, a state.
 - **Labels in double quotes** in a flowchart whenever they hold `/ ( ) : , #` or spaces: `n1["GET /api/x"]`. A
   double quote inside a label is `#quot;`; a line break is `<br/>`. Node ids are short letters and
   digits, never the word `end`. A `mindmap` label takes no quotes: start it with a word
-  (`entries: /api/*/*`), never with `/`, `(` or `[`.
+  (`entries: /api/*/*`), never with `/`, `(` or `[`. In an `erDiagram`, entity names are letters,
+  digits and `_`; each attribute is `type name`, both single words; a relationship label with a
+  space takes double quotes.
 - **Site text stays short.** A label names a file, a header, a component or a count; it never
   carries a sentence of the site's text (that is data, and it breaks the syntax).
-- **Numbers come from the artifacts,** with the same units the section uses (ms, KB decoded or on
+- **Numbers come from the artifacts,** with the same units the report uses (ms, KB decoded or on
   the wire: say which).
 
 ## What the analyzer generates
@@ -48,6 +52,16 @@ the full graph is. Do not redraw them by hand.
 | Findings by impact | `xychart-beta` | `anatomy/accessibility.md` | accessibility rules violated, by impact |
 | Region tree | `flowchart LR` | `anatomy/<page>/document.md`, "Body: regions and components" | the component tree with server text against rendered text; dashed boxes exist only after scripts |
 
+## What the design draft generates
+
+`analyze` writes these into `design/` beside the report (the design draft, [report.md](report.md)).
+Start from them; confirm each node against its evidence before copying.
+
+| Graph | Type | Where | Explains |
+|---|---|---|---|
+| Component tree | `flowchart` | `design/components.md`, per template | the page's parts, which the server sent, which hydrate or defer |
+| Entity relationships | `erDiagram` | `design/entities.md` | the entities the site moves, their fields and how they nest or refer |
+
 ## What you draw
 
 These carry a judgment the analyzer cannot make: which hops matter, what a step means, which
@@ -55,21 +69,33 @@ states exist.
 
 | Graph | Type | Explains | Built from |
 |---|---|---|---|
-| Layer map | `flowchart TB` | the summary: browser, edge, origin, APIs, sign-in, third parties | stack and hosting evidence, the document's headers |
+| Component diagram | `flowchart TB` with two subgraphs | part 5: the server and edge half (edge, origin, API hosts, sign-in, third parties, which the old layer map held) and the client half (shell, services or store, page parts), each node with its responsibility and one proof | stack and hosting evidence, `design/components.md`, `scripts.md` |
+| Constraint to decision | `flowchart LR` | part 4, optional: which defining constraint drives which decision | parts 3 and 4 |
+| Entity relationships | `erDiagram` | part 6 when the draft's is wrong or missing: entities, fields by type, relations | `design/entities.md`, payload shapes, `endpoint` values |
 | Request path | `flowchart LR` | the hops one request takes: browser cache, service worker, edge, shield, origin | response headers (`x-cache`, `age`, `via`, `x-served-by`), second-load counts |
 | Sequence | `sequenceDiagram` | one mechanism in time: a first load, a hydration, a client navigation, a sign-in, a revalidation | the timeline's order, `scripts.md`'s calls, journey steps |
 | Data flow | `flowchart LR` | data from its source (API, inline payload, storage) through a store into components | payload shapes, calls with lines, `inspect code` |
 | States | `stateDiagram-v2` | a lifecycle: a cache entry, a session, a deferred block, a consent banner | headers, cookies' flags, storage, journey steps |
 | Counts by category | `xychart-beta` | sizes per template, requests per party | timeline totals |
 
-## Graphs per question
+## Graphs per part and per deep dive
 
-The first graph in each row is the one a complete section holds; the rest are for when the
-mechanism needs them.
-
-| Question | Graphs |
+| Part | Graph |
 |---|---|
-| Stack and hosting | request path through the layers; the layer map lives in the summary |
+| 4. Key decisions | the decision table (below); optionally constraint to decision |
+| 5. Architecture | the component diagram |
+| 6. Data model | entity relationships, from the draft or drawn |
+| 7. Interface | a sequence of the calls a page makes, when there are more than two |
+
+**The decision table** is a Markdown table, not Mermaid: option, what would show, what the site
+shows ([report.md](report.md), part 4). It is the one picture every decision block has.
+
+In a deep dive, the first graph in each row is the one a complete dive holds; the rest are for
+when the mechanism needs them.
+
+| Deep dive | Graphs |
+|---|---|
+| Stack and hosting | request path through the layers; the component diagram's server half lives in part 5 |
 | Flows | a sequence per journey; a state diagram for a multi-step form or a cart |
 | Authentication | a sequence of the sign-in (redirects, token exchange, cookie set); a state diagram of the session (anonymous, signed in, refreshing, expired) |
 | Rendering | a sequence of the first load; the generated waterfall and region tree |
@@ -85,7 +111,77 @@ mechanism needs them.
 
 ## Examples, one per type
 
-**Layer map** (`flowchart TB`): the summary's picture; dashed is a layer the run did not see.
+**Component diagram** (`flowchart TB`): part 5's picture. Each node: name, responsibility, one
+proof. Dashed is unseen or shipped but not seen running.
+
+```mermaid
+flowchart TB
+    subgraph server["Server and edge"]
+        edge["Fastly edge ITM<br/>serves cached HTML, JS<br/>x-served-by (E12)"]
+        origin["Firebase Hosting<br/>static files from the build<br/>vary x-fh-requested-host (E1)"]
+        backend["unknown<br/>nothing past the files is observable"]
+    end
+    subgraph client["Client: one Angular app"]
+        shell["adev-root shell<br/>bootstraps, hydrates, routes<br/>main.js:2703"]
+        content["content service<br/>fetches and caches .md.html<br/>main.js:2702"]
+        page["docs-viewer, adev-home<br/>render a page<br/>route chunks"]
+        search["docs-search-dialog<br/>queries Algolia<br/>main.js:260, ships"]
+    end
+    third["Third parties<br/>Tag Manager, Analytics, Fonts"]
+    shell -->|"GET /, main.js"| edge
+    edge -.->|"on a miss"| origin
+    origin -.-> backend
+    shell --> page
+    page --> content
+    content -.->|"on navigation"| edge
+    shell --> search
+    shell -->|"gtag, collect, fonts"| third
+    classDef unseen stroke-dasharray: 5 5
+    class backend,search unseen
+```
+
+**Entity relationships** (`erDiagram`): part 6. Field names and types only, never values.
+`VERSION` is observed (`versions.json`'s shape); the page entities are inferred from routes and the
+content files.
+
+```mermaid
+erDiagram
+    DOC_PAGE ||--o{ SECTION : contains
+    DOC_PAGE }o--|| ROUTE : "served at"
+    VERSION_LIST ||--|{ VERSION : lists
+    DOC_PAGE {
+        string path
+        string title
+        string html
+    }
+    SECTION {
+        string heading
+        string anchor
+    }
+    ROUTE {
+        string kind
+        string chunk
+    }
+    VERSION {
+        string version
+        string url
+    }
+```
+
+**Constraint to decision** (`flowchart LR`): part 4, when two constraints drive several decisions.
+
+```mermaid
+flowchart LR
+    c1["Constraint 1<br/>1,636 addresses as HTML"] --> d1["Rendering<br/>static generation"]
+    c1 --> d3["Data<br/>build-time transfer cache"]
+    c1 --> d6["Hosting<br/>static behind a CDN"]
+    c2["Constraint 2<br/>live code in the browser"] --> d2["App model<br/>SPA over prerendered files"]
+    c2 --> d7["Headers<br/>COOP and COEP on every page"]
+    c2 --> d1
+```
+
+**Layer map** (`flowchart TB`): the server and edge half alone, for a deep dive on stack and
+hosting; dashed is a layer the run did not see.
 
 ```mermaid
 flowchart TB
