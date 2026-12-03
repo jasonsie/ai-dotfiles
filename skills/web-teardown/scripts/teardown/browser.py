@@ -19,7 +19,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-from . import Refusal, runs, tools
+from . import Refusal, ab_guard, runs, tools
 
 SESSION = 'web-teardown'
 RECORDER = Path(__file__).resolve().parent.parent / 'recorder.js'
@@ -64,6 +64,7 @@ def socket_link(run: Path) -> Path:
 def exec_ab(args: list[str]) -> int:
     """Replace this process with the pinned agent-browser, page content marked untrusted."""
     run = runs.require_current()
+    ab_guard.check(args)
     env = environment(run)
     binary = str(tools.binary())
     os.execve(binary, [binary, '--content-boundaries', *args], env)
