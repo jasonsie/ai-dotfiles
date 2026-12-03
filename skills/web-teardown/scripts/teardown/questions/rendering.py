@@ -11,7 +11,7 @@ from __future__ import annotations
 from html.parser import HTMLParser
 import re
 
-from .security_headers import header_map, main_document, source
+from .security_headers import header_map, main_document, source, unloaded_view
 
 QUESTION = 'rendering'
 SERVER_MARKERS = (  # (name, what it means, text found in the HTML the server sent)
@@ -43,10 +43,12 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     add = lambda kind, name, **item: evidence.add(QUESTION, kind=kind, page=page['page'], name=name,  # noqa: E731
                                                   present=True, **item)
     server_text, rendered_text = visible_text(server), visible_text(rendered)
-    ratio = text_share(server_text, rendered_text)
-    add('text', 'server-vs-rendered', value=f'the server sent {len(server_text)} of {len(rendered_text)} '
-        f'characters of text ({ratio:.0%})',
-        flags={'server_chars': len(server_text), 'rendered_chars': len(rendered_text), 'ratio': ratio},
+    unseen = unloaded_view(entries, page)
+    ratio = None if unseen else text_share(server_text, rendered_text)
+    add('text', 'server-vs-rendered', value=f'not compared: {unseen}' if unseen else
+        f'the server sent {len(server_text)} of {len(rendered_text)} characters of text ({ratio:.0%})',
+        flags={'server_chars': len(server_text), 'compared': False} if unseen else
+        {'server_chars': len(server_text), 'rendered_chars': len(rendered_text), 'ratio': ratio},
         source={'load': 'first', 'file': 'server HTML (HAR) and rendered.html'})
     found = set()
     for name, meaning, needle in SERVER_MARKERS:
@@ -57,7 +59,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         if needle in rendered:
             found.add(name)
             add('marker', name, value=meaning, source={'load': 'first', 'file': 'rendered.html'})
-    if len(server_text) < 200 and len(rendered_text) >= 500:
+    if not unseen and len(server_text) < 200 and len(rendered_text) >= 500:
         found.add('empty-shell')
         add('marker', 'empty-shell', value='the server sends an empty shell; scripts build the page',
             source={'load': 'first', 'file': 'server HTML (HAR) and rendered.html'})
@@ -90,7 +92,9 @@ def text_share(server_text: str, rendered_text: str) -> float:
     return round(min(len(server_text) / len(rendered_text), 1.0), 2) if rendered_text else 0.0
 
 
-def candidate(found: set[str], ratio: float) -> str:
+def candidate(found: set[str], ratio: float | None) -> str:
+    if ratio is None:
+        return "not judged: the server's HTML and the rendered page are two views"
     if 'empty-shell' in found:
         return 'client-rendered: the server sends an empty shell and the browser builds the page'
     if 'astro-island' in found:

@@ -13,7 +13,7 @@ import json
 import re
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
-from .. import redact
+from .. import addresses, redact
 from ..addresses import LOCALE
 from .code import scripts
 from .rendering import visible_text
@@ -126,7 +126,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     seen = evidence.state(QUESTION, Seen)
     entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
     address = page.get('final_url') or page['url']
-    document = final_document(entries, page, address)
+    document = main_document(entries, page)
     server_html = (document or {}).get('response', {}).get('content', {}).get('text') or ''
     server, rendered = Markup(server_html), Markup(capture.get('rendered') or '')
     headers = header_map(document['response'].get('headers', [])) if document else {}
@@ -175,7 +175,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         value=f'{len(alternates)} alternates' if alternates else None,
         flags={'count': len(alternates), 'locales': [f['code'] for f in alternates.values()][:LISTED],
                'x_default': 'x-default' in alternates,
-               'self_reference': any(same_address(found['href'], address) for found in alternates.values()),
+               'self_reference': any(addresses.same_address(found['href'], address) for found in alternates.values()),
                'rendered_only': only('rendered html'), 'header_only': only('link header')} if alternates else {},
         source=in_rendered)
     links = list(dict.fromkeys(a['hreflang'] for a in rendered.anchors if a.get('hreflang')))
@@ -217,18 +217,6 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     note_routes(seen, own, address, entries, alternates, rendered.anchors, page['url'])
     routes = route_items(seen)
     evidence.replace(QUESTION, {'locale-route', 'hint'}, [summary(evidence.items[QUESTION], routes)] + routes)
-
-
-def final_document(entries: list[dict], page: dict, address: str) -> dict | None:
-    """The document the page landed on: after a redirect, not the redirect's own response."""
-    landed = [e for e in entries if same_address(e['request']['url'], address) and e['response'].get('status', 200) < 300
-              and (e.get('_resourceType') == 'Document' or 'text/html' in e['response'].get('content', {}).get('mimeType', ''))]
-    return landed[-1] if landed else main_document(entries, page)
-
-
-def same_address(left: str, right: str) -> bool:
-    a, b = urlsplit(left), urlsplit(right)
-    return (a.hostname, a.path.rstrip('/'), a.query) == (b.hostname, b.path.rstrip('/'), b.query)
 
 
 def hreflang_alternates(server: Markup, rendered: Markup, links: list[str], address: str) -> dict[str, dict]:
@@ -421,7 +409,7 @@ def locale_redirect(entries: list[dict], page: dict, address: str, own: str) -> 
         target, status = urljoin(origin, location), hop['response']['status']
         headers = header_map(hop['response'].get('headers', []))
         sent = next((h['value'] for h in hop['request'].get('headers', []) if h['name'].lower() == 'accept-language'), None)
-    elif not same_address(page['url'], address):
+    elif not addresses.same_address(page['url'], address):
         origin, target, status, headers, sent = page['url'], address, None, {}, None
     else:
         return None

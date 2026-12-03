@@ -92,7 +92,7 @@ learn, or "none". Then a coverage table: area, covered or not, why, what would c
 | product type | `design/product.md` (ranked guess, inferred), confirmed against the playbook's signals |
 | size of the product | `discovery` (sitemap address count, kinds), `address-kind` counts, `route-tree` |
 | focus | the run block's `focus` (`start --focus`) |
-| coverage | the run block: `pages`, `templates`, `signed_in`, `extra_checks`, `journeys`, each page's `problems`; the crawl item |
+| coverage | the run block: `pages` (`redirected` ones with their `final-address` item), `templates`, `signed_in`, `extra_checks`, `journeys`, each page's `problems`; the crawl item |
 
 **When the run cannot show it.** Who uses the product is often a claim the pages make about
 themselves; say "the site describes itself as …" and cite the tag. A product type whose score is

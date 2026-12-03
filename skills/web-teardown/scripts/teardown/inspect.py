@@ -196,7 +196,8 @@ def inline(analyzed: Analyzed, argument: str) -> tuple[str, str, list, int]:
 
 def heading(view: str, analyzed: Analyzed, template: str, first: dict) -> str:
     members = next(members for name, members in analyzed.templates if name == template)
-    return (f"{view} of {first['page']}, template {template}: {redact.url(first.get('final_url') or first['url'])}"
+    asked = f" (asked for {redact.url(first['url'])})" if addresses.moved(first) else ''
+    return (f"{view} of {first['page']}, template {template}: {redact.url(first.get('final_url') or first['url'])}{asked}"
             + (f"; the template's pages: {', '.join(p['page'] for p in members)}" if members[1:] else ''))
 
 
@@ -274,7 +275,8 @@ def timeline_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
         asked = row['trigger']
         origin = asked['kind'] + (f" in {shown(asked['file'])}{place(asked)}" if asked['file'] else '')
         method = '' if row['method'] == 'GET' else row['method'] + ' '
-        rows.append(f"  {row['n']:>3}  {row['start_ms']} ms  {row['type']}  {sizes(row)}  "
+        status = f" {row['status']}" if row['status'] and (row['type'] == 'document' or row['status'] >= 300) else ''
+        rows.append(f"  {row['n']:>3}  {row['start_ms']} ms  {row['type']}{status}  {sizes(row)}  "
                     f"{method}{shown(row['url'])} <- {origin}" + (f" ({asked['how']})" if asked['how'] else '')
                     + timeline_report.called_from(asked, shown)
                     + (f"; second visit: {row['second_visit']}" if row.get('second_visit') else ''))
@@ -291,6 +293,8 @@ def diff_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
     found = analyzed.view(page, 'diff')
     lines = [heading('diff', analyzed, template, first),
              f"text on screen: {found['server_chars']} characters in the server's HTML, {found['rendered_chars']} rendered"]
+    if found.get('not_compared'):
+        return lines + [f"not compared: {found['not_compared']}"]
     if not found['regions']:
         return lines + ['no region exists or grows only after scripts run']
     notes = runs.notes(analyzed.run)

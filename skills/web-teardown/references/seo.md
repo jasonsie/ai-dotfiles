@@ -30,6 +30,8 @@ recipe for this deep dive and its verdict line ([report.md](report.md)).
   server's, or `only_rendered` and `only_js_off` list the members one view lacks), `missing`
   (only the rendered page holds it), `only` (the server sent it and scripts removed it).
 - `header`: `x-robots-tag`, when the main document sends it.
+- On a page that scripts moved to another view (`compared` false), `tag` and `content` hold only
+  what the server sent at the address asked for, with no `js_off`.
 - `content`: characters of text in the server's HTML against the rendered page (`server_chars`,
   `rendered_chars`, `ratio`).
 - `discovery` (once per run): `robots.txt` (user-agent groups, Disallow and Allow counts, agents

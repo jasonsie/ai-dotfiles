@@ -16,11 +16,18 @@ FIXED = FIXTURES / 'fix-output'
 SITE = 'https://fix.example'
 
 
-def page(body, head=''):
-    return f'<!DOCTYPE html><html lang="en"><head><title>T</title>{head}</head><body>{body}</body></html>'
+def page(body, title='T'):
+    return f'<!DOCTYPE html><html lang="en"><head><title>{title}</title></head><body>{body}</body></html>'
 
 
 class FixOutput(Gaps):
+    def ends_on(self, final):
+        """The captured page ended on this address: what `get url` said once it had loaded."""
+        path = self.run_folder / 'capture/pages.json'
+        pages = json.loads(path.read_text())
+        pages[0]['final_url'] = final
+        path.write_text(json.dumps(pages))
+
     def analyzed(self):
         """The evidence by question; no planted secret in anything the command wrote or printed."""
         self.output = self.command('analyze')
@@ -48,6 +55,106 @@ class FixOutput(Gaps):
         found = self.items(question, kind, name)
         self.assertEqual(len(found), 1, found)
         return found[0]
+
+
+STUB = '<!DOCTYPE html><meta http-equiv="refresh" content="0;url=/overview">'
+OVERVIEW = page('<main><h1>Overview</h1><p>' + 'The overview says plenty. ' * 40 + '</p></main>', 'Overview')
+
+
+class RedirectStubTest(FixOutput):
+    """A page that loads a stub and then the real document is measured by the real one."""
+
+    def setUp(self):
+        super().setUp()
+        self.captured(har(entry(f'{SITE}/docs', 'Document', STUB, wire=479),
+                          entry(f'{SITE}/overview', 'Document', OVERVIEW, at=100)),
+                      OVERVIEW, url=f'{SITE}/docs')
+        self.ends_on(f'{SITE}/overview')
+
+    def test_the_server_is_compared_with_the_rendered_page_from_the_document_that_made_it(self):
+        self.analyzed()
+        self.assertEqual(self.one('rendering', 'text')['flags']['ratio'], 1.0)
+        self.assertEqual(self.items('rendering', 'marker', 'empty-shell'), [])
+        self.assertEqual(self.one('seo', 'content')['flags']['ratio'], 1.0)
+        title = self.one('seo', 'tag', 'title')
+        self.assertEqual((title['value'], title['flags']['js_off']), ('Overview', 'same'))
+        self.assertEqual(json.loads((self.run_folder / 'anatomy/p01/diff.json').read_text())['regions'], [])
+
+    def test_the_final_address_is_flagged_where_a_report_can_cite_it(self):
+        self.analyzed()
+        found = self.one('routing', 'final-address')
+        self.assertEqual((found['page'], found['name']), ('p01', '/docs'))
+        self.assertIn('/overview', found['value'])
+        self.assertIn('200, 479 B', found['value'])
+        self.assertEqual(self.data['run']['pages'][0]['redirected'], True)
+        self.assertIn('p01 asked https://fix.example/docs, ended on https://fix.example/overview',
+                      (self.report / 'evidence.md').read_text())
+
+    def test_the_timeline_and_why_show_each_documents_status(self):
+        self.analyzed()
+        self.assertRegex(self.artifact('timeline.md'), r'\| 1 \| 0 \| 10 \| 200 \| document \|')
+        self.assertRegex(self.command('inspect', 'timeline', 'p01'), r'0 ms  document 200  .*/docs')
+        self.assertRegex(self.command('inspect', 'why', '/docs'), r'/docs  document, at 0 ms, status 200')
+
+
+ASKED = page('<main><h1>A pin</h1><p>' + 'Server text of the pin. ' * 40 + '</p></main>', 'A pin')
+IDEAS = page('<main><h1>Ideas</h1><p>' + 'Quite other words. ' * 90 + '</p></main>', 'Ideas')
+
+
+class ClientMoveTest(FixOutput):
+    """A page whose scripts changed the address: one template rule, a flag, and no comparison of two views."""
+
+    def setUp(self):
+        super().setUp()
+        self.captured(har(entry(f'{SITE}/pin/536891047215882350/', 'Document', ASKED)), IDEAS,
+                      url=f'{SITE}/pin/536891047215882350/',
+                      files={'page-log.json': {'nav': [{'type': 'replaceState', 'url': '/ideas/', 'at': 5}]}})
+        self.ends_on(f'{SITE}/ideas/')
+
+    def test_the_run_block_files_the_page_under_the_template_of_the_address_asked_for(self):
+        self.analyzed()
+        self.assertEqual(self.data['run']['templates'], [{'template': '/pin/*', 'pages': ['p01']}])
+        self.assertEqual(self.data['run']['pages'][0]['redirected'], True)
+        found = self.one('routing', 'final-address')
+        self.assertIn('/ideas/', found['value'])
+        self.assertIn('without loading a new document', found['value'])
+        self.assertIn('replaceState', found['value'])
+
+    def test_the_servers_document_is_not_compared_with_another_view(self):
+        self.analyzed()
+        text = self.one('rendering', 'text')
+        self.assertEqual(text['flags']['compared'], False)
+        self.assertNotIn('ratio', text['flags'])
+        self.assertIn('not judged', self.one('rendering', 'hint')['value'])
+        self.assertNotIn('ratio', self.one('seo', 'content')['flags'])
+        title = self.one('seo', 'tag', 'title')
+        self.assertEqual(title['value'], 'A pin', 'what a crawler reads at the address asked for')
+        self.assertNotIn('js_off', title['flags'])
+        self.assertIn('Not compared', self.artifact('diff.md'))
+        self.assertIn('not compared', self.command('inspect', 'diff', 'p01'))
+        components = json.loads((self.run_folder / 'design/components.json').read_text())['components']
+        self.assertEqual({row['server'] for row in components['templates'][0]['components']}, {'unknown'})
+
+    def test_inspect_says_both_addresses(self):
+        self.analyzed()
+        self.assertIn('asked for https://fix.example/pin/536891047215882350/',
+                      self.command('inspect', 'timeline', 'p01'))
+
+
+class SameViewTest(FixOutput):
+    def test_a_query_added_by_scripts_keeps_the_comparison(self):
+        self.captured(har(entry(f'{SITE}/find', 'Document', OVERVIEW)), OVERVIEW, url=f'{SITE}/find')
+        self.ends_on(f'{SITE}/find?q=react')
+        self.analyzed()
+        self.assertEqual(self.one('rendering', 'text')['flags']['ratio'], 1.0)
+        self.assertIn('q=react', self.one('routing', 'final-address')['value'])
+
+    def test_a_page_that_stayed_is_not_flagged(self):
+        self.captured(har(entry(f'{SITE}/', 'Document', OVERVIEW)), OVERVIEW, url=SITE)
+        self.ends_on(f'{SITE}/#top')
+        self.analyzed()
+        self.assertEqual(self.items('routing', 'final-address'), [])
+        self.assertNotIn('redirected', self.data['run']['pages'][0])
 
 
 class RedactionTest(FixOutput):

@@ -19,7 +19,11 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
 ## The evidence
 
 - `text`: how much of the rendered page's text the server already sent. The server's side is the
-  main document as the first load recorded it, the exact bytes before any script ran.
+  main document as the first load recorded it, the exact bytes before any script ran. When the
+  page loaded a second document (a redirect, a stub), that one is the server's side. When scripts
+  moved it to another kind of address with no document, the flag `compared` is false: the two
+  views differ, so no share, shell marker, server-against-rendered diff or strategy hint is given
+  (routing's `final-address` says what happened).
 - `marker`: framework fingerprints in the server's HTML or the rendered page (see "Markers by
   framework").
 - `cache-hint`: the document's cache headers. A CDN hit with a large `age`, or
