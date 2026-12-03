@@ -11,11 +11,11 @@ import json
 from pathlib import Path
 
 from ..paths import private_folder
-from . import components, entities, features
+from . import components, entities, features, product
 from .site import Site
 
 PARTS = (('features', 'Features', features), ('components', 'Components', components),
-         ('entities', 'Entities', entities))
+         ('entities', 'Entities', entities), ('product', 'Product', product))  # product reads the others
 
 
 def write(run: Path, report: Path, questions: dict[str, list[dict]], notes: dict) -> str:
@@ -25,10 +25,11 @@ def write(run: Path, report: Path, questions: dict[str, list[dict]], notes: dict
     public.mkdir(parents=True, exist_ok=True)
     drafted: dict[str, object] = {}
     for name, title, part in PARTS:
-        data = part.build(site)
+        data = part.build(site, drafted) if part is product else part.build(site)
         drafted[name] = data
         (private / f'{name}.json').write_text(json.dumps({'run': notes['run'], name: data}, indent=1, ensure_ascii=False) + '\n')
-        lines = [f"# {title}: {notes['host']}", '', *missing(site), *part.markdown(site, data)]
+        body = part.markdown(site, data)
+        lines = [f"# {title}: {notes['host']}", '', *body[:2], *missing(site), *body[2:]]  # gaps follow the opening line
         (public / f'{name}.md').write_text('\n'.join(lines).rstrip('\n') + '\n')
     return f"design draft: {', '.join(f'{name}.md' for name, _, _ in PARTS)} in {public}"
 

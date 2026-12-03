@@ -41,12 +41,18 @@ class Drafted(Teardown):
         self.run_folder = run
         self.report = Path(self.notes(run)['report_dir'])
         self.assert_no_secret(self.out, *self.written())
+        self.assert_no_value()
         return run
 
     def written(self):
         files = [*(self.report / 'design').glob('*.md'), *(self.run_folder / 'design').glob('*.json'),
                  self.run_folder / 'evidence.json', self.report / 'evidence.md']
         return [path.read_text() for path in files if path.is_file()]
+
+    def assert_no_value(self):
+        """A query value that is no credential stays out of the draft (evidence keeps such values)."""
+        for part in [*(self.report / 'design').glob('*.md'), *(self.run_folder / 'design').glob('*.json')]:
+            self.assertNotIn('PLAINVALUE-', part.read_text(), part.name)
 
     def assert_no_secret(self, *texts):
         for text in texts:
@@ -232,6 +238,119 @@ class EntitiesTest(Drafted):
         self.assertIn('Item ||--|| Seller : "has one"', diagram)
         self.assertIn('number id', diagram)
         self.assertIn('| Item |', page)
+
+
+def page(body, head=''):
+    return f'<!DOCTYPE html><html lang="en"><head><title>T</title>{head}</head><body>{body}</body></html>'
+
+
+def json_ld(kind):
+    return '<script type="application/ld+json">' + json.dumps({'@type': kind, 'name': 'SECRET-LD-NAME'}) + '</script>'
+
+
+def request(url, text='', mime='text/html', kind='Document', method='GET'):
+    return {'_resourceType': kind, 'startedDateTime': '2026-12-01T03:25:00.000Z', 'time': 5.0,
+            'request': {'method': method, 'url': url, 'headers': []},
+            'response': {'status': 200, 'headers': [{'name': 'content-type', 'value': mime}],
+                         'content': {'mimeType': mime, 'size': len(text), 'text': text}}}
+
+
+def call(url, body, method='GET'):
+    return request(url, json.dumps(body), 'application/json', 'Fetch', method)
+
+
+DOCS = page('<aside><nav>' + ''.join(f'<a href="/guide/part-{n}-of-it">Part</a>' for n in range(14)) + '</nav></aside>'
+            '<main ng-server-context="ssg"><article><h1>Guide</h1><p>' + 'Read this. ' * 80 + '</p>'
+            + '<pre><code>x</code></pre>' * 4 + '</article></main><button aria-label="Search docs">S</button>', json_ld('TechArticle'))
+SITES = {  # a product type: (the rendered page, further requests, the page recorder's log)
+    'content': (DOCS, [], {}),
+    'feed': (page('<div class="grid masonry">' + ''.join(
+        f'<div class="pin"><a href="/pin/{n}"><img src="https://img.example/{n}.jpg?w=236&q=70" srcset="a.jpg 1x"></a></div>'
+        for n in range(12)) + '</div><script src="/app.js"></script>'),
+        [request('https://feed.example/app.js', 'new IntersectionObserver(a)', 'application/javascript', 'Script'),
+         call('https://feed.example/api/pins?cursor=PLAINVALUE-CURSOR&token=SECRET-FEED-TOKEN', {'items': [{'id': 1}], 'nextCursor': 'SECRET-NEXT'})], {}),
+    'editor': (page('<div class="ProseMirror" contenteditable="true"><p>SECRET-DOC</p></div><canvas></canvas>'),
+               [call('https://editor.example/api/docs/1', {'ok': True}, 'PATCH')],
+               {'ws': [{'url': 'wss://editor.example/sync', 'sent': 3, 'received': 3,
+                        'samples': {'sent': ['{"ops":[{"insert":"SECRET-OP"}],"version":3}'], 'received': []}}]}),
+    'dashboard': (page('<a href="/dashboard">Board</a><div class="recharts-wrapper"></div><div role="grid"></div>'),
+                  [call(f'https://dashboard.example/api/metric-{n}', {'value': 1}) for n in range(14)], {}),
+    'chat': (page('<div role="log">' + '<div class="message"><span>a</span><b>b</b></div>' * 6
+                  + '</div><textarea placeholder="Message the team"></textarea><a href="/channels/general">c</a>'), [],
+             {'ws': [{'url': 'wss://chat.example/socket', 'sent': 1, 'received': 4, 'samples': {
+                 'sent': ['{"channel":"SECRET-CHANNEL","text":"SECRET-TEXT","author":"SECRET-AUTHOR"}'], 'received': []}}]}),
+    'media': (page('<div class="video-js"><video></video></div><a href="/watch?v=PLAINVALUE-VIDEO">w</a>', json_ld('VideoObject')),
+              [request('https://media.example/live/index.m3u8?token=SECRET-STREAM', '#EXTM3U', 'application/vnd.apple.mpegurl', 'Media')], {}),
+    'booking': (page('<div class="leaflet-container"></div><input type="date" name="checkin" value="SECRET-DATE">'
+                     '<button>Reserve</button><a href="/stays?checkin=PLAINVALUE-IN&guests=PLAINVALUE-GUESTS">s</a>', json_ld('Hotel')), [], {}),
+    'search': (page('<input type="search" value="SECRET-QUERY"><select><option>a</option></select><select><option>b</option></select>'
+                    + '<ol>' + '<li class="result"><a href="/item/1">r</a><b>x</b></li>' * 12 + '</ol>'),
+               [call('https://search.example/api/search?q=PLAINVALUE-TERM&page=1&token=SECRET-SEARCH-TOKEN', {'hits': [{'id': 1}], 'nbHits': 1})], {}),
+}
+
+
+class ProductTest(Drafted):
+    def product(self):
+        return self.draft('product')['product']
+
+    def site(self, name, *start):
+        body, requests, log = SITES[name]
+        folder = self.root / name
+        folder.mkdir(exist_ok=True)
+        address = f'https://{name}.example/' + ('search?q=PLAINVALUE-ADDRESS' if name == 'search' else '')
+        (folder / 'first.har').write_text(json.dumps({'log': {'entries': [request(address, body), *requests]}}))
+        (folder / 'rendered.html').write_text(body)
+        self.env.update(STUB_HAR=str(folder / 'first.har'), STUB_HTML=str(folder / 'rendered.html'), STUB_URL=address)
+        self.env.pop('STUB_PAGE_LOG', None)
+        if log:
+            (folder / 'page-log.json').write_text(json.dumps(log))
+            self.env['STUB_PAGE_LOG'] = str(folder / 'page-log.json')
+        run = self.start(*start, url=address)
+        for command in ('capture', 'analyze', 'end'):
+            code, out, err = self.run_cmd(command)
+            self.assertEqual(code, 0, out + err)
+        self.run_folder, self.report = run, Path(self.notes(run)['report_dir'])
+        self.assert_no_secret(*self.written())
+        self.assert_no_value()
+        return self.product()
+
+    def test_each_product_type_ranks_first_on_its_own_markers(self):
+        for name in SITES:
+            with self.subTest(name):
+                found = self.site(name)
+                self.assertEqual(found['ranking'][0]['type'], name, [(r['type'], r['score']) for r in found['ranking']])
+                self.assertEqual((found['guess'], found['basis']), (name, 'inferred'))
+
+    def test_the_shop_is_commerce_with_each_marker_weighted_and_cited(self):
+        self.drafted('shop', 'https://shop.example/')
+        found = self.product()
+        self.assertEqual(found['ranking'][0]['type'], 'commerce')
+        self.assertEqual(sorted(r['type'] for r in found['ranking']), sorted(
+            ['content', 'feed', 'editor', 'commerce', 'dashboard', 'chat', 'media', 'booking', 'search']))
+        scores = [r['score'] for r in found['ranking']]
+        self.assertEqual(scores, sorted(scores, reverse=True))
+        top = found['ranking'][0]
+        markers = {m['marker']: m for m in top['markers']}
+        self.assertLessEqual({'product-jsonld', 'cart-route', 'add-to-cart', 'prices', 'shop-platform'}, set(markers))
+        self.assertTrue(markers['shop-platform']['evidence'], 'a technology marker cites its evidence')
+        self.assertEqual(top['score'], sum(m['weight'] for m in top['markers']))
+        FeaturesTest.assert_cited(self, [m for r in found['ranking'] for m in r['markers']])
+
+    def test_the_markdown_leads_with_the_focus_and_the_inferred_guess(self):
+        self.drafted('shop', 'https://shop.example/', '--focus', 'how the cart works')
+        lines = self.markdown('product').split('\n')
+        self.assertEqual(lines[2], "Owner's focus: how the cart works")
+        page_ = '\n'.join(lines)
+        self.assertIn('**commerce** (inferred', page_)
+        self.assertIn('| product-jsonld | 4 |', page_)
+        self.assertEqual(self.product()['focus'], 'how the cart works')
+
+    def test_a_thin_capture_says_so(self):
+        self.drafted('bare', 'https://thin.example/')
+        self.assertIsNone(self.product()['guess'])
+        page_ = self.markdown('product')
+        self.assertIn("Owner's focus: none given", page_)
+        self.assertIn('thin', page_)
 
 
 class FocusTest(Drafted):
