@@ -157,6 +157,38 @@ class SameViewTest(FixOutput):
         self.assertNotIn('redirected', self.data['run']['pages'][0])
 
 
+class NamedRobotsGroupsTest(FixOutput):
+    """The indexability hint reads each search engine's own robots.txt group, not `*` alone."""
+
+    def hint(self, path):
+        answers = self.root / 'discovery.json'
+        answers.write_text(json.dumps({f'{SITE}/robots.txt': {
+            'status': 200, 'type': 'text/plain', 'text': (FIXED / 'robots-named-groups.txt').read_text()}}))
+        self.env['STUB_FETCH'] = str(answers)
+        html = page('<main>words</main>')
+        self.captured(har(entry(SITE + path, 'Document', html)), html, url=SITE + path)
+        self.analyzed()
+        return self.one('seo', 'hint', 'indexability')
+
+    def test_a_path_only_the_star_group_disallows_is_indexable_for_the_engines_with_their_own_group(self):
+        found = self.hint('/ideas/')
+        self.assertEqual(found['value'], 'indexable for Googlebot and Bingbot; robots.txt disallows it for crawlers '
+                         'without a group of their own (*)')
+        self.assertEqual(found['flags'], {'robots_txt': 'blocked for some', 'crawlers': [
+            '*: disallowed', 'Googlebot: allowed by its own group', 'Bingbot: allowed by its own group']})
+
+    def test_each_engine_gets_its_own_answer(self):
+        found = self.hint('/pin/1/')
+        self.assertEqual(found['value'], 'indexable for Googlebot; robots.txt disallows it for Bingbot and crawlers '
+                         'without a group of their own (*)')
+
+    def test_a_path_every_checked_group_disallows_is_not_indexable_though_another_group_may_allow_it(self):
+        found = self.hint('/private/x')
+        self.assertEqual(found['value'], 'not indexable: robots.txt disallows it for Googlebot, Bingbot and crawlers '
+                         'without a group of their own (*)')
+        self.assertEqual(found['flags']['robots_txt'], 'blocked')
+
+
 class RedactionTest(FixOutput):
     """Cloudflare's challenge parameters and any `tk` name are credentials wherever an address shows."""
 

@@ -40,8 +40,11 @@ recipe for this deep dive and its verdict line ([report.md](report.md)).
   five files at most), each with the answer's `status`, `type` and `bytes`. A web page where a file
   was asked for reads `not a robots file` or `not a sitemap`. A file the site did not serve is an
   absence with its status.
-- `hint` `indexability` (per page): from robots.txt for `*`, the robots meta tag and
-  X-Robots-Tag. Confirm or overrule it; it does not say what a named crawler is told.
+- `hint` `indexability` (per page): from robots.txt, the robots meta tag and X-Robots-Tag.
+  robots.txt is read for `*`, Googlebot and Bingbot, each engine by its own group when the file
+  has one. `robots_txt` is `allowed`, `blocked` (all three), `blocked for some` (the value names
+  who is refused) or `unknown`; `crawlers` gives each answer when an engine has its own group.
+  Confirm or overrule it; other named crawlers are not judged.
 - Artifacts: `anatomy/<page>/document.md` (the head in order, with `<title>`, `canonical`, `base`
   and their lines) and `diff.md` (the regions a crawler without scripts never sees). The raw
   discovery files and their content types are in the private `capture/discovery/` (`index.json`).
@@ -115,7 +118,7 @@ One row per model of how the site feeds crawlers. Fill the last column with this
 | Dynamic rendering for bots | served HTML differs by user agent (needs a second run as a crawler) | one served file for every agent |
 | Deliberate discovery | a real robots.txt with Sitemap lines; a sitemap with `lastmod` covering the templates | robots.txt missing or an app shell; no sitemap |
 | Rich results | JSON-LD of a type per template | `structured-data` absent everywhere |
-| Kept out of the index | `noindex` in meta or `X-Robots-Tag`; `Disallow: /` on `*` | `indexability: indexable` |
+| Kept out of the index | `noindex` in meta or `X-Robots-Tag`; `Disallow: /` on `*` or an engine's own group | `indexability: indexable` |
 
 ## What it means
 
