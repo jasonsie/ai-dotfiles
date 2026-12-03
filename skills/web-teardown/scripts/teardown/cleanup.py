@@ -1,9 +1,9 @@
 """The private data's life cycle: the sweep every run starts with, and the owner's wipe.
 
 Sweep deletes run folders older than KEEP_DAYS and the browser left by any run no longer in
-progress. Wipe deletes the whole private root, or one site's runs, only after the owner's OK
-(--yes); without it, it lists what it would delete. Report folders are the owner's: wipe lists
-the ones it knows and never deletes them.
+progress. Wipe deletes the whole private root, or one site's runs (its host with or without `www.`,
+on any port unless one is named), only after the owner's OK (--yes); without it, it lists what it
+would delete. Report folders are the owner's: wipe lists the ones it knows and never deletes them.
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import shutil
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 from . import Refusal, browser, runs
 from .paths import human, size, state_root
@@ -74,13 +74,32 @@ def host_of(site: str) -> str:
     return urlparse(site).netloc if '://' in site else site
 
 
+def host_and_port(netloc: str) -> tuple[str, int | None]:
+    """A host without its `www.`, and the port when one is written."""
+    parts = urlsplit(f'//{netloc}')
+    try:
+        port = parts.port
+    except ValueError:
+        raise Refusal(f'not a host: {netloc}') from None
+    return (parts.hostname or '').removeprefix('www.'), port
+
+
+def is_of_site(netloc: str | None, site: str) -> bool:
+    """Whether a run's host belongs to the named site: www or not, and on any port unless one is named."""
+    if not netloc:
+        return False
+    host, port = host_and_port(netloc)
+    wanted_host, wanted_port = host_and_port(site)
+    return host == wanted_host and wanted_port in (None, port)
+
+
 def wipe(site: str | None, yes: bool) -> int:
     index_path = state_root() / 'index.json'
     index = json.loads(index_path.read_text()) if index_path.is_file() else {}
     host = host_of(site) if site else None
-    chosen = [run for run in all_runs() if host is None or runs.notes(run).get('host') == host]
+    chosen = [run for run in all_runs() if host is None or is_of_site(runs.notes(run).get('host'), host)]
     reports = sorted({entry['report_dir'] for name, entry in index.items()
-                      if host is None or entry.get('host') == host})
+                      if host is None or is_of_site(entry.get('host'), host)})
     if host is not None and not chosen and not reports:
         raise Refusal(f'no runs of {host} to delete')
     what = f'every run of {host}' if host else f'the private root {state_root()}'
@@ -113,7 +132,7 @@ def wipe(site: str | None, yes: bool) -> int:
         index.pop(run.name, None)
         if run == in_progress:
             (state_root() / 'current').unlink(missing_ok=True)
-    for name in [name for name, entry in index.items() if entry.get('host') == host]:
+    for name in [name for name, entry in index.items() if is_of_site(entry.get('host'), host)]:
         index.pop(name)
     index_path.write_text(json.dumps(index, indent=2, ensure_ascii=False) + '\n')
     print(f'deleted {len(chosen)} run(s) of {host}')

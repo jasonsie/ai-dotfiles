@@ -1,4 +1,6 @@
 """web-teardown: spec review round 1, through the command (harness in test_web_teardown.py)."""
+import json
+
 from test_web_teardown import Teardown
 
 
@@ -86,3 +88,38 @@ class CrawlBudgetTest(Teardown):
             self.assertEqual(code, 2, budget)
             self.assertIn('at least 1', err)
             self.assertEqual(self.calls('agent-browser'), [])
+
+
+class WipeOneSiteTest(Teardown):
+    """`wipe <host>` takes every run of that site: with or without www, on any port."""
+
+    def ran(self, url):
+        run = self.start(url=url)
+        self.assertEqual(self.run_cmd('end')[0], 0)
+        return run
+
+    def test_a_bare_host_takes_its_www_and_port_runs(self):
+        mine = [self.ran(url) for url in ('https://a.example/', 'https://www.a.example/', 'http://A.example:8443/')]
+        theirs = [self.ran(url) for url in ('https://shop.a.example/', 'https://wwwa.example/', 'https://b.example/')]
+        code, out, _ = self.run_cmd('wipe', 'a.example')
+        self.assertEqual(code, 2)
+        for run in mine:
+            self.assertIn(f'- {run.name} (', out)
+        for run in theirs:
+            self.assertNotIn(f'- {run.name} (', out)
+        self.assertEqual(self.run_cmd('wipe', 'a.example', '--yes')[0], 0)
+        self.assertEqual([run.exists() for run in mine + theirs], [False] * 3 + [True] * 3)
+        index = json.loads((self.state / 'index.json').read_text())
+        self.assertEqual(sorted(index), sorted(run.name for run in theirs))
+
+    def test_a_www_address_takes_the_bare_host_too(self):
+        bare = self.ran('https://a.example/')
+        self.assertEqual(self.run_cmd('wipe', 'https://www.a.example/cart', '--yes')[0], 0)
+        self.assertFalse(bare.exists())
+
+    def test_a_named_port_takes_only_that_ports_runs(self):
+        dev = self.ran('http://www.a.example:8443/')
+        other = self.ran('https://a.example/')
+        self.assertEqual(self.run_cmd('wipe', 'a.example:8443', '--yes')[0], 0)
+        self.assertFalse(dev.exists())
+        self.assertTrue(other.exists())
