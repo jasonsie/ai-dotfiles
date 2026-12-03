@@ -82,7 +82,7 @@ tools check ─▶ opening question ─▶ start ─▶ capture ─▶ analyze �
    [references/report.md](references/report.md); [references/report-skeleton.md](references/report-skeleton.md)
    shows parts 1 to 4 on a real run. Survey in this order:
    1. Settle the product type from `design/product.md`, read its playbook
-      (`references/playbooks/README.md`, then `<type>.md`), and pick the defining constraints the
+      ([references/playbooks/README.md](references/playbooks/README.md), then `<type>.md`), and pick the defining constraints the
       run's numbers support.
    2. Look for sources the site's makers published, as report.md's "Observed, inferred,
       documented" says; number them D1, D2 ….
@@ -146,7 +146,7 @@ The owner can run the same commands in any terminal.
 
 Each question below is a deep dive the report may hold and a verdict line its appendix always
 holds; its reference is the recipe for both. The primary type's playbook in
-`references/playbooks/` ranks them and adds the type's own dives (masonry layout, list
+[references/playbooks/](references/playbooks/README.md) ranks them and adds the type's own dives (masonry layout, list
 virtualization).
 
 | Question | Reference |

@@ -184,7 +184,7 @@ Close the part with an **overall approach** table: decision, choice, basis, evid
 | State | `state-library`, `client-cache`, `storage`, `hydration` `holds` | `document.md` "Inline payloads", `inspect code` |
 | Styling | `component-library`, `token`, `palette`, `stylesheets`, `font`, `icon-set` | `document.md` (style blocks, encapsulation attributes) |
 | Hosting and edge | `hosting`, `technology`, `cdn`, `cache-policy`, `third-party` | `document.md` "First response" |
-| The type's own | what its playbook lists for it | the playbook's "what to look for" |
+| The type's own | what its playbook's "Decisions" lists for it | the options table's "Look in" column; the own dive's **Look in** |
 
 **When the run cannot show it.** A decision with no evidence (state with no store found, data
 fetching on a site with no calls) still gets its block: the options, and "the run shows none of
@@ -365,7 +365,7 @@ about this site, with the web search and fetch tools the CLI has, or `curl -sL <
 by the site's public name and its framework; send no value from the run. Look in this order: the
 site's own engineering blog and talks; a source repository it links (footer, `github.com` in
 `api-path` or `third-party` items, source-map paths); the framework's showcase or case study; the
-primary type's playbook list of where makers publish. Record each source as a D-number with its
+primary type's playbook ([playbooks/README.md](playbooks/README.md)) list of where makers publish. Record each source as a D-number with its
 date and what it supports.
 
 **Rules for a documented claim.**
@@ -396,7 +396,7 @@ page, then say where the other templates differ.
 
 ## What the contract takes from a playbook
 
-Each `references/playbooks/<id>.md` (the index is `references/playbooks/README.md`) serves this
+Each `playbooks/<id>.md` (the index is [playbooks/README.md](playbooks/README.md)) serves this
 contract. The report takes from it:
 
 | Playbook gives | Report part | Used as |
