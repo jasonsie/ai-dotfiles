@@ -24,7 +24,7 @@ leans on it.
 | Marker | Weight | What it sees | Confirm by hand |
 |---|---|---|---|
 | `image-cards` | 4 | a repeated sibling structure, eight or more, each holding an image (`design/components.md`, "holds an image") | the cards are the content, not a logo strip or a footer of icons |
-| `paged-calls` | 2 | an `endpoint` whose `pagination` flag says cursor, page or offset | the paged call returns the cards (its response shape in `design/entities.md`) |
+| `paged-calls` | 2 | an `endpoint` or `graphql-operation` whose `pagination` flag says cursor, page or offset | the paged call returns the cards (its response shape in `design/entities.md`) |
 | `infinite-scroll` | 2 | the feature "load more as you scroll" or "load more items": `role="feed"`, `data-infinite-scroll`, an `infinite-scroll` class, or `IntersectionObserver` beside a paged call | a scroll journey shows the next page arriving |
 | `image-cdn` | 2 | three or more images whose address carries a width, quality or format parameter (`w=`, `q=`, `fm=`, `auto=`, `dpr=`) | the host is an image service; name it from `third-party` or `cdn` |
 | `srcset` | 1 | three or more images with `srcset` | — |

@@ -61,6 +61,13 @@ class Seen:
     def endpoints(self, test) -> Cited | None:
         return self.items('api', 'endpoint', test)
 
+    def paged(self) -> Cited | None:
+        for kind in ('endpoint', 'graphql-operation'):
+            found = self.items('api', kind, lambda item: bool((item.get('flags') or {}).get('pagination')))
+            if found:
+                return found
+        return None
+
     def json_ld(self, *types: str) -> Cited | None:
         return self.items('seo', 'tag', lambda item: item['name'] == 'structured-data'
                           and bool(set(types) & set(str(item.get('value') or '').split(', '))))
@@ -169,8 +176,7 @@ MARKERS = (  # (type, marker id, weight, what it sees, how to find it)
     ('content', 'search-box', 1, 'a way to search', lambda s: s.feature('search')),
     ('feed', 'image-cards', 4, 'a card with an image, repeated eight times or more', lambda s: s.structures(
         8, lambda row, _: 'holds an image' in row['markers'])),
-    ('feed', 'paged-calls', 2, 'calls paged by cursor, page or offset', lambda s: s.endpoints(
-        lambda i: bool((i.get('flags') or {}).get('pagination')))),
+    ('feed', 'paged-calls', 2, 'calls paged by cursor, page or offset', lambda s: s.paged()),
     ('feed', 'infinite-scroll', 2, 'more loads as the page scrolls', lambda s: s.feature('load more as you scroll', 'load more items')),
     ('feed', 'image-cdn', 2, 'images asked for by width or quality', lambda s: s.elements(
         lambda n: n.tag in ('img', 'source') and bool(IMAGE_RESIZE.search(n.attrs.get('src', '') + n.attrs.get('srcset', ''))), 3)),

@@ -8,6 +8,7 @@ Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_fix_out
 import json
 from pathlib import Path
 import unittest
+from urllib.parse import quote
 
 from test_web_teardown import FIXTURES
 from test_web_teardown_gaps import Gaps, entry, har
@@ -187,6 +188,40 @@ class NamedRobotsGroupsTest(FixOutput):
         self.assertEqual(found['value'], 'not indexable: robots.txt disallows it for Googlebot, Bingbot and crawlers '
                          'without a group of their own (*)')
         self.assertEqual(found['flags']['robots_txt'], 'blocked')
+
+
+class PaginationTest(FixOutput):
+    """A cursor is a cursor under the names sites give it, wherever the call carries it."""
+
+    CALLS = {  # path: (query, response body)
+        'resource': ('data=' + quote(json.dumps({'options': {'bookmarks': ['SECRET-MARK-IN']}, 'context': {}})),
+                     {'resource_response': {'data': []}}),
+        'answered': ('q=1', {'resource_response': {'bookmark': 'SECRET-MARK-OUT', 'data': []}}),
+        'next-snake': ('q=1', {'meta': {'next_cursor': 'SECRET-NEXT'}}),
+        'next-camel': ('q=1', {'data': {'nextCursor': None}}),
+        'relay': ('q=1', {'data': {'feed': {'pageInfo': {'endCursor': 'SECRET-END', 'hasNextPage': True}}}}),
+        'continuation': ('q=1', {'contents': [{'continuation': 'SECRET-MORE'}]}),
+    }
+    NOT_PAGED = {
+        'saved': ('q=1', {'data': {'bookmark': True, 'bookmarks': 3}}),
+        'info': ('q=1', {'pageInfo': {'title': 'About'}}),
+        'filtered': ('data=' + quote(json.dumps({'options': {'page_title': 'x'}})), {'items': []}),
+    }
+
+    def test_a_cursor_is_found_by_name_in_nested_answers_and_json_parameters(self):
+        calls = [entry(f'{SITE}/api/{name}?{query}', 'Fetch', json.dumps(body))
+                 for name, (query, body) in {**self.CALLS, **self.NOT_PAGED}.items()]
+        graph = entry(f'{SITE}/graphql', 'Fetch', json.dumps({'data': {'feed': {'pageInfo': {'hasNextPage': False}}}}),
+                      method='POST')
+        graph['request']['postData'] = {'text': json.dumps({'query': 'query Feed { feed { pageInfo { hasNextPage } } }'})}
+        self.captured(har(entry(f'{SITE}/', 'Document', page('x')), *calls, graph), page('x'), url=f'{SITE}/')
+        self.analyzed()
+        found = {item['name']: item['flags'].get('pagination') for item in self.items('api', 'endpoint')}
+        self.assertEqual(found, {**{f'GET /api/{name}': 'cursor' for name in self.CALLS},
+                                 **{f'GET /api/{name}': None for name in self.NOT_PAGED}})
+        self.assertEqual(self.one('api', 'graphql-operation', 'Feed')['flags']['pagination'], 'cursor')
+        self.assertEqual(self.one('api', 'convention', 'pagination')['value'], 'cursor')
+        self.assertIn('paged-calls', json.dumps(json.loads((self.run_folder / 'design/product.json').read_text())))
 
 
 class RedactionTest(FixOutput):
