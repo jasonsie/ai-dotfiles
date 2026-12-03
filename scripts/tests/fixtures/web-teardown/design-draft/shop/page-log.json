@@ -1,0 +1,28 @@
+{
+ "nav": [],
+ "ws": [],
+ "sse": [],
+ "storage": {
+  "local": [
+   {
+    "key": "cart",
+    "chars": 40,
+    "shape": {
+     "items": [
+      {
+       "productId": 0,
+       "qty": 0
+      }
+     ]
+    }
+   },
+   {
+    "key": "theme",
+    "chars": 4,
+    "shape": null
+   }
+  ],
+  "session": [],
+  "databases": []
+ }
+}

@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import Refusal, addresses, anatomy, checks, fingerprints, openapi, redact, runs, timeline, tools
+from . import Refusal, addresses, anatomy, checks, design, fingerprints, openapi, redact, runs, timeline, tools
 from .evidence import Evidence
 from .paths import state_root
 from .questions import (accessibility, api, authentication, caching, code, data_flow, design_system, flows,
@@ -68,6 +68,7 @@ def analyze(run_name: str | None) -> int:
     print(f"  for the agent: {run / 'evidence.json'}")
     print(f"  for the report: {report / 'evidence.md'}")
     print(openapi.write(run, report, pages, notes['host']))
+    print(design.write(run, report, questions, notes))
     print('next: write report.md in the report folder from this evidence, as the skill says')
     return 0
 

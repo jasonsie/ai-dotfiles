@@ -57,6 +57,72 @@ class Drafted(Teardown):
         return (self.report / 'design' / f'{part}.md').read_text()
 
 
+class FeaturesTest(Drafted):
+    def features(self):
+        self.drafted('shop', 'https://shop.example/')
+        return {row['feature']: row for row in self.draft('features')['features']}
+
+    def assert_cited(self, rows):
+        """Every row cites evidence ids evidence.json holds, or anchors that start with a page, and says
+        observed or inferred, and from what."""
+        evidence = json.loads((self.run_folder / 'evidence.json').read_text())
+        known = {item['id'] for items in evidence['questions'].values() for item in items}
+        for row in rows:
+            self.assertTrue(row['evidence'] or row['anchors'], row)
+            self.assertLessEqual(set(row['evidence']), known, row)
+            for anchor in row['anchors']:
+                self.assertRegex(anchor, r'^(p\d\d |journey )', row)
+            self.assertIn(row['basis'], ('observed', 'inferred'), row)
+            if row['basis'] == 'inferred':
+                self.assertTrue(row['inferred_from'], row)
+
+    def test_forms_are_features_by_purpose_with_where_and_the_basis(self):
+        found = self.features()
+        for feature in ('search', 'sign in', 'subscribe by email', 'filter the results'):
+            self.assertIn(feature, found)
+        self.assertEqual(found['search']['basis'], 'observed')
+        self.assertEqual(found['search']['pages'], ['p01'])
+        self.assertEqual(found['search']['templates'], ['/'])
+        self.assertRegex(found['sign in']['anchors'][0], r'^p01 rendered\.html:\d+$')
+        self.assertEqual(found['subscribe by email']['basis'], 'inferred')
+        self.assert_cited(found.values())
+
+    def test_controls_menus_dialogs_and_shortcuts_are_features(self):
+        found = self.features()
+        self.assertIn('add to the cart', found)
+        self.assertTrue(any('×8' in signal for signal in found['add to the cart']['signals']))
+        self.assertIn('open a menu (Account menu)', found)
+        self.assertIn('open a dialog (Quick view)', found)
+        self.assertIn('use the keyboard shortcut Control+K', found)
+        self.assertIn('play video', found)
+
+    def test_addresses_calls_and_graphql_operations_are_features_with_their_evidence(self):
+        found = self.features()
+        self.assertIn('keep a cart', found)
+        self.assertIn('check out', found)
+        self.assertEqual(found['load products']['signals'], ['GET /api/products'])
+        self.assertTrue(found['load products']['evidence'])
+        self.assertIn('run the ProductReviews GraphQL query', found)
+        scroll = found['load more as you scroll']
+        self.assertEqual(scroll['basis'], 'inferred')
+        self.assertTrue(any(anchor.startswith('p01 https://shop.example/static/app.js:') for anchor in scroll['anchors']))
+
+    def test_the_markdown_lists_the_features_and_no_field_value(self):
+        self.features()
+        page = self.markdown('features')
+        for words in ('| search |', 'subscribe by email', 'observed', 'inferred from', 'p01 rendered.html:'):
+            self.assertIn(words, page)
+
+    def test_a_signed_in_run_quotes_no_page_text(self):
+        run = self.drafted('shop', 'https://shop.example/', '--sign-in')
+        notes = self.notes(run)
+        self.assertTrue(notes['sign_in'])
+        page = self.markdown('features')
+        self.assertNotIn('Account menu', page)
+        self.assertNotIn('Search products', page)
+        self.assertIn('open a menu', page)
+
+
 class FocusTest(Drafted):
     def test_focus_is_kept_in_the_run_notes_and_the_evidence(self):
         run = self.drafted('bare', 'https://thin.example/', '--focus', 'how the list stays fast')
