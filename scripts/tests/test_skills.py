@@ -15,7 +15,8 @@ import installer
 skills = load('install/skills.py')
 import adapters  # noqa: E402  (on the path once skills.py is loaded)
 
-PI_EXTENSION = adapters.get('pi').extension
+PI_EXTENSIONS = adapters.get('pi').extensions
+PI_EXTENSION = PI_EXTENSIONS[0]  # the hooks extension
 ROOTS = sorted({where(cli, 'skills') for cli in CLIS})
 
 MAX_SKILL_BYTES = 20_000
@@ -289,7 +290,7 @@ class InstallSkillsTest(unittest.TestCase):
         self.assertFalse(self.daily_log.exists())
 
     def test_the_repo_has_what_the_links_point_at(self):
-        for target in (*skills.COMMANDS.values(), PI_EXTENSION.target):
+        for target in (*skills.COMMANDS.values(), *(extension.target for extension in PI_EXTENSIONS)):
             self.assertTrue((skills.WORKSPACE / target).is_file(), target)
 
     def test_from_a_linked_worktree_skills_are_read_there_and_linked_into_the_main_checkout(self):
@@ -503,6 +504,38 @@ class InstallSkillsTest(unittest.TestCase):
         self.extension.write_text('// mine')
         with self.assertRaisesRegex(ValueError, 'refusing'):
             self.install(('pi',))
+
+    def test_every_declared_pi_extension_is_linked_previewed_and_unlinked(self):
+        second = type(PI_EXTENSION)('ai-dotfiles-second.ts', 'scripts/second.ts', ('ai-dotfiles-old-second.ts',))
+        (self.repo / 'scripts').mkdir(exist_ok=True)
+        (self.home / '.pi/agent').mkdir(parents=True)
+        other = self.extension.parent / second.name
+        with patch.object(type(adapters.get('pi')), 'extensions', (PI_EXTENSION, second)):
+            self.install(('pi',))
+            self.assertIn(str(other), self.output)  # the dry run names both
+            self.assertIn(str(self.extension), self.output)
+            self.assertFalse(other.is_symlink())
+            self.install(('pi',), apply=True)
+            self.assertEqual(os.readlink(other), str(self.repo / second.target))
+            self.assertEqual(os.readlink(self.extension), str(self.repo / PI_EXTENSION.target))
+            self.assertEqual(self.install(('pi',)), 0)
+            self.install(('pi',), apply=True, uninstall=True)
+            self.assertFalse(other.is_symlink())
+            self.assertFalse(self.extension.is_symlink())
+            other.write_text('// mine')
+            with self.assertRaisesRegex(ValueError, 'refusing'):
+                self.install(('pi',))
+            self.assertFalse(self.extension.is_symlink())  # nothing written on refusal
+            other.unlink()
+            retired = self.extension.parent / 'ai-dotfiles-old-second.ts'
+            self.install(('pi',), apply=True)
+            retired.symlink_to(self.repo / 'scripts/old.ts')
+            receipt = self.home / skills.RECEIPT
+            data = json.loads(receipt.read_text())
+            data['links'][str(retired)] = str(self.repo / 'scripts/old.ts')
+            receipt.write_text(json.dumps(data))
+            self.install(('pi',), apply=True)
+            self.assertFalse(retired.is_symlink())
 
     def folder(self, root):
         return sorted(path for path in self.skill_links() if path.startswith(root))
