@@ -13,7 +13,8 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import addresses, redact, runs, timeline_report
+from . import addresses, hars, redact, runs, timeline_report
+from .files import read_json
 from .paths import private_folder
 from .questions.caching import TIMED, arrivals, edge_words, entries_of
 from .questions.security_headers import asked_document, header_map
@@ -24,13 +25,13 @@ FIRST_PARTY = 'first party'
 
 
 def analyze_run(run: Path, evidence) -> None:
-    pages = load(run / 'capture/pages.json') or []
+    pages = read_json(run / 'capture/pages.json') or []
     report = Path(runs.notes(run)['report_dir'])
     for template, members in templates(pages):
         first = members[0]
         folder = run / 'capture' / first['page']
-        found = build(first, load(folder / 'first.har'), load(folder / 'trace-summary.json'), load(folder / 'page-log.json'),
-                      load(folder / 'cache-state.json'), load(folder / 'second.har'))
+        kept = ('first.har', 'trace-summary.json', 'page-log.json', 'cache-state.json', 'second.har')
+        found = build(first, *(read_json(folder / name) for name in kept))
         if found is None:
             continue
         found = {'page': first['page'], 'template': template, 'pages': [p['page'] for p in members], **found}
@@ -50,7 +51,7 @@ def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
 
 def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, state: dict | None,
           second: dict | None) -> dict | None:
-    entries = [e for e in (har or {}).get('log', {}).get('entries', [])
+    entries = [e for e in hars.entries(har)
                if urlsplit(e['request']['url']).scheme in ('http', 'https')]
     document = asked_document(entries, page)  # the load's first document: the timeline starts there
     if document is None:
@@ -169,10 +170,3 @@ def add_evidence(evidence, found: dict, artifact: str) -> None:
                  value=f"{len(found['requests'])} requests: {counts}; {artifact}",
                  flags={'traced': found['traced'], 'pages': found['pages']},
                  source={'load': 'first', 'file': 'first.har'})
-
-
-def load(path: Path):
-    try:
-        return json.loads(path.read_text())
-    except (OSError, ValueError):
-        return None

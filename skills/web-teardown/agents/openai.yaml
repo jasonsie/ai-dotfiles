@@ -1,3 +1,5 @@
 interface:
   display_name: "Web Teardown"
   short_description: "Take a website apart and explain how it is built"
+policy:
+  allow_implicit_invocation: true

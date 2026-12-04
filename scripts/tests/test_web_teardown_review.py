@@ -1,0 +1,138 @@
+"""web-teardown: spec review round 1, through the command (harness in test_web_teardown.py)."""
+import json
+from pathlib import Path
+
+from test_web_teardown import Teardown
+
+
+class AbStaysInTheRunTest(Teardown):
+    """`ab` refuses what would leave the run's profile, browser or folder."""
+
+    def refused(self, *args):
+        self.log.write_text('')
+        code, _, err = self.run_cmd('ab', *args)
+        self.assertEqual(code, 2, f'{args} was not refused')
+        self.assertEqual(self.calls('agent-browser'), [], f'{args} reached agent-browser')
+        return err
+
+    def allowed(self, *args):
+        self.log.write_text('')
+        code, out, err = self.run_cmd('ab', *args)
+        self.assertEqual(code, 0, f'{args}: {out}{err}')
+        self.assertEqual(self.calls('agent-browser')[-1][1], ['--content-boundaries', *args])
+
+    def test_refuses_to_attach_to_another_browser_or_engine(self):
+        self.start()
+        for args in (('--auto-connect', 'open', 'https://example.com/'), ('open', '--cdp', '9222'),
+                     ('--cdp=9222', 'snapshot'), ('--cdp-headers', '{}', 'snapshot'), ('--engine', 'firefox', 'open'),
+                     ('-p', 'browserbase', 'open'), ('--provider', 'kernel', 'open'),
+                     ('--executable-path', '/bin/chrome', 'open'), ('connect', '9222'),
+                     ('--json', '--headed', 'false', 'connect', '9222')):
+            self.assertIn('another browser', self.refused(*args))
+
+    def test_refuses_another_profile_or_session(self):
+        self.start()
+        for args in (('--profile', 'Default', 'open'), ('--session', 'mine', 'open'), ('--session-name', 'mine', 'open'),
+                     ('--namespace', 'mine', 'open'), ('--args', '--user-data-dir=/x', 'open'),
+                     ('--config', 'mine.json', 'open'), ('profiles',)):
+            self.assertIn('fresh profile', self.refused(*args))
+
+    def test_refuses_to_save_or_load_state_outside_the_run(self):
+        self.start()
+        for args in (('state', 'save', 'state.json'), ('state', 'load', 'state.json'), ('--json', 'state', 'list'),
+                     ('--state', 'state.json', 'open'), ('--restore', 'open'), ('--restore-save', 'always', 'close'),
+                     ('auth', 'save', 'me'), ('cookies', 'set', '--curl', 'cookies.txt')):
+            self.assertIn('outside the run', self.refused(*args))
+
+    def test_refuses_to_move_the_runs_files(self):
+        self.start()
+        for args in (('--download-path', '/x', 'open'), ('--screenshot-dir', '/x', 'screenshot')):
+            self.assertIn("run's folder", self.refused(*args))
+
+    def test_refuses_commands_that_get_around_the_check_or_change_the_pinned_tool(self):
+        self.start()
+        for args in (('mcp',), ('chat', 'open my mail'), ('plugin', 'add', 'x'), ('install',), ('upgrade',)):
+            self.refused(*args)
+
+    def test_batch_items_are_checked_like_commands(self):
+        self.start()
+        self.assertIn('outside the run', self.refused('batch', 'open', 'state save state.json'))
+        self.assertIn('another browser', self.refused('batch', '--bail', 'open --cdp 9222'))
+        self.assertIn('as arguments', self.refused('batch', '--bail'))
+        self.allowed('batch', '--bail', 'open https://example.com/', 'snapshot -i')
+
+    def test_ordinary_commands_pass_even_when_an_operand_is_a_refused_word(self):
+        self.start()
+        self.allowed('snapshot', '-i')
+        self.allowed('--headed', 'false', 'fill', '@e1', 'state')
+        self.allowed('find', 'text', 'connect', 'click')
+        self.allowed('--max-output', '500', 'cookies', 'get')
+        self.allowed('skills', 'get', 'core')
+
+    def test_no_setting_of_the_owners_shell_or_config_reaches_a_run(self):
+        run = self.start()
+        self.env.update(AGENT_BROWSER_CDP='9222', AGENT_BROWSER_AUTO_CONNECT='1', AGENT_BROWSER_PROVIDER='kernel',
+                        AGENT_BROWSER_STATE='state.json', AGENT_BROWSER_RESTORE='mine')
+        self.allowed('snapshot')
+        env = self.calls('agent-browser')[-1][2]
+        for name in ('CDP', 'AUTO_CONNECT', 'PROVIDER', 'STATE', 'RESTORE'):
+            self.assertNotIn(f'AGENT_BROWSER_{name}', env)
+        config = Path(env['AGENT_BROWSER_CONFIG'])  # naming a file turns off ~/.agent-browser/config.json
+        self.assertTrue(config.resolve().is_relative_to(run))
+        self.assertEqual(json.loads(config.read_text()), {})
+
+
+class CrawlBudgetTest(Teardown):
+    """A crawl budget is a number of pages, at least one."""
+
+    def test_start_refuses_a_budget_below_one(self):
+        self.install_tools()
+        for budget in ('0', '-3'):
+            code, _, err = self.run_cmd('start', 'https://example.com/', '--extra-checks', '--crawl-budget', budget)
+            self.assertEqual(code, 2, budget)
+            self.assertIn('at least 1', err)
+            self.assertFalse((self.state / 'current').exists())
+
+    def test_crawl_refuses_a_budget_below_one_before_it_opens_a_page(self):
+        self.start('--extra-checks')
+        for budget in ('0', '-3'):
+            self.log.write_text('')
+            code, _, err = self.run_cmd('crawl', '--budget', budget)
+            self.assertEqual(code, 2, budget)
+            self.assertIn('at least 1', err)
+            self.assertEqual(self.calls('agent-browser'), [])
+
+
+class WipeOneSiteTest(Teardown):
+    """`wipe <host>` takes every run of that site: with or without www, on any port."""
+
+    def ran(self, url):
+        run = self.start(url=url)
+        self.assertEqual(self.run_cmd('end')[0], 0)
+        return run
+
+    def test_a_bare_host_takes_its_www_and_port_runs(self):
+        mine = [self.ran(url) for url in ('https://a.example/', 'https://www.a.example/', 'http://A.example:8443/')]
+        theirs = [self.ran(url) for url in ('https://shop.a.example/', 'https://wwwa.example/', 'https://b.example/')]
+        code, out, _ = self.run_cmd('wipe', 'a.example')
+        self.assertEqual(code, 2)
+        for run in mine:
+            self.assertIn(f'- {run.name} (', out)
+        for run in theirs:
+            self.assertNotIn(f'- {run.name} (', out)
+        self.assertEqual(self.run_cmd('wipe', 'a.example', '--yes')[0], 0)
+        self.assertEqual([run.exists() for run in mine + theirs], [False] * 3 + [True] * 3)
+        index = json.loads((self.state / 'index.json').read_text())
+        self.assertEqual(sorted(index), sorted(run.name for run in theirs))
+
+    def test_a_www_address_takes_the_bare_host_too(self):
+        bare = self.ran('https://a.example/')
+        self.assertEqual(self.run_cmd('wipe', 'https://www.a.example/cart', '--yes')[0], 0)
+        self.assertFalse(bare.exists())
+
+    def test_a_named_port_takes_only_that_ports_runs(self):
+        dev = self.ran('http://www.a.example:8443/')
+        other = self.ran('https://a.example/')
+        self.assertEqual(self.run_cmd('wipe', 'a.example:8443', '--yes')[0], 0)
+        self.assertFalse(dev.exists())
+        self.assertTrue(other.exists())

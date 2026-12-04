@@ -47,12 +47,18 @@ def save_notes(run: Path, data: dict) -> None:
     (run / 'run.json').write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n')
 
 
-def start(url: str, report_dir: str | None, pages: list[str] | None, mobile: bool = False,
+def require_budget(pages: int) -> None:
+    if pages < 1:
+        raise Refusal(f'the crawl budget is a number of pages, at least 1, not {pages}')
+
+
+def start(url: str, report_dir: str | None, pages: list[str] | None, *, mobile: bool = False,
           journeys: list[str] | None = None, headed: bool = False, extra_checks: bool = False,
           crawl_budget: int = 50, sign_in: bool = False, focus: str | None = None) -> int:
     parsed = urlparse(url)
     if parsed.scheme not in ('http', 'https') or not parsed.hostname:
         raise Refusal(f'not a web address: {url}')
+    require_budget(crawl_budget)
     headed = headed or sign_in  # the owner signs in in a window
     journeys = ['sign-in', *(journeys or [])] if sign_in and 'sign-in' not in (journeys or []) else journeys
     problems = tools.problems()

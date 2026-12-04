@@ -13,7 +13,7 @@ from pathlib import Path
 from . import browser, code_window, redact
 
 PRESSES = 40
-LISTED = 20  # stops a flag lists
+LISTED = 20
 STUCK = 3  # presses in a row on one element before Tab counts as not moving it
 PAGE = 'the page itself'
 WIDTH = 80  # characters of one stop's description

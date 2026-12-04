@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from urllib.parse import urldefrag, urljoin, urlsplit
 
-from .. import dom, redact
+from .. import dom, hars, redact
 from .caching import resource_type
 from .security_headers import QUESTION, main_document, source
 from .stack import site
@@ -18,7 +18,7 @@ UNNAMED = (None, 'no element names it (an import, or an element removed since)')
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
-    entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
+    entries = hars.entries(capture.get('har'))
     document = main_document(entries, page)
     if document is None:
         return

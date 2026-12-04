@@ -1,4 +1,5 @@
-"""The crawl, the extra checks' second part (R20): one page of each kind of address, in the run's browser.
+"""The crawl, the extra checks' second part: one page of each kind of address, in the run's browser,
+since how a site is built shows in its kinds of page, not their number.
 
 Addresses come from the links on every captured page, the route manifests, and the sitemap.xml and
 robots.txt the capture kept (its Allow and Disallow lines are addresses too: the owner chose no
@@ -16,7 +17,7 @@ from pathlib import Path
 import re
 from urllib.parse import urljoin, urlsplit
 
-from . import Refusal, addresses, capture, checks, runs
+from . import Refusal, addresses, capture, checks, hars, runs
 from .paths import private_folder
 from .questions import routing
 from .questions.stack import site
@@ -26,6 +27,8 @@ ADDRESSES = 5000  # addresses kept from sitemaps
 
 
 def crawl(budget: int | None, stop: bool) -> int:
+    if budget is not None:
+        runs.require_budget(budget)
     run = runs.require_current()
     notes = runs.notes(run)
     checks.gate(notes)
@@ -36,7 +39,7 @@ def crawl(budget: int | None, stop: bool) -> int:
         return 0
     if not (run / 'capture/pages.json').is_file():
         raise Refusal('nothing captured yet: run `web-teardown capture` first; the crawl starts from its pages')
-    budget = budget if budget is not None else notes.get('crawl_budget') or DEFAULT_BUDGET
+    budget = budget if budget is not None else notes.get('crawl_budget', DEFAULT_BUDGET)
     start = urlsplit(notes['url'])
     own = site(start.hostname or '')
     log = {'budget': budget, 'sources': {}, 'visited': [], 'stopped': None}
@@ -95,10 +98,7 @@ def page_addresses(run: Path, page: dict) -> list[str]:
     links = routing.Links()
     links.feed((folder / 'rendered.html').read_text() if (folder / 'rendered.html').is_file() else '')
     found = links.addresses(base)
-    try:
-        entries = json.loads((folder / 'first.har').read_text())['log']['entries']
-    except (OSError, ValueError, KeyError):
-        entries = []
+    entries = hars.page_entries(folder) or []
     for entry in entries:
         text = entry['response'].get('content', {}).get('text') or ''
         patterns = [p for p, _ in routing.next_routes(text)] if routing.NEXT_BUILD.search(text) else []

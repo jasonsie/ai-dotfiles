@@ -9,8 +9,9 @@ from __future__ import annotations
 import re
 
 from .. import dom, redact
+from ..markdown import table
 from .features import field_words, is_search, label_of
-from .rows import Cited, INFERRED, basis_cell, table, where_cell
+from .rows import Cited, INFERRED, basis_cell, where_cell
 from .site import Page, Site, walk
 
 TYPES = ('content', 'feed', 'editor', 'commerce', 'dashboard', 'chat', 'media', 'booking', 'search')

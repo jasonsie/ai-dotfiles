@@ -12,11 +12,13 @@ import re
 from urllib.parse import urlsplit
 
 from .. import redact, regions
+from ..files import read_json
+from ..markdown import table
 from ..questions import api, data_flow
 from ..questions.stack import site as registrable
 from .features import embedded_hosts
-from .rows import Cited, INFERRED, OBSERVED, basis_cell, listed, table, where_cell
-from .site import Page, Site, read_json, short_address
+from .rows import Cited, INFERRED, OBSERVED, basis_cell, listed, where_cell
+from .site import Page, Site, short_address
 
 ENTITIES, FIELDS, SHOWN_FIELDS, DRAWN, DRAWN_FIELDS, SAMPLED = 40, 30, 12, 15, 10, 5
 ID_KEYS = {'id', '_id', 'uuid', 'objectid', 'guid'}

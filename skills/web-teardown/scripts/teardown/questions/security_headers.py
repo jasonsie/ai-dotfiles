@@ -1,4 +1,4 @@
-"""Security headers: what the site serves the browser, read from the first load. Never probed (R1).
+"""Security headers: what the site serves the browser, read from the first load. Never probed: a run only observes.
 
 Per page, the main document's security headers, each present or absent; a CSP set by a meta tag in
 the rendered page; the cookies' flags, never their values, from the browser's cookie jar and from
@@ -9,7 +9,7 @@ from __future__ import annotations
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
-from .. import addresses, redact
+from .. import addresses, hars, redact
 
 QUESTION = 'security-headers'
 ISOLATED = 'crossOriginIsolated'  # the global the capture reads for this answer
@@ -20,7 +20,7 @@ WHEN_PRESENT = ('content-security-policy-report-only',)  # worth an item only wh
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
-    entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
+    entries = hars.entries(capture.get('har'))
     rendered = capture.get('rendered')
     document = main_document(entries, page)
     if document is not None:

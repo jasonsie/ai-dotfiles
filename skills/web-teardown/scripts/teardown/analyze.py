@@ -11,14 +11,15 @@ from pathlib import Path
 
 from . import Refusal, addresses, anatomy, checks, design, fingerprints, openapi, redact, runs, timeline, tools
 from .evidence import Evidence
+from .files import read_json
 from .paths import state_root
 from .questions import (accessibility, api, authentication, caching, code, data_flow, design_system, flows,
                         internationalization, rendering, routing, security_headers, seo, stack, subresources)
 
 ANALYZERS = (rendering, security_headers, subresources, accessibility, stack, api, code, data_flow, caching, seo,
              internationalization, design_system, authentication)  # the last four read stack and code items
-RUN_ANALYZERS = (flows, routing, checks, data_flow, caching, seo, authentication, accessibility,  # the whole run: journeys, routes, checks, stores, caches, sign-in, findings
-                 timeline, anatomy)  # each template: its load, its document and scripts
+RUN_ANALYZERS = (flows, routing, checks, data_flow, caching, seo, authentication, accessibility,
+                 timeline, anatomy)
 
 
 def analyze(run_name: str | None) -> int:
@@ -34,15 +35,15 @@ def analyze(run_name: str | None) -> int:
     for page in pages:
         folder = run / 'capture' / page['page']
         rendered = folder / 'rendered.html'
-        files = {'har': load_json(folder / 'first.har'), 'cookies': load_json(folder / 'cookies.json'),
+        files = {'har': read_json(folder / 'first.har'), 'cookies': read_json(folder / 'cookies.json'),
                  'rendered': text(rendered), 'react_tree': text(folder / 'react-tree.txt'),
-                 'suspense': text(folder / 'suspense.md'), 'vitals': load_json(folder / 'vitals.json'),
-                 'a11y': load_json(folder / 'a11y.json'), 'storage': load_json(folder / 'storage.json'),
-                 'globals': load_json(folder / 'globals.json'),
-                 'page_log': load_json(folder / 'page-log.json'), 'second_har': load_json(folder / 'second.har'),
-                 'trace': load_json(folder / 'trace-summary.json'), 'keyboard': load_json(folder / 'keyboard.json'),
-                 'cache_state': load_json(folder / 'cache-state.json'),
-                 'maps': [{**m, 'map': load_json(folder / m['file'])} for m in load_json(folder / 'maps.json') or []
+                 'suspense': text(folder / 'suspense.md'), 'vitals': read_json(folder / 'vitals.json'),
+                 'a11y': read_json(folder / 'a11y.json'), 'storage': read_json(folder / 'storage.json'),
+                 'globals': read_json(folder / 'globals.json'),
+                 'page_log': read_json(folder / 'page-log.json'), 'second_har': read_json(folder / 'second.har'),
+                 'trace': read_json(folder / 'trace-summary.json'), 'keyboard': read_json(folder / 'keyboard.json'),
+                 'cache_state': read_json(folder / 'cache-state.json'),
+                 'maps': [{**m, 'map': read_json(folder / m['file'])} for m in read_json(folder / 'maps.json') or []
                           if m.get('file')]}
         for analyzer in ANALYZERS:
             analyzer.analyze(page, files, evidence)
@@ -76,10 +77,3 @@ def analyze(run_name: str | None) -> int:
 
 def text(path: Path) -> str | None:
     return path.read_text(errors='replace') if path.is_file() else None
-
-
-def load_json(path: Path) -> dict | None:
-    try:
-        return json.loads(path.read_text())
-    except (OSError, ValueError):
-        return None

@@ -4,10 +4,11 @@ the step's request log. A request the recorder did not log has no trigger: a ste
 from __future__ import annotations
 
 from collections import defaultdict
-import json
 from pathlib import Path
 
+from . import hars
 from .callers import Callers
+from .files import read_json
 from .questions.code import scripts
 from .questions.endpoint_facts import described, origin
 from .questions.security_headers import main_document
@@ -19,8 +20,8 @@ class Steps:
 
     def __init__(self, run: Path):
         served: dict[str, str] = {}
-        for page in read(run / 'capture/pages.json') or []:
-            entries = (read(run / 'capture' / page['page'] / 'first.har') or {}).get('log', {}).get('entries', [])
+        for page in read_json(run / 'capture/pages.json') or []:
+            entries = hars.page_entries(run / 'capture' / page['page']) or []
             document = main_document(entries, page)
             for entry in [*scripts(entries), *([document] if document else [])]:
                 served.setdefault(entry['request']['url'], body(entry))
@@ -29,7 +30,7 @@ class Steps:
     def triggers(self, folder: Path, page_address: str):
         """A function that gives each request-log item of the step, asked in order, its trigger in words."""
         queues = defaultdict(list)
-        for call in read(folder / 'calls.json') or []:
+        for call in read_json(folder / 'calls.json') or []:
             queues[(call.get('type'), *key(call.get('method') or 'GET', str(call.get('url'))))].append(call)
 
         def asked(entry: dict) -> str:
@@ -39,10 +40,3 @@ class Steps:
             return described(recorded(queue.pop(0), self.callers) if queue else None, origin(page_address))
 
         return asked
-
-
-def read(path: Path):
-    try:
-        return json.loads(path.read_text())
-    except (OSError, ValueError):
-        return None

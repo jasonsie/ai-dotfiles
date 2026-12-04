@@ -1,4 +1,4 @@
-"""The extra checks (R16, R17): requests a visitor's browser would not make on its own.
+"""The extra checks: requests a visitor's browser would not make on its own, on any site the owner says yes for.
 
 They run only when the owner said yes at the opening question (`start --extra-checks`): the code
 refuses otherwise. This part makes one standard GraphQL introspection request per GraphQL
@@ -14,7 +14,7 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
-from . import Refusal, browser, redact, runs
+from . import Refusal, browser, hars, redact, runs
 from .paths import private_folder
 from .questions import api, flows
 from .questions.rendering import visible_text
@@ -79,10 +79,7 @@ def seen(run: Path) -> tuple[list[str], list[str]]:
     own = site(urlsplit(pages[0].get('final_url') or pages[0]['url']).hostname or '')
     entries = []
     for page in pages:
-        try:
-            entries += json.loads((run / 'capture' / page['page'] / 'first.har').read_text())['log']['entries']
-        except (OSError, ValueError, KeyError):
-            pass
+        entries += hars.page_entries(run / 'capture' / page['page']) or []
     for folder in sorted((run / 'capture/journeys').glob('j*/s*')):
         entries += [flows.entry(found) for found in flows.read(folder)['requests']]
     endpoints, origins = [], []
@@ -169,9 +166,9 @@ def front_document(run: Path) -> str:
     """The first page's document as the server sent it."""
     try:
         page = json.loads((run / 'capture/pages.json').read_text())[0]
-        entries = json.loads((run / 'capture' / page['page'] / 'first.har').read_text())['log']['entries']
     except (OSError, ValueError, KeyError, IndexError):
         return ''
+    entries = hars.page_entries(run / 'capture' / page['page']) or []
     found = main_document(entries, page)
     return (found or {}).get('response', {}).get('content', {}).get('text') or ''
 

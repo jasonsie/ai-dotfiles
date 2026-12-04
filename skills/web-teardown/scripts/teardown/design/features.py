@@ -12,8 +12,9 @@ import re
 from urllib.parse import urlsplit
 
 from .. import dom
+from ..markdown import table
 from ..questions.stack import site as registrable
-from .rows import Cited, INFERRED, OBSERVED, basis_cell, listed, table, where_cell
+from .rows import Cited, INFERRED, OBSERVED, basis_cell, listed, where_cell
 from .site import Page, Site, walk
 
 ROWS, SIGNALS, NAMES = 80, 6, 12

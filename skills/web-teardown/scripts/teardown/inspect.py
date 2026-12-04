@@ -7,18 +7,18 @@ anatomy/ files hold everything.
 from __future__ import annotations
 
 import argparse
-import json
 from pathlib import Path
 import re
 from urllib.parse import urldefrag, urlsplit
 
-from . import Refusal, a11y_inspect, addresses, anatomy, code_window, payloads, redact, runs, script_roles, timeline_report
+from . import Refusal, a11y_inspect, addresses, anatomy, code_window, hars, payloads, redact, runs, script_roles, timeline_report
 from .design import show
+from .files import read_json
 from .paths import state_root
-from .quoting import quoted
 from .questions.caching import resource_type
 from .questions.code import scripts as script_entries
 from .questions.design_system import stylesheet_text
+from .quoting import quoted
 
 OWN_OPTIONS = ('-h', '--help', '--find', '--context', '--run')
 HOPS = 20
@@ -109,14 +109,14 @@ class Analyzed:
 
     def __init__(self, run: Path):
         self.run = run
-        pages = read(run / 'capture/pages.json')
+        pages = read_json(run / 'capture/pages.json')
         if pages is None:
             raise Refusal('nothing captured in this run')
         self.pages = pages
         self.templates = addresses.page_templates(pages)
 
     def view(self, first: str, name: str) -> dict:
-        found = read(self.run / 'anatomy' / first / f'{name}.json')
+        found = read_json(self.run / 'anatomy' / first / f'{name}.json')
         if found is None:
             raise Refusal(f'no {name} analysis for {first}: run `web-teardown analyze --run {self.run.name}`')
         return found
@@ -146,8 +146,8 @@ def code_lines(analyzed: Analyzed, argument: str, wanted: str, context: int) -> 
         raise Refusal('--find needs a text to look for')
     served: dict[str, tuple[str, str]] = {}  # address, redacted: (the page whose load first had it, its text)
     for page in analyzed.pages:
-        har = read(analyzed.run / 'capture' / page['page'] / 'first.har') or {}
-        for address, text in code_files(har.get('log', {}).get('entries', [])):
+        entries = hars.page_entries(analyzed.run / 'capture' / page['page']) or []
+        for address, text in code_files(entries):
             if text and not address.startswith('data:'):
                 served.setdefault(redact.url(address), (page['page'], text))
     matched = named(argument, list(served))
@@ -318,13 +318,6 @@ def diff_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
     if len(found['regions']) > CHANGES:
         rows.append(f"… {len(found['regions']) - CHANGES} more regions: anatomy/{page}/diff.md in the report folder")
     return lines + rows
-
-
-def read(path: Path):
-    try:
-        return json.loads(path.read_text())
-    except (OSError, ValueError):
-        return None
 
 
 def named(argument: str, found: list[str]) -> list[str]:

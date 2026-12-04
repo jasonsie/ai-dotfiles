@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
 
-from . import Refusal, addresses, browser, discovery, fingerprints, keyboard, redact, runs, trace
+from . import Refusal, addresses, browser, discovery, fingerprints, hars, keyboard, redact, runs, trace
 from .paths import private_folder
 from .questions.auth_signals import bot_checks
 from .questions.code import map_reference, scripts
@@ -178,10 +178,12 @@ def page_log(run: Path, folder: Path) -> list[str]:
 
 def blocked_by_bot_check(folder: Path) -> list[str]:
     """A note for each bot check that refused the first load: the owner may clear it in the visible browser."""
+    entries = hars.page_entries(folder)
+    if entries is None:
+        return []
     try:
-        entries = json.loads((folder / 'first.har').read_text())['log']['entries']
         jar = json.loads((folder / 'cookies.json').read_text()) if (folder / 'cookies.json').is_file() else []
-    except (OSError, ValueError, KeyError):
+    except (OSError, ValueError):
         return []
     rendered = (folder / 'rendered.html').read_text(errors='replace') if (folder / 'rendered.html').is_file() else None
     return [f"the site blocked the browser ({found['vendor']}, status {found['status']}): the owner can clear the check in "
@@ -219,10 +221,9 @@ def second_load(run: Path, folder: Path, url: str) -> list[str]:
 
 def source_maps(run: Path, folder: Path) -> list[str]:
     """Each source map the page's scripts point to, fetched once from the page (its session, its
-    origin) and kept in the private folder: a published map is a public discovery file (R1)."""
-    try:
-        entries = json.loads((folder / 'first.har').read_text())['log']['entries']
-    except (OSError, ValueError, KeyError):
+    origin) and kept in the private folder: a published map is public, so a run that only observes may read it."""
+    entries = hars.page_entries(folder)
+    if entries is None:
         return []
     index, seen, problems = [], set(), []
     for entry in scripts(entries):

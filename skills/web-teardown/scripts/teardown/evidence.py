@@ -11,7 +11,9 @@ from collections import Counter
 import json
 from pathlib import Path
 
-QUESTIONS = (  # the report's order (R2, R7); a question with no analyzer yet has no items
+from .markdown import cell
+
+QUESTIONS = (  # what the owner asks of a site, in the report's order; one with no analyzer has no items
     ('stack-and-hosting', 'Stack and hosting'), ('flows', 'Flows'), ('authentication', 'Authentication'),
     ('rendering', 'Rendering'), ('api', 'API'), ('routing', 'Routing'), ('data-flow', 'Data flow'),
     ('caching', 'Caching'), ('security-headers', 'Security headers'), ('seo', 'SEO'),
@@ -168,11 +170,6 @@ def other_reading(difference: dict, item: dict) -> str:
 
 def short(text: str) -> str:
     return text if len(text) <= DIFFERENCE_WIDTH else text[:DIFFERENCE_WIDTH - 1] + '…'
-
-
-def cell(value) -> str:
-    text = '' if value is None else str(value)
-    return text.replace('|', '\\|').replace('\n', ' ')
 
 
 def flags(found: dict | None) -> str:

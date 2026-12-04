@@ -13,7 +13,7 @@ import json
 import re
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
-from .. import addresses, redact
+from .. import addresses, hars, redact
 from ..addresses import LOCALE
 from .code import scripts
 from .rendering import visible_text
@@ -124,7 +124,7 @@ class Seen:
 
 def analyze(page: dict, capture: dict, evidence) -> None:
     seen = evidence.state(QUESTION, Seen)
-    entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
+    entries = hars.entries(capture.get('har'))
     address = page.get('final_url') or page['url']
     document = main_document(entries, page)
     server_html = (document or {}).get('response', {}).get('content', {}).get('text') or ''

@@ -7,11 +7,10 @@ and the report quotes only short snippets of it, each with its file and line.
 from __future__ import annotations
 
 import hashlib
-import json
 from pathlib import Path
 import subprocess
 
-from . import Refusal, runs, tools
+from . import Refusal, hars, runs, tools
 from .paths import private_folder, state_root
 
 
@@ -41,11 +40,7 @@ def unpack(script: str, run_name: str | None) -> int:
 
 def served(run: Path, script: str) -> str | None:
     for har in sorted((run / 'capture').glob('*/first.har')):
-        try:
-            entries = json.loads(har.read_text())['log']['entries']
-        except (OSError, ValueError, KeyError):
-            continue
-        for entry in entries:
+        for entry in hars.page_entries(har.parent) or []:
             if entry['request']['url'] in (script,) or entry['request']['url'].split('?', 1)[0] == script:
                 text = entry['response'].get('content', {}).get('text')
                 if text:

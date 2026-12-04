@@ -11,6 +11,7 @@ from __future__ import annotations
 from html.parser import HTMLParser
 import re
 
+from .. import hars
 from .security_headers import header_map, main_document, source, unloaded_view
 
 QUESTION = 'rendering'
@@ -37,7 +38,7 @@ PAINT_GAP_MS, PAINT_GAP_SHARE = 50, 0.25  # paint times closer than either are o
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
-    entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
+    entries = hars.entries(capture.get('har'))
     document = main_document(entries, page)
     server = (document or {}).get('response', {}).get('content', {}).get('text') or ''
     rendered = capture.get('rendered') or ''

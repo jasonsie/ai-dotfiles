@@ -16,7 +16,7 @@ from pathlib import Path
 import re
 from urllib.parse import parse_qsl, urljoin, urlsplit
 
-from .. import addresses, redact, run_graphs
+from .. import addresses, hars, redact, run_graphs
 from ..brackets import balanced
 from . import flows
 from .security_headers import asked_document, documents, landed_document, source, unloaded_view
@@ -56,10 +56,7 @@ def analyze_run(run: Path, evidence) -> None:
         folder = run / 'capture' / page['page']
         address = page.get('final_url') or page['url']
         seen += [(page['url'], 'page'), (address, 'page')]
-        try:
-            entries = json.loads((folder / 'first.har').read_text())['log']['entries']
-        except (OSError, ValueError, KeyError):
-            entries = []
+        entries = hars.page_entries(folder) or []
         for entry in entries:
             url, text = entry['request']['url'], entry['response'].get('content', {}).get('text') or ''
             parts = urlsplit(url)

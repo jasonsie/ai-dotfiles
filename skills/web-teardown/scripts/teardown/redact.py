@@ -159,7 +159,8 @@ def stand_in_text(text: str) -> str:
 
 
 # What a person types and a recording must not keep: no password rests on disk, even in the private
-# folder (R3, the spike's finding). Names only decide; a value is blanked, the field's name stays.
+# folder: the owner signs in, and the run may watch but never keep the password. Names only decide; a
+# value is blanked, the field's name stays.
 PASSWORD_NAME = re.compile(r'password|passwd|passcode|passphrase|pwd|(?:^|[-_.\[ ])(?:pass|pin|otp|totp|cvv|cvc)(?:$|[-_.\] ])'
                            r'|(?:mfa|verification|security|one[-_]?time)[-_]?(?:code|token|password)|card[-_]?number', re.I)
 MULTIPART_FIELD = re.compile(r'(Content-Disposition:[^\r\n]*?name="([^"]*)"[^\r\n]*\r?\n(?:[^\r\n]+\r?\n)*\r?\n)(.*?)(\r?\n--)',
