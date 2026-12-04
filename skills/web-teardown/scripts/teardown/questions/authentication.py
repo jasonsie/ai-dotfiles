@@ -147,17 +147,17 @@ class Signals:
 
     def add_requests(self, requests: list[Request]) -> None:
         self.requests += requests
-        for seen in requests:
+        for request in requests:
             for header in sig.TOKEN_HEADERS:
-                tokens = sig.jwts_in(seen.headers.get(header))
+                tokens = sig.jwts_in(request.headers.get(header))
                 if tokens:
                     self.jwts.setdefault('Authorization header' if header == 'authorization' else f'{header} header',
-                                         (tokens[0], seen.source))
-            if seen.method == 'POST' or sig.AUTH_PATH.search(urlsplit(seen.url).path):  # a sign-in answers with its token
-                for key, value in seen.answer.items():
+                                         (tokens[0], request.source))
+            if request.method == 'POST' or sig.AUTH_PATH.search(urlsplit(request.url).path):  # a sign-in answers with its token
+                for key, value in request.answer.items():
                     tokens = sig.jwts_in(value)
                     if tokens:
-                        self.jwts.setdefault(f'response body {key} ({auth_items.label(self, seen)})', (tokens[0], seen.source))
+                        self.jwts.setdefault(f'response body {key} ({auth_items.label(self, request)})', (tokens[0], request.source))
 
     def add_jar(self, jar: list, where: dict, page: str) -> None:
         for cookie in jar:
