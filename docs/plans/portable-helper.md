@@ -1108,3 +1108,134 @@ slices). They gave no answer on either before opening a new session.
 Left out of this design: moving the owner's Mac from today's install to the new one (a step of
 the build); each shelf repo's own grilling and the 17 pairs; whether the name is free on npm.
 
+## The second summary, 2026-12-04
+
+Shown after R10's pnpm was withdrawn and D51 to D54. The field names in `config.json` and the
+numbers in the plan are the agent's samples. The user was asked to answer "yes" or to correct by
+number, and answered with `/to-spec and /to-tickets` (see Open).
+
+```text
+once         mkdir ~/my-config && cd ~/my-config && npx ai-dotfiles init     the folder, from this machine (D19)
+each time    cd ~/my-config && npx ai-dotfiles          the whole pipe (D51)
+read only    cd ~/my-config && npx ai-dotfiles check    the plan, nothing written (reading 3)
+no network   npx ai-dotfiles pack, on a machine with one     bundle.tgz, carried with my-config/ (D52)
+             cd ~/my-config && <unpacked>/install.sh
+
+my-config/
+  config.json              the person writes it
+  rules.md                 their global rules, one text for every AI tool (D53)
+  home/                    ghostty, herdr, nvim: path for path, copied (D16, D54)
+  nodes/                   their own pipe steps, if any (D37)
+  config.lock.json         the tool writes it; committed (D36)
+  .local/installed.json    the tool writes it; git-ignored (D36)
+  .gitignore
+```
+
+```json
+{
+  "helper":   {"source": "github:jasonsie/ai-dotfiles", "version": "1.4.0"},
+  "apps":     ["claude-code", "codex", "pi", "antigravity", "gemini", "copilot",
+               "herdr", "ghostty", "nvim"],
+  "features": ["small-commits", "worktree-guard", "git", "herdr-title", "statusline",
+               "upstream-docs"],
+  "plugins":  [
+    {"name": "skill",       "source": "github:sieener/skill",       "version": "1.3.1"},
+    {"name": "superpowers", "source": "github:sieener/superpowers", "version": "7.0.0"}
+  ],
+  "pipe":     ["security-check", "adapter"],
+  "settings": {"claude-code": {"effortLevel": "high"}},
+  "mcp":      {"context7": {"command": "npx", "args": ["-y", "@upstash/context7-mcp"]}}
+}
+```
+
+```text
+ai-dotfiles 1.4.0 on ~/my-config
+apps      9 named; not found here: copilot (its config is written anyway, D41)
+          Claude desktop: left alone; its Code tab reads Claude Code's files (D39)
+features  small-commits, worktree-guard, git, herdr-title, statusline, upstream-docs
+pipe      security-check, adapter
+plugins   skill 1.3.1         exists, skipped
+          superpowers 7.0.0   new; check passed; noted: 1 hook
+                              15 skills into 4 skill folders; shadowed by skill: named here (D28)
+                              not carried: 1 hook (D27, D50)
+rules     rules.md to 4 files
+home      ~/.config/ghostty/config       same
+          ~/.config/herdr/config.toml    changed on this machine since the last run: backup, replace (D54)
+mcp       context7 to 6 apps; needs the network at each start (D44)
+remove    web-clipper 2.2.1: 1 skill; config.json no longer names it (D46)
+lock      superpowers: new at 7.0.0; web-clipper: gone (D48)
+Enter to go on, Ctrl-C to stop
+
+on the machine after
+  ~/.claude  ~/.codex  ~/.agents/skills  ~/.pi  ~/.gemini  ~/.copilot
+                                       real files: skills, commands, personas, rules,
+                                       settings keys, MCP entries, hook entries
+  ~/.config/ghostty  herdr  nvim       copies from home/
+  ~/.local/share/ai-dotfiles/1.4.0/    the helper's running code; ~/.local/bin/ai-dotfiles
+                                       points at it (D43)
+  ~/.local/state/ai-dotfiles/          backups (D16)
+  no store, no temporary folder left (D32)
+
+not installed by this repo (R9, D50)
+  the apps; Node and Python; an MCP server's package; a plugin's hook code, extension and
+  command on PATH; the journal plugin's job
+```
+
+The readings. Numbers 1 to 10 are the first summary's; 6 is settled by D54.
+
+1. Model keys (D2): seven keys leave the shipped config (Claude's `model`, `effortLevel`,
+   `advisorModel`; Codex's `model`, `model_reasoning_effort`; Pi's `defaultProvider`,
+   `defaultModel`). The two `skip*PermissionPrompt` keys stay.
+2. Plugin entry (D13): a repo source is fetched at the tag `v<version>` unless the entry names
+   another; the helper's own entry has the same shape; the fetch records each item's checksum.
+3. Read only (D18): the `--dry-run` flag goes. `npx ai-dotfiles check`, typed in the folder,
+   prints the plan and writes nothing; it is the one read-only command.
+4. A person's pipe scripts (D37): `init` writes `"pipe": ["security-check", "adapter"]`; a script
+   is any executable that gets the plugin's temporary folder as its one argument, and exit 0
+   passes; the plan names each script; `security-check` may be removed, and the plan then says so.
+5. Missing apps (D41): every named app's files are written and their folders created; `init`
+   lists only the apps it finds; the presence test feeds one information line.
+6. Settled by D54.
+7. After D50, on the owner's Mac: zkfy's hooks, MCP server and command, and web-clipper's command,
+   stop with the switch unless installed by hand or by the other session's work.
+   `lib/install/plugins.py` leaves this repo.
+8. D45 stands beside D50: this repo's own tools stay in the core until the app-side repo exists.
+9. Copilot CLI's adapter: personas in `~/.copilot/agents/*.agent.md`, MCP in
+   `~/.copilot/mcp-config.json`, no commands, no global rules file found. Its docs and Gemini
+   CLI's join the weekly mirror before either adapter is written.
+10. A cloud session clones the person's folder and runs the one command (D51); with no terminal
+    nothing waits.
+11. R10: only pnpm is withdrawn. Nothing it reopened is reopened, and an MCP server's package
+    stays the app side's.
+12. D51: `npx ai-dotfiles` is the helper's `bin`, run by Node. It fetches the helper version
+    `config.json` names, and each plugin that does not exist yet, into a temporary folder, then
+    runs that helper's `install.sh` on the current folder.
+13. D52: the bundle holds a checksum beside each item; without a network an item is checked
+    against it, and against the lock when the lock holds the same version.
+14. D53: the file's name is `rules.md`; each tool gets a real copy, not a link.
+15. D54: the receipt holds a checksum per placed file, which tells "the person edited `home/`"
+    (written, no wait) from "changed on this machine" (wait, backup, replace); a file equal to
+    its `home/` source is left as it is.
+16. Updates (D44): nothing checks for updates by itself; a person changes a version in
+    `config.json` and runs again, or brings a new bundle.
+17. Removals (D46): a run that removes anything waits for one key when a terminal is attached.
+18. Versions (D48): exact versions only; each run writes the lock from `config.json`; the lock
+    says what was installed, never what was only asked for; an unchanged version with a
+    different checksum is blocked; a deleted folder loses its receipt, and a new folder's first
+    run treats the placed files as not ours.
+19. The app side (R9): a plugin's hook code, MCP server packages, Pi extensions, commands on PATH
+    and the `journal` plugin's scheduled job are the other repo's.
+20. herdr, ghostty and nvim (D41 over D33): their files are written when the app is absent too,
+    and the plan names the missing app.
+21. The owner's Mac moving from today's install (links into the checkout, the old receipt in
+    `~/.local/state/ai-dotfiles/`) to the new one is a step of the build, not designed here.
+
+## Open
+
+The interview closed on 2026-12-04. The user answered the second summary with `/to-spec and
+/to-tickets`, correcting nothing; the agent's reading is that the twenty readings stand, shown and
+not corrected. What follows, in order: a PR with this record only; the spec and its tickets on
+the issue tracker; the build in slices.
+
+Not part of this design: what R9 moved to the app side (reading 19), and each shelf repo's own
+grilling with the 17 pairs, which is its own pass.
