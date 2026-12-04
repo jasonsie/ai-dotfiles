@@ -337,3 +337,187 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
   helper links skills only (flat names, the per-tool parts unused, a result other users of the
   plugin do not get); the manager from GitHub as today (no offline install).
 
+- **D10. A person's config is a folder of their own, in the shape of `reference/dotfiles`.** Chosen
+  by the user on 2026-12-03 ("1"), the agent's recommendation. One file says what is on (apps,
+  plugins and their versions, the journal folder, settings keys, MCP servers); a `home/` tree
+  mirrors `~` for the files the person writes (ghostty, herdr and nvim config, their global
+  rules, fanned out to each tool). The helper ships a starter copy and is pointed at the folder;
+  a person may keep it in a repo of their own. The owner's is the first, and what is theirs in
+  `config/` leaves this repo: the `on` switches, `global-agents.md`, `cli-settings.json`,
+  `mcp-servers.json`, `plugins.json`. What stays the helper's: where each tool reads things,
+  `cloud.json`, `upstream-docs.json`. This is what "dotfiles is the template" (D8) means for a
+  person's folder too. Cost, stated: a config format to keep stable, and a starter to maintain.
+  Rejected: one file in the home folder with no `home/` tree.
+
+- **D11. `npx` fills one folder from `config.json`; the `.sh` reads only that folder.** Proposed by
+  the user on 2026-12-03, in place of the agent's three options: "we could use npx to download
+  the required file into a specific folder. Therefore, .sh could read files. Meanwhile, if
+  off-line, we could also manually draw the required into this path to enable .sh to run.
+  Finally, we could actually update the config.json for npx to install the different version".
+  The agent answered yes: it fits R2 (the folder is filled by the network or by hand), R4 (two
+  commands), R8 (a plugin keeps its own release tag) and D10 (`config.json` already names the
+  versions). It replaces the agent's option 1, where one release carried fixed plugin copies.
+  The details below are the agent's; the user accepted all four on 2026-12-03 ("1"). Turned
+  down: the helper's version typed in the `npx` command, not named in `config.json`; one folder
+  per item, overwritten on a change of version.
+
+  ```text
+  my-config/config.json      "helper": "1.4.0", "plugins": {"skill": "1.2.0", "journal": "0.3.0"}
+
+  npx ai-dotfiles fetch --config ~/my-config      network; writes only the store
+  ~/.local/share/ai-dotfiles/store/               the folder; it stays (D9)
+    helper/1.4.0/
+    plugins/skill/1.2.0/
+    plugins/journal/0.3.0/
+  .../store/helper/1.4.0/install.sh --config ~/my-config     no network; reads the store
+  ```
+
+  - One folder per item and version, so an old version stays beside a new one: a change of
+    version is an edit of `config.json`, `npx`, then the `.sh`; going back is the same edit undone.
+  - The `.sh` never fetches. What `config.json` names and the store lacks is a line in the
+    report ("skill 1.2.0 is not in the store: run npx, or place it at <path>"), not a failure
+    of the run.
+  - Offline: copy the store from a machine that ran `npx`, or place an item by hand at its
+    path. The `.sh` checks an item's own manifest says the version its folder says.
+  - `config.json` names the helper's version too, so the folder of a person's config alone
+    reproduces a machine.
+
+- **D12. A plugin is a package `npx` can fetch.** The user on 2026-12-03, in place of an answer on
+  where `npx` gets a plugin: "we shall enable plugins to fit into the format requirement of npx.
+  Settle down this part ahead of your grilling question". Settled by the agent from npm 11.4.2's
+  own pages and a dry run of `npm pack` on the forks (no script run, nothing written); the user
+  has not yet confirmed the six rules.
+
+  What npm asks: a package is a folder with a `package.json`; npm takes one by name and version
+  from a registry, from a folder, from a `.tgz` file or URL, or from a repo
+  (`github:owner/repo#ref`) (`using-npm/package-spec.md`). `npm pack <spec>` turns any of them
+  into one `.tgz`.
+
+  The format a plugin meets:
+  1. `package.json` at its root, with `name` and `version`.
+  2. That version is the one in its per-tool manifests; a check in the plugin holds them equal.
+  3. The package carries every per-tool part. Folders that start with a dot are packed by
+     default; a `files` list, if the plugin adds one, has to name them.
+  4. Nothing runs at install: no `preinstall`, `install`, `postinstall` or `prepare` script is
+     needed, and the fetch always passes `--ignore-scripts`.
+  5. No `dependencies`: the store holds no `node_modules`. `devDependencies` are the plugin's own.
+  6. No `bin`. Only the helper has one: it is what `npx` runs.
+
+  How it is used: the helper's `bin` reads `config.json`, runs `npm pack <spec> --ignore-scripts`
+  per item, unpacks the `.tgz` into the item's folder in the store (D11) and checks the name and
+  version inside. By hand, offline: one `.tgz` per plugin and version, made by `npm pack` on any
+  machine, placed in the store. `npm pack --json` gives a checksum per `.tgz`.
+
+  Measured on the forks:
+
+  | Plugin | `package.json` today | Dry run | To do |
+  |---|---|---|---|
+  | superpowers | name, version 7.0.0, a `pi` key | 238 files, 685 KB; 12 per-tool folders in | nothing; a `files` list would drop 69 test and 49 doc files |
+  | skill | name, 1.3.1, `"private": true` | 188 files, 244 KB | nothing for a repo source; a registry needs `private` gone and a free name |
+  | agent-skills | none | fails: `Could not read package.json` | add one; its `validate-versions.js` to cover it |
+  | zkfy, web-clipper | none seen in the installed copy | not run | add one |
+  | journal, authoring | new repos | | born with one |
+  | the helper | none | | `package.json` with a `bin`, the fetch command |
+
+  Not verified: whether npm needs `git` on the machine for a repo source (a registry source
+  needs none). For the spike.
+
+- **D13. A plugin's entry in `config.json` names a source and a version; the source is any npm
+  spec, written as a repo by default.** Chosen by the user on 2026-12-03 ("1"), the agent's
+  recommendation: `"skill": {"source": "github:sieener/skill", "version": "1.3.1"}`, or a
+  registry name as the source. Why (agent): `npm pack` takes any spec, so one fetcher covers
+  both; a plugin needs only a tag to be usable, and publishing to a registry stays its own
+  choice (R8). Rejected: a registry name only (every plugin published first); a repo only (no
+  registry mirror where the host is blocked). D12's six rules were on the page with this
+  question and the user named no change to them.
+  Small calls the agent made with it, to be corrected if wrong: the helper's own entry has the
+  same shape; a repo source is fetched at the tag `v<version>` unless the entry names another
+  (today's plugins use `<name>--v<version>`); the fetch writes the checksum `npm pack` reports
+  beside each item in the store.
+
+- **D14. The helper runs on macOS and Linux.** Chosen by the user on 2026-12-03 ("1"), the agent's
+  recommendation. Windows is reported as unsupported; WSL counts as Linux. Why (agent): what
+  stays in the core is already POSIX (links, `SIGALRM` in `lib/door.py:77`, `fcntl` in the guard
+  and herdr-title), the tests run on Ubuntu in CI, and a cloud session runs the installer on a
+  Linux VM; with `journal` a plugin (D8), the one Mac-only thing left in the core is the flow
+  dialog (`worktree_flow.py:30`, `osascript`), which gets a terminal prompt as its Linux form.
+  Cost, stated: that second dialog, a Linux run of the installer in CI, each app's paths checked
+  on Linux. This is candidate 7, now real for the dialog; the schedule is `journal`'s own.
+  Rejected: macOS only; Windows too (links become copies, the door's time limit and the
+  guard's locks rewritten).
+
+- **D15. The `.sh` runs on Python 3.11, as today.** Chosen by the user on 2026-12-03 ("2"), against
+  the agent's recommendation (the floor lowered to 3.9, what a stock Mac has). A machine without
+  3.11 gets a clear report line and nothing installed until the person installs Python. The
+  `npx` fetch command is the helper's `bin`, run by Node. Kept by this choice: `tomllib`, the
+  standard-library-only rule, one Python in CI. Rejected: 3.9 (a TOML reader shipped, no newer
+  syntax in the core); Node (9,348 lines and their tests rewritten).
+
+- **D16. A person's folder overrides what the machine has; the structure has to be readable enough
+  to double-check and to customize.** The user on 2026-12-03, after asking the agent to restate
+  its concern (a file the person wrote before the helper sits where the `.sh` wants its link):
+  "Basically, we enable to override. But! we need to increase the readiability about 'this
+  config structure' for user to double-check or even customized". The agent had recommended
+  keeping the file and reporting it, with replacing as a flag. The agent's reading, not yet
+  confirmed:
+  - The file on the machine is replaced by the one in the person's folder. It is backed up
+    first, as every write is today, and the report names the backup.
+  - Today's stop ("Not created by this script; refusing to replace") goes for files under
+    `home/`.
+  - Readable means three things: the `home/` tree is the list of what gets placed, path for
+    path, with nothing renamed or generated; what is not in the folder is never touched; and a
+    plan shows each replacement before it happens.
+  - It follows that the starter's `home/` ships empty: a sample ghostty config in it would
+    replace a stranger's own on their first run.
+
+- **D17. The person reads what will happen before it happens; no extra flag.** The user on
+  2026-12-03, turning down the agent's `--yes` (and, before it, `--replace`): "we just need to
+  clarification of reading for use ahead of execution. No extra flag should be provided." So the
+  `.sh` gains no flag for this. The plan drawn under D16 is what the person reads, and it comes
+  before any write. The agent kept `--dry-run` here as today's flag; D18 drops it.
+
+- **D18. The `.sh` shows its plan, then waits for one key when a person is there; `--dry-run` goes.**
+  Chosen by the user on 2026-12-03: "agree to Q12-1", and "--dry-run could be disposed also".
+  When the run would replace a file that is not ours and a terminal is attached, it prints the
+  plan and waits (Enter to go on, Ctrl-C to stop); with no terminal it never waits. No flag
+  decides it. Rejected: printing the plan and running on; a plan only on request.
+  What dropping `--dry-run` touches (agent): the `AGENTS.md` rule "previews with `--dry-run`"
+  and its Verify line `install.sh --dry-run`, which `ship-pr` runs; the healthcheck, which
+  counts a dry run's `N changes` (`scripts/healthcheck.sh:31`); the tests that use the flag.
+  The agent's reading, not yet confirmed: the flag goes, planning without writing stays inside
+  (the plan before the wait and `ai-dotfiles check` both need it), and `check` is the one
+  read-only command.
+
+- **D19. `init` fills a new person's folder from what their machine already has.** Chosen by the
+  user on 2026-12-03 ("1"), the agent's recommendation. For each app that is present, `init`
+  copies the files the person wrote into `home/` (ghostty's `config`, herdr's `config.toml`,
+  their global rules) and writes a `config.json` that lists those apps and no plugins; an absent
+  app is left out. The first run of the `.sh` then replaces each file with a link to its own
+  content, so nothing on the machine changes and the person customizes from a working state
+  (D16). It never copies a settings file or a file that holds credentials. Cost, stated: each
+  app's declaration lists the files a person writes; an nvim folder that is its own repo is
+  copied without its `.git`, the original kept in the backup. Rejected: an empty starter the
+  person fills by hand.
+
+- **D20. The two commands use the folder they are run in; the folder carries its own `install.sh`.**
+  Chosen by the user on 2026-12-03 ("1"), the agent's recommendation, once the question was put
+  in plainer words ("how do the commands know which folder is yours"). In a person's folder,
+  `npx ai-dotfiles` reads `./config.json`, as npm reads `package.json`, and fills the store;
+  `./install.sh`, a small file `init` writes beside `config.json`, runs the installer of the
+  helper version `config.json` names, from the store, on that folder. No flag, no remembered
+  path; the folder can be moved or cloned. It replaces `--config` in D11's drawing and follows
+  the template, whose `rebuild.sh` is five lines that find their own place. Cost, stated: a copy
+  of the small script in every person's folder, so it stays tiny and does not change. Rejected:
+  a path `init` records once; one fixed place.
+
+- **D21. `config.json` names the core's features, and the core is on by default.** The user on
+  2026-12-03: "1.; and the core is enable in default". Option 1 was: nothing runs until
+  `config.json` names it, with `init` writing the list empty. The second half changes that
+  last part. The agent's reading, confirmed by the user that day ("yes, the first"): the rule stays one rule (a
+  feature runs when `config.json` names it, and what is not named is not touched), and `init`
+  writes the list with every core feature named, so a new person starts with the core on and
+  turns one off by deleting its name. The plan shown before the run (D18) lists each feature
+  that is on. Turned down: only the installer and the door on by default, features waiting to
+  be named. Known and accepted with it: a new person's agents get the commit gate from the
+  first run, until they delete its name.
+
