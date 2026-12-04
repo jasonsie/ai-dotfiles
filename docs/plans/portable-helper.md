@@ -906,3 +906,205 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
     line, git steps, docs mirror) stay in the core until the app-side repo exists. Only other
     plugins' programs are out.
 
+- **D51. With a network, a person types one command.** Chosen by the user on 2026-12-04 ("1"), the
+  agent's recommendation, on what was left of R10 once pnpm was withdrawn. In a person's folder,
+  `npx ai-dotfiles` runs the whole pipe: fetch, check, adapt, plan, wait, write (D34 as drawn).
+  `./install.sh` exists only inside an offline bundle; `npx ai-dotfiles init` is typed once,
+  before. Cost, stated: `my-config/` carries no `install.sh`, and every machine with a network
+  needs Node. Rejected: two commands (the fetch would have to leave files between them, in the
+  folder D32 dropped); an `install.sh` in the folder that calls `npx` itself.
+  What it changes (agent): D20 keeps its rule (a command uses the folder it is run in) and loses
+  the folder's own `install.sh`; D26 keeps where the pipe's steps run (Python 3.11, D15) and
+  loses "`npx` only fetches". The agent's readings, not yet confirmed:
+  - `npx ai-dotfiles` is the helper's `bin`, run by Node: it fetches the helper version
+    `config.json` names and the plugins into a temporary folder, then runs that helper's
+    `install.sh` on the current folder. So `install.sh` is one file with two callers: `npx` with
+    a network, the person without.
+  - A cloud session runs the one command (reading 10 said both).
+  - "Exists? skip" (D36) is asked before a plugin is fetched, so a plugin that exists is not
+    downloaded again.
+
+- **D52. An offline bundle holds the helper and the plugins; the person's folder travels by
+  itself.** Chosen by the user on 2026-12-04 ("1"), the agent's recommendation, after D51.
+
+  ```text
+  with a network   cd ~/my-config && npx ai-dotfiles pack        -> bundle.tgz
+  carried          bundle.tgz, and my-config/ (a clone or a copy; the lock is in it)
+  without          tar xf bundle.tgz -C <any folder>
+                   cd ~/my-config && <that folder>/install.sh    no network
+                   delete <that folder>
+  ```
+
+  The bundle's `install.sh` uses the folder it is run in, the rule `npx` follows (D20). Why
+  (agent): one bundle serves every folder that names the same versions, and the lock and the
+  receipt stay where D36 put them. Cost, stated: two things to carry. Rejected: the person's
+  folder inside the bundle (a second copy that drifts from their repo, the helper and plugins
+  unpacked into it, their `home/` files in every bundle).
+  The agent's reading, not yet confirmed: `pack` writes beside each item the checksum `npm pack`
+  reports (D13). Without a network, `install.sh` checks an item against that record, and against
+  the lock when the lock holds the same version (D29, D48).
+
+- **D53. A person's global rules are one file beside `config.json`.** Chosen by the user on
+  2026-12-04 ("1"), the agent's recommendation, on D10 against D16: D10 put the rules in `home/`,
+  "fanned out to each tool", and D16 made `home/` path for path, "with nothing renamed or
+  generated".
+
+  ```text
+  my-config/
+    config.json
+    rules.md      written to the rules path of every AI tool config.json names
+    home/         ghostty, herdr and nvim only; path for path (D16)
+  ```
+
+  Seen on the owner's Mac that day: `config/global-agents.md`, 21 lines, linked from
+  `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.pi/agent/AGENTS.md` and `~/.gemini/GEMINI.md`.
+  So D10 keeps one text for every tool and loses the rules' place in `home/`; D16 holds with no
+  exception; `GEMINI.md` is still written once for two apps (D40). Cost, stated: no rules per
+  tool; `init` on a machine whose tools hold different rules keeps the first it finds and lists
+  the rest, and the backups hold them (D16). Rejected: one file per tool under `home/` (the same
+  text kept in four files by hand); both, a `home/` file winning for its tool (two places to
+  look when a rule is wrong).
+  The agent's readings, not yet confirmed: the name `rules.md` is the agent's; each tool gets a
+  real copy, as every placed file is (D32), where today each has a link.
+
+- **D54. A `home/` file is a copy, and the person's folder wins when the machine's copy
+  changed.** Chosen by the user on 2026-12-04 ("1"), the agent's recommendation, on D19 (links)
+  against D33 (copies); it settles reading 6. A placed file that differs from what the last run
+  wrote is shown in the plan as "changed on this machine since the last run"; the run waits for
+  one key when a terminal is attached, backs the file up and replaces it (D16, D18). To keep the
+  machine's version, the person copies it into `home/` first. Seen on the owner's Mac that day:
+  `~/.config/herdr/config.toml` sits among herdr's logs and sockets and was written that
+  morning; LazyVim wrote `lazy-lock.json` and `lazyvim.json` into `~/.config/nvim/`; only the
+  person writes ghostty's `config`. Cost, stated: after an app rewrites its file the next run
+  stops for a key, and the app's change is lost unless it was copied back. Rejected: links into
+  `home/` (moving the folder breaks them, an exception to D32's real files, and an app that
+  saves by write-then-rename replaces the link); copies where a changed file is left and listed
+  (the person's own edit in `home/` would not land; against D16).
+  The agent's readings, not yet confirmed: the receipt (D36) holds a checksum per placed file,
+  which tells "the person edited `home/`" (written, no wait) from "changed on this machine"
+  (wait, backup, replace); a file equal to its `home/` source is left as it is, so the first run
+  after `init` (D19) writes nothing there.
+
+- **D55. The spec tests at three seams.** Chosen by the user on 2026-12-04 ("y"), the agent's
+  proposal under `to-spec`.
+  - The run, over three folders: a person's folder, the fetched items as the fetch or a bundle
+    leaves them, and a home folder. It returns the plan as records (candidate 5) and applies it.
+    This is today's seam grown from one step to the whole run: today a test calls one step's
+    `execute` on a temporary home folder. Each tool's adapter, the security check, a person's
+    pipe script, name clashes, `rules.md`, `home/` copies, settings keys, MCP entries, removals,
+    the lock and the receipt are tested through it and get no seam of their own; an app's own
+    command is a fake on PATH.
+  - The `npx` command, with sources that are folders on disk: `init`, a run that ends in the
+    first seam's run and leaves no temporary folder, `pack` and its bundle's `install.sh`,
+    `check`.
+  - The door, as it is.
+
+## Parked
+
+- From D7: how a plugin carries hook code without importing the core. R8 points at the plugin's
+  own wiring per tool, as zkfy has. `journal` (D8) needs its own way to install its job and read
+  the session stores. `authoring`'s skills name `ai-dotfiles`, worktree-guard and small-commits.
+
+## Facts for the D9 spike
+
+Read in the mirrored docs on 2026-12-03; none tested on a machine.
+
+- Claude Code: `claude plugin marketplace add ./folder`, then `plugin install`. A plugin the
+  marketplace names by a relative path is read from the folder in place, not copied
+  (`docs/upstream/claude/plugins/create-marketplace.md:216`). A folder that is not a git
+  repository has no tags to resolve a dependency range against (`dependencies.md:198`).
+- Codex: `codex plugin marketplace add` takes "local marketplace root directories"
+  (`codex/developer-commands.surface-cli.md:304`); it reads `.agents/plugins/marketplace.json`,
+  or a Claude one (`codex/enterprise/plugin-management.md:45`).
+- Pi: `pi install ./local-package`, "Loaded from the resolved path without copying"
+  (`pi/packages.md:17`, `:44`).
+- Antigravity: `agy plugin install </path/to/local/plugin>`, or the folder placed in
+  `~/.gemini/config/plugins/` (`antigravity/plugins.md:100-103`, `:145`).
+- Gemini CLI and Copilot CLI are not in the mirror. agent-skills' own pages say Gemini takes
+  skills from a folder and Copilot loads a folder for one session.
+- In the forks, superpowers' and skill's Claude marketplace name `"source": "./"`;
+  agent-skills' names GitHub, so its fork needs that one line changed.
+- So with a folder as the source, two tools read the plugin in place: the folder has to stay
+  where it is, which is candidate 6's question.
+
+## Facts 2026-12-04: a correct MCP entry whose app, package or network is missing
+
+Asked by the user before answering the MCP question under D41: "what if the config is correct
+withoud the npx installation, what will happen." Tested in throwaway config folders
+(`CLAUDE_CONFIG_DIR`, `PI_CODING_AGENT_DIR`, `CODEX_HOME`), three entries written by hand into
+each tool's file; the real config folders were not touched. Claude Code 2.1.336, Pi 1.7.0,
+Codex 0.172.0, npm 11.4.2.
+
+| Entry | Claude Code (`claude mcp list`) | Pi (`pi mcp list`) |
+|---|---|---|
+| `npx -y @upstash/context7-mcp` | Connected | connected, 2 tools |
+| `npx -y` on a package that does not exist | Failed to connect, `CONNECTION_CLOSED` | failed, with npm's `E404` text |
+| a command not on PATH | Failed to connect, `ENOENT: Executable not found in $PATH` | failed, `spawn ... ENOENT` |
+
+- An entry written by hand is read: no tool needed its own `mcp add` to have written it. Codex's
+  `mcp list` showed all three as `enabled`; it lists and does not test.
+- A server that cannot start does not stop the tool. Claude Code marks it failed and goes on
+  (`docs/upstream/claude/mcp.md:414`); its start limit is 30 seconds (`mcp-quickstart.md:340`).
+  Codex goes on without it unless the entry says `required = true`
+  (`docs/upstream/codex/extend/mcp.md:374-377`; start limit 10 seconds). Pi connects in the
+  background and reports once after startup (`docs/upstream/pi/mcp.md:101-103`). Antigravity
+  waits up to 5 minutes to connect (`docs/upstream/antigravity/mcp.md:164`); what it shows for a
+  failed server was not tested.
+- `npx -y <package>` asks the registry at every start, even with the package in the npx cache
+  (two cached copies here, 4.9.2 and 4.9.3): with the registry unreachable it failed in 0.3
+  seconds with `ECONNREFUSED`. With npm told it is offline (`npm_config_offline=true`) the cached
+  copy started. So today's `context7` entry does not start without a network.
+- Not established: whether naming an exact version avoids the registry. The test redirected the
+  registry, which also changes npm's cache keys, so its failure proves nothing.
+- Not tested: a first interactive run of an app on a file the helper created before the app was
+  installed; a real session in Codex or Antigravity with a failing server.
+
+## Facts 2026-12-04: pnpm on the owner's Mac
+
+Kept for the record: pnpm was withdrawn that day (R10). Read from pnpm's own help and one
+throwaway folder with no dependencies; nothing fetched.
+
+- pnpm 11.6.0 is installed (`brew`); Node v23.7.0; its store is `~/Library/pnpm/store/v11`.
+- A folder's own `postinstall` script runs at the end of `pnpm install`, also with `--offline`
+  (tested: the script's output printed, 0.3 seconds). So one `pnpm install` can fetch and then
+  run a step of ours.
+- `pnpm install` writes `pnpm-lock.yaml` and `node_modules/` in the folder.
+- `--offline` installs from the store only and fails on a package the store lacks.
+  `pnpm fetch` fills the store from a lockfile (marked experimental in its help).
+- A dependency's own install scripts do not run until approved (`pnpm approve-builds`).
+- `pnpm create <name>` makes a project from a `create-*` starter; `pnpm dlx` runs a package in a
+  temporary environment, as `npx` does.
+- Not tested: a `github:` dependency at a tag, and whether it needs `git` on the machine.
+
+## The ten readings shown with the summary, 2026-12-04
+
+Numbered as the user saw them. None is confirmed yet; the user answers "yes" or corrects by number.
+After the summary the user asked for the expected output and was shown it (commands, a sample
+`config.json`, the plan `./install.sh` prints, what is on the machine after, what is not installed,
+the order of the work: a PR with this record only, then a spec and tickets, then the build in
+slices). They gave no answer on either before opening a new session.
+
+1. Model keys (D2): seven keys leave the shipped config (Claude's `model`, `effortLevel`,
+   `advisorModel`; Codex's `model`, `model_reasoning_effort`; Pi's `defaultProvider`,
+   `defaultModel`). The two `skip*PermissionPrompt` keys stay.
+2. Plugin entry (D13): a repo source is fetched at the tag `v<version>` unless the entry names
+   another. The helper's own entry has the same shape.
+3. Dry run (D18): only the flag goes. `ai-dotfiles check` is the one read-only command.
+4. A person's pipe scripts (D37): any executable that gets the plugin's temp folder as its one
+   argument; exit 0 passes. `security-check` may be removed, and the plan then says so.
+5. Missing apps (D41): `init` lists only the apps it finds. The presence test feeds only the
+   information line.
+6. `home/` files: copied, not linked (D33 over D19; a link would break when the folder moves).
+7. After D50, on the owner's Mac: zkfy's hooks, MCP server and command, and web-clipper's command,
+   stop with the switch unless installed by hand or by the other session's work.
+   `lib/install/plugins.py` leaves this repo.
+8. D45 stands beside D50: this repo's own tools stay in the core until the app-side repo exists.
+9. Copilot CLI's adapter: personas in `~/.copilot/agents/*.agent.md`, MCP in
+   `~/.copilot/mcp-config.json`, no commands, no global rules file found. Its docs and Gemini
+   CLI's join the weekly mirror before either adapter is written.
+10. A cloud session clones the person's folder and runs both commands; with no terminal nothing
+    waits.
+
+Left out of this design: moving the owner's Mac from today's install to the new one (a step of
+the build); each shelf repo's own grilling and the 17 pairs; whether the name is free on npm.
+
