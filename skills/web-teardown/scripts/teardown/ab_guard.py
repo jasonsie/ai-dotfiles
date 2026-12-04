@@ -108,7 +108,9 @@ def output_paths(command: str, rest: list[str]) -> list[str | None]:
         return words[1:] if len(words) > 1 else [word for word in words if not is_selector(word)]
     if command == 'pdf':
         return words[:1] or [None]
-    if command == 'download' or command == 'record' and words[:1] in (['start'], ['restart']):
+    if command == 'download':
+        return words[1:2] or [None]
+    if command == 'record' and words[:1] in (['start'], ['restart']):
         return words[1:2] or [None]
     if command in ('trace', 'profiler') and words[:1] == ['stop']:
         return words[1:2] or [None]
