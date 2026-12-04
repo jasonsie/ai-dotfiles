@@ -1,5 +1,5 @@
 """What `ab` refuses: every flag and subcommand of the pinned agent-browser that would leave the run's
-browser, its fresh profile or its folder. The lists follow the pinned version's options: check them
+browser, its fresh profile or its folder, or hide that it is automated. The lists follow the pinned version's options: check them
 when the pin moves, the subcommands that write a file (`output_paths`) among them.
 """
 from __future__ import annotations
@@ -13,6 +13,7 @@ ATTACHES = 'it attaches to another browser or engine, which may hold sign-ins a 
 PROFILE = 'a run uses its own session and fresh profile, so that it cannot reach any other site the owner is signed in to'
 STATE = 'it saves or loads state (cookies, storage, passwords) outside the run'
 FOLDER = "the run's files stay in the run's folder"
+HIDES = 'a run never hides its automation, and this can change what the site sees of it'
 UNCHECKED = 'it runs commands this check never sees'
 PINNED = 'a run uses the pinned tools as installed: see `web-teardown tools`'
 
@@ -24,16 +25,17 @@ FLAGS = {
     **dict.fromkeys(('--state', '--restore', '--restore-save', '--restore-check-url', '--restore-check-text',
                      '--restore-check-fn', '--curl'), STATE),
     **dict.fromkeys(('--download-path', '--screenshot-dir'), FOLDER),
+    # the run's own recorder is registered through its environment, so no call needs these
+    **dict.fromkeys(('--user-agent', '--init-script', '--extension'), HIDES),
 }
 COMMANDS = {
     'connect': ATTACHES, 'profiles': PROFILE, 'state': STATE, 'auth': STATE,
     'mcp': UNCHECKED, 'chat': UNCHECKED, 'plugin': UNCHECKED, 'install': PINNED, 'upgrade': PINNED,
 }
 # global flags whose next argument is their value, so it is not the command
-VALUED = {'--headers', '--user-agent', '--proxy', '--proxy-bypass', '--init-script', '--enable', '--extension',
-          '--color-scheme', '--max-output', '--allowed-domains', '--action-policy', '--confirm-actions',
-          '--idle-timeout', '--device', '--screenshot-quality', '--screenshot-format', '--input-mode', '--model',
-          '--capture', '--ca-cert'}
+VALUED = {'--headers', '--proxy', '--proxy-bypass', '--enable', '--color-scheme', '--max-output',
+          '--allowed-domains', '--action-policy', '--confirm-actions', '--idle-timeout', '--device',
+          '--screenshot-quality', '--screenshot-format', '--input-mode', '--model', '--capture', '--ca-cert'}
 # a command's own flags whose next argument is their value, so it is not an operand
 COMMAND_VALUED = {'screenshot': {'--threshold'}, 'record': {'--fps', '--contact-sheet-threshold'},
                   'profiler': {'--categories'}}

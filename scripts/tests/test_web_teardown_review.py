@@ -49,6 +49,13 @@ class AbStaysInTheRunTest(Teardown):
         for args in (('--download-path', '/x', 'open'), ('--screenshot-dir', '/x', 'screenshot')):
             self.assertIn("run's folder", self.refused(*args))
 
+    def test_refuses_what_would_hide_the_automation(self):
+        self.start()
+        for args in (('--user-agent', 'Mozilla/5.0', 'open'), ('open', '--user-agent=Mozilla/5.0'),
+                     ('--init-script', 'hide.js', 'open'), ('--extension', '/x/stealth', 'open'),
+                     ('batch', 'open --init-script hide.js')):
+            self.assertIn('hides its automation', self.refused(*args))
+
     def test_refuses_commands_that_get_around_the_check_or_change_the_pinned_tool(self):
         self.start()
         for args in (('mcp',), ('chat', 'open my mail'), ('plugin', 'add', 'x'), ('install',), ('upgrade',)):
