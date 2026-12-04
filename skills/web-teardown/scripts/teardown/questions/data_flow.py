@@ -17,7 +17,7 @@ from statistics import median
 import re
 from urllib.parse import urlsplit
 
-from .. import redact
+from .. import hars, redact
 from . import api, flows
 from .security_headers import main_document, source
 
@@ -253,7 +253,7 @@ class Flow:
         self.polls: dict[str, dict] = {}
 
     def add(self, page: dict, capture: dict) -> None:
-        entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
+        entries = hars.entries(capture.get('har'))
         document = main_document(entries, page)
         server = (document or {}).get('response', {}).get('content', {}).get('text') or ''
         for html, where in ((server, 'server HTML (HAR)'), (capture.get('rendered') or '', 'rendered.html')):

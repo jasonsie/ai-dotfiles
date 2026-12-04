@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from urllib.parse import urlsplit
 
-from .. import redact
+from .. import hars, redact
 from ..triggers import Attribution, Served, moment
 from .caching import edge_words
 from .security_headers import header_map, main_document
@@ -23,7 +23,7 @@ class Load:
     """One page's first load, for what each of its calls says."""
 
     def __init__(self, page: dict, capture: dict):
-        entries = [e for e in (capture.get('har') or {}).get('log', {}).get('entries', [])
+        entries = [e for e in hars.entries(capture.get('har'))
                    if urlsplit(e['request']['url']).scheme in ('http', 'https')]
         document = main_document([e for e in entries if e['response'].get('status', 0) < 300] or entries, page)
         self.origin = origin(page.get('final_url') or page['url'])

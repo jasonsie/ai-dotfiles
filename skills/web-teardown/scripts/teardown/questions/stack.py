@@ -8,7 +8,7 @@ from html.parser import HTMLParser
 import re
 from urllib.parse import urljoin, urlsplit
 
-from .. import fingerprints, redact
+from .. import fingerprints, hars, redact
 from .code import scripts
 from .security_headers import header_map, main_document, source
 
@@ -51,7 +51,7 @@ LABELS = {'headers': 'header {}', 'cookies': 'cookie {}', 'meta': 'meta {}', 'js
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
-    entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
+    entries = hars.entries(capture.get('har'))
     document = main_document(entries, page)
     headers = header_map(document['response'].get('headers', [])) if document else {}
     address = page.get('final_url') or page['url']

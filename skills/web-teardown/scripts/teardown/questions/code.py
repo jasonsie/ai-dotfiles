@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urljoin
 
-from .. import boot, redact
+from .. import boot, hars, redact
 from .security_headers import source
 
 LIBRARIES = (  # (name, marker the minified code keeps, version pattern or None)
@@ -78,7 +78,7 @@ def map_reference(entry: dict) -> str | None:
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
-    entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
+    entries = hars.entries(capture.get('har'))
     known = {(q, i['kind'], i['name']) for q, items in evidence.items.items() for i in items}
 
     def add(question, kind, name, **item):

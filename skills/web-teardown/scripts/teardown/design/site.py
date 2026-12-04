@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .. import addresses, anatomy, dom, redact, regions
+from .. import addresses, anatomy, dom, hars, redact, regions
 from ..questions import api
 from ..questions.code import scripts as script_entries
 from ..questions.security_headers import main_document, unloaded_view
@@ -28,7 +28,7 @@ class Page:
         self.url = record.get('final_url') or record['url']
         self.host = urlsplit(self.url).hostname or ''
         self.missing: list[str] = []
-        self.entries = (read_json(folder / 'first.har') or {}).get('log', {}).get('entries', [])
+        self.entries = hars.page_entries(folder) or []
         if not self.entries:
             self.missing.append('recorded traffic')
         rendered = read_text(folder / 'rendered.html')

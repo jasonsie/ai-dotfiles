@@ -14,7 +14,7 @@ import json
 import re
 from urllib.parse import parse_qsl, unquote, urlsplit
 
-from .. import redact
+from .. import hars, redact
 from . import endpoint_facts
 from .security_headers import header_map, source
 from .stack import site
@@ -185,7 +185,7 @@ class Calls:
         handlers = {'GraphQL': self.graphql, 'tRPC': self.trpc, 'gRPC-web': self.grpc,
                     'server-sent events': self.stream_call}
         load = endpoint_facts.Load(page, capture)
-        for entry in (capture.get('har') or {}).get('log', {}).get('entries', []):
+        for entry in hars.entries(capture.get('har')):
             if not is_call(entry):
                 continue
             host = urlsplit(entry['request']['url']).hostname or ''

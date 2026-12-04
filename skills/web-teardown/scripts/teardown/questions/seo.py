@@ -15,7 +15,7 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
-from .. import addresses, redact
+from .. import addresses, hars, redact
 from .rendering import text_share, visible_text
 from .security_headers import header_map, main_document, source, unloaded_view
 
@@ -24,7 +24,7 @@ TEXT_LIMIT = 200  # characters of a title, description or heading kept in the ev
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
-    entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
+    entries = hars.entries(capture.get('har'))
     document = main_document(entries, page)
     server_html = (document or {}).get('response', {}).get('content', {}).get('text') or ''
     unseen = unloaded_view(entries, page)  # then only what a crawler reads at the address asked for

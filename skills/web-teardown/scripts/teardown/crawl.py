@@ -17,7 +17,7 @@ from pathlib import Path
 import re
 from urllib.parse import urljoin, urlsplit
 
-from . import Refusal, addresses, capture, checks, runs
+from . import Refusal, addresses, capture, checks, hars, runs
 from .paths import private_folder
 from .questions import routing
 from .questions.stack import site
@@ -98,10 +98,7 @@ def page_addresses(run: Path, page: dict) -> list[str]:
     links = routing.Links()
     links.feed((folder / 'rendered.html').read_text() if (folder / 'rendered.html').is_file() else '')
     found = links.addresses(base)
-    try:
-        entries = json.loads((folder / 'first.har').read_text())['log']['entries']
-    except (OSError, ValueError, KeyError):
-        entries = []
+    entries = hars.page_entries(folder) or []
     for entry in entries:
         text = entry['response'].get('content', {}).get('text') or ''
         patterns = [p for p, _ in routing.next_routes(text)] if routing.NEXT_BUILD.search(text) else []

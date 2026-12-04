@@ -15,7 +15,7 @@ import re
 from typing import NamedTuple
 from urllib.parse import unquote, urljoin, urlsplit
 
-from .. import css
+from .. import css, hars
 from .security_headers import source
 from .stack import site
 
@@ -241,7 +241,7 @@ class Design:
         self.style_tags: list[dict] = []
 
     def add_page(self, page: dict, capture: dict) -> None:
-        entries = (capture.get('har') or {}).get('log', {}).get('entries', [])
+        entries = hars.entries(capture.get('har'))
         self.own_site = self.own_site or site(urlsplit(page.get('final_url') or page['url']).hostname or '')
         for entry in entries:
             content = entry['response'].get('content', {})

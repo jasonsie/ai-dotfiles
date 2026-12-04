@@ -11,7 +11,7 @@ from pathlib import Path
 import subprocess
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from . import redact, tools
+from . import hars, redact, tools
 from .paths import private_folder
 from .questions.api import is_call, is_telemetry, style
 
@@ -25,10 +25,7 @@ def write(run: Path, report: Path, pages: list[dict], host: str) -> str:
     """Write openapi.yaml beside the report; the line to print about it."""
     calls = []
     for page in pages:
-        try:
-            entries = json.loads((run / 'capture' / page['page'] / 'first.har').read_text())['log']['entries']
-        except (OSError, ValueError, KeyError):
-            continue
+        entries = hars.page_entries(run / 'capture' / page['page']) or []
         calls += [redacted(e) for e in entries if is_call(e) and not is_telemetry(e) and style(e) in STYLES]
     if not calls:
         return 'openapi.yaml skipped: no API calls were recorded'

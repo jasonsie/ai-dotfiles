@@ -13,7 +13,7 @@ from collections import Counter
 import re
 from urllib.parse import urlsplit
 
-from .. import redact
+from .. import hars, redact
 from .security_headers import header_map
 
 QUESTION = 'caching'
@@ -71,7 +71,7 @@ def edge_words(headers: dict[str, list[str]]) -> list[str]:
 
 def entries_of(har: dict | None) -> list[dict]:
     """The http(s) responses of a HAR; a failed or inline request has no headers to read."""
-    found = (har or {}).get('log', {}).get('entries', [])
+    found = hars.entries(har)
     return [e for e in found if urlsplit(e['request']['url']).scheme in ('http', 'https') and e['response'].get('status')]
 
 

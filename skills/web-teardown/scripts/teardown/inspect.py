@@ -12,7 +12,7 @@ from pathlib import Path
 import re
 from urllib.parse import urldefrag, urlsplit
 
-from . import Refusal, a11y_inspect, addresses, anatomy, code_window, payloads, redact, runs, script_roles, timeline_report
+from . import Refusal, a11y_inspect, addresses, anatomy, code_window, hars, payloads, redact, runs, script_roles, timeline_report
 from .design import show
 from .paths import state_root
 from .quoting import quoted
@@ -146,8 +146,8 @@ def code_lines(analyzed: Analyzed, argument: str, wanted: str, context: int) -> 
         raise Refusal('--find needs a text to look for')
     served: dict[str, tuple[str, str]] = {}  # address, redacted: (the page whose load first had it, its text)
     for page in analyzed.pages:
-        har = read(analyzed.run / 'capture' / page['page'] / 'first.har') or {}
-        for address, text in code_files(har.get('log', {}).get('entries', [])):
+        entries = hars.page_entries(analyzed.run / 'capture' / page['page']) or []
+        for address, text in code_files(entries):
             if text and not address.startswith('data:'):
                 served.setdefault(redact.url(address), (page['page'], text))
     matched = named(argument, list(served))

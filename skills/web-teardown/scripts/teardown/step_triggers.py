@@ -7,6 +7,7 @@ from collections import defaultdict
 import json
 from pathlib import Path
 
+from . import hars
 from .callers import Callers
 from .questions.code import scripts
 from .questions.endpoint_facts import described, origin
@@ -20,7 +21,7 @@ class Steps:
     def __init__(self, run: Path):
         served: dict[str, str] = {}
         for page in read(run / 'capture/pages.json') or []:
-            entries = (read(run / 'capture' / page['page'] / 'first.har') or {}).get('log', {}).get('entries', [])
+            entries = hars.page_entries(run / 'capture' / page['page']) or []
             document = main_document(entries, page)
             for entry in [*scripts(entries), *([document] if document else [])]:
                 served.setdefault(entry['request']['url'], body(entry))

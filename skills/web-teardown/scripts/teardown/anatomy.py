@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from urllib.parse import urljoin
 
-from . import additions, addresses, dom, loading, payloads, redact, regions, runs, script_roles
+from . import additions, addresses, dom, hars, loading, payloads, redact, regions, runs, script_roles
 from .paths import private_folder
 from .questions.security_headers import header_map, main_document, source, unloaded_view
 
@@ -63,10 +63,7 @@ class Page:
 
 def load(run: Path, page: dict) -> Page | None:
     folder = run / 'capture' / page['page']
-    try:
-        entries = json.loads((folder / 'first.har').read_text())['log']['entries']
-    except (OSError, ValueError, KeyError):
-        return None
+    entries = hars.page_entries(folder) or []
     document = main_document(entries, page)
     if document is None:
         return None

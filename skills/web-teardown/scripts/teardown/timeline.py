@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import addresses, redact, runs, timeline_report
+from . import addresses, hars, redact, runs, timeline_report
 from .paths import private_folder
 from .questions.caching import TIMED, arrivals, edge_words, entries_of
 from .questions.security_headers import asked_document, header_map
@@ -50,7 +50,7 @@ def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
 
 def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, state: dict | None,
           second: dict | None) -> dict | None:
-    entries = [e for e in (har or {}).get('log', {}).get('entries', [])
+    entries = [e for e in hars.entries(har)
                if urlsplit(e['request']['url']).scheme in ('http', 'https')]
     document = asked_document(entries, page)  # the load's first document: the timeline starts there
     if document is None:
