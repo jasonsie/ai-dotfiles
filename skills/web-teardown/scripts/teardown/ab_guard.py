@@ -1,9 +1,11 @@
 """What `ab` refuses: every flag and subcommand of the pinned agent-browser that would leave the run's
-browser, its fresh profile or its folder, or hide that it is automated. The lists follow the pinned version's options: check them
-when the pin moves, the subcommands that write a file (`output_paths`) among them.
+browser, its fresh profile or its folder, or hide that it is automated. The lists follow the pinned
+version's options: check them when the pin moves, the subcommands that write a file (`output_paths`)
+among them.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import shlex
 
@@ -41,6 +43,7 @@ COMMAND_VALUED = {'screenshot': {'--threshold'}, 'record': {'--fps', '--contact-
                   'profiler': {'--categories'}, 'wait': {'--timeout'},
                   'diff': {'-b', '--baseline', '-t', '--threshold', '-s', '--selector'}}
 IMAGES = ('.png', '.jpg', '.jpeg', '.webp')
+UNNAMED = None  # in place of a path: the command would write to agent-browser's own folder in the home
 
 
 def check(args: list[str], run: Path) -> None:
@@ -54,8 +57,13 @@ def check(args: list[str], run: Path) -> None:
     command = args[at]
     if command in COMMANDS:
         refuse(command, COMMANDS[command])
+    if command == 'doctor' and any(arg.split('=', 1)[0] == '--fix' for arg in args):
+        refuse('doctor --fix', f'it reinstalls Chrome and purges state, and {PINNED}')
     if command == 'batch':
         check_batch(args[at + 1:], run)
+    for value in header_values(args, command, args[at + 1:]):
+        if names_user_agent(value):
+            refuse('a User-Agent header', HIDES)
     for path in output_paths(command, args[at + 1:]):
         check_path(command, path, run)
 
@@ -72,21 +80,44 @@ def command_index(args: list[str]) -> int | None:
     return None
 
 
+def header_values(args: list[str], command: str, rest: list[str]) -> list[str]:
+    """The extra HTTP headers a call sets, as the JSON written: after `--headers`, or `set headers`."""
+    found = []
+    for at, word in enumerate(args):
+        flag, equals, value = word.partition('=')
+        if flag == '--headers':
+            found += [value] if equals else args[at + 1:at + 2]
+    words = operands(command, rest) if command == 'set' else []
+    if words[:1] == ['headers']:
+        found += words[1:2]
+    return found
+
+
+def names_user_agent(headers: str) -> bool:
+    try:
+        parsed = json.loads(headers)
+    except ValueError:
+        parsed = None
+    if isinstance(parsed, dict):
+        return any(name.strip().lower() == 'user-agent' for name in parsed)
+    return 'user-agent' in headers.lower()  # what this cannot read must not slip through
+
+
 def output_paths(command: str, rest: list[str]) -> list[str | None]:
-    """The files this command writes where its arguments say; None for one it would, unnamed, write
-    to agent-browser's own folder in the home.
-    """
+    """The files this command writes where its arguments say; UNNAMED for one it is given no path for."""
     words = operands(command, rest)
     if command == 'screenshot':
         return words[1:] if len(words) > 1 else [word for word in words if not is_selector(word)]
     if command == 'pdf':
-        return words[:1] or [None]
-    if command == 'download' or command == 'record' and words[:1] in (['start'], ['restart']):
-        return words[1:2] or [None]
+        return words[:1] or [UNNAMED]
+    if command == 'download':
+        return words[1:2] or [UNNAMED]
+    if command == 'record' and words[:1] in (['start'], ['restart']):
+        return words[1:2] or [UNNAMED]
     if command in ('trace', 'profiler') and words[:1] == ['stop']:
-        return words[1:2] or [None]
+        return words[1:2] or [UNNAMED]
     if command == 'network' and words[:2] == ['har', 'stop']:
-        return words[2:3] or [None]
+        return words[2:3] or [UNNAMED]
     if command == 'wait':
         return flag_values(command, rest, '--download')
     if command == 'diff':
@@ -131,7 +162,7 @@ def flag_values(command: str, rest: list[str], *flags: str) -> list[str]:
 
 
 def check_path(command: str, path: str | None, run: Path) -> None:
-    if path is None:
+    if path is UNNAMED:
         refuse(f'{command} with no path', f"{FOLDER}: name a file by its absolute path inside {run}")
     where = Path(path)
     # a relative path lands in the folder the browser's background process started in, not the caller's

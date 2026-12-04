@@ -57,10 +57,36 @@ class AbStaysInTheRunTest(Teardown):
                      ('batch', 'open --init-script hide.js')):
             self.assertIn('hides its automation', self.refused(*args))
 
+    def test_refuses_a_user_agent_among_extra_headers(self):
+        self.start()
+        agent = '{"User-Agent": "Mozilla/5.0"}'
+        for args in (('--headers', agent, 'open'), ('--headers={"user-agent": "x"}', 'open'),
+                     ('open', 'https://example.com/', '--headers', '{"X-Key": "v", "USER-AGENT": "x"}'),
+                     ('--headers', r'{"User\u002dAgent": "x"}', 'open'), ('--headers', 'User-Agent: x', 'open'),
+                     ('set', 'headers', agent), ('set', '--json', 'headers', '--', agent),
+                     ('batch', f"set headers '{agent}'"), ('batch', f"open --headers '{agent}'"),
+                     ('--headers', '[["User-Agent", "x"]]', 'open'),
+                     ('set', 'headers', '[{"name": "User-Agent", "value": "x"}]')):
+            self.assertIn('hides its automation', self.refused(*args))
+
+    def test_other_extra_headers_and_the_mobile_pass_are_allowed(self):
+        self.start()
+        self.allowed('--headers', '{"X-Key": "User-Agent"}', 'open', 'https://example.com/')
+        self.allowed('set', 'headers', '{"Accept-Language": "de"}')
+        self.allowed('batch', """set headers '{"X-Key": "v"}'""")
+        self.allowed('set', 'device', 'iPhone 14')
+
     def test_refuses_commands_that_get_around_the_check_or_change_the_pinned_tool(self):
         self.start()
         for args in (('mcp',), ('chat', 'open my mail'), ('plugin', 'add', 'x'), ('install',), ('upgrade',)):
             self.refused(*args)
+
+    def test_refuses_doctor_fix_which_reinstalls_the_browser(self):
+        self.start()
+        for args in (('doctor', '--fix'), ('doctor', '--offline', '--fix'), ('--json', 'doctor', '--fix=true'),
+                     ('batch', 'doctor --fix')):
+            self.assertIn('pinned tools', self.refused(*args))
+        self.allowed('doctor', '--offline', '--quick')
 
     def test_batch_items_are_checked_like_commands(self):
         self.start()
