@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.parse import urljoin
 
 from . import additions, addresses, dom, hars, loading, payloads, redact, regions, runs, script_roles
+from .markdown import table
 from .paths import private_folder
 from .questions.security_headers import header_map, main_document, source, unloaded_view
 
@@ -314,12 +315,3 @@ def size(count: int | None) -> str:
     if count is None or count < 0:
         return 'unknown bytes'
     return f'{count} B' if count < 1024 else f'{count / 1024:.1f} KB'
-
-
-def table(head: tuple, rows: list) -> list[str]:
-    lines = ['| ' + ' | '.join(head) + ' |', '|' + '---|' * len(head)]
-    return lines + ['| ' + ' | '.join(cell(value) for value in row) + ' |' for row in rows] + ['']
-
-
-def cell(value) -> str:
-    return str('' if value is None else value).replace('|', '\\|').replace('\n', ' ')

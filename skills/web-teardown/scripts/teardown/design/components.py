@@ -11,8 +11,10 @@ from collections import Counter
 import re
 
 from .. import dom, regions
-from .rows import Cited, INFERRED, OBSERVED, basis_cell, cell, table, where_cell
-from .site import Page, Site, read_json, walk
+from ..files import read_json
+from ..markdown import cell, table
+from .rows import Cited, INFERRED, OBSERVED, basis_cell, where_cell
+from .site import Page, Site, walk
 
 ROWS, SHOWN, NODES = 100, 40, 30  # rows kept per template, shown in the Markdown, drawn in the tree
 REPEATS, REPEATS_WITH_IMAGE, REPEATED = 5, 3, 8  # alike siblings that make a structure; structures kept per template

@@ -4,10 +4,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from .. import Refusal
+from ..files import read_json
 from ..quoting import quoted
 from .components import shared
 from .rows import listed
-from .site import read_json
 
 PARTS = ('features', 'components', 'entities', 'product')
 ROWS, WIDTH, OVERVIEW, CITED = 30, 200, 8, 3

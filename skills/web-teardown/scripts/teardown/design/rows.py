@@ -41,12 +41,3 @@ def where_cell(row: dict) -> str:
 def listed(values: list[str], limit: int = 4) -> str:
     shown = ', '.join(values[:limit])
     return shown + (f' +{len(values) - limit}' if len(values) > limit else '')
-
-
-def cell(value) -> str:
-    return str('' if value is None else value).replace('|', '\\|').replace('\n', ' ')
-
-
-def table(head: tuple, rows: list) -> list[str]:
-    lines = ['| ' + ' | '.join(head) + ' |', '|' + '---|' * len(head)]
-    return lines + ['| ' + ' | '.join(map(cell, row)) + ' |' for row in rows] + ['']
