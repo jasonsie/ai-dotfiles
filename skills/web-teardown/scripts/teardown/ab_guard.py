@@ -1,6 +1,7 @@
 """What `ab` refuses: every flag and subcommand of the pinned agent-browser that would leave the run's
-browser, its fresh profile or its folder, or hide that it is automated. The lists follow the pinned version's options: check them
-when the pin moves, the subcommands that write a file (`output_paths`) among them.
+browser, its fresh profile or its folder, or hide that it is automated. The lists follow the pinned
+version's options: check them when the pin moves, the subcommands that write a file (`output_paths`)
+among them.
 """
 from __future__ import annotations
 
