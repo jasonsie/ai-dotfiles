@@ -42,6 +42,7 @@ COMMAND_VALUED = {'screenshot': {'--threshold'}, 'record': {'--fps', '--contact-
                   'profiler': {'--categories'}, 'wait': {'--timeout'},
                   'diff': {'-b', '--baseline', '-t', '--threshold', '-s', '--selector'}}
 IMAGES = ('.png', '.jpg', '.jpeg', '.webp')
+UNNAMED = None  # in place of a path: the command would write to agent-browser's own folder in the home
 
 
 def check(args: list[str], run: Path) -> None:
@@ -100,22 +101,20 @@ def names_user_agent(headers: str) -> bool:
 
 
 def output_paths(command: str, rest: list[str]) -> list[str | None]:
-    """The files this command writes where its arguments say; None for one it would, unnamed, write
-    to agent-browser's own folder in the home.
-    """
+    """The files this command writes where its arguments say; UNNAMED for one it is given no path for."""
     words = operands(command, rest)
     if command == 'screenshot':
         return words[1:] if len(words) > 1 else [word for word in words if not is_selector(word)]
     if command == 'pdf':
-        return words[:1] or [None]
+        return words[:1] or [UNNAMED]
     if command == 'download':
-        return words[1:2] or [None]
+        return words[1:2] or [UNNAMED]
     if command == 'record' and words[:1] in (['start'], ['restart']):
-        return words[1:2] or [None]
+        return words[1:2] or [UNNAMED]
     if command in ('trace', 'profiler') and words[:1] == ['stop']:
-        return words[1:2] or [None]
+        return words[1:2] or [UNNAMED]
     if command == 'network' and words[:2] == ['har', 'stop']:
-        return words[2:3] or [None]
+        return words[2:3] or [UNNAMED]
     if command == 'wait':
         return flag_values(command, rest, '--download')
     if command == 'diff':
@@ -160,7 +159,7 @@ def flag_values(command: str, rest: list[str], *flags: str) -> list[str]:
 
 
 def check_path(command: str, path: str | None, run: Path) -> None:
-    if path is None:
+    if path is UNNAMED:
         refuse(f'{command} with no path', f"{FOLDER}: name a file by its absolute path inside {run}")
     where = Path(path)
     # a relative path lands in the folder the browser's background process started in, not the caller's
