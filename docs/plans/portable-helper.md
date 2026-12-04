@@ -1234,8 +1234,9 @@ The readings. Numbers 1 to 10 are the first summary's; 6 is settled by D54.
 
 The interview closed on 2026-12-04. The user answered the second summary with `/to-spec and
 /to-tickets`, correcting nothing; the agent's reading is that the twenty readings stand, shown and
-not corrected. What follows, in order: a PR with this record only; the spec and its tickets on
-the issue tracker; the build in slices.
+not corrected. The spec is issue #191; its 23 tickets are #192 to #214, published on 2026-12-04
+as its sub-issues with their blocking edges (#213, the switch on the owner's Mac, is the
+owner's). What follows is the build in slices: #192 and #206 can start at once.
 
 Not part of this design: what R9 moved to the app side (reading 19), and each shelf repo's own
 grilling with the 17 pairs, which is its own pass.
