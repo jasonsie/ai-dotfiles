@@ -1,0 +1,91 @@
+# A person's folder: the fields
+
+The helper is the command that sets up a person's AI tools from a folder they own. That folder holds three
+files with fields: `config.json`, which the person writes; `config.lock.json`, which the helper writes and the
+person commits; and `.local/installed.json`, the receipt, which the helper writes and git leaves out. This page
+names every field of the three. The helper's code that reads them is `lib/helper/folder.py`.
+
+The helper is being built (spec #191). Today it places one kind of thing, each plugin's skills, for one app,
+Claude Code. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
+working as later tickets give them their effect.
+
+## `config.json`
+
+An example:
+
+```json
+{
+  "helper":   {"source": "github:jasonsie/ai-dotfiles", "version": "1.4.0"},
+  "apps":     ["claude-code"],
+  "features": ["small-commits", "worktree-guard"],
+  "plugins":  [{"name": "skill", "source": "github:sieener/skill", "version": "1.3.1"}],
+  "pipe":     ["security-check", "adapter"],
+  "settings": {"claude-code": {"effortLevel": "high"}},
+  "mcp":      {"context7": {"command": "npx", "args": ["-y", "@upstash/context7-mcp"]}}
+}
+```
+
+| Field | Holds | Today |
+|---|---|---|
+| `helper` | The helper's own entry: `source` and `version`, as a plugin entry has, without `name`. | read, no effect yet |
+| `apps` | The apps to set up, by id. Known ids: `claude-code`. | acts |
+| `features` | The core features that are on, by name. | read, no effect yet |
+| `plugins` | The plugins, in order. Each entry is described below. | acts |
+| `pipe` | The steps each plugin goes through, in order. | read, no effect yet |
+| `settings` | Settings keys per app id, merged into the app's own settings file. | read, no effect yet |
+| `mcp` | MCP servers by name. | read, no effect yet |
+
+A plugin entry:
+
+| Field | Holds |
+|---|---|
+| `name` | The plugin's name. Two entries cannot share one. |
+| `source` | Where it is fetched from: an npm spec, such as `github:owner/repo` or a registry name. |
+| `version` | An exact version, such as `1.3.1`. |
+| `tag` | Optional. The tag of a repo source to fetch; without it, the tag is `v<version>`. |
+
+The helper refuses a `config.json` with any other field, or with a version that is not exact, and names the
+field in one line. An exact version has three numbers, such as `1.3.1` or `2.0.0-rc.1`. So `latest`, `^1.2.0`,
+`~1.2.0`, `1.2` and `1.2.x` are refused. Only the person's edit moves a version.
+
+## `config.lock.json`
+
+The lock says what was installed, so every machine installs the same thing. The person commits it. An example:
+
+```json
+{
+  "plugins": {
+    "skill": {"version": "1.3.1", "checksum": "sha256-tree:9f2c…", "adapter": 1}
+  }
+}
+```
+
+| Field | Holds |
+|---|---|
+| `plugins.<name>.version` | The version installed. |
+| `plugins.<name>.checksum` | A checksum of the fetched plugin's files, described below. |
+| `plugins.<name>.adapter` | The adapter revision. The adapter is the step that turns a plugin's files into each app's format; its revision goes up when it writes something different for the same plugin. |
+
+The checksum is `sha256-tree:` and a SHA-256 hash. The hash covers each file of the unpacked plugin: its path
+inside the plugin and a hash of its bytes, in path order. It is taken over the folder, not the archive npm makes,
+so a fetch and an offline bundle give the same value.
+
+## `.local/installed.json`, the receipt
+
+The receipt says what this machine got: every file the helper placed and a checksum of what it wrote. It stays
+out of git, because one machine's paths mean nothing on another. An example:
+
+```json
+{
+  "plugins": {
+    "skill": {"files": {".claude/skills/tdd/SKILL.md": "sha256:4b1e…"}}
+  }
+}
+```
+
+| Field | Holds |
+|---|---|
+| `plugins.<name>.files` | Each placed file, by its path from the home folder, with `sha256:` and the hash of the bytes written. |
+
+The helper replaces only a file the receipt names. A file in the way that the receipt does not name stops the
+run, and nothing is written.
