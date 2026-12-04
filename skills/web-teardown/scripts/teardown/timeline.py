@@ -30,8 +30,9 @@ def analyze_run(run: Path, evidence) -> None:
     for template, members in templates(pages):
         first = members[0]
         folder = run / 'capture' / first['page']
-        kept = ('first.har', 'trace-summary.json', 'page-log.json', 'cache-state.json', 'second.har')
-        found = build(first, *(read_json(folder / name) for name in kept))
+        found = build(first, har=read_json(folder / 'first.har'), summary=read_json(folder / 'trace-summary.json'),
+                      log=read_json(folder / 'page-log.json'), state=read_json(folder / 'cache-state.json'),
+                      second=read_json(folder / 'second.har'))
         if found is None:
             continue
         found = {'page': first['page'], 'template': template, 'pages': [p['page'] for p in members], **found}
