@@ -64,7 +64,9 @@ class AbStaysInTheRunTest(Teardown):
                      ('open', 'https://example.com/', '--headers', '{"X-Key": "v", "USER-AGENT": "x"}'),
                      ('--headers', r'{"User\u002dAgent": "x"}', 'open'), ('--headers', 'User-Agent: x', 'open'),
                      ('set', 'headers', agent), ('set', '--json', 'headers', '--', agent),
-                     ('batch', f"set headers '{agent}'"), ('batch', f"open --headers '{agent}'")):
+                     ('batch', f"set headers '{agent}'"), ('batch', f"open --headers '{agent}'"),
+                     ('--headers', '[["User-Agent", "x"]]', 'open'),
+                     ('set', 'headers', '[{"name": "User-Agent", "value": "x"}]')):
             self.assertIn('hides its automation', self.refused(*args))
 
     def test_other_extra_headers_and_the_mobile_pass_are_allowed(self):

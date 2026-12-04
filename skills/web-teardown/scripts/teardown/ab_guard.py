@@ -97,8 +97,10 @@ def names_user_agent(headers: str) -> bool:
     try:
         parsed = json.loads(headers)
     except ValueError:
-        return 'user-agent' in headers.lower()  # what this cannot read must not slip through
-    return isinstance(parsed, dict) and any(name.strip().lower() == 'user-agent' for name in parsed)
+        parsed = None
+    if isinstance(parsed, dict):
+        return any(name.strip().lower() == 'user-agent' for name in parsed)
+    return 'user-agent' in headers.lower()  # what this cannot read must not slip through
 
 
 def output_paths(command: str, rest: list[str]) -> list[str | None]:
