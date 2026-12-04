@@ -1,6 +1,7 @@
 """web-teardown: spec review round 1, through the command (harness in test_web_teardown.py)."""
 import json
 from pathlib import Path
+import shutil
 
 from test_web_teardown import Teardown
 
@@ -187,6 +188,21 @@ class WipeOneSiteTest(Teardown):
         bare = self.ran('https://a.example/')
         self.assertEqual(self.run_cmd('wipe', 'https://www.a.example/cart', '--yes')[0], 0)
         self.assertFalse(bare.exists())
+
+    def test_a_schemes_default_port_takes_the_runs_that_wrote_none(self):
+        secure, written = self.ran('https://a.example/'), self.ran('https://www.a.example:443/')
+        plain, other = self.ran('http://a.example/'), self.ran('https://a.example:8443/')
+        self.assertEqual(self.run_cmd('wipe', 'a.example:443', '--yes')[0], 0)
+        self.assertEqual([run.exists() for run in (secure, written, plain, other)], [False, False, True, True])
+        self.assertEqual(self.run_cmd('wipe', 'http://a.example:80/', '--yes')[0], 0)
+        self.assertEqual([plain.exists(), other.exists()], [False, True])
+
+    def test_a_default_port_finds_the_report_of_a_run_already_swept(self):
+        run = self.ran('https://a.example/')
+        shutil.rmtree(run)
+        code, out, err = self.run_cmd('wipe', 'a.example:443', '--yes')
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(json.loads((self.state / 'index.json').read_text()), {})
 
     def test_a_named_port_takes_only_that_ports_runs(self):
         dev = self.ran('http://www.a.example:8443/')

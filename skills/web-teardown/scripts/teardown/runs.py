@@ -92,7 +92,7 @@ def start(url: str, report_dir: str | None, pages: list[str] | None, *, mobile: 
     })
     index_path = state_root() / 'index.json'
     index = json.loads(index_path.read_text()) if index_path.is_file() else {}
-    index[name] = {'host': parsed.netloc, 'report_dir': str(report)}
+    index[name] = {'host': parsed.netloc, 'scheme': parsed.scheme, 'report_dir': str(report)}
     index_path.write_text(json.dumps(index, indent=2, ensure_ascii=False) + '\n')
     (state_root() / 'current').write_text(name + '\n')
     print(f'run {name} started')

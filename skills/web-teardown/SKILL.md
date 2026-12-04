@@ -140,7 +140,8 @@ A run's raw capture stays in the private folder for 14 days, for follow-up quest
 delete teardown data, or a run touched an account they care about, offer the wipe:
 
 1. Run `web-teardown wipe` (everything) or `web-teardown wipe <host>` (one site: with or without
-   `www.`, on any port unless one is named). It lists what it would delete and exits 2; it deletes
+   `www.`, on any port unless one is named; `:443` and `:80` also take the runs whose address left
+   that default port out). It lists what it would delete and exits 2; it deletes
    nothing yet.
 2. Show the owner that list, the report folders it keeps, and its note on transcripts. Wait for
    their OK.
