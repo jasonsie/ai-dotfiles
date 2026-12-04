@@ -52,7 +52,7 @@ def require_budget(pages: int) -> None:
         raise Refusal(f'the crawl budget is a number of pages, at least 1, not {pages}')
 
 
-def start(url: str, report_dir: str | None, pages: list[str] | None, mobile: bool = False,
+def start(url: str, report_dir: str | None, pages: list[str] | None, *, mobile: bool = False,
           journeys: list[str] | None = None, headed: bool = False, extra_checks: bool = False,
           crawl_budget: int = 50, sign_in: bool = False, focus: str | None = None) -> int:
     parsed = urlparse(url)
