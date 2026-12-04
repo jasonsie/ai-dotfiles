@@ -4,6 +4,7 @@ when the pin moves, the subcommands that write a file (`output_paths`) among the
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 import shlex
 
@@ -56,6 +57,9 @@ def check(args: list[str], run: Path) -> None:
         refuse(command, COMMANDS[command])
     if command == 'batch':
         check_batch(args[at + 1:], run)
+    for value in header_values(args, command, args[at + 1:]):
+        if names_user_agent(value):
+            refuse('a User-Agent header', HIDES)
     for path in output_paths(command, args[at + 1:]):
         check_path(command, path, run)
 
@@ -70,6 +74,27 @@ def command_index(args: list[str]) -> int | None:
         elif not arg.startswith('-') and arg not in ('true', 'false'):  # a boolean flag's optional value
             return at
     return None
+
+
+def header_values(args: list[str], command: str, rest: list[str]) -> list[str]:
+    """The extra HTTP headers a call sets, as the JSON written: after `--headers`, or `set headers`."""
+    found = []
+    for at, word in enumerate(args):
+        flag, equals, value = word.partition('=')
+        if flag == '--headers':
+            found += [value] if equals else args[at + 1:at + 2]
+    words = operands(command, rest) if command == 'set' else []
+    if words[:1] == ['headers']:
+        found += words[1:2]
+    return found
+
+
+def names_user_agent(headers: str) -> bool:
+    try:
+        parsed = json.loads(headers)
+    except ValueError:
+        return 'user-agent' in headers.lower()  # what this cannot read must not slip through
+    return isinstance(parsed, dict) and any(name.strip().lower() == 'user-agent' for name in parsed)
 
 
 def output_paths(command: str, rest: list[str]) -> list[str | None]:
