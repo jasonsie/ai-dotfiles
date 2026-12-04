@@ -695,3 +695,214 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
   no network), then delete the unpacked dir. Rejected: always two manual steps with a staging dir;
   keeping downloaded plugins inside `~/my-config/vendor/`.
 
+- **D35. "Exists? skip" reads a small receipt, kept in the person's folder, not in a state dir.**
+  The user on 2026-12-04: "we like the idea of 1., but could we side the message into the same
+  my-config file." Option 1 was one receipt `~/.local/state/ai-dotfiles/installed.json` (helper
+  version, adapter revision, per plugin its version and the paths placed). The receipt moves into
+  `~/my-config/`. Asked, not settled: its form. The agent's concern: `config.json` is what the
+  person writes and may share across machines in one repo; the receipt is what one machine has,
+  and the tool writes it. Backups (D16) stay in `~/.local/state/ai-dotfiles/` (agent): they hold
+  copies of a person's own files and must never be committed.
+
+- **D36. The receipt is split the way npm splits it.** Chosen by the user on 2026-12-04 ("1"),
+  the agent's recommendation under D35.
+  ```text
+  my-config/
+    config.json            the person writes it   committed     (like package.json)
+    config.lock.json       the tool writes it     committed     versions, checksums, adapter revision
+    .local/installed.json  the tool writes it     git-ignored   paths placed on this machine
+    .gitignore             init writes it         ignores .local/
+  ```
+  Why: every machine installs the same versions, and no machine reads another's paths. "Exists?
+  skip" (D24/D25) compares `config.json` and the lock with `.local/installed.json`. Rejected: one
+  git-ignored file (versions drift between machines); a key inside `config.json` (the tool rewrites
+  the person's file and commits one machine's paths).
+
+- **D37. The pipe's steps are the core's, plus scripts a person adds in their own folder.** Chosen
+  by the user on 2026-12-04 ("2"), over the agent's recommendation (core only). The person puts a
+  script in `my-config/nodes/` and names it, in order, in `config.json`:
+  `"pipe": ["security-check", "nodes/translate.py", "adapter"]`. A plugin never brings a step
+  (rejected: it would run inside the pipe meant to check it, undoing D29). Cost, stated and
+  accepted: a person's script runs on every install and the security check cannot vet it.
+  Holds for every step: it works only on the temporary copy of a plugin; one final step writes
+  into the tools' folders, after the plan and the wait (D18).
+  The agent's readings, shown to the user on 2026-12-04 and not corrected in their next answer:
+  - `init` writes `"pipe": ["security-check", "adapter"]`, so the default is visible and editable.
+  - A person's script is any executable; it gets the plugin's temporary folder as its one
+    argument; exit 0 passes the plugin on, anything else skips that plugin with the script's last
+    line as the reason.
+  - The plan names each of the person's scripts before the wait.
+  - A person may take `security-check` out of the list; the plan then says so in plain words.
+
+- **D38. Tools that read one skill folder get one copy there.** Chosen by the user on 2026-12-04
+  ("1"), the agent's recommendation, which reversed its earlier one (a folder per tool) after the
+  lookup. Codex reads only `$HOME/.agents/skills` for personal skills
+  (`docs/upstream/codex/build-skills.md:148`); Pi reads it (`config/ai-clis.json`); Copilot CLI
+  reads `~/.copilot/skills` or `~/.agents/skills` (its own `copilot skill --help`) and lists this
+  repo's skills from there today. So `~/.agents/skills/<name>/` is written once, in a form all
+  three read; Claude Code (`~/.claude/skills`), Antigravity (`~/.gemini/config/skills`) and Gemini
+  CLI (`~/.gemini/skills`, from agent-skills' setup page, not in the mirror yet) get their own.
+  Cost, stated: when two of the three need different content in one file, the adapter cannot
+  give each its own. Rejected: a copy per tool, which lists every skill twice in Pi and Copilot.
+
+- **D39. The Claude desktop app is left alone.** The user on 2026-12-04: "let's leave the claude
+  desktop along", the agent's recommendation. The helper never opens
+  `claude_desktop_config.json` (it holds the chat tab's MCP servers, with credentials in plain
+  text), neither to read, merge nor copy it, and `init` never copies it. The desktop app's Code
+  tab reads the same files as Claude Code (`docs/upstream/claude/desktop.md:2280`: `CLAUDE.md`,
+  `~/.claude/settings.json`, `~/.claude.json`, hooks, skills), so what the helper does for Claude
+  Code reaches it. The plan says so in one line. Cost, stated: an MCP server from `config.json`
+  shows in the Code tab, not in the plain chat tab. Rejected: merging MCP servers into the
+  desktop file by name. This closes the old open item on credentials in an app's own file for
+  this app.
+
+- **D40. Gemini CLI and Antigravity are two apps that share one rules file.** Chosen by the user
+  on 2026-12-04 ("1"), the agent's recommendation. Seen on the owner's Mac that day: both read
+  `~/.gemini/GEMINI.md`; the rest is separate (Gemini CLI: `~/.gemini/settings.json` with its
+  `mcpServers`, `~/.gemini/skills/`, `~/.gemini/commands/*.toml`; Antigravity:
+  `~/.gemini/antigravity-cli/settings.json`, `~/.gemini/config/mcp_config.json`,
+  `~/.gemini/config/skills/`). Each is named in `config.json` and detected by itself, and gets
+  its own skills, settings keys and MCP entry. `GEMINI.md` is written once when either is on and
+  removed only when both are off, the same idea as the shared `~/.agents/skills` (D38). Cost,
+  stated: the rules file has two owners, so removing one app checks the other first. Gemini CLI's
+  docs join the weekly mirror before its adapter is written (D22). Rejected: one app covering
+  both; Gemini CLI with the rules file only.
+
+- **D41. An app named in `config.json` gets its config whether or not it is installed; installing
+  the app is the person's job.** The user on 2026-12-04, in place of an answer on what counts as
+  installed: "we are thinking about adding the config anyways. But, user should be responsible
+  for their app-installation issue". This changes the brief's "catch up with if the app exists.
+  If not, we report": presence no longer decides whether anything is written.
+  The agent's readings, shown to the user on 2026-12-04 and not corrected in their next two answers:
+  - The helper writes every named app's files and creates the folders they need. It never
+    installs an app and never fails because one is missing.
+  - The plan still says, in one line, which named apps it did not find (command on PATH, or the
+    app bundle), so a forgotten install is visible. That line is information, not a stop.
+  - `init` (D19) still lists only the apps it finds; a person adds the name of an app they mean
+    to install later.
+  - The presence test now feeds only that line, so the four ways today's steps ask
+    (`settings.py:223`, `hooks.py:242`, `mcp.py:68`, `plugins.py:480`) become one.
+  What it meets (agent): for Claude Code, Codex and Pi the MCP step adds a server through the
+  app's own `mcp add` (`lib/install/mcp.py:4`, "this never hand-edits their files"), which needs
+  the app. Asked next.
+
+- **D42. An MCP server is written into the file when the app is missing, and added through the
+  app's own command when it is installed.** Chosen by the user on 2026-12-04 ("1."), the agent's
+  recommendation after the research the user asked for (the Facts section of that day): an entry
+  written by hand is read by Claude Code, Pi and Codex, and a server that cannot start never
+  stops the app. Why (agent): a missing app has no running session, so nothing else writes its
+  file; it fits D41. Cost, stated: two paths per app; the file path exists already
+  (`lib/install/mcp.py`, Antigravity). Rejected: always the file (`~/.claude.json` is rewritten
+  by a running Claude Code); skipping the server until the app is installed.
+
+- **D43. The helper's own running code gets one folder, and nothing else does.** Chosen by the
+  user on 2026-12-04 ("1"), the agent's recommendation. The tools call the core long after the
+  pipe has finished: each hook entry runs `~/.local/bin/ai-dotfiles hook <kind> --cli <cli>`
+  (`lib/install/hooks.py:11`), the status line runs `~/.local/bin/ai-dotfiles statusline`
+  (`config/cli-settings.json:7`), and the docs skills read the mirror. So the place step writes
+  `~/.local/share/ai-dotfiles/<helper version>/` (the door, adapters, features, status line, docs
+  mirror; about 1.3 MB of code and a 24 MB mirror today) and points `~/.local/bin/ai-dotfiles`
+  at it. This is the one exception to D32, which stands for plugins: they leave no folder. The
+  receipt (D36) lists the folder, so uninstall removes it and a version change replaces it.
+  Rejected: inside the person's folder (moving it would break every hook, against D20); a copy
+  in each tool's folder.
+
+- **D44. Offline means the install.** Chosen by the user on 2026-12-04 ("1."), the agent's
+  recommendation, and the occasion for R9. From a bundle, `./install.sh` writes every entry with
+  no network. What an entry needs when the app runs is the app side's: `context7` asks the npm
+  registry at every start and answers from `context7.com` (Facts 2026-12-04; 53 MB with its
+  dependencies), so on a machine with no network it shows as failed in each app and nothing else
+  is affected. The plan marks such an entry ("needs the network at each start"). Rejected:
+  packing MCP servers into the bundle and pointing entries at local copies. The agent's reading
+  on updates, shown that day: nothing checks for updates by itself; a person changes a version in
+  `config.json` and runs `npx` again, or brings a new bundle.
+
+- **D45. This repo's own tools stay here until the app-side repo exists.** Chosen by the user on
+  2026-12-04 ("1"), the agent's recommendation under R9. The commit gate, worktree guard, Herdr
+  label, status line, git steps and docs mirror are programs the config calls, about 3,470 lines
+  against about 3,060 for the installer and adapters. They keep D43's folder and stay on by
+  default (D21). Moving them is one step of joining the two repos later (R9). Cost, stated: until
+  then this repo is config plus its own tools. Rejected: moving them out now, which would leave
+  the commit gate, guard, status line and Herdr label installed by nothing, and the owner's
+  daily flow here depends on them.
+
+- **D46. A run removes what `config.json` no longer names.** Chosen by the user on 2026-12-04
+  ("1"), the agent's recommendation. Whatever the receipt (`.local/installed.json`, D36) lists
+  and `config.json` no longer names is taken out, and a file of the person's that the helper
+  replaced is restored from its backup. Only what the receipt lists is touched. An MCP entry or
+  settings key is removed only if it still holds the value the helper wrote; one changed since
+  is left and listed. The plan shows each removal and restore first. Why (agent): the machine
+  always matches `config.json`, and the receipt holds no stale entries. Cost, stated: a name
+  deleted by mistake removes its files on the next run; the plan shows it, and putting the name
+  back restores them. This changes today's behaviour, where MCP servers, plugins and most
+  settings keys are left in place and listed even on uninstall (`lib/install/mcp.py:110`,
+  `plugins.py:776`, `settings.py:289`). Rejected: nothing removed except by a whole uninstall;
+  files removed but entries left. The agent's reading on the wait, shown that day and not
+  corrected: a run that removes anything waits for one key when a terminal is attached, as D18's
+  wait before replacing a file that is not ours.
+
+- **D47. There is no uninstall.** Chosen by the user on 2026-12-04 ("1"), after asking "why should
+  we need the uninstall ?". The agent had recommended a second script, `./uninstall.sh`, and
+  changed its recommendation: after D46 a run already removes what `config.json` stops naming,
+  so an uninstall would add only the removal of the helper's own folder (D43) and the
+  `~/.local/bin/ai-dotfiles` link. That folder exists for the core's features (D45), so it and
+  the link go when `config.json` names no feature. To remove everything, a person deletes every
+  name from `config.json` and runs `./install.sh`; the plan lists each removal and restore and
+  waits for one key (D46). Backups in `~/.local/state/ai-dotfiles/` stay: they are the person's
+  own files. The template has no uninstall either: "every time you switch, Homebrew removes any
+  package or cask on your machine that isn't listed" (`reference/dotfiles/README.md:117`).
+  Touched (agent): `scripts/uninstall.sh` goes, with the `AGENTS.md` rule that every installer
+  "has `--uninstall`", each step module's `UNDO` text and `run.py`'s `uninstall`. Cost, stated:
+  quitting means emptying the config first, one step more than one command. Rejected: keeping
+  `./uninstall.sh` as a shortcut (one more file in every folder and a second code path).
+
+- **D48. `config.json` chooses the version and the lock reflects it; the helper keeps no history.**
+  The user on 2026-12-04, in place of an answer on going back a version: "no record is needed, we
+  just need to make sure that user's selection of config could be reflected to the lock file
+  actually, so that user could take contorl of the version". So there is no rollback command and
+  no kept previous lock. Going back is typing the earlier version into `config.json` and running.
+  The agent's readings, shown to the user that day and not yet confirmed:
+  - A version is chosen in one place, `config.json`, and is exact (D13): no `latest`, no range.
+    Nothing but the person's edit moves a version (D44's reading on updates).
+  - Each run writes `config.lock.json` from `config.json`. A changed version rewrites that entry
+    with the new version and checksum, and the plan shows the change (`1.10.1 -> 1.11.0`). A
+    name gone from `config.json` leaves the lock too (D46).
+  - The lock says what was installed, never what was only asked for. When a plugin is blocked
+    (D29) or cannot be fetched, its lock entry keeps the version still on the machine and the
+    report names both.
+  - An unchanged version whose fetched checksum differs from the lock's is the tampering case of
+    D29: blocked, lock untouched.
+  - A deleted folder (shown with the question, not corrected): the receipt in `.local/` is lost;
+    the placed files stay; a new folder's first run treats them as not ours (plan, wait, backup,
+    replace, D16/D18); items of a plugin the new folder does not name stay until deleted by hand.
+    No second receipt is kept elsewhere.
+  Rejected: the helper keeping the previous lock with a word to return to it.
+
+- **D49. The name `ai-dotfiles` stays; it is chosen again when the two repos are joined.** Chosen
+  by the user on 2026-12-04 ("1"), the agent's recommendation, closing D33's open rename. Why
+  (agent): the helper writes config files into a home folder for the AI tools and for ghostty,
+  herdr and nvim (D33), which a name with "adapter" in it would not cover; joining with the
+  app-side repo (R9) raises the name again, so one rename instead of two. What a rename would
+  touch: 86 files here, 11 entries in `~/.claude/settings.json`, 6 in `~/.codex/hooks.json`, the
+  command on PATH, the state folder, the cloud environment script. Cost, stated: "dotfiles" reads
+  as one person's own files, and this is now a tool other people run on their own folder.
+  Rejected: renaming now; a new name for the npm package and command only. Not checked: whether
+  the name is free on npm (a lookup sends the name to the registry; offered, not asked for).
+
+- **D50. A plugin goes through the pipe only; its programs are the app side's, from now.** Chosen
+  by the user on 2026-12-04, against the agent's recommendation (such a plugin keeping today's
+  route through each tool's plugin manager until the app-side repo exists): "2. Yes, we try to
+  decouple the config and the installation of the app (depedency), which shall be handled in the
+  other session". So the pipe places a plugin's skills, commands and personas (D27), and the plan
+  lists its programs as not carried. For today's two plugins that means zkfy's 3 hook files, MCP
+  server, Pi extension and command on PATH, and web-clipper's command on PATH, are installed by
+  nothing in this repo. Cost, stated with the question: on the owner's Mac they stop with the
+  switch unless installed by hand in each tool, or by the other session's work, and the skills
+  that call a missing command break.
+  The agent's readings, shown in the summary that day and not yet confirmed:
+  - The step that installs a plugin through each tool's plugin manager
+    (`lib/install/plugins.py`) leaves this repo with the switch.
+  - D45 stands beside it: this repo's own tools (commit gate, worktree guard, Herdr label, status
+    line, git steps, docs mirror) stay in the core until the app-side repo exists. Only other
+    plugins' programs are out.
+
