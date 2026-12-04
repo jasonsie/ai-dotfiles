@@ -25,7 +25,7 @@ QUESTION = 'authentication'
 
 
 @dataclass
-class Seen:
+class Request:
     """One request, from a HAR entry or a request-log item, with only what this answer reads."""
     method: str
     url: str
@@ -56,19 +56,19 @@ class Seen:
         return sig.fields_of(self.response)
 
 
-def from_har(entry: dict) -> Seen:
+def from_har(entry: dict) -> Request:
     request, response = entry['request'], entry['response']
     lower = lambda pairs: {h['name'].lower(): str(h.get('value', '')) for h in pairs}  # noqa: E731
     answer = lower(response.get('headers', []))
-    return Seen(request['method'], request['url'], lower(request.get('headers', [])),
+    return Request(request['method'], request['url'], lower(request.get('headers', [])),
                 (request.get('postData') or {}).get('text') or '', response.get('status'), answer.get('location'),
                 response.get('content', {}).get('mimeType', ''), str(entry.get('_resourceType', '')), 'first',
                 response.get('content', {}).get('text'))
 
 
-def from_log(item: dict, load: str, journey: str) -> Seen:
+def from_log(item: dict, load: str, journey: str) -> Request:
     lower = lambda found: {str(k).lower(): str(v) for k, v in (found or {}).items()}  # noqa: E731
-    return Seen(item.get('method', 'GET'), item.get('url', ''), lower(item.get('headers')), item.get('postData') or '',
+    return Request(item.get('method', 'GET'), item.get('url', ''), lower(item.get('headers')), item.get('postData') or '',
                 item.get('status'), lower(item.get('responseHeaders')).get('location'), item.get('mimeType') or '',
                 item.get('resourceType', ''), load, journey=journey)
 
@@ -145,7 +145,7 @@ class Signals:
             record = read('step.json') or {}
             self.cleared |= record.get('by') == 'owner' and bool(sig.CHALLENGE_STEP.search(record.get('label', '')))
 
-    def add_requests(self, requests: list[Seen]) -> None:
+    def add_requests(self, requests: list[Request]) -> None:
         self.requests += requests
         for seen in requests:
             for header in sig.TOKEN_HEADERS:
