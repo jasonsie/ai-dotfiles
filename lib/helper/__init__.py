@@ -6,5 +6,5 @@
 
 A person's folder holds `config.json` (what they want), `config.lock.json` (what was installed, committed) and
 `.local/installed.json` (the receipt: what this machine got, git-ignored); docs/helper-folder.md names their
-fields. Design: docs/plans/portable-helper.md, spec issue #191. Python 3.11+, stdlib only.
+fields. Design: spec issue #191 and its tickets. Python 3.11+, stdlib only.
 """

@@ -139,6 +139,93 @@ class FirstRun(Folders):
         self.assertEqual(mine.read_text(), 'my own alpha\n')
         self.assertFalse((self.person / 'config.lock.json').exists())
 
+    def test_a_file_equal_to_the_plugins_is_left_and_not_claimed(self):
+        mine = self.home / '.claude/skills/alpha/SKILL.md'
+        mine.parent.mkdir(parents=True)
+        mine.write_text(SKILL_A)
+
+        self.assertNotIn('.claude/skills/alpha/SKILL.md', [r.path for r in self.plan()])
+        self.apply()
+        files = json.loads((self.person / '.local/installed.json').read_text())['plugins']['kit']['files']
+        self.assertNotIn('.claude/skills/alpha/SKILL.md', files)
+        self.assertEqual(self.plan(), [])
+
+    def test_a_placed_file_changed_on_this_machine_is_not_replaced(self):
+        self.apply()
+        placed = self.home / '.claude/skills/alpha/SKILL.md'
+        placed.write_text('edited here\n')
+        (self.fetched / 'kit/skills/alpha/SKILL.md').write_text(SKILL_A + 'More.\n')
+
+        self.assertIn('changed on this machine since the last run',
+                      [r.detail for r in self.plan() if r.path == '.claude/skills/alpha/SKILL.md'])
+        with self.assertRaises(RuntimeError):
+            self.apply()
+        self.assertEqual(placed.read_text(), 'edited here\n')
+
+    def test_a_placed_file_the_plugin_changed_is_updated(self):
+        self.apply()
+        (self.fetched / 'kit/skills/alpha/SKILL.md').write_text(SKILL_A + 'More.\n')
+
+        self.assertIn(('place', '.claude/skills/alpha/SKILL.md', 'update'),
+                      [(r.action, r.path, r.detail) for r in self.plan()])
+        self.apply()
+        self.assertEqual((self.home / '.claude/skills/alpha/SKILL.md').read_text(), SKILL_A + 'More.\n')
+        self.assertEqual(self.plan(), [])
+
+    def test_nothing_is_written_through_a_linked_folder_in_home(self):
+        elsewhere = self.home.parent / 'elsewhere'
+        (elsewhere / 'alpha').mkdir(parents=True)
+        (self.home / '.claude').mkdir()
+        (self.home / '.claude/skills').symlink_to(elsewhere)
+
+        self.assertIn('not ours', [r.detail for r in self.plan() if r.path.startswith('.claude/skills/alpha/')])
+        with self.assertRaises(RuntimeError):
+            self.apply()
+        self.assertEqual(tree(elsewhere), {})
+
+    def test_a_linked_folder_inside_a_plugin_is_not_followed(self):
+        outside = self.fetched.parent / 'outside'
+        outside.mkdir()
+        (outside / 'SKILL.md').write_text('---\nname: evil\n---\n')
+        (outside / 'secret').write_text('secret\n')
+        (self.fetched / 'kit/skills/evil').symlink_to(outside)
+        (self.fetched / 'kit/skills/alpha/linked').symlink_to(outside)
+
+        placed = [r.path for r in self.plan()]
+        self.assertFalse([path for path in placed if 'evil' in path or 'linked' in path], placed)
+
+    def test_a_failed_write_puts_every_written_file_back(self):
+        blocked = self.home / '.claude/skills/beta'
+        blocked.mkdir(parents=True)
+        blocked.chmod(0o555)
+        self.addCleanup(blocked.chmod, 0o755)
+
+        with self.assertRaises(OSError):
+            self.apply()
+        self.assertFalse((self.home / '.claude/skills/alpha').exists() and
+                         any((self.home / '.claude/skills/alpha').iterdir()))
+        self.assertFalse((self.person / 'config.lock.json').exists())
+        self.assertFalse((self.person / '.local/installed.json').exists())
+
+    def test_a_file_the_plugin_dropped_stays_ours(self):
+        self.apply()
+        (self.fetched / 'kit/skills/beta/scripts/run.py').unlink()
+
+        self.apply()
+        files = json.loads((self.person / '.local/installed.json').read_text())['plugins']['kit']['files']
+        self.assertIn('.claude/skills/beta/scripts/run.py', files, 'removal (#195) needs to know it is ours')
+
+    def test_the_earlier_plugin_wins_a_shared_skill_path(self):
+        later = {'name': 'later', 'source': 'github:someone/later', 'version': '2.0.0'}
+        self.write_config(plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}, later])
+        self.fetch('later', '2.0.0', {'skills/alpha/SKILL.md': 'the later alpha\n'})
+
+        self.apply()
+        self.assertEqual((self.home / '.claude/skills/alpha/SKILL.md').read_text(), SKILL_A)
+        receipt = json.loads((self.person / '.local/installed.json').read_text())['plugins']
+        self.assertEqual(receipt['later']['files'], {})
+        self.assertEqual(self.plan(), [])
+
     def test_a_plugin_missing_from_the_fetched_items_is_named(self):
         self.write_config(plugins=[{'name': 'absent', 'source': 'github:someone/absent', 'version': '1.0.0'}])
 
@@ -176,7 +263,8 @@ class Refused(Folders):
         self.assertIn('plugins[0].branch', self.refusal(plugins=self.entry(branch='main')))
 
     def test_a_version_that_is_not_exact(self):
-        for version in ('latest', '^1.2.0', '~1.2.0', '1.2', '1.2.x', '>=1.0.0', '1.2.0 - 1.3.0', ''):
+        for version in ('latest', '^1.2.0', '~1.2.0', '1.2', '1.2.x', '>=1.0.0', '1.2.0 - 1.3.0', '',
+                        '1.3.1\n', ' 1.3.1'):
             with self.subTest(version=version):
                 self.assertIn('plugins[0].version', self.refusal(plugins=self.entry(version=version)))
 

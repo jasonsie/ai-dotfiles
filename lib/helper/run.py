@@ -13,13 +13,19 @@ from dataclasses import dataclass, field
 import hashlib
 import os
 from pathlib import Path
-import tempfile
 
 from . import apps
-from .folder import LOCK, RECEIPT, read_config, read_lock, read_receipt, write_json
+from .folder import LOCK, RECEIPT, read_config, read_lock, read_receipt, write_bytes, write_json
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
 ADAPTER_REVISION = 1
+
+NEW = 'new'
+UPDATE = 'update'
+NOT_OURS = 'not ours'
+CHANGED_HERE = 'changed on this machine since the last run'
+# Placements apply refuses until the wait and the backup land (#194).
+REFUSED = (NOT_OURS, CHANGED_HERE)
 
 
 @dataclass(frozen=True)
@@ -54,70 +60,91 @@ def tree_checksum(folder):
     return 'sha256-tree:' + digest.hexdigest()
 
 
+def through_link(root, path):
+    """Whether `path`, or a folder between `root` and it, is a link."""
+    relative = Path(path).relative_to(root)
+    return any((Path(root) / Path(*relative.parts[:depth])).is_symlink() for depth in range(1, len(relative.parts) + 1))
+
+
 def skill_files(item):
-    """(path inside the skill folder, source file) for every file of every skill the plugin holds."""
+    """(path inside the skill folder, source file) for every file of every skill the plugin holds.
+
+    A link is never followed, so nothing outside the plugin is placed; the security check (#196) blocks a plugin
+    that holds one.
+    """
     skills = item / 'skills'
-    found = []
-    for skill_md in sorted(skills.glob('*/SKILL.md')):
-        for source in sorted(skill_md.parent.rglob('*')):
-            # A link is never followed: it could read outside the plugin (the security check, #196, blocks it).
-            if source.is_file() and not source.is_symlink():
-                found.append((source.relative_to(skills).as_posix(), source))
-    return found
+    if skills.is_symlink():
+        return []
+    return [(source.relative_to(skills).as_posix(), source)
+            for skill_md in sorted(skills.glob('*/SKILL.md')) if not through_link(skills, skill_md)
+            for source in sorted(skill_md.parent.rglob('*'))
+            if source.is_file() and not through_link(skills, source)]
+
+
+def placement(home, path, data, ours):
+    """How writing `data` to `path` under `home` stands: one of NEW, UPDATE, REFUSED, or None when it is there."""
+    target = Path(home) / path
+    if through_link(home, target.parent):
+        return NOT_OURS
+    if not target.exists() and not target.is_symlink():
+        return NEW
+    if target.is_symlink() or not target.is_file():
+        return NOT_OURS
+    current = target.read_bytes()
+    if current == data:
+        return None
+    if path not in ours:
+        return NOT_OURS
+    return UPDATE if file_checksum(current) == ours[path] else CHANGED_HERE
 
 
 @dataclass
-class Desired:
-    """What the machine should hold after the run."""
-    files: dict[str, tuple[str, Path]] = field(default_factory=dict)  # home path -> (plugin, source)
-    lock: dict = field(default_factory=lambda: {'plugins': {}})
-    receipt: dict = field(default_factory=lambda: {'plugins': {}})
+class Work:
+    """What a run would do: its records, and the lock and the receipt to write after them."""
+    records: list[Record]
+    lock: dict
+    receipt: dict
 
 
-def desired(person, fetched):
+def work_out(person, fetched, home):
     config = read_config(person, apps.known())
-    want = Desired()
+    lock, receipt = read_lock(person), read_receipt(person)
+    ours = {path: checksum for entry in receipt['plugins'].values() for path, checksum in entry['files'].items()}
+    places, claimed = [], {}  # claimed: home path -> the plugin that places it
+    # A plugin no longer named keeps its entries, as its files are still on the machine: removal is #195's.
+    new_lock = {'plugins': dict(lock['plugins'])}
+    new_receipt = {'plugins': {name: {'files': dict(entry['files'])} for name, entry in receipt['plugins'].items()}}
     for plugin in config.plugins:
         item = Path(fetched) / plugin.name
         if not item.is_dir():
             raise ValueError(f'{plugin.name} {plugin.version} is not among the fetched items in {fetched}')
-        want.lock['plugins'][plugin.name] = {'version': plugin.version, 'checksum': tree_checksum(item),
-                                             'adapter': ADAPTER_REVISION}
-        placed = {}
+        new_lock['plugins'][plugin.name] = {'version': plugin.version, 'checksum': tree_checksum(item),
+                                            'adapter': ADAPTER_REVISION}
+        files = new_receipt['plugins'].setdefault(plugin.name, {'files': {}})['files']
         for app in config.apps:
             folder = apps.skill_folder(app)
             for inside, source in skill_files(item):
                 path = f'{folder}/{inside}'
-                want.files[path] = (plugin.name, source)
-                placed[path] = file_checksum(source.read_bytes())
-        want.receipt['plugins'][plugin.name] = {'files': placed}
-    return want
-
-
-def placed_by_us(receipt):
-    """Every path the receipt says the helper wrote, with the checksum of what it wrote."""
-    return {path: checksum for entry in receipt['plugins'].values() for path, checksum in entry['files'].items()}
-
-
-def plan(person, fetched, home):
-    """The records of what a run would do; nothing is written."""
-    want = desired(person, fetched)
-    ours = placed_by_us(read_receipt(person))
-    records = []
-    for path, (plugin, source) in sorted(want.files.items()):
-        target = Path(home) / path
-        if not target.exists() and not target.is_symlink():
-            records.append(Record('place', path, plugin, 'new', source))
-        elif not target.is_file() or target.is_symlink() or target.read_bytes() != source.read_bytes():
-            records.append(Record('place', path, plugin, 'update' if path in ours else 'not ours', source))
-    lock = read_lock(person)
-    for name, entry in sorted(want.lock['plugins'].items()):
+                if path in claimed:  # the earlier plugin in config.json wins (D28)
+                    continue
+                claimed[path] = plugin.name
+                data = source.read_bytes()
+                state = placement(home, path, data, ours)
+                if state is not None:
+                    places.append(Record('place', path, plugin.name, state, source))
+                if state in (NEW, UPDATE) or (state is None and path in ours):
+                    files[path] = file_checksum(data)
+    for name, entry in new_receipt['plugins'].items():  # a path another plugin now holds is that plugin's
+        for path in [path for path in entry['files'] if claimed.get(path, name) != name]:
+            del entry['files'][path]
+    records = sorted(places, key=lambda record: record.path)
+    for name, entry in sorted(new_lock['plugins'].items()):
         before = lock['plugins'].get(name)
         if before != entry:
             records.append(Record('lock', LOCK, name, lock_change(before, entry)))
-    if not records and read_receipt(person) != want.receipt:
+    if not records and receipt != new_receipt:
         records.append(Record('receipt', RECEIPT))
-    return records
+    return Work(records, new_lock, new_receipt)
 
 
 def lock_change(before, after):
@@ -128,42 +155,42 @@ def lock_change(before, after):
     return 'checksum or adapter revision changed'
 
 
-def write_file(target, data, mode):
-    """Written whole or not at all: a temporary file beside it, then renamed over it."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    handle, temporary = tempfile.mkstemp(dir=target.parent, prefix=f'.{target.name}.')
-    with os.fdopen(handle, 'wb') as out:
-        out.write(data)
-    os.chmod(temporary, mode)
-    os.replace(temporary, target)
+def plan(person, fetched, home):
+    """The records of what a run would do; nothing is written."""
+    return work_out(person, fetched, home).records
 
 
 def apply(person, fetched, home):
-    """Plan, then write every placement, the lock and the receipt; on a failure the files written go back."""
-    records = plan(person, fetched, home)
-    refused = [record.path for record in records if record.detail == 'not ours']
+    """Plan, then write every placement, the lock and the receipt; on a failure everything written goes back."""
+    work = work_out(person, fetched, home)
+    refused = [record.path for record in work.records if record.detail in REFUSED]
     if refused:
-        # Replacing a file the helper did not write waits for a key and backs it up first: ticket #194.
-        raise RuntimeError(f'not written by the helper; refusing to replace: {", ".join(refused)}')
+        raise RuntimeError(f'not written by the helper or changed since; refusing to replace: {", ".join(refused)}')
+    writes = [(Path(home) / record.path, record.source.read_bytes(), record.source.stat().st_mode & 0o777)
+              for record in work.records if record.action == 'place' and record.source is not None]
     undo = []
     try:
-        for record in records:
-            if record.action != 'place' or record.source is None:
-                continue
-            target = Path(home) / record.path
-            undo.append((target, target.read_bytes() if target.is_file() else None))
-            write_file(target, record.source.read_bytes(), record.source.stat().st_mode & 0o777)
+        for target, data, mode in writes:
+            undo.append(before_writing(target))
+            write_bytes(target, data, mode)
+        for path, data in ((Path(person) / LOCK, work.lock), (Path(person) / RECEIPT, work.receipt)):
+            undo.append(before_writing(path))
+            write_json(path, data)
     except BaseException:
         for target, before in reversed(undo):
             if before is None:
                 target.unlink(missing_ok=True)
             else:
-                write_file(target, before, 0o644)
+                write_bytes(target, *before)
         raise
-    want = desired(person, fetched)
-    write_json(Path(person) / LOCK, want.lock)
-    write_json(Path(person) / RECEIPT, want.receipt)
-    return records
+    return work.records
+
+
+def before_writing(target):
+    """(target, (bytes, mode)) to put back, or (target, None) when it did not exist."""
+    if not target.is_file():
+        return target, None
+    return target, (target.read_bytes(), target.stat().st_mode & 0o777)
 
 
 def render(records):

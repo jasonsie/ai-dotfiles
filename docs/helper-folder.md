@@ -87,5 +87,9 @@ out of git, because one machine's paths mean nothing on another. An example:
 |---|---|
 | `plugins.<name>.files` | Each placed file, by its path from the home folder, with `sha256:` and the hash of the bytes written. |
 
-The helper replaces only a file the receipt names. A file in the way that the receipt does not name stops the
-run, and nothing is written.
+The helper replaces only a file the receipt names, and only while it still holds what the helper wrote. Two
+kinds of file in the way stop the run, and nothing is written: one the receipt does not name, and one changed on
+this machine since the last run. A file that already holds what the helper would write is left as it is, and
+the receipt names it only if the helper wrote it before. A file stays in the receipt after its plugin drops it,
+so a later run can remove it. When two plugins hold a file at one path, the earlier plugin in `config.json`
+places it.

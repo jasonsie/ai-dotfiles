@@ -38,10 +38,10 @@ class Config:
 # spec's sample is accepted now and keeps working as later tickets give each its effect.
 FIELDS = {'helper': dict, 'apps': list, 'features': list, 'plugins': list, 'pipe': list, 'settings': dict,
           'mcp': dict}
-ENTRY = {'name', 'source', 'version', 'tag'}  # a plugin entry; the helper's has the same shape, less the name
+ENTRY = {'name', 'source', 'version', 'tag'}
 # An exact semantic version (semver.org): no `latest`, no range, no wildcard.
-EXACT = re.compile(r'^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)'
-                   r'(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$')
+EXACT = re.compile(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)'
+                   r'(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?')
 
 
 def read_config(person, known_apps):
@@ -59,12 +59,13 @@ def read_config(person, known_apps):
         if not isinstance(value, FIELDS[key]):
             raise ConfigError(f'{CONFIG}: {key} must be {"a list" if FIELDS[key] is list else "an object"}')
     if 'helper' in data:
-        entry(data['helper'], 'helper', ENTRY - {'name'})
+        checked_entry(data['helper'], 'helper', ENTRY - {'name'})
     for index, app in enumerate(data.get('apps', [])):
         if app not in known_apps:
             raise ConfigError(f'{CONFIG}: apps[{index}]: unknown app {json.dumps(app)}; '
                               f'the apps are {", ".join(known_apps)}')
-    plugins = [Plugin(**entry(each, f'plugins[{index}]', ENTRY)) for index, each in enumerate(data.get('plugins', []))]
+    plugins = [Plugin(**checked_entry(each, f'plugins[{index}]', ENTRY))
+               for index, each in enumerate(data.get('plugins', []))]
     names = [plugin.name for plugin in plugins]
     for index, name in enumerate(names):
         if name in names[:index]:
@@ -72,7 +73,7 @@ def read_config(person, known_apps):
     return Config(apps=tuple(data.get('apps', [])), plugins=tuple(plugins))
 
 
-def entry(value, where, fields):
+def checked_entry(value, where, fields):
     """A source-and-version entry, checked: its fields known, each a string, the version exact."""
     if not isinstance(value, dict):
         raise ConfigError(f'{CONFIG}: {where} must be an object')
@@ -84,7 +85,7 @@ def entry(value, where, fields):
             raise ConfigError(f'{CONFIG}: {where}.{key} must be a string')
     if 'tag' in value and not (isinstance(value['tag'], str) and value['tag']):
         raise ConfigError(f'{CONFIG}: {where}.tag must be a string')
-    if not EXACT.match(value['version']):
+    if not EXACT.fullmatch(value['version']):
         raise ConfigError(f'{CONFIG}: {where}.version: {json.dumps(value["version"])} is not an exact version '
                           '(write one like 1.3.1: no latest, no range)')
     return value
@@ -95,14 +96,19 @@ def read_json(path, empty):
     return json.loads(path.read_text()) if path.is_file() else empty
 
 
-def write_json(path, data):
+def write_bytes(path, data, mode=0o644):
     """Written whole or not at all: a temporary file beside it, then renamed over it."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     handle, temporary = tempfile.mkstemp(dir=path.parent, prefix=f'.{path.name}.')
-    with os.fdopen(handle, 'w') as out:
-        out.write(json.dumps(data, indent=2, sort_keys=True) + '\n')
+    with os.fdopen(handle, 'wb') as out:
+        out.write(data)
+    os.chmod(temporary, mode)
     os.replace(temporary, path)
+
+
+def write_json(path, data):
+    write_bytes(path, (json.dumps(data, indent=2, sort_keys=True) + '\n').encode())
 
 
 def read_lock(person):

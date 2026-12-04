@@ -14,12 +14,16 @@ DECLARATIONS = Path(__file__).with_name('apps.json')
 REGISTRY = ROOT / 'config/ai-clis.json'
 
 
+def declarations():
+    return json.loads(DECLARATIONS.read_text())
+
+
 def known():
-    return tuple(json.loads(DECLARATIONS.read_text()))
+    return tuple(declarations())
 
 
 def skill_folder(app):
     """The app's skill folder, relative to the home folder."""
-    entry = json.loads(DECLARATIONS.read_text())[app]['registry']
-    where = json.loads(REGISTRY.read_text())['clis'][entry]['skills']
+    registry_id = declarations()[app]['registry']
+    where = json.loads(REGISTRY.read_text())['clis'][registry_id]['skills']
     return where.removeprefix('~/')
