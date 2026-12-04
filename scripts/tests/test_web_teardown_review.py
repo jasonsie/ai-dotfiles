@@ -1,5 +1,6 @@
 """web-teardown: spec review round 1, through the command (harness in test_web_teardown.py)."""
 import json
+from pathlib import Path
 
 from test_web_teardown import Teardown
 
@@ -67,6 +68,18 @@ class AbStaysInTheRunTest(Teardown):
         self.allowed('find', 'text', 'connect', 'click')
         self.allowed('--max-output', '500', 'cookies', 'get')
         self.allowed('skills', 'get', 'core')
+
+    def test_no_setting_of_the_owners_shell_or_config_reaches_a_run(self):
+        run = self.start()
+        self.env.update(AGENT_BROWSER_CDP='9222', AGENT_BROWSER_AUTO_CONNECT='1', AGENT_BROWSER_PROVIDER='kernel',
+                        AGENT_BROWSER_STATE='state.json', AGENT_BROWSER_RESTORE='mine')
+        self.allowed('snapshot')
+        env = self.calls('agent-browser')[-1][2]
+        for name in ('CDP', 'AUTO_CONNECT', 'PROVIDER', 'STATE', 'RESTORE'):
+            self.assertNotIn(f'AGENT_BROWSER_{name}', env)
+        config = Path(env['AGENT_BROWSER_CONFIG'])  # naming a file turns off ~/.agent-browser/config.json
+        self.assertTrue(config.resolve().is_relative_to(run))
+        self.assertEqual(json.loads(config.read_text()), {})
 
 
 class CrawlBudgetTest(Teardown):

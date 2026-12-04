@@ -29,7 +29,8 @@ def environment(run: Path) -> dict[str, str]:
     if tools.problems():
         raise Refusal('the tools are not ready: run `web-teardown tools check`')
     folder = run / 'browser'
-    env = dict(os.environ)
+    # the owner's own AGENT_BROWSER_ settings could attach a run to their browser or load their sign-ins
+    env = {name: value for name, value in os.environ.items() if not name.startswith('AGENT_BROWSER_')}
     env.update({
         'AGENT_BROWSER_PROFILE': str(folder / 'profile'),
         'AGENT_BROWSER_SOCKET_DIR': str(socket_link(run)),
@@ -37,6 +38,7 @@ def environment(run: Path) -> dict[str, str]:
         'AGENT_BROWSER_FLOWS_DIR': str(folder / 'flows'),
         'AGENT_BROWSER_SCREENSHOT_DIR': str(folder / 'screenshots'),
         'AGENT_BROWSER_SESSION': SESSION,
+        'AGENT_BROWSER_CONFIG': str(folder / 'config.json'),  # a named file replaces ~/.agent-browser/config.json
         'AGENT_BROWSER_NO_VERSION_CHECK': '1',
         'AGENT_BROWSER_EXECUTABLE_PATH': str(tools.browser_executable()),
         'AGENT_BROWSER_ARGS': '--disable-crash-reporter',
@@ -47,6 +49,7 @@ def environment(run: Path) -> dict[str, str]:
         env['AGENT_BROWSER_HEADED'] = '1'
     for name in runs.BROWSER_FOLDERS:  # end deletes the profile and sockets; a later call remakes them
         (folder / name).mkdir(parents=True, exist_ok=True)
+    (folder / 'config.json').write_text('{}\n')
     link = socket_link(run)
     if not link.is_symlink():
         link.symlink_to(folder / 'sockets', target_is_directory=True)
