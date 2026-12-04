@@ -353,7 +353,7 @@ class InstallSkillsTest(unittest.TestCase):
                     self.assertNotRegex(value, r': | #|:$', f'{name}: quote {key}')
 
     def test_dry_run_then_apply_links_every_root_once(self):
-        self.assertEqual(self.install(), 9)  # six skill links, the two commands, and the receipt
+        self.assertEqual(self.install(), 6 + len(skills.COMMANDS) + 1)  # six skill links, each command, the receipt
         self.assertEqual(self.links(), {})
         self.assertFalse((self.home / '.local').exists())
         self.install(apply=True)
@@ -411,7 +411,7 @@ class InstallSkillsTest(unittest.TestCase):
         mine.unlink()
         mine.symlink_to(elsewhere, target_is_directory=True)
         (self.home / '.agents/skills/user-skill').mkdir()
-        self.assertEqual(self.install(uninstall=True), 8)  # five skill links, the two commands, the receipt
+        self.assertEqual(self.install(uninstall=True), 5 + len(skills.COMMANDS) + 1)  # five skill links, each command, the receipt
         self.assertEqual(len(self.skill_links()), 6)  # dry-run removed nothing
         self.install(apply=True, uninstall=True)
         self.assertEqual(self.links(), {'.claude/skills/alpha': str(elsewhere)})
@@ -438,7 +438,8 @@ class InstallSkillsTest(unittest.TestCase):
         old.parent.mkdir(parents=True)
         old.write_text(json.dumps({'version': 1, 'link': str(self.command), 'target': os.readlink(self.command)}))
         self.daily_log.symlink_to(self.repo / 'skills/daily-log/scripts/daily_log.py')
-        self.assertEqual(self.install(('claude',), apply=True), 4)  # alpha, beta, both receipts
+        # alpha, beta, both receipts, and each command beyond the two adopted
+        self.assertEqual(self.install(('claude',), apply=True), 4 + len(skills.COMMANDS) - 2)
         owned = json.loads((self.home / skills.RECEIPT).read_text())['links']
         self.assertEqual(owned[str(self.command)], str(self.repo / 'scripts/ai-dotfiles'))
         self.assertEqual(owned[str(self.daily_log)], str(self.repo / 'skills/daily-log/scripts/daily_log.py'))
@@ -470,7 +471,7 @@ class InstallSkillsTest(unittest.TestCase):
         self.install(apply=True)
         moved = self.root / 'moved'
         self.repo.rename(moved)
-        self.assertEqual(self.install(('claude',), apply=True, repo=moved), 5)  # alpha, beta, the commands, receipt
+        self.assertEqual(self.install(('claude',), apply=True, repo=moved), 2 + len(skills.COMMANDS) + 1)  # alpha, beta, the commands, receipt
         self.assertEqual(os.readlink(self.command), str(moved / 'scripts/ai-dotfiles'))
         self.assertEqual(os.readlink(self.daily_log), str(moved / 'skills/daily-log/scripts/daily_log.py'))
 

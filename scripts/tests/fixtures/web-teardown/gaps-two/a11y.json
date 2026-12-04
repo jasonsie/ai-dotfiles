@@ -1,0 +1,11 @@
+{"success": true, "data": {"axeVersion": "4.12.1", "counts": {"violations": 1, "passes": 20, "incomplete": 1},
+"violations": [{"id": "color-contrast", "impact": "serious", "help": "Elements must meet minimum color contrast ratio thresholds", "nodeCount": 7, "nodes": [
+{"target": [".code > span:nth-child(1)"], "html": "<span>SECRET-TWO-BODY</span>", "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 3.04 (foreground color: #6a737d, background color: #24292e)"},
+{"target": ["a[href=\"/reset?token=SECRET-TWO-QUERY\"]"], "html": "<a>x</a>", "failureSummary": "Fix any of the following:\n  Contact SECRET-TWO-KEY@shop.example"},
+{"target": ["input[value=\"SECRET-TWO-COOKIE\"]"], "html": "<input>", "failureSummary": "Fix this"},
+{"target": ["iframe#pay", "button.buy"], "html": "<button>", "failureSummary": "Fix this"},
+{"target": ["li:nth-child(5)"], "html": "<li>", "failureSummary": "Fix this"},
+{"target": ["li:nth-child(6)"], "html": "<li>", "failureSummary": "Fix this"},
+{"target": ["li:nth-child(7)"], "html": "<li>", "failureSummary": "Fix this"}]}],
+"incomplete": [{"id": "aria-hidden-focus", "impact": "serious", "help": "ARIA hidden element must not be focusable", "nodeCount": 1, "nodes": [
+{"target": ["div[aria-hidden=\"true\"]"], "html": "<div>", "failureSummary": "Fix all of the following:\n  Focusable content should be disabled"}]}]}}

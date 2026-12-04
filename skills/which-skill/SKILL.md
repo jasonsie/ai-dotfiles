@@ -31,6 +31,7 @@ yourself instead.
 | Look back over a session, improve the environment | `retro` *(you type)* |
 | A correction or a setup from this session to keep as a rule or skill | `learn` *(you type)* |
 | A repository you haven't worked in | `onboard` |
+| A website you can only visit: how it is built | `web-teardown` |
 | Incoming issues to turn into briefs | `triage` *(you type)* |
 | Something broken, throwing, failing or slow | `diagnosing-bugs` |
 | Too big for one session; open decisions to map | `wayfinder` *(you type)* |
@@ -87,6 +88,9 @@ tickets build on the same thinking; each `implement` then starts fresh from its 
   stack, folder structure, layer map and workflow graphs, conventions, common tasks,
   where to look) and a starter `AGENTS.md` when the repo has none, then asks for a
   folder, layer or workflow to dive into, or a task.
+- **A website you can only visit** → **`web-teardown`** records what a browser sees and
+  writes a report on how the site is built: stack, flows, authentication, rendering, API,
+  routing, caching and the rest, each claim tied to numbered evidence.
 - **Bugs and requests piling up** → **`triage`** turns incoming issues into agent-ready
   briefs for `implement`. Only for issues you didn't write: `to-tickets` output is ready.
 - **Something's broken** → **`diagnosing-bugs`** builds a tight feedback loop first, then
@@ -191,6 +195,8 @@ isn't there, the line still names the one to use.
   as one cited Markdown file in the repo.
 - `onboard` over a CLI's `init`: a full onboarding report and, only when missing, an
   `AGENTS.md`; this setup keeps instructions in `AGENTS.md`.
+- `onboard` maps a repository you have; `web-teardown` takes apart a site you can only
+  visit, from its traffic and pages.
 - A CLI's own `ship` is the person's to type. Your finish in a worktree is `ship-pr`; the
   person's "ship it" means `approve`.
 - Plugins this setup installs: `zkfy:query` consults the person's CS knowledge vault before

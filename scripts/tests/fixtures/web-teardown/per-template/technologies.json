@@ -1,0 +1,7 @@
+{
+ "Hostish JS": {"cats": [12], "scriptSrc": ["hostish[.-]([\\d.]*\\d)[^/]*\\.js\\;version:\\1", "\\bhostish.{0,32}\\.js"],
+                "excludes": "Real Framework"},
+ "Real Framework": {"cats": [12], "meta": {"generator": "^Real"}},
+ "Vendor Tags": {"cats": [10], "scriptSrc": "tags\\.vendor\\.example/tag\\.js"},
+ "Path Lib": {"cats": [12], "scriptSrc": "\\bpathlib.{0,32}\\.js"}
+}

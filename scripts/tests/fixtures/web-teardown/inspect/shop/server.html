@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html><head>
+<title>Shop</title>
+<link rel="preconnect" href="https://api.shop.example">
+<link rel="stylesheet" href="/styles.css">
+<script>document.documentElement.className = localStorage.getItem("themePreference") || "dark-theme"</script>
+</head><body>
+<app-root ng-server-context="ssg" ng-version="22.0.0" ngh="0"><main><h1>Heading from the server</h1></main></app-root>
+<img src="/old-logo.png" alt="">
+<script id="ng-state" type="application/json">{"user":{"note":"SECRET-INSPECT-STATE"}}</script>
+<script type="module" src="/main.js"></script>
+</body></html>

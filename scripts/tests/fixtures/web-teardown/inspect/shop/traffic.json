@@ -1,0 +1,17 @@
+{"origin": "https://shop.example",
+ "entries": [
+  {"at": 0, "path": "/", "type": "Document", "file": "server.html", "mime": "text/html", "transfer": 600,
+   "headers": {"cache-control": "max-age=3600", "x-cache": "HIT", "set-cookie": "sid=SECRET-INSPECT-COOKIE; Path=/"}},
+  {"at": 20, "path": "/styles.css", "type": "Stylesheet", "mime": "text/css", "body": "h1{margin:0}"},
+  {"at": 25, "path": "/old-logo.png", "type": "Image", "mime": "text/html", "status": 301, "headers": {"location": "/logo.png"}},
+  {"at": 60, "path": "/logo.png", "type": "Image", "mime": "image/png"},
+  {"at": 30, "path": "/main.js", "type": "Script", "file": "main.js", "mime": "text/javascript"},
+  {"at": 100, "path": "/chunk-feature.js", "type": "Script", "file": "chunk-feature.js", "mime": "text/javascript"},
+  {"at": 200, "path": "/chunk-lazy.js", "type": "Script", "file": "chunk-lazy.js", "mime": "text/javascript"},
+  {"at": 300, "path": "/api/items?token=SECRET-INSPECT-QUERY&page=2", "type": "Fetch", "mime": "application/json",
+   "body": "{\"items\": [\"SECRET-INSPECT-BODY\"]}"},
+  {"at": 400, "path": "https://api.shop.example/v1/prices", "type": "Preflight", "method": "OPTIONS", "mime": "text/plain",
+   "status": 204, "request_headers": {"access-control-request-method": "GET"}},
+  {"at": 450, "path": "https://api.shop.example/v1/prices", "type": "Fetch", "mime": "application/json", "body": "{}",
+   "request_headers": {"authorization": "Bearer SECRET-INSPECT-HEADER"}}
+ ]}
