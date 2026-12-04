@@ -79,6 +79,13 @@ class AbStaysInTheRunTest(Teardown):
         for args in (('mcp',), ('chat', 'open my mail'), ('plugin', 'add', 'x'), ('install',), ('upgrade',)):
             self.refused(*args)
 
+    def test_refuses_doctor_fix_which_reinstalls_the_browser(self):
+        self.start()
+        for args in (('doctor', '--fix'), ('doctor', '--offline', '--fix'), ('--json', 'doctor', '--fix=true'),
+                     ('batch', 'doctor --fix')):
+            self.assertIn('pinned tools', self.refused(*args))
+        self.allowed('doctor', '--offline', '--quick')
+
     def test_batch_items_are_checked_like_commands(self):
         self.start()
         self.assertIn('outside the run', self.refused('batch', 'open', 'state save state.json'))

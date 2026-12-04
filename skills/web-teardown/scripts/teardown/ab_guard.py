@@ -55,6 +55,8 @@ def check(args: list[str], run: Path) -> None:
     command = args[at]
     if command in COMMANDS:
         refuse(command, COMMANDS[command])
+    if command == 'doctor' and any(arg.split('=', 1)[0] == '--fix' for arg in args):
+        refuse('doctor --fix', f'it reinstalls Chrome and purges state, and {PINNED}')
     if command == 'batch':
         check_batch(args[at + 1:], run)
     for value in header_values(args, command, args[at + 1:]):
