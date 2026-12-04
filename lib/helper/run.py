@@ -110,10 +110,10 @@ def work_out(person, fetched, home):
     config = read_config(person, apps.known())
     lock, receipt = read_lock(person), read_receipt(person)
     ours = {path: checksum for entry in receipt['plugins'].values() for path, checksum in entry['files'].items()}
-    places, claimed = [], {}  # claimed: home path -> the plugin that places it
     # A plugin no longer named keeps its entries, as its files are still on the machine: removal is #195's.
     new_lock = {'plugins': dict(lock['plugins'])}
     new_receipt = {'plugins': {name: {'files': dict(entry['files'])} for name, entry in receipt['plugins'].items()}}
+    places, owner_of_skill, owner_of_path = [], {}, {}
     for plugin in config.plugins:
         item = Path(fetched) / plugin.name
         if not item.is_dir():
@@ -124,19 +124,21 @@ def work_out(person, fetched, home):
         for app in config.apps:
             folder = apps.skill_folder(app)
             for inside, source in skill_files(item):
-                path = f'{folder}/{inside}'
-                if path in claimed:  # the earlier plugin in config.json wins (D28)
+                skill = f'{folder}/{inside.split("/")[0]}'
+                # A skill is the earlier plugin's, whole, when two hold one name (D28).
+                if owner_of_skill.setdefault(skill, plugin.name) != plugin.name:
                     continue
-                claimed[path] = plugin.name
+                path = f'{folder}/{inside}'
+                owner_of_path[path] = plugin.name
                 data = source.read_bytes()
                 state = placement(home, path, data, ours)
                 if state is not None:
                     places.append(Record('place', path, plugin.name, state, source))
                 if state in (NEW, UPDATE) or (state is None and path in ours):
                     files[path] = file_checksum(data)
-    for name, entry in new_receipt['plugins'].items():  # a path another plugin now holds is that plugin's
-        for path in [path for path in entry['files'] if claimed.get(path, name) != name]:
-            del entry['files'][path]
+    for name, entry in new_receipt['plugins'].items():
+        for path in [path for path in entry['files'] if owner_of_path.get(path, name) != name]:
+            del entry['files'][path]  # another plugin places it now
     records = sorted(places, key=lambda record: record.path)
     for name, entry in sorted(new_lock['plugins'].items()):
         before = lock['plugins'].get(name)

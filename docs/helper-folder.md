@@ -91,5 +91,8 @@ The helper replaces only a file the receipt names, and only while it still holds
 kinds of file in the way stop the run, and nothing is written: one the receipt does not name, and one changed on
 this machine since the last run. A file that already holds what the helper would write is left as it is, and
 the receipt names it only if the helper wrote it before. A file stays in the receipt after its plugin drops it,
-so a later run can remove it. When two plugins hold a file at one path, the earlier plugin in `config.json`
-places it.
+so a later run can remove it. When two plugins hold a skill of one name, the earlier plugin in `config.json`
+places the whole skill.
+
+Removing is not built yet. Until it is, a plugin taken out of `config.json` keeps its entry in the lock and in
+the receipt, because its files are still on the machine.

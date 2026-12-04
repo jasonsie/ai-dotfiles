@@ -218,12 +218,28 @@ class FirstRun(Folders):
     def test_the_earlier_plugin_wins_a_shared_skill_path(self):
         later = {'name': 'later', 'source': 'github:someone/later', 'version': '2.0.0'}
         self.write_config(plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}, later])
-        self.fetch('later', '2.0.0', {'skills/alpha/SKILL.md': 'the later alpha\n'})
+        self.fetch('later', '2.0.0', {'skills/alpha/SKILL.md': 'the later alpha\n', 'skills/alpha/extra.md': 'x\n'})
 
         self.apply()
         self.assertEqual((self.home / '.claude/skills/alpha/SKILL.md').read_text(), SKILL_A)
+        self.assertFalse((self.home / '.claude/skills/alpha/extra.md').exists(), 'a skill is never mixed')
         receipt = json.loads((self.person / '.local/installed.json').read_text())['plugins']
         self.assertEqual(receipt['later']['files'], {})
+        self.assertEqual(self.plan(), [])
+
+    def test_a_skill_moves_to_a_plugin_placed_earlier_in_the_list(self):
+        self.apply()
+        first = {'name': 'first', 'source': 'github:someone/first', 'version': '1.0.0'}
+        self.write_config(plugins=[first, {'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        self.fetch('first', '1.0.0', {'skills/alpha/SKILL.md': 'the first alpha\n'})
+
+        self.assertIn(('.claude/skills/alpha/SKILL.md', 'first', 'update'),
+                      [(r.path, r.plugin, r.detail) for r in self.plan()])
+        self.apply()
+        self.assertEqual((self.home / '.claude/skills/alpha/SKILL.md').read_text(), 'the first alpha\n')
+        receipt = json.loads((self.person / '.local/installed.json').read_text())['plugins']
+        self.assertIn('.claude/skills/alpha/SKILL.md', receipt['first']['files'])
+        self.assertNotIn('.claude/skills/alpha/SKILL.md', receipt['kit']['files'])
         self.assertEqual(self.plan(), [])
 
     def test_a_plugin_missing_from_the_fetched_items_is_named(self):
