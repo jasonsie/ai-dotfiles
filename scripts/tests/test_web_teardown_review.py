@@ -82,6 +82,57 @@ class AbStaysInTheRunTest(Teardown):
         self.assertEqual(json.loads(config.read_text()), {})
 
 
+class AbWritesOnlyIntoTheRunTest(Teardown):
+    """A file `ab` writes is named by an absolute path inside the run's folder."""
+    refused = AbStaysInTheRunTest.refused
+    allowed = AbStaysInTheRunTest.allowed
+    COMMANDS = (('screenshot', '{}'), ('screenshot', '#main', '{}'), ('screenshot', '--full', '{}'),
+                ('screenshot', 'body', '--', '{}'), ('screenshot', '--threshold', '0.1', '{}'), ('pdf', '{}'),
+                ('pdf', '--json', 'true', '{}'), ('download', '@e1', '{}'), ('record', 'start', '{}'),
+                ('record', 'restart', '--fps', '10', '{}', 'https://example.com/'), ('trace', 'stop', '{}'),
+                ('profiler', 'stop', '{}'), ('network', 'har', 'stop', '{}'),
+                ('network', '--max-output', '5', 'har', '--json', 'stop', '{}'), ('wait', '--download', '{}'),
+                ('wait', '--download={}'), ('diff', 'screenshot', '--baseline', 'a.png', '-o', '{}'),
+                ('diff', 'screenshot', '--output={}', '--baseline', 'a.png'))
+
+    def at(self, command, path):
+        return [word.replace('{}', str(path)) for word in command]
+
+    def test_refuses_an_output_path_outside_the_run(self):
+        run = self.start()
+        (run / 'away').symlink_to(self.root)
+        for path in (self.root / 'x.png', f'{run}/../x.png', run / 'away/x.png', './x.png', 'x.png', '~/x.png'):
+            for command in self.COMMANDS:
+                self.assertIn("run's folder", self.refused(*self.at(command, path)))
+
+    def test_allows_an_output_path_inside_the_run(self):
+        run = self.start()
+        (self.root / 'empty.har').write_text('{}')
+        self.env['STUB_HAR'] = str(self.root / 'empty.har')  # the stub copies it on `network har stop`
+        for command in self.COMMANDS:
+            self.allowed(*self.at(command, run / 'browser/screenshots/x.png'))
+
+    def test_batch_items_name_paths_inside_the_run_too(self):
+        run = self.start()
+        self.assertIn("run's folder", self.refused('batch', 'snapshot', f'network har stop {self.root}/x.har'))
+        self.assertIn("run's folder", self.refused('batch', 'screenshot body -- --draft.png'))
+        self.allowed('batch', f"pdf '{run}/x.pdf'")
+
+    def test_refuses_a_stop_or_a_save_with_no_path_which_would_write_outside_the_run(self):
+        run = self.start()
+        for command in (('trace', 'stop'), ('profiler', 'stop'), ('network', 'har', 'stop'), ('pdf',),
+                        ('download', '@e1')):
+            self.assertIn(str(run), self.refused(*command))
+
+    def test_selectors_and_commands_that_write_nothing_need_no_path(self):
+        self.start()
+        for command in (('screenshot',), ('screenshot', '--full'), ('screenshot', '@e1'), ('screenshot', '#main'),
+                        ('screenshot', '.card'), ('screenshot', 'body'), ('trace', 'start'), ('record', 'stop'),
+                        ('network', 'har', 'start'), ('wait', '--download'), ('wait', '--download', '--timeout', '5'),
+                        ('diff', 'screenshot', '--baseline', 'a.png'), ('upload', '@e1', 'cv.pdf')):
+            self.allowed(*command)
+
+
 class CrawlBudgetTest(Teardown):
     """A crawl budget is a number of pages, at least one."""
 

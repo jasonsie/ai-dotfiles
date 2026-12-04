@@ -67,7 +67,7 @@ def socket_link(run: Path) -> Path:
 def exec_ab(args: list[str]) -> int:
     """Replace this process with the pinned agent-browser, page content marked untrusted."""
     run = runs.require_current()
-    ab_guard.check(args)
+    ab_guard.check(args, run)
     env = environment(run)
     binary = str(tools.binary())
     os.execve(binary, [binary, '--content-boundaries', *args], env)
