@@ -147,3 +147,193 @@ were read in part. `reference/everything_claude_code` left the shelf at 13:59 th
 - **Not portable as written:** 20 of the 21 in C name this repo's machinery (`ai-dotfiles`,
   worktree-guard, small-commits, the daily logger, Herdr, a second `gh` login, zkfy).
 
+## Decisions
+
+Each names who chose. A reason marked (agent) came with the agent's recommendation.
+
+- **D1. The helper is for anyone, each with their own config.** Chosen by the user on
+  2026-12-03, against the agent's recommendation (the owner's machines only). The cost was
+  stated: a config format that stays stable, docs for strangers, and the owner's own things
+  moved out of what ships. Rejected: the owner's machines only; the owner's config as a default
+  preset.
+- **D2. Model choices leave the shipped config.** The user, with D1: "let's rm 'model choices'".
+  The agent's reading, not yet confirmed: seven `default` keys go from
+  `config/cli-settings.json` (Claude's `model`, `effortLevel`, `advisorModel`; Codex's `model`,
+  `model_reasoning_effort`; Pi's `defaultProvider`, `defaultModel`). The two
+  `skip*PermissionPrompt` keys stay, since they record consent, not a model.
+
+- **D3. daily-log is off until a person's config asks for it.** Chosen by the user on 2026-12-03,
+  the agent's recommendation. With no entry there is no job and no `daily-log` command, and the
+  report says `daily-log: off`. An entry names the journal folder; there is no default folder.
+  Why (agent): the job runs every morning, spends the person's tokens through `claude -p`, and
+  writes under `~/Documents/Claude/`. Cost: "a folder that exists is on" (rule 1 of
+  `self-describing-layout.md` D3) gains an exception for a feature that needs an answer from the
+  person. Rejected: on for everyone with a neutral folder; moved out into the owner's plugin.
+  The user added: "it sounds like that we are trying to preserve the old skills", and asked for
+  a cross-check of this repo's skills and tools against `reference/*` before anything is kept.
+
+- **D4. The bigger picture: a small core, everything else a plugin.** The user on 2026-12-03, in
+  place of an answer to "what is kept": "Majority of them is customized from the 'reference/*'
+  actually, each repo stand for a new plug-in in this new structure. each repo shall be bypaseed
+  the security check and then grilling to align with some customized content. Upon this
+  structure, the extra tools should be bundled as the plugin based on the type of tools. Only
+  some core tools remains in the ai-dotfile itself". The agent's reading, drawn below and not
+  yet confirmed:
+  - Each repo on the shelf becomes one plugin. It first passes a security review ("bypaseed"
+    read as "passed through", not "skipped"), then a grilling of its own that settles what is
+    customized. The customized content lives in that plugin, not in this repo.
+  - This repo's own tools leave it, grouped into plugins by type.
+  - This repo keeps only what every plugin needs.
+
+  ```text
+  ai-dotfiles, the core
+    the installer        presence, placements, the report, the source seam (candidates 1, 3, 4, 5)
+    apps/                one declaration per app (candidate 2)
+    what hook tools share  the door, lib/adapters, shell_reader.py, agent_sessions.py
+    the ai-dotfiles command, the plugin list, a person's config format
+
+  plugins from the shelf, one repo each: security review, then a grilling
+    skill          mattpocock's; the 28 skills adapted from it go back as that plugin's edits
+    superpowers    15 skills and a session-start hook
+    agent-skills   26 skills, 5 personas, 10 commands
+    dotfiles       herdr and nvim config; it has no ghostty config and no plugin manifest
+
+  plugins of this repo's own tools, by type (the agent's grouping, from what imports what)
+    git-flow       the 8 git steps, worktree-guard, worktree-flow, small-commits
+    herdr          herdr, herdr-title
+    journal        daily-log and its 04:00 job (D3: listed in a person's config, or not there)
+    docs           upstream-docs, collect-docs, the weekly mirror
+    authoring      portable-plugin, house-style, learn, tutor, onboard, which-skill
+    statusline     statusline.py, statusline.ts
+
+  plugins already: zkfy, web-clipper
+  ```
+
+  Facts behind the grouping, read on 2026-12-03: `worktree_guard.py` imports `archive_tag`, and
+  `ship_pr.py`, `prune_branch.py` and `worktree_flow.py` import `worktree_guard`, so they travel
+  together. Every hook tool imports `agent_hooks`, `adapters` or `shell_reader`, and `day_pass.py`
+  imports `agent_sessions`: a tool plugin needs the core at run time, where zkfy carries its own
+  `hooks.json`, `mcp_config.json` and `extensions/`. The forks on the shelf are `sieener/*`;
+  `config/plugins.json` names `jasonsie/*`. superpowers and agent-skills have a manifest per
+  CLI, `skill` has Claude's and Pi's, `dotfiles` has none.
+  This replaces the question "what is kept": groups A and B of the cross-check go to the
+  `skill` plugin, group C splits into the tool plugins.
+
+  **The six, listed** (asked for by the user on 2026-12-03, before deciding). Counted by a script
+  over `main` at 32ac989; "needs" is a text search of the code, so it can over-report.
+
+  | Plugin | Skills | Code | Asks of the core | Needs on the machine |
+  |---|---|---|---|---|
+  | `git-flow` | 11: the 8 git steps, worktree-guard, worktree-flow, small-commits | 12 files, 2,933 lines | hooks on all four CLIs (3 feature.json), 12 commands, `adapters`, `agent_hooks`, `shell_reader` | `gh`, a second `gh` login, `osascript`, `ps`, `fcntl` |
+  | `herdr` | 2: herdr, herdr-title | 1 file, 580 lines, `labels.json` | hooks on Claude Code, Codex, Pi; `agent_hooks`, `agent_sessions` | Herdr, `claude -p` (Haiku) |
+  | `journal` | 1: daily-log | 3 files, 836 lines | a scheduled job (`launchd.py` is an install step today), a command on PATH, `agent_sessions` | launchd, `claude -p`, a journal folder |
+  | `docs` | 2: upstream-docs, collect-docs | 4 files, 1,153 lines; the mirror, 24 MB | nothing at run time; a weekly GitHub workflow | `gh`, `curl`, `pandoc` (sync only) |
+  | `authoring` | 6: portable-plugin, house-style, learn, tutor, onboard, which-skill | 1 file, 936 lines (`onboard/facts.py`) | skill links only | nothing seen |
+  | `statusline` | none | 2 files, 812 lines | two enforced settings keys, a Pi extension, the `statusline` command | a local gateway for limits (optional) |
+
+  What the list shows:
+  - A plugin has to be able to declare seven things the core applies: skills, hooks through the
+    door, commands under `ai-dotfiles`, a command on PATH, a scheduled job, a settings key, an
+    extension file. Today only skills, hooks and commands are declared (`feature.json`).
+  - Three plugins read another's content. `statusline` reads worktree-guard's records for the
+    work name. `herdr-title`'s `labels.json` names skills of other plugins by name. `which-skill`
+    routes across every plugin's skills, and comes from mattpocock's `ask-matt`.
+  - `onboard` is adapted from ECC, which left the shelf; `which-skill` is in `skills.lock` too.
+  - Almost every test is in `scripts/tests/` (11 files name `git-flow`'s code); they move with it.
+  - `small-commits` alone runs in a cloud session; 15 of the 22 skills here are in
+    `config/cloud.json`'s `local_only`.
+
+- **D5. herdr, statusline and docs stay in the core; three tool plugins remain.** Chosen by the
+  user on 2026-12-03, on the list under D4: "herdr, statusline and docs could be counted as core;
+  no extra plugin needed." The agent's reading: `git-flow`, `journal` and `authoring` are the
+  plugins of this repo's own tools, as listed; the user named no change to them. What follows
+  (agent):
+  - The core keeps 4 skills (herdr, herdr-title, upstream-docs, collect-docs), about 2,545 lines
+    of the listed code and the 24 MB mirror, which then counts toward what `npx` downloads.
+  - Two core features read a plugin's content: the status line reads worktree-guard's records
+    (`git-flow`), and `labels.json` names skills of every plugin. Each has to work when that
+    plugin is absent.
+  - Under D1 a core feature reaches every person: the status line is an enforced settings key
+    today, and it would replace a person's own. Open below.
+
+- **D6. A plugin has the shape of `agent-skills`: concise, decoupled, a thin part per agent tool.**
+  The user on 2026-12-03, in place of picking an option for "what a plugin is": "a plugin should
+  be concised and decoupled while supporting the different need for agents IDE. 'agent-skills'
+  is a proper example". What `reference/agent-skills` is, read that day:
+
+  ```text
+  skills/<name>/SKILL.md          the content, written once (26; 3 carry a small script)
+  agents/  references/            5 personas; shared reference pages
+  hooks/                          3 hook scripts with their docs; the plugin wires none of them
+  plugin.json                     name and version, in a neutral schema
+  .claude-plugin/  .codex-plugin/  .agents/plugins/      a manifest per tool, each pointing at ./skills
+  .claude/commands/*.md  commands/*.toml  .gemini/commands/*.toml   10 commands, once per format
+  .opencode/skills -> ../skills
+  docs/<tool>-setup.md            one page per tool
+  scripts/validate-*.js           checks that the versions and the command copies agree
+  ```
+
+  The agent's reading, not yet confirmed: a plugin is one content tree and one thin part per
+  agent tool; it imports nothing from this repo; a checker in the plugin keeps the per-tool
+  parts in step. The helper is one way to deliver it, not something it needs. Cost: what a tool
+  needs in its own format exists once per format (10 commands, 3 times each, there).
+  Against it today: `authoring` fits as it is. `journal`'s writer imports nothing, but
+  `day_pass.py` imports `agent_sessions` and the job is an install step. `git-flow` imports
+  `agent_hooks`, `adapters` and `shell_reader`, and its hooks run only through the door.
+  `shell_reader.py` has two users, both in `git-flow`.
+
+- **D7. `git-flow` stays in the core at this stage; how a plugin carries hook code is parked.**
+  Chosen by the user on 2026-12-03: "Great question, let's handle it later. So, take 3 at this
+  stage". Option 3 was: `git-flow` stays in the core beside herdr and the status line; whatever
+  runs through the door is core, and a plugin is content. The cost was stated: the core grows by
+  2,933 lines, and "only some core tools remain" (D4) gets weaker. Not rejected, parked: a
+  written hook contract that the door wires; a plugin's own wiring per tool, as zkfy has.
+  The agent's reading, not yet confirmed: `journal` follows the same rule at this stage, since
+  `day_pass.py` imports `agent_sessions` and its job is an install step. It stays in the core,
+  off until a person's config asks (D3). The picture at this stage:
+
+  ```text
+  core      the installer, apps/, the door and adapters,
+            git-flow, herdr, statusline, docs, journal (off until asked)
+  plugins   from the shelf: skill, superpowers, agent-skills, dotfiles
+            this repo's own: authoring
+            already: zkfy, web-clipper
+  ```
+
+- **D8. `journal` is a plugin; `dotfiles` is the template, not a plugin.** The user on 2026-12-03,
+  correcting two of the agent's readings: "journal belongs to plugins; dotfiles is the template,
+  but no need to plugin". So D7's reading of `journal` is wrong and dropped, and D4's line that
+  made `dotfiles` a plugin is dropped. The agent's reading of "template": `reference/dotfiles`
+  is the example this repo's own layout follows (R6: "the similar example"), such as its `home/`
+  tree that mirrors `~` and its split of install from configure; nothing of it is installed.
+  What follows (agent):
+  - `journal` has to meet D6: `day_pass.py` imports `agent_sessions`, and the 04:00 job is an
+    install step (`lib/install/launchd.py`). How a plugin gets a scheduled job and reads the
+    session stores joins the question D7 parked.
+  - The herdr, ghostty and nvim config come from no plugin: they are the core's `apps/` and a
+    person's config.
+
+  The picture now:
+
+  ```text
+  core      the installer, apps/, the door and adapters, git-flow, herdr, statusline, docs
+  plugins   from the shelf: skill, superpowers, agent-skills
+            this repo's own: authoring, journal
+            already: zkfy, web-clipper
+  template  dotfiles: read for the layout, not installed
+  ```
+
+- **D9. A plugin reaches a tool through that tool's own plugin manager, fed from the downloaded
+  copy.** Chosen by the user on 2026-12-03 ("1"), the agent's recommendation, after R8. The
+  helper runs each present tool's install command on the plugin's folder and reads the tool
+  back; where a manager cannot take a folder (Gemini CLI and Copilot CLI, as far as their docs
+  were read), the helper links the plugin's skills and the report says what was left out.
+  Why (agent): it is the route any other user of the plugin takes (R8), so the result is the
+  same; each tool loads the part written for it (D6); no network (R2). Conditions, stated with
+  the choice: a spike first (one throwaway plugin, Claude Code, Codex, Pi and Antigravity, network
+  off: install, read back, list the skills in a session, swap the folder, remove), and a tool
+  that fails it drops to the skill links; a folder that stays put, since Claude Code and Pi read
+  the plugin in place (candidate 6). A plugin's version stays its own release tag. Rejected: the
+  helper links skills only (flat names, the per-tool parts unused, a result other users of the
+  plugin do not get); the manager from GitHub as today (no offline install).
+
