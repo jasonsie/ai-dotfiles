@@ -16,6 +16,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 from .. import hars, redact
+from ..files import read_json
 from . import auth_items
 from . import auth_signals as sig
 from .security_headers import jar_flags
@@ -137,27 +138,26 @@ class Signals:
         root = run / 'capture/journeys'
         for step in sorted(root.glob('j*/s*')) if root.is_dir() else []:
             load = f'journey step {step.parent.name}/{step.name}'
-            read = lambda name: json.loads((step / name).read_text()) if (step / name).is_file() else None  # noqa: E731
-            self.add_requests([from_log(item, load, step.parent.name) for item in read('requests.json') or []
+            self.add_requests([from_log(item, load, step.parent.name) for item in read_json(step / 'requests.json') or []
                                if isinstance(item, dict)])
-            self.add_jar(read('cookies.json') or [], {'load': load, 'file': 'cookies.json'}, '')
-            self.add_storage(read('storage.json') or {}, {'load': load, 'file': 'storage.json'}, '')
-            record = read('step.json') or {}
+            self.add_jar(read_json(step / 'cookies.json') or [], {'load': load, 'file': 'cookies.json'}, '')
+            self.add_storage(read_json(step / 'storage.json') or {}, {'load': load, 'file': 'storage.json'}, '')
+            record = read_json(step / 'step.json') or {}
             self.cleared |= record.get('by') == 'owner' and bool(sig.CHALLENGE_STEP.search(record.get('label', '')))
 
     def add_requests(self, requests: list[Request]) -> None:
         self.requests += requests
-        for seen in requests:
+        for request in requests:
             for header in sig.TOKEN_HEADERS:
-                tokens = sig.jwts_in(seen.headers.get(header))
+                tokens = sig.jwts_in(request.headers.get(header))
                 if tokens:
                     self.jwts.setdefault('Authorization header' if header == 'authorization' else f'{header} header',
-                                         (tokens[0], seen.source))
-            if seen.method == 'POST' or sig.AUTH_PATH.search(urlsplit(seen.url).path):  # a sign-in answers with its token
-                for key, value in seen.answer.items():
+                                         (tokens[0], request.source))
+            if request.method == 'POST' or sig.AUTH_PATH.search(urlsplit(request.url).path):  # a sign-in answers with its token
+                for key, value in request.answer.items():
                     tokens = sig.jwts_in(value)
                     if tokens:
-                        self.jwts.setdefault(f'response body {key} ({auth_items.label(self, seen)})', (tokens[0], seen.source))
+                        self.jwts.setdefault(f'response body {key} ({auth_items.label(self, request)})', (tokens[0], request.source))
 
     def add_jar(self, jar: list, where: dict, page: str) -> None:
         for cookie in jar:

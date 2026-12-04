@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .. import addresses, anatomy, dom, hars, redact, regions
+from .. import addresses, dom, hars, redact, regions
 from ..files import read_json
 from ..questions import api
 from ..questions.code import scripts as script_entries

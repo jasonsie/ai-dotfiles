@@ -29,14 +29,14 @@ def item(kind: str, name: str, value, flags: dict, source: dict, page: str = '')
     return {'kind': kind, 'page': page, 'name': name, 'present': True, 'value': value, 'flags': flags, 'source': source}
 
 
-def label(signals, seen) -> str:
+def label(signals, request) -> str:
     """Method and path, with the host unless it is the site's own."""
-    return f"{seen.method} {'' if site(seen.host) in signals.own else seen.host}{template(urlsplit(seen.url).path)}"
+    return f"{request.method} {'' if site(request.host) in signals.own else request.host}{template(urlsplit(request.url).path)}"
 
 
-def is_beacon(seen) -> bool:
+def is_beacon(request) -> bool:
     """Analytics and speed beacons are not the site's writes: no count here includes them."""
-    return bool(TELEMETRY_HOSTS.search(seen.host) or TELEMETRY_PATHS.search(urlsplit(seen.url).path) or seen.resource.lower() == 'ping')
+    return bool(TELEMETRY_HOSTS.search(request.host) or TELEMETRY_PATHS.search(urlsplit(request.url).path) or request.resource.lower() == 'ping')
 
 
 def items(signals) -> list[dict]:
@@ -51,18 +51,18 @@ def items(signals) -> list[dict]:
 def bearer_items(signals) -> list[dict]:
     """Each token-carrying request header: its scheme, what it holds, and the hosts it goes to."""
     groups: dict = {}
-    for seen in signals.requests:
+    for request in signals.requests:
         for header in sig.TOKEN_HEADERS:
-            value = seen.headers.get(header)
+            value = request.headers.get(header)
             if not value:
                 continue
             scheme, _, credential = value.partition(' ')
             label_ = '' if header != 'authorization' else scheme if scheme.lower() in sig.SCHEMES else 'other'
             found = groups.setdefault((header, label_, 'JWT' if sig.jwts_in(credential or value) else 'opaque'),
-                                      {'hosts': Counter(), 'seen': seen})
-            found['hosts'][seen.host] += 1
+                                      {'hosts': Counter(), 'request': request})
+            found['hosts'][request.host] += 1
     return [item('bearer-header', header.title(), f'{scheme} ({holds})' if scheme else holds,
-                 {'requests': sum(found['hosts'].values()), 'hosts': sorted(found['hosts'])}, found['seen'].source)
+                 {'requests': sum(found['hosts'].values()), 'hosts': sorted(found['hosts'])}, found['request'].source)
             for (header, scheme, holds), found in groups.items()]
 
 
@@ -94,7 +94,7 @@ def authorizations(signals) -> list[tuple[dict, str, str, dict, bool]]:
     """Each authorization request (an address with response_type and client_id), sent or linked to, as
     (its parameters, its host, its path, where it was seen, whether a link on a page)."""
     found = []
-    for address, where, linked in [(seen.url, seen.source, False) for seen in signals.requests] + \
+    for address, where, linked in [(request.url, request.source, False) for request in signals.requests] + \
             [(address, where, True) for address, where in signals.links]:
         parts = urlsplit(address)
         query = dict(parse_qsl(parts.query, keep_blank_values=True))
@@ -127,19 +127,19 @@ def protocol_items(signals) -> list[dict]:
             'prompt': [p for p in query.get('prompt', '').split() if p in ('none', 'login', 'consent', 'select_account')] or None,
             'seen': 'link on the page' if linked else None}, where))
     tokens: dict = {}
-    for seen in signals.requests:
-        grant = seen.fields.get('grant_type')
-        if seen.method != 'POST' or grant is None or grant == 'refresh_token':
+    for request in signals.requests:
+        grant = request.fields.get('grant_type')
+        if request.method != 'POST' or grant is None or grant == 'refresh_token':
             continue
         grant = grant if grant in sig.GRANTS else 'other'
-        roles.setdefault(seen.host, []).append('token endpoint')
-        client = 'private_key_jwt' if 'client_assertion' in seen.fields else 'client_secret_post' if 'client_secret' in seen.fields \
-            else 'client_secret_basic' if seen.headers.get('authorization', '').lower().startswith('basic ') else 'none (public client)'
-        shape = redact.body_shape(seen.response)
-        found = tokens.setdefault((label(signals, seen), grant), item(
-            'token-request', label(signals, seen), f'grant_type {grant}' + (f' → {shape}' if shape else ''),
-            {'grant': grant, 'pkce verifier sent': 'code_verifier' in seen.fields, 'client authentication': client,
-             'fields': list(seen.fields), 'calls': 0}, seen.source))
+        roles.setdefault(request.host, []).append('token endpoint')
+        client = 'private_key_jwt' if 'client_assertion' in request.fields else 'client_secret_post' if 'client_secret' in request.fields \
+            else 'client_secret_basic' if request.headers.get('authorization', '').lower().startswith('basic ') else 'none (public client)'
+        shape = redact.body_shape(request.response)
+        found = tokens.setdefault((label(signals, request), grant), item(
+            'token-request', label(signals, request), f'grant_type {grant}' + (f' → {shape}' if shape else ''),
+            {'grant': grant, 'pkce verifier sent': 'code_verifier' in request.fields, 'client authentication': client,
+             'fields': list(request.fields), 'calls': 0}, request.source))
         found['flags']['calls'] += 1
     providers = [item('identity-provider', host, 'first-party' if site(host) in signals.own else sig.provider(host) or 'unknown',
                       {'role': list(dict.fromkeys(kinds))}, FIRST_LOAD) for host, kinds in roles.items()]
@@ -148,41 +148,41 @@ def protocol_items(signals) -> list[dict]:
 
 def refresh_items(signals) -> list[dict]:
     groups: dict = {}
-    for seen in signals.requests:
-        by_grant = seen.method in CHANGING and seen.fields.get('grant_type') == 'refresh_token'
-        by_path = REFRESH_PATH.search(urlsplit(seen.url).path) and seen.resource.lower() not in STATIC and seen.method != 'OPTIONS'
+    for request in signals.requests:
+        by_grant = request.method in CHANGING and request.fields.get('grant_type') == 'refresh_token'
+        by_path = REFRESH_PATH.search(urlsplit(request.url).path) and request.resource.lower() not in STATIC and request.method != 'OPTIONS'
         if not (by_grant or by_path):
             continue
-        credential = 'body' if 'refresh_token' in seen.fields else 'Authorization header' if seen.headers.get('authorization') else 'cookie'
-        group = groups.setdefault(label(signals, seen), {'seen': seen, 'credential': credential, 'fields': list(seen.fields),
+        credential = 'body' if 'refresh_token' in request.fields else 'Authorization header' if request.headers.get('authorization') else 'cookie'
+        group = groups.setdefault(label(signals, request), {'request': request, 'credential': credential, 'fields': list(request.fields),
                                                          'status': set(), 'calls': 0, 'grant': by_grant, 'rotates': False})
         group['calls'] += 1
-        group['status'] |= {seen.status} - {None}
-        group['rotates'] |= 'refresh_token' in seen.answer
+        group['status'] |= {request.status} - {None}
+        group['rotates'] |= 'refresh_token' in request.answer
     words = {'body': 'refresh token in the request body', 'Authorization header': 'refresh credential in the Authorization header',
              'cookie': 'no token in the request: the cookies carry it (inferred)'}
     return [item('refresh', name, words[g['credential']] + (' (grant_type refresh_token)' if g['grant'] and g['credential'] == 'body' else ''),
                  {'credential': g['credential'], 'calls': g['calls'], 'status': sorted(g['status']), 'fields': g['fields'] or None,
-                  'rotates the refresh token': g['rotates']}, g['seen'].source) for name, g in groups.items()]
+                  'rotates the refresh token': g['rotates']}, g['request'].source) for name, g in groups.items()]
 
 
 def csrf_items(signals) -> list[dict]:
     headers: dict = {}
     fields: dict = {}
     counts: Counter = Counter()
-    for seen in signals.requests:
-        carried = [h for h in seen.headers if sig.CSRF_NAME.search(h)]
-        named = [n for n in seen.fields if sig.CSRF_NAME.search(n)]
+    for request in signals.requests:
+        carried = [h for h in request.headers if sig.CSRF_NAME.search(h)]
+        named = [n for n in request.fields if sig.CSRF_NAME.search(n)]
         for header in carried:
-            headers.setdefault(header, [0, seen])[0] += 1
+            headers.setdefault(header, [0, request])[0] += 1
         for name in named:
-            fields.setdefault(name, [0, seen])[0] += 1
-        if seen.method in CHANGING and not is_beacon(seen) and 'grant_type' not in seen.fields:
+            fields.setdefault(name, [0, request])[0] += 1
+        if request.method in CHANGING and not is_beacon(request) and 'grant_type' not in request.fields:
             counts['state-changing requests'] += 1
-            counts['with a token' if carried or named else 'with a bearer token instead' if seen.headers.get('authorization')
+            counts['with a token' if carried or named else 'with a bearer token instead' if request.headers.get('authorization')
                    else 'neither'] += 1
-    out = [item('csrf', f'header {CSRF_HEADERS.get(h, h)}', 'sent by the page', {'requests': n}, seen.source) for h, (n, seen) in headers.items()]
-    out += [item('csrf', f'body field {name}', 'sent by the page', {'requests': n}, seen.source) for name, (n, seen) in fields.items()]
+    out = [item('csrf', f'header {CSRF_HEADERS.get(h, h)}', 'sent by the page', {'requests': n}, request.source) for h, (n, request) in headers.items()]
+    out += [item('csrf', f'body field {name}', 'sent by the page', {'requests': n}, request.source) for name, (n, request) in fields.items()]
     out += [item('csrf', f'cookie {name}', redact.SECRET, {**found['flags'], 'script-readable': not found['flags']['httponly']}, found['source'])
             for (name, _), found in signals.csrf_cookies.items()]
     out += [item('csrf', f'meta {name}', 'in the page head', {}, where) for name, where in dict(signals.metas).items()]
@@ -216,11 +216,11 @@ def form_items(signals) -> list[dict]:
     return list(out.values())
 
 
-def describe_hop(seen) -> tuple[str, dict]:
+def describe_hop(request) -> tuple[str, dict]:
     """What a request in a sign-in does, and the names (never values) that show it."""
-    parts = urlsplit(seen.url)
+    parts = urlsplit(request.url)
     query = [name for name, _ in parse_qsl(parts.query, keep_blank_values=True)]
-    grant = seen.fields.get('grant_type') if seen.method == 'POST' else None
+    grant = request.fields.get('grant_type') if request.method == 'POST' else None
     extra: dict = {}
     if 'response_type' in query and 'client_id' in query:
         what = 'authorization request'
@@ -228,13 +228,13 @@ def describe_hop(seen) -> tuple[str, dict]:
         what = 'token refresh'
     elif grant:
         what = f"token request ({grant if grant in sig.GRANTS else 'other'})"
-    elif seen.method == 'POST' and any(redact.password_name(name) for name in seen.fields):
+    elif request.method == 'POST' and any(redact.password_name(name) for name in request.fields):
         what = 'credentials submitted'
-    elif seen.method == 'GET' and ({'code', 'state'} <= set(query) or {'access_token', 'id_token'} & set(query)):
+    elif request.method == 'GET' and ({'code', 'state'} <= set(query) or {'access_token', 'id_token'} & set(query)):
         what, extra = 'authorization callback', {'params': query}
-    elif seen.location:
+    elif request.location:
         what = 'redirect'
-    elif seen.resource.lower() == 'document':
+    elif request.resource.lower() == 'document':
         what = 'page load'
     else:
         what = 'API call'
@@ -244,18 +244,18 @@ def describe_hop(seen) -> tuple[str, dict]:
 def hop_items(signals) -> list[dict]:
     """The requests of the sign-in journeys in order, for a sequence diagram: who was asked, what it was for, where it sent the browser."""
     providers = {host for _, host, _, _, _ in authorizations(signals)}
-    providers |= {seen.host for seen in signals.requests if seen.method == 'POST' and 'grant_type' in seen.fields}
+    providers |= {request.host for request in signals.requests if request.method == 'POST' and 'grant_type' in request.fields}
     out = []
-    for seen in signals.requests:
-        if seen.journey not in signals.sign_in_journeys or seen.resource.lower() in STATIC or seen.method == 'OPTIONS' \
-                or is_beacon(seen):
+    for request in signals.requests:
+        if request.journey not in signals.sign_in_journeys or request.resource.lower() in STATIC or request.method == 'OPTIONS' \
+                or is_beacon(request):
             continue
-        what, extra = describe_hop(seen)
-        target = 'site' if site(seen.host) in signals.own else \
-            f"identity provider ({sig.provider(seen.host) or seen.host})" if seen.host in providers else seen.host
-        out.append(item('hop', f'{len(out) + 1}. {seen.method} {seen.host}{template(urlsplit(seen.url).path)}', what, {
-            'to': target, 'status': seen.status, 'step': seen.load, 'fields': list(seen.fields) if seen.method != 'GET' else None,
-            'redirect': sig.shown(urljoin(seen.url, seen.location)) if seen.location else None, **extra}, seen.source))
+        what, extra = describe_hop(request)
+        target = 'site' if site(request.host) in signals.own else \
+            f"identity provider ({sig.provider(request.host) or request.host})" if request.host in providers else request.host
+        out.append(item('hop', f'{len(out) + 1}. {request.method} {request.host}{template(urlsplit(request.url).path)}', what, {
+            'to': target, 'status': request.status, 'step': request.load, 'fields': list(request.fields) if request.method != 'GET' else None,
+            'redirect': sig.shown(urljoin(request.url, request.location)) if request.location else None, **extra}, request.source))
     return out[:40]
 
 

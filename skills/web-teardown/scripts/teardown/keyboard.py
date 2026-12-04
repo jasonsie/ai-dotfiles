@@ -13,7 +13,7 @@ from pathlib import Path
 from . import browser, code_window, redact
 
 PRESSES = 40
-LISTED = 20
+STOPS_LISTED = 20
 STUCK = 3  # presses in a row on one element before Tab counts as not moving it
 PAGE = 'the page itself'
 WIDTH = 80  # characters of one stop's description
@@ -70,14 +70,14 @@ def items(found: dict) -> list[dict]:
     order = {'kind': 'keyboard', 'name': 'tab order', 'present': True, 'source': where,
              'value': f"{len(stops)} Tab presses: {len(focused)} elements took focus, of "
              f"{stops[-1].get('tabbable', '?')} that can",
-             'flags': {'order': [described(stop) for stop in elements[:LISTED]],
-                       'without-a-name': [described(s) for s in focused if not s.get('named')][:LISTED] or None,
-                       'not-visible': [described(s) for s in focused if not s.get('seen')][:LISTED] or None}}
+             'flags': {'order': [described(stop) for stop in elements[:STOPS_LISTED]],
+                       'without-a-name': [described(s) for s in focused if not s.get('named')][:STOPS_LISTED] or None,
+                       'not-visible': [described(s) for s in focused if not s.get('seen')][:STOPS_LISTED] or None}}
     caught = trap(stops)
     value, flags = None, {}
     if caught:
         press, held = caught
-        names = ', '.join(described(stop) for stop in held[:LISTED])
+        names = ', '.join(described(stop) for stop in held[:STOPS_LISTED])
         value = (f'from press {press}, Tab stays on {names}' if len(held) == 1
                  else f'from press {press}, Tab only goes round {len(held)} elements: {names}')
         flags = {'in-a-dialog': all(stop.get('dialog') for stop in held)}

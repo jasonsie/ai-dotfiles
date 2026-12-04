@@ -17,6 +17,7 @@ from . import Refusal, browser, runs
 from .paths import human, size, state_root
 
 KEEP_DAYS = 14
+DEFAULT_PORTS = {'http': 80, 'https': 443}
 TRANSCRIPTS = ("The CLIs' own session transcripts keep what the agent read during a run; "
                'wipe cannot reach them.')
 
@@ -84,22 +85,29 @@ def host_and_port(netloc: str) -> tuple[str, int | None]:
     return (parts.hostname or '').removeprefix('www.'), port
 
 
-def is_of_site(netloc: str | None, site: str) -> bool:
-    """Whether a run's host belongs to the named site: www or not, and on any port unless one is named."""
+def is_of_site(netloc: str | None, scheme: str | None, site: str) -> bool:
+    """Whether a run's host belongs to the named site: www or not, and on any port unless one is named.
+    A run that wrote no port ran on its scheme's default one.
+    """
     if not netloc:
         return False
     host, port = host_and_port(netloc)
     wanted_host, wanted_port = host_and_port(site)
-    return host == wanted_host and wanted_port in (None, port)
+    return host == wanted_host and wanted_port in (None, port or DEFAULT_PORTS.get(scheme))
+
+
+def run_is_of_site(run: Path, site: str) -> bool:
+    notes = runs.notes(run)
+    return is_of_site(notes.get('host'), urlsplit(notes.get('url', '')).scheme, site)
 
 
 def wipe(site: str | None, yes: bool) -> int:
     index_path = state_root() / 'index.json'
     index = json.loads(index_path.read_text()) if index_path.is_file() else {}
     host = host_of(site) if site else None
-    chosen = [run for run in all_runs() if host is None or is_of_site(runs.notes(run).get('host'), host)]
+    chosen = [run for run in all_runs() if host is None or run_is_of_site(run, host)]
     reports = sorted({entry['report_dir'] for name, entry in index.items()
-                      if host is None or is_of_site(entry.get('host'), host)})
+                      if host is None or is_of_site(entry.get('host'), entry.get('scheme'), host)})
     if host is not None and not chosen and not reports:
         raise Refusal(f'no runs of {host} to delete')
     what = f'every run of {host}' if host else f'the private root {state_root()}'
@@ -132,7 +140,8 @@ def wipe(site: str | None, yes: bool) -> int:
         index.pop(run.name, None)
         if run == in_progress:
             (state_root() / 'current').unlink(missing_ok=True)
-    for name in [name for name, entry in index.items() if is_of_site(entry.get('host'), host)]:
+    for name in [name for name, entry in index.items()
+                 if is_of_site(entry.get('host'), entry.get('scheme'), host)]:
         index.pop(name)
     index_path.write_text(json.dumps(index, indent=2, ensure_ascii=False) + '\n')
     print(f'deleted {len(chosen)} run(s) of {host}')
