@@ -10,9 +10,9 @@ def entries(recording: dict | None) -> list[dict]:
     return (recording or {}).get('log', {}).get('entries', [])
 
 
-def page_entries(folder: Path, load: str = 'first') -> list[dict] | None:
-    """The entries of one load of a captured page, from its folder; None when its HAR cannot be read."""
+def page_entries(folder: Path) -> list[dict] | None:
+    """The entries of a captured page's first load, from its folder; None when its HAR cannot be read."""
     try:
-        return json.loads((folder / f'{load}.har').read_text())['log']['entries']
+        return json.loads((folder / 'first.har').read_text())['log']['entries']
     except (OSError, ValueError, KeyError):
         return None
