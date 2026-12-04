@@ -521,3 +521,177 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
   be named. Known and accepted with it: a new person's agents get the commit gate from the
   first run, until they delete its name.
 
+- **D22. For agent tools, the core is the bridge: it adapts a plugin's content to each tool's
+  format.** The user on 2026-12-03, in place of an answer on the security check: "when concerning
+  to plugin agent's tools, this app will act like a docker to bridge the skill to be adapted to
+  the different format of the ai agent IDE. In order to do that, the core should has 1. sync to
+  the latest doc in schedule (achive by git action) 2. Ahead of accepting, system run the
+  security check 3. Finally, with the latest doc, adapter to the different IDE".
+  The agent's reading, which the user's next answer (D23) built on without change:
+  - A plugin holds its content once. For each agent tool present, the core writes that content
+    in the tool's own format (`lib/adapters`, one per tool, grown from the hook and install
+    sides it has today to a plugin's content).
+  - The docs mirror is what keeps the adapters right: the weekly workflow
+    (`.github/workflows/sync-cli-docs.yml`) already reports changes that touch this setup. It
+    mirrors Claude Code, Codex, Pi and Antigravity; Gemini CLI and Copilot CLI are to be added.
+  - The system runs the security check when a plugin is accepted, before it enters the store.
+    That answers the question the agent had asked: the check is the helper's, at every fetch.
+  What it reopens (agent):
+  - `docs/how-it-works.md` says "ai-dotfiles distributes; it never adapts content". D22 reverses
+    that for format; a feature a tool lacks is still documented, not emulated.
+  - D6 put a thin part per tool inside the plugin, and D9 handed that part to the tool's own
+    plugin manager. If the core writes the per-tool form, a plugin needs neither.
+  - R8: a plugin stands alone as content (a `skills/` folder any tool reads); its per-tool
+    packaging would be the core's.
+  - What D7 parked: a plugin could declare its hooks once and the core's adapters wire them.
+
+- **D23. The core's adapters always write the per-tool form.** Chosen by the user on 2026-12-03
+  ("1"), the agent's recommendation under D22. A plugin holds its content once; what it ships
+  for one tool is ignored; no model takes part at install. Why (agent): one rule, the same
+  result on every machine, offline. Cost, stated: the adapters have to cover everything wanted
+  from a plugin, and superpowers' and agent-skills' own per-tool parts go unused. Rejected: the
+  adapters only where a plugin lacks a part; a model adapting at install time.
+  What this supersedes (agent):
+  - **D9** (each tool's own plugin manager, fed from the folder). The core places the content
+    itself, as `lib/install/skills.py` does today. The D9 spike is not needed; its facts stay
+    below for the record.
+  - **D6**, in part: a plugin is still concise and decoupled, but it carries no part per tool.
+    `agent-skills` remains the model for one `skills/` tree.
+  - **D12** stands: a plugin is still an npm package. Its rule 3 (every per-tool part in the
+    package) no longer matters.
+  - The security check is the system's, at fetch, before a plugin enters the store (D22).
+  Back as a problem: skill names are flat again, so two plugins with a skill of one name clash
+  (17 pairs across the shelf, by purpose; fewer by exact name).
+
+- **D24. A plugin goes through a pipe: skipped when it exists, else the security check, then one
+  common adapter.** The user on 2026-12-03, in place of an answer on what the bridge carries
+  first, as their own understanding to be aligned on:
+  "// pipe (the user could add extra step in the future. But, here we have the default)
+  1. plugin array: [skill, agent-skills, zkfy, webclip... .etc]
+  2. If plugin exist, skip 2., 3.
+  2. security check
+  3. a common adapter for the different agent ide format".
+  Settled by these words: the plugins are an ordered list; each one passes the same steps; the
+  default steps are the check and the adapter; a plugin that exists skips both; the list of
+  steps can grow later. The agent's reading of the rest, being asked one point at a time:
+  - "Exists": settled in D25 (in the store at this version and adapted by the adapters in use).
+  - Where the pipe runs: settled in D26 (in `./install.sh`; `npx ai-dotfiles` only fetches raw
+    packages into the store).
+  - "A common adapter": one step that writes every tool's form, with what differs per tool
+    inside `lib/adapters`; what it carries first is settled in D27.
+  - Extra steps later: an ordered list in the core, like `lib/install/steps.py`; not designed now.
+
+- **D25. In the pipe, "exists" means in the store at this version and adapted by the adapters in
+  use.** Chosen by the user on 2026-12-03 ("1."), the agent's recommendation under D24. A plugin is
+  skipped only when nothing about it changed. When the helper's adapters change (for example after a
+  weekly docs sync), stored plugins are adapted again while skipping the security check (the
+  plugin's own content is unchanged). Cost, stated: the store records which adapter version produced
+  each adapted result. Rejected: in the store at this version only (format fixes would miss stored
+  plugins); installed in the tools on this machine (re-runs on every machine).
+
+- **D26. `./install.sh` runs the pipe; `npx ai-dotfiles` only fetches.** Chosen by the user on
+  2026-12-03 ("1."), the agent's recommendation under D24. `npx ai-dotfiles` stays a thin Node
+  downloader writing raw packages into the store (`--ignore-scripts` + checksum). `./install.sh`
+  runs the pipe in Python 3.11: skip if D25 says it exists, else security check → common adapter
+  (cached in the store), then place into present tools. Why: hand-placed offline plugins (D11) still
+  pass the security check and get adapted; adapter updates re-adapt stored plugins offline (D25);
+  all pipe logic stays in Python (D15). Cost, stated: a plugin failing the security check is caught
+  at `./install.sh` (before anything is placed), not during `npx`. Replaces the unconfirmed reading
+  in D22/D24 that placed the check and adapter inside `npx`. Rejected: pipe in `npx ai-dotfiles`;
+  split (check in `npx`, adapter in `./install.sh`).
+
+- **D27. The common adapter carries skills, commands, and personas first; executable wiring waits.**
+  Chosen by the user on 2026-12-03 ("4. skills, commands and personas"), adding a fourth option
+  above the agent's three. All declarative markdown content (skills, slash commands, subagent
+  personas from `agents/*.md`) is adapted in v1; executable/runtime wiring (hooks, MCP servers,
+  Pi extensions, PATH bins) is reported in the plan as not carried yet and deferred to later steps.
+  Consequence (agent): where a tool has no native slot for commands or personas, that tool's adapter
+  skips that kind and reports it rather than emulating it (existing repo rule). Name collisions
+  apply to skills, commands, and personas alike.
+
+- **D28. On a name collision, the earlier plugin in `config.json`'s array wins; shadowed items are
+  shown in the plan.** Chosen by the user on 2026-12-03 ("1."), the agent's recommendation, once
+  explained with the concrete filesystem clash (`test-driven-development` in both `agent-skills`
+  and `superpowers` targeting `~/.claude/skills/test-driven-development/`). Applies to skills,
+  commands, and personas. Core items stay highest priority; the user reorders the `plugins` array
+  to change which plugin wins. No extra exclude field in `config.json`. Rejected: prefixing every
+  item with its plugin name (`<plugin>-<name>`); stopping the install with an error.
+
+- **D29. The pipe's offline security check blocks clear tampering/smuggling (skipping only that
+  plugin) and warns on code/patterns; shelf forks also get a one-time audit.** Chosen by the user
+  on 2026-12-03 ("1"), the agent's recommendation. Because the pipe runs offline in `./install.sh`
+  (D26, Python 3.11, no model), the automatic check is static. Hard-blocked (plugin skipped, other
+  plugins and app configs continue): checksum mismatch vs `npx` record or `package.json` version
+  mismatch; symlinks escaping the plugin folder; npm install lifecycle scripts (`preinstall`,
+  `install`, `postinstall`) in `package.json`; invisible zero-width/bidi Unicode characters in
+  markdown or code. Shown in the plan (not blocked): counts of scripts/hooks/extensions and
+  suspicious shell patterns (`curl | sh`). Verified on all five current plugins (`skill`,
+  `agent-skills`, `superpowers`, `zkfy`, `web-clipper`): 0 hits on all four hard checks. Plain-
+  English prompt injection cannot be caught offline; our three shelf forks still get a one-time
+  audit before publishing (D4), with anything failing removed in the fork. Rejected: warn-only
+  (unattended runs would install tampered plugins); aborting the whole `./install.sh` run on one
+  failing plugin.
+
+- **D30. `onboard` lives in `authoring`; core auto-generates `which-skill` from installed skills.**
+  Chosen by the user on 2026-12-03 ("3"), overriding the agent's recommendation ("1"). `onboard`
+  (standalone, adapted from ECC) goes in the `authoring` plugin. Core generates `which-skill`
+  during `./install.sh` from the active skills (core + enabled plugins, after D28 collision
+  resolution), reading each skill's frontmatter (`name`, `description`, `disable-model-invocation`).
+  Why: always matches each user's actual plugin mix (D1) with no dead pointers and no manual table
+  maintenance. Accepted tradeoff: loses the hand-written workflow narrative (main flow, on-ramps,
+  phase boundaries), becoming a generated index; a plugin such as `skill` may still carry its own
+  workflow guide if desired. Rejected: placing `which-skill` in `skill` or `authoring`.
+
+- **D31. Pivot: `ai-dotfiles` is an AI-config adapter — a node pipeline straight into local IDE
+  configs, with no extra real folder to hold.** The user on 2026-12-03, pausing Question 7 to
+  realign the flow: "we might need to rethink about the flow. Right now, please align with us about
+  the new expectation about the ai-dotfile to be 'it's a ai-config adapter' in where pipe shall run
+  through different node(security-check, adapter... .etc) before adapting to IDE config of the local
+  env. That's to say, no extra and real folder to take hold of. /grill-me to clarify any unclearness
+  ahead of execution".
+  What this reopens (reworking the design tree before answering Question 7):
+  - Which folder(s) disappear: the persistent store (`~/.local/share/ai-dotfiles/store/`, D11/D25),
+    `~/my-config/` (D10/D19/D20), or intermediate adapted/symlink folders.
+  - Scope: AI tools only, or still `herdr` / `ghostty` / `nvim`.
+  - How `npx` + `.sh`, offline mode (D11), and "skip if exists" (D24/D25) work without holding a
+    persistent folder.
+  - The node pipeline contract (what data moves between nodes, how future nodes plug in).
+
+- **D32. Drop the persistent store and intermediate/symlink folders; keep only `~/my-config/`; the
+  pipe writes real adapted files directly into each IDE's native config.** Chosen by the user on
+  2026-12-03 ("1."), the agent's recommendation under D31. On a run, the pipe fetches into a temp
+  dir, runs `[security-check] → [adapter] → ...`, writes real native files straight into
+  `~/.claude/`, `~/.codex/`, `~/.gemini/`, `~/.copilot/`, `~/.pi/`, and deletes the temp dir.
+  Nothing persistent lives under `~/.local/share/ai-dotfiles/`. Supersedes D11's persistent store
+  and D25's store-based "exists" definition. Downstream branches reopened and queued next: scope
+  (AI tools vs `herdr`/`ghostty`/`nvim`), how `npx` + `.sh` and offline mode work without a
+  standing store, and how "skip if exists" works without a store. Rejected: also dropping
+  `~/my-config/`; keeping D11's standing download folder on disk.
+
+- **D33. Keep `herdr`, `ghostty`, `nvim` alongside the 7 AI tools; repo rename allowed if naming is
+  confusing.** Chosen by the user on 2026-12-03 ("1. and also, rename the repo's name if ai-config
+  is confused"), the agent's recommendation. The 7 AI tools pass through the node pipeline;
+  `herdr`, `ghostty`, and `nvim` stay as plain presence-checked copies from `~/my-config/home/`
+  (skip and report if absent), keeping the original 10-app brief intact. Repo rename (currently
+  `ai-dotfiles`) noted as open for the wrap-up once the design is settled. Rejected: dropping
+  `ghostty`/`nvim`, or dropping all three non-AI apps.
+
+- **D34. Unified pipe: `npx` is the fetch node; `.sh` runs checker, adapter, and future nodes as
+  sub-nodes; online uses a temp dir, offline uses `pack` → `bundle.tgz`.** Chosen by the user on
+  2026-12-03 ("1.; also, let's extend the pipe to include npx, so checker or adapter is actually
+  the sub-node in .sh"), extending the agent's recommendation.
+  ```text
+  [node 1: fetch (npx)]         online: downloads into /tmp (skipped offline: unpacked bundle.tgz)
+    └─► [node 2: install (.sh)]
+          ├─ [sub-node: exists? skip]
+          ├─ [sub-node: security-check]
+          ├─ [sub-node: adapter]
+          └─ [sub-node: ...extensible]
+        ──► writes real native files to present IDEs, deletes /tmp
+  ```
+  Online: `cd ~/my-config && npx ai-dotfiles` runs the full pipe and cleans up `/tmp` (no standing
+  store left behind, D32). Offline: `npx ai-dotfiles pack` builds one portable `bundle.tgz` (helper
+  + raw plugins); on the offline machine, unpack anywhere and run `./install.sh` (runs node 2 with
+  no network), then delete the unpacked dir. Rejected: always two manual steps with a staging dir;
+  keeping downloaded plugins inside `~/my-config/vendor/`.
+
