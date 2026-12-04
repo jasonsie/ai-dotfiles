@@ -100,7 +100,10 @@ class AbWritesOnlyIntoTheRunTest(Teardown):
                 ('record', 'restart', '--fps', '10', '{}', 'https://example.com/'), ('trace', 'stop', '{}'),
                 ('profiler', 'stop', '{}'), ('network', 'har', 'stop', '{}'),
                 ('network', '--max-output', '5', 'har', '--json', 'stop', '{}'), ('wait', '--download', '{}'),
-                ('wait', '--download={}'), ('diff', 'screenshot', '--baseline', 'a.png', '-o', '{}'),
+                ('wait', '--download={}'), ('wait', '--download', '--json', '{}'),
+                ('wait', '--download', '--timeout', '5', '--max-output', '9', '{}'),
+                ('diff', 'screenshot', '-o', '--json', 'true', '{}', '--baseline', 'a.png'),
+                ('diff', 'screenshot', '--baseline', 'a.png', '-o', '{}'),
                 ('diff', 'screenshot', '--output={}', '--baseline', 'a.png'))
 
     def at(self, command, path):

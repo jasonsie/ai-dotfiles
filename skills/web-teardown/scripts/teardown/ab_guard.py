@@ -38,7 +38,8 @@ VALUED = {'--headers', '--proxy', '--proxy-bypass', '--enable', '--color-scheme'
           '--screenshot-quality', '--screenshot-format', '--input-mode', '--model', '--capture', '--ca-cert'}
 # a command's own flags whose next argument is their value, so it is not an operand
 COMMAND_VALUED = {'screenshot': {'--threshold'}, 'record': {'--fps', '--contact-sheet-threshold'},
-                  'profiler': {'--categories'}}
+                  'profiler': {'--categories'}, 'wait': {'--timeout'},
+                  'diff': {'-b', '--baseline', '-t', '--threshold', '-s', '--selector'}}
 IMAGES = ('.png', '.jpg', '.jpeg', '.webp')
 
 
@@ -87,9 +88,9 @@ def output_paths(command: str, rest: list[str]) -> list[str | None]:
     if command == 'network' and words[:2] == ['har', 'stop']:
         return words[2:3] or [None]
     if command == 'wait':
-        return flag_values(rest, '--download')
+        return flag_values(command, rest, '--download')
     if command == 'diff':
-        return flag_values(rest, '-o', '--output')
+        return flag_values(command, rest, '-o', '--output')
     return []
 
 
@@ -117,16 +118,15 @@ def is_selector(word: str) -> bool:
     return '/' not in word and not word.lower().endswith(IMAGES)
 
 
-def flag_values(rest: list[str], *flags: str) -> list[str]:
+def flag_values(command: str, rest: list[str], *flags: str) -> list[str]:
+    """The files named for one of these flags: after `=`, else the next operand, since agent-browser
+    takes its global flags out before it reads a command's own.
+    """
     found = []
     for at, word in enumerate(rest):
         flag, equals, value = word.partition('=')
         if flag in flags:
-            following = rest[at + 1:at + 2]
-            if equals:
-                found.append(value)
-            elif following and not following[0].startswith('-'):
-                found.append(following[0])
+            found += [value] if equals else operands(command, rest[at + 1:])[:1]
     return found
 
 
