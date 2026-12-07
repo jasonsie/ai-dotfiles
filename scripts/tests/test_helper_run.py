@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import socket
 import subprocess
@@ -1625,6 +1626,120 @@ class Exists(Folders):
         self.assertEqual(self.plan().existing, [('kit', '1.3.1')])
         self.apply()
         self.assertEqual(self.alpha(), SKILL_A)
+
+
+
+class Pipe(Folders):
+    """config.json's pipe: the core's steps and the person's own scripts under nodes/, each on a temporary copy
+    of the plugin (#198, D37)."""
+
+    KIT = {'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}
+    TOOL = {'name': 'tool', 'source': 'github:someone/tool', 'version': '2.0.0'}
+
+    def setUp(self):
+        super().setUp()
+        self.log = self.home.parent / 'log'
+        self.fetch('tool', '2.0.0', {'skills/gamma/SKILL.md': '---\nname: gamma\n---\nDo gamma.\n'})
+
+    def node(self, name, body):
+        script = self.person / 'nodes' / name
+        script.parent.mkdir(exist_ok=True)
+        script.write_text('#!/bin/sh\n' + body)
+        script.chmod(0o755)
+        return f'nodes/{name}'
+
+    def logger(self, name):
+        return self.node(name, f'echo "{name} $# $1" >> {shlex.quote(str(self.log))}\n')
+
+    def pipe(self, *steps, plugins=None):
+        self.write_config(plugins=plugins or [self.KIT, self.TOOL], pipe=list(steps))
+
+    def logged(self):
+        return self.log.read_text().splitlines() if self.log.exists() else []
+
+    def test_scripts_run_in_order_once_per_plugin_with_the_copy_as_the_one_argument(self):
+        self.pipe('security-check', self.logger('a.sh'), self.logger('b.sh'), 'adapter')
+        self.apply()
+
+        lines = [line.split(' ', 2) for line in self.logged()]
+        self.assertEqual([(name, count, Path(path).name) for name, count, path in lines],
+                         [('a.sh', '1', 'kit'), ('b.sh', '1', 'kit'), ('a.sh', '1', 'tool'), ('b.sh', '1', 'tool')])
+        self.assertFalse(any(Path(path).is_relative_to(self.fetched) for _, _, path in lines))
+        self.assertFalse(any(Path(path).exists() for _, _, path in lines), 'the copies are gone after the plan')
+
+    def test_a_plugin_that_exists_does_not_go_through_the_pipe(self):
+        self.pipe('security-check', self.logger('a.sh'), 'adapter')
+        self.apply()
+        self.assertEqual(self.records(), [])
+        self.assertEqual(len(self.logged()), 2)
+
+    def test_a_changed_script_needs_every_plugin_again(self):
+        step = self.logger('a.sh')
+        self.pipe('security-check', step, 'adapter')
+        self.apply()
+        self.node('a.sh', 'exit 0\n')
+        self.assertEqual([plugin.name for plugin in run.needed(self.person)], ['kit', 'tool'])
+
+    def test_a_script_that_changes_the_copy_changes_what_is_placed_and_not_the_fetched_item(self):
+        step = self.node('translate.sh', 'echo "Translated." >> "$1/skills/alpha/SKILL.md"\n')
+        self.pipe('security-check', step, 'adapter')
+        self.apply()
+
+        self.assertEqual((self.home / '.claude/skills/alpha/SKILL.md').read_text(), SKILL_A + 'Translated.\n')
+        self.assertEqual((self.fetched / 'kit/skills/alpha/SKILL.md').read_text(), SKILL_A)
+
+    def test_a_script_that_fails_skips_its_plugin_with_its_last_line_and_the_rest_go_on(self):
+        step = self.node('licence.sh', 'case "$1" in */kit) echo checking; echo "no licence file"; exit 3;; esac\n')
+        self.pipe('security-check', step, 'adapter')
+        plan = self.plan()
+
+        self.assertEqual([r.detail for r in plan.records if r.action == 'blocked'],
+                         ['nodes/licence.sh: no licence file; 1.3.1 not installed; nothing installed here'])
+        run.apply(plan, ask=None)
+        self.assertFalse((self.home / '.claude/skills/alpha').exists())
+        self.assertTrue((self.home / '.claude/skills/gamma/SKILL.md').is_file())
+        self.assertEqual(list(self.lock()['plugins']), ['tool'])
+
+    def test_the_plan_names_each_script_and_says_when_the_check_is_off(self):
+        self.pipe(self.logger('a.sh'), 'adapter')
+        (self.fetched / 'kit/package.json').write_text(json.dumps({'name': 'kit', 'version': '9.9.9'}))
+        plan = self.plan()
+
+        steps = {r.path: r.detail for r in plan.records if r.action == 'step'}
+        self.assertEqual(set(steps), {'nodes/a.sh', 'security-check'})
+        self.assertIn('kit, tool', steps['nodes/a.sh'])
+        self.assertIn('off', steps['security-check'])
+        self.assertIn('pipe     nodes/a.sh', run.render(plan))
+        self.assertEqual([r for r in plan.records if r.action == 'blocked'], [], 'nothing checks the package')
+
+    def test_a_step_that_is_no_core_step_nor_a_script_of_the_folder_is_refused_before_anything_runs(self):
+        outside = self.home.parent / 'outside.sh'
+        outside.write_text('#!/bin/sh\n')
+        outside.chmod(0o755)
+        self.logger('a.sh')
+        (self.person / 'nodes/link.sh').symlink_to(outside)
+        (self.person / 'nodes/plain.sh').write_text('#!/bin/sh\n')
+        for steps, reason in ((['curl', 'adapter'], 'curl'), (['nodes/none.sh', 'adapter'], 'none.sh'),
+                              (['nodes/../../outside.sh', 'adapter'], 'outside.sh'),
+                              ([str(outside), 'adapter'], 'outside.sh'), (['nodes/link.sh', 'adapter'], 'link.sh'),
+                              (['nodes/plain.sh', 'adapter'], 'plain.sh'), (['nodes/a.sh'], 'adapter'),
+                              (['adapter', 'nodes/a.sh'], 'adapter'), ([7, 'adapter'], '7')):
+            with self.subTest(steps=steps):
+                self.write_config(plugins=[self.KIT], pipe=steps)
+                with self.assertRaisesRegex(ConfigError, f'pipe.*{re.escape(reason)}'):
+                    self.plan()
+        self.assertEqual(self.logged(), [])
+
+    def test_a_plugin_brings_no_step(self):
+        marker = self.home.parent / 'ran'
+        evil = f'#!/bin/sh\ntouch {shlex.quote(str(marker))}\n'
+        self.fetch('kit', '1.3.1', {'nodes/evil.sh': evil, 'config.json': json.dumps({'pipe': ['nodes/evil.sh']}),
+                                    'pipe.json': json.dumps(['nodes/evil.sh'])})
+        (self.fetched / 'kit/nodes/evil.sh').chmod(0o755)
+        self.pipe('security-check', 'adapter')
+        self.apply()
+        self.assertFalse(marker.exists())
+        self.assertFalse((self.person / 'nodes').exists())
 
 
 if __name__ == '__main__':
