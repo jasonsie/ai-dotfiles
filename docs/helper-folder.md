@@ -6,7 +6,7 @@ person commits; and `.local/installed.json`, the receipt, which the helper write
 names every field of the three. The helper's code that reads them is `lib/helper/folder.py`.
 
 The helper is being built (spec #191). Today it places three kinds of thing from each plugin, its skills,
-commands and personas, for four apps: Claude Code, Codex, Pi and Antigravity. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
+commands and personas, and the person's `rules.md`, for four apps: Claude Code, Codex, Pi and Antigravity. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
 working as later tickets give them their effect.
 
 ## `config.json`
@@ -103,12 +103,19 @@ Claude Code's files, which the plan says in one note.
 A plugin is in Claude Code's format: `skills/<name>/`, `commands/<name>.md` and `agents/<name>.md`, the
 personas. Each app gets each kind in its own place and format, from its mirrored docs:
 
-| App | Skills | Commands | Personas |
-|---|---|---|---|
-| Claude Code | `~/.claude/skills/` | `~/.claude/commands/`, as they are | `~/.claude/agents/`, as they are |
-| Codex | `~/.agents/skills/` | `~/.codex/prompts/`; arguments counted from `$1` | `~/.codex/agents/<name>.toml` |
-| Pi | `~/.agents/skills/` | `~/.pi/agent/prompts/`; arguments counted from `$1` | none |
-| Antigravity | `~/.gemini/config/skills/` | `~/.gemini/config/global_workflows/` | `~/.gemini/config/agents/`, name and description |
+| App | Skills | Commands | Personas | Rules |
+|---|---|---|---|---|
+| Claude Code | `~/.claude/skills/` | `~/.claude/commands/`, as they are | `~/.claude/agents/`, as they are | `~/.claude/CLAUDE.md` |
+| Codex | `~/.agents/skills/` | `~/.codex/prompts/`; arguments counted from `$1` | `~/.codex/agents/<name>.toml` | `~/.codex/AGENTS.md` |
+| Pi | `~/.agents/skills/` | `~/.pi/agent/prompts/`; arguments counted from `$1` | none | `~/.pi/agent/AGENTS.md` |
+| Antigravity | `~/.gemini/config/skills/` | `~/.gemini/config/global_workflows/` | `~/.gemini/config/agents/`, name and description | `~/.gemini/GEMINI.md` |
+
+The person's global rules are one file, `rules.md`, beside `config.json`. Each named app gets a copy, a real
+file and not a link, at its rules path; an edit of `rules.md` lands on the next run with no wait. Gemini CLI
+reads `~/.gemini/GEMINI.md` too, so that one file has every app that reads it as an owner and goes only when
+the last leaves (Antigravity is the one declared so far). A rules file the helper did not write is backed up and
+replaced after the wait, and comes back when its app leaves `config.json`. With no `rules.md`, no rules file is
+written or removed, and the plan says so. An app with no global rules file is named in the plan.
 
 A kind an app cannot load, such as Pi's personas, is named in the plan and nothing is written for it. Codex
 marks its prompts deprecated, and Antigravity its workflows; both still load them. Hooks, MCP servers,
@@ -136,6 +143,7 @@ out of git, because one machine's paths mean nothing on another. An example:
 |---|---|
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
 | `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex and Pi read one skill folder, so a file there has both. |
+| `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 | `plugins.<name>.files.<path>.backup` | Only when the helper replaced a file that was there: where the old file is kept, from the home folder. It stays while the file is the helper's, and holds the first file replaced, the one from before the helper. |
 
 A file the receipt names, still holding what the helper wrote, is replaced with no question. Two other kinds of

@@ -18,7 +18,7 @@ import shutil
 import sys
 
 from . import adapt, apps, security
-from .folder import LOCK, RECEIPT, read_config, read_lock, read_receipt, through_link, write_bytes, write_json
+from .folder import LOCK, RECEIPT, RULES, read_config, read_lock, read_receipt, through_link, write_bytes, write_json
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
 ADAPTER_REVISION = 2
@@ -108,6 +108,8 @@ class Plan:
     receipt: dict
     backups: str = ''  # this run's backup folder, from the home folder; unique to the run
     folders: frozenset[str] = frozenset()  # every folder an app reads from: a removal never takes one away
+    rules_missing: bool = False  # no rules.md in the person's folder: rules files are neither written nor removed
+    no_rules_file: tuple[str, ...] = ()  # the named apps that read no global rules file
 
     @property
     def waits(self):
@@ -142,14 +144,29 @@ def plan(person, fetched, home, path=None):
     config = read_config(person, tuple(declared))
     named = [declared[app] for app in config.apps]
     reads = folders(named)
+    plugin_reads = {where: owners for where, owners in reads.items() if where.kind in adapt.FORMATS}
     lock, receipt = read_lock(person), read_receipt(person)
-    previous = {target: entry for plugin in receipt['plugins'].values() for target, entry in plugin['files'].items()}
+    previous = {target: entry for owner in [*receipt['plugins'].values(), receipt.get('rules', {'files': {}})]
+                for target, entry in owner['files'].items()}
     ours = {target: entry['checksum'] for target, entry in previous.items()}
     backups = f'{STATE}/backups/{datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")}'
     # Both are built from what this run places: an entry they lose is removed from the machine below.
     new_lock, new_receipt = {'plugins': {}}, {'plugins': {}}
     recorded = security.recorded_checksums(fetched)
     checks, places, owner_of_item = [], [], {}
+
+    def place(target, data, mode, owner, owners, files):
+        """Plan writing `data` to `target` for `owner` (a plugin, or rules.md), and claim it in `files`."""
+        state = placement(home, target, data, ours)
+        backup = f'{backups}/{target}' if state in REPLACED else ''
+        if state is not None:
+            places.append(Record('place', target, owner, state, data, mode, tuple(owners), backup))
+        if state in (NEW, UPDATE, *REPLACED) or (state is None and target in ours):
+            # The first backup is the person's own file from before the helper; a removal restores it.
+            kept = previous.get(target, {}).get('backup') or backup
+            files[target] = {'checksum': file_checksum(data), 'apps': owners, **({'backup': kept} if kept else {})}
+        elif state == BLOCKED and target in previous:
+            files[target] = previous[target]  # apply refuses this run; nothing of it is removed
     for plugin in config.plugins:
         item = Path(fetched) / plugin.name
         if not item.is_dir():
@@ -173,28 +190,26 @@ def plan(person, fetched, home, path=None):
         if locked != entry:  # shown when the plugin is adapted, so a plan over a matching machine stays empty
             checks += findings(plugin.name, item, named, held)
         files = new_receipt['plugins'].setdefault(plugin.name, {'files': {}})['files']
-        for (kind, folder, form), owners in reads.items():
+        for (kind, folder, form), owners in plugin_reads.items():
             for name, sources in held[kind].items():
                 # An item is the earlier plugin's, whole, when two hold one name (D28).
                 if owner_of_item.setdefault((folder, name), plugin.name) != plugin.name:
                     continue
                 for inside, data, mode in adapt.adapted(form, name, sources):
-                    target = f'{folder}/{inside}'
-                    state = placement(home, target, data, ours)
-                    backup = f'{backups}/{target}' if state in REPLACED else ''
-                    if state is not None:
-                        places.append(Record('place', target, plugin.name, state, data, mode, tuple(owners), backup))
-                    if state in (NEW, UPDATE, *REPLACED) or (state is None and target in ours):
-                        files[target] = {'checksum': file_checksum(data), 'apps': owners}
-                        # The first backup is the person's own file from before the helper; removal (#195) restores it.
-                        kept = previous.get(target, {}).get('backup') or backup
-                        if kept:
-                            files[target]['backup'] = kept
-                    elif state == BLOCKED and target in previous:
-                        files[target] = previous[target]  # apply refuses this run; nothing of it is removed
-    placed = {target for entry in new_receipt['plugins'].values() for target in entry['files']}
+                    place(f'{folder}/{inside}', data, mode, plugin.name, owners, files)
+    rules = Path(person) / RULES
+    rule_reads = {where: owners for where, owners in reads.items() if where.kind == 'rules'}
+    if rules.is_file():
+        new_receipt['rules'] = {'files': {}}
+        for where, owners in rule_reads.items():
+            place(where.folder, rules.read_bytes(), 0o644, RULES, owners, new_receipt['rules']['files'])
+    elif 'rules' in receipt:
+        new_receipt['rules'] = receipt['rules']  # nothing to write from, so nothing is taken away either
+    placed = {target for entry in [*new_receipt['plugins'].values(), new_receipt.get('rules', {'files': {}})]
+              for target in entry['files']}
+    owners_before = sorted(receipt['plugins'].items()) + ([(RULES, receipt['rules'])] if 'rules' in receipt else [])
     removals = []
-    for name, entry in sorted(receipt['plugins'].items()):
+    for name, entry in owners_before:
         for target, was in sorted(entry['files'].items()):
             record = None if target in placed else removal(home, target, was, name, backups)
             if record:
@@ -208,7 +223,10 @@ def plan(person, fetched, home, path=None):
         records.append(Record('receipt', RECEIPT))
     absent = [app.id for app in apps.missing(named, os.environ.get('PATH', os.defpath) if path is None else path)]
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
-                new_receipt, backups, frozenset(where.folder for app in declared.values() for where in app.reads))
+                new_receipt, backups, frozenset(where.folder for app in declared.values() for where in app.reads),
+                rules_missing=bool(rule_reads) and not rules.is_file(),
+                no_rules_file=tuple(app.name for app in named if not app.left_alone
+                                    and 'rules' not in {where.kind for where in app.reads}))
 
 
 def removal(home, target, was, plugin, backups):
@@ -293,7 +311,10 @@ def remove_empty_folders(home, folder, kept):
     """Each folder from `folder` up while it is empty, stopping at a folder an app reads from (`kept`).
 
     Below such a folder, a folder is one item's (a skill's), so the helper made it; the app's folder and those
-    above it may be the person's, so they stay even when empty."""
+    above it may be the person's, so they stay even when empty, as does the folder of a rules file."""
+    inside = folder.relative_to(home)
+    if not any(inside.is_relative_to(each) and inside.as_posix() != each for each in kept):
+        return
     while folder != home and folder.relative_to(home).as_posix() not in kept and not any(folder.iterdir()):
         folder.rmdir()
         folder = folder.parent
@@ -342,4 +363,7 @@ def render(plan):
     if plan.absent:
         lines.append(f'apps     not found here: {", ".join(plan.absent)} (their files are written anyway)')
     lines += [f'apps     {app.name}: left alone; {app.left_alone}' for app in plan.left_alone]
+    if plan.rules_missing:
+        lines.append(f'rules    no {RULES} in the folder: no rules file is written or removed')
+    lines += [f'rules    {name} reads no global rules file' for name in plan.no_rules_file]
     return '\n'.join(lines) if plan.records else '\n'.join(['nothing to do', *lines])
