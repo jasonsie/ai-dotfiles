@@ -17,7 +17,7 @@ from statistics import median
 import re
 from urllib.parse import urlsplit
 
-from .. import hars, redact
+from .. import dom, hars, loading, redact
 from . import api, flows
 from .security_headers import main_document, source
 
@@ -54,6 +54,7 @@ EMBEDDED_BY = {  # what of a page the server filled for a library: (a payload's 
 ID_PART = re.compile(r'[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|\d{5,}|[^@\s:]+@[^@\s]+\.[a-z]{2,}', re.I)
 POLL_CALLS, POLL_SPREAD, POLL_MIN_SECONDS = 3, 0.5, 0.5  # three calls, each gap within half the median, a median over 0.5 s
 KEYS_SHOWN = 20
+UNSEEN_TAGS = ('html', 'head', 'body', 'script', 'style', 'link', 'meta', 'noscript', 'template')
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
@@ -155,6 +156,21 @@ class Scripts(HTMLParser):
             self.open = None
 
 
+def read_before_paint(html: str) -> list[tuple[str, str, int]]:
+    """(storage, key, line) read by the classic inline scripts that run before anything is on screen: those in
+    the head, and those in the body ahead of its first element."""
+    found = []
+    for node in dom.parse(html).elements():
+        if node.tag == 'script':
+            if 'src' not in node.attrs and node.attrs.get('type', '').strip().lower() in ('', 'text/javascript'):
+                text = node.raw()
+                found += [(area, key, node.line + text.count('\n', 0, at))
+                          for area, key, at in loading.storage_reads(text)]
+        elif node.tag not in UNSEEN_TAGS and node.within('body'):
+            break
+    return found
+
+
 def hydration(html: str) -> list[tuple[str, str, dict]]:
     """The state a page's HTML carries: JSON script tags, `window.__X__ = {...}` assignments, and
     React Server Component chunks; each as (name, value, flags)."""
@@ -251,6 +267,7 @@ class Flow:
         self.databases: dict[str, dict] = {}
         self.cookies: dict[str, dict] = {}
         self.polls: dict[str, dict] = {}
+        self.reads: dict[str, dict[str, dict]] = {'localStorage': {}, 'sessionStorage': {}}  # before paint
 
     def add(self, page: dict, capture: dict) -> None:
         entries = hars.entries(capture.get('har'))
@@ -260,6 +277,9 @@ class Flow:
             for name, value, flags in hydration(html):
                 self.payloads.setdefault(name, {'page': page['page'], 'value': value, 'flags': flags,
                                                 'source': {'load': 'first', 'file': where}})
+        for area, key, line in read_before_paint(server):
+            self.reads[area].setdefault(key_name(key), {
+                'page': page['page'], 'source': {'load': 'first', 'file': 'server HTML (HAR)', 'line': line}})
         recorded = {'load': 'first', 'file': 'page-log.json'}
         stored = (capture.get('page_log') or {}).get('storage') or {}
         for label, area in (('localStorage', 'local'), ('sessionStorage', 'session')):
@@ -303,12 +323,18 @@ class Flow:
         for name, found in self.libraries(evidence):
             add(found['role'], name, found, found['value'], found['flags'])
         for label, found in self.areas.items():
-            if found:
-                first = next(iter(found.values()))
+            read = self.reads[label]
+            if found or read:
+                first = next(iter((found or read).values()))
                 shapes = [f"{key}: {redact.body_shape(json.dumps(entry['shape']))}"
                           for key, entry in found.items() if entry['shape'] is not None]
-                add('storage', label, first, f'{len(found)} keys: ' + ', '.join(list(found)[:KEYS_SHOWN]),
-                    present({'keys': len(found), 'json values': shapes}))
+                unwritten = [key for key in read if key not in found]
+                value = f'{len(found)} keys: ' + ', '.join(list(found)[:KEYS_SHOWN]) if found else '0 keys stored'
+                if unwritten:
+                    value += '; read before paint, not stored: ' + ', '.join(unwritten[:KEYS_SHOWN])
+                add('storage', label, first, value, present(
+                    {'keys': len(found), 'json values': shapes, 'read before paint': list(read),
+                     'read, not stored': unwritten}))
         if self.databases:
             add('storage', 'IndexedDB', next(iter(self.databases.values())), ', '.join(self.databases),
                 {'databases': len(self.databases)})

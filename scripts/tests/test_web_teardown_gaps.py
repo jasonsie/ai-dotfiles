@@ -206,12 +206,14 @@ class RunGraphTest(Gaps):
             (self.run_folder / f'capture/{page}/a11y.json').write_text(json.dumps(audit))
         evidence = self.analyzed()
         text = (self.report / 'anatomy/accessibility.md').read_text()
-        [chart] = self.blocks(text, 'xychart-beta')
+        chart, undecided = self.blocks(text, 'xychart-beta')
+        self.assertIn('bar [0, 0, 0, 1]', undecided, 'what axe could not decide is charted apart')
         self.assertEqual(chart[1:], ['title "Accessibility findings by impact"', 'x-axis [critical, serious, moderate, minor]',
                                      'y-axis "rules violated" 0 --> 2', 'bar [1, 2, 0, 0]'])
         self.assertIn('| serious | 2 | 5 | color-contrast, label |', text, 'elements: the most flagged on one page, per rule')
         [item] = [i for i in evidence['accessibility'] if i['kind'] == 'by-impact']
-        self.assertEqual(item['value'], 'critical 1, serious 2, moderate 0, minor 0; anatomy/accessibility.md')
+        self.assertEqual(item['value'], 'violated: critical 1, serious 2, moderate 0, minor 0; '
+                                        'undecided: critical 0, serious 0, moderate 0, minor 1; anatomy/accessibility.md')
 
 
 class RouteDefinitionTest(Gaps):

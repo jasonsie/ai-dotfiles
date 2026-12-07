@@ -68,19 +68,22 @@ step's anchor is its evidence id, and a request's is its method and path.
    a `full load` (a new document: the server or edge answered), `client-side` (the router: name
    its `pushState` or `replaceState`), an `address change` with no History call (a hash change), or
    `none` (the page changed in place: a dialog, a filter, a tab).
-3. **Per step, the requests.** In order: each API call (method, path, host, status), each
-   document, each route chunk (`chunks`), and the telemetry beacons as one count. For each API
+3. **Per step, the requests.** In order: each API call (method, host and path, as the `step`
+   item's `api` labels them), each document, each route chunk (`chunks`), and the telemetry beacons
+   as one count. For each API
    call, name the code that made it (the step's `triggers`, read with `inspect code`; else found
    with `inspect code --find`, inferred) and what it sent: the
-   request shape from the API answer, a write marked as one.
+   request shape from the API answer, a write marked as one. A `step` item holds no status: cite one
+   only from a sign-in journey's `hop`, or from an `endpoint` item a page load made for the same call,
+   and say it is that load's.
 4. **Per step, the state change.** Cookies and storage keys added or removed, the title, the text
    gained or lost, and `served by` from `step-flow`: a change with no request means the page's own
    state or cache served it (inferred; name the holder from the data-flow answer).
 5. **Per step, what the person sees.** The page's change in plain terms, from the text change
    and the address: a results list, a new page, a dialog, an error. Say whether something showed
    before the answer arrived (an optimistic change, a spinner) when the step's order shows it.
-6. **Branches and failures.** A step that returned an error status (its `error-shape`), a
-   validation message, a redirect, a refused bot check: what the person sees, and what the site
+6. **Branches and failures.** An error or validation message (the step's text change, then
+   `ab snapshot`), a redirect, a refused bot check: what the person sees, and what the site
    does next. A multi-step form or cart is a state machine: write its states and what moves
    between them.
 7. **Where it stopped.** The step before an order, a message or a settings change, and what the
@@ -103,7 +106,7 @@ step's anchor is its evidence id, and a request's is its method and path.
 
 - **One sequence per journey** (`sequenceDiagram`, you draw it): participants are the person,
   the page (the browser and its code), and each host the steps called. Per step: the action as a
-  message from the person, each request as a message to its host with its status, the answer back,
+  message from the person, each request as a message to its host, the answer back,
   then a `Note over` the page for the move and state change, and one for what the person sees.
   Put the step's evidence id in its first message. This is the deep dive's required graph.
 - **States** (`stateDiagram-v2`) for a multi-step form, a cart or a wizard.
@@ -116,14 +119,14 @@ sequenceDiagram
     participant P as Page (browser)
     participant A as api.shop.example
     U->>P: types "lamp" and presses Enter (E40)
-    P->>A: GET /v1/search?q, 200
+    P->>A: GET /v1/search?q
     Note over P: client-side, pushState /search?q, +0 storage keys
     Note over U,P: results list appears, 24 items
     U->>P: clicks the first result (E41)
-    P->>A: GET /v1/items/{id}, 200
+    P->>A: GET /v1/items/{id}
     Note over P: client-side, route chunk loaded
     U->>P: Add to cart (E42)
-    P->>A: POST /v1/cart-items, 201
+    P->>A: POST /v1/cart-items
     Note over P: +1 storage key persist:root, badge shows 1
 ```
 
@@ -131,8 +134,8 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> Cart
     Cart --> Address: Continue, client-side
-    Address --> Payment: POST /v1/checkout/address 200
-    Address --> Address: 422, fields marked
+    Address --> Payment: POST /v1/checkout/address
+    Address --> Address: error message, fields marked
     Payment --> Hosted: full load to the payment host
     Hosted --> Done: redirect back with an order id
 ```
@@ -165,7 +168,7 @@ One row per shape in the report; a site often has several, one per journey.
 ## Depth checklist
 
 - [ ] Every named journey walked, or its reason given; the stop point named.
-- [ ] Per step: action, navigation kind, requests with status, state change, what the person sees,
+- [ ] Per step: action, navigation kind, requests, state change, what the person sees,
       each with the step's evidence id.
 - [ ] Per write: the code that sends it (its trigger, else inferred, with its line) and its request
       shape.
@@ -175,7 +178,7 @@ One row per shape in the report; a site often has several, one per journey.
 - [ ] With no journey: the verdict line says "not covered", names the journeys that would cover it,
       and lists what the code shows they would call.
 
-On angular.dev, for instance: the run walked no journey, so the evidence has no `flows` entry and
+On angular.dev, for instance (the run of 2026-12-02; its ids, file names, lines and numbers are that run's: take yours from your own): the run walked no journey, so the evidence has no `flows` entry and
 the verdict line is "not covered". The pages offer three journeys worth walking: search (the dialog's
 Algolia client ships in `main-QC4SN65M.js:260`; history kept in `docs-search-history-v1`), a move
 between guide pages (client-side through `provideRouter`, inferred in the routing answer), and
