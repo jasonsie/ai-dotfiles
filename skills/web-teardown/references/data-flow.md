@@ -39,7 +39,11 @@ evidence. It is the recipe for this deep dive and its verdict line ([report.md](
   the shape of each JSON value (a string of JSON is opened: redux-persist stores each slice that
   way); `IndexedDB` by database name; `cookies` by name, split into `httpOnly` (only the server
   reads them) and script-readable. Taken after the first load, so state written later shows in a
-  journey step's `storage added`. Empty storage writes no item.
+  journey step's `storage added`. `read before paint`: keys named by a classic inline script in the
+  server's HTML that runs before anything is on screen (in the head, or ahead of the body's first
+  element); `read, not stored` are those nothing had written (a theme preference read on a first
+  visit). A key computed at run time does not show. Empty storage that no such script reads writes
+  no item.
 - `polling`: an endpoint called three or more times at an even pace during the load.
 - `channel`: each WebSocket and event stream the API answer found, with message counts and shapes.
 - `step-flow`: each journey step as action → requests → change. Flags: `requests` (API calls),

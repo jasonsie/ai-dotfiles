@@ -21,6 +21,7 @@ FRAMEWORK_STYLES = {'ng-app-id': 'Angular component styles rendered on the serve
                     'data-styled': 'styled-components styles rendered on the server',
                     'data-n-href': 'Next.js stylesheet inlined', 'data-astro-cid': 'Astro component styles'}
 NAME = r'[\w.:-]{1,40}'
+STORAGE_MEMBERS = ('getItem', 'setItem', 'removeItem', 'clear', 'key', 'length')
 
 
 def loading_elements(document: Node, base: str) -> list[dict]:
@@ -150,15 +151,21 @@ def purpose(text: str, element_id: str, before_paint: bool) -> str:
 
 
 def storage_keys(text: str) -> list[str]:
-    """The names of the storage keys a script reads, through a constant where it names one."""
-    keys = []
-    for argument in re.findall(r'(?:localStorage|sessionStorage)\.getItem\(\s*([^),]{1,80})\)', text):
+    return list(dict.fromkeys(key for _, key, _ in storage_reads(text)))[:5]
+
+
+def storage_reads(text: str) -> list[tuple[str, str, int]]:
+    """(storage, key, offset) of each key a script reads, through a constant where it names one."""
+    found = []
+    for read in re.finditer(r'(localStorage|sessionStorage)\.getItem\(\s*([^),]{1,80})\)', text):
+        area, argument = read.groups()
         literal = re.fullmatch(rf'["\'`]({NAME})["\'`]', argument.strip())
         if not literal and re.fullmatch(r'[A-Za-z_$][\w$]*', argument.strip()):
             literal = re.search(rf'\b{re.escape(argument.strip())}\s*=\s*["\'`]({NAME})["\'`]', text)
-        if literal and literal.group(1) not in keys:
-            keys.append(literal.group(1))
-    for name in re.findall(rf'localStorage\.([A-Za-z_$][\w$]{{0,40}})\b(?!\s*\()', text):
-        if name not in keys and name not in ('getItem', 'setItem', 'removeItem'):
-            keys.append(name)
-    return keys[:5]
+        if literal:
+            found.append((area, literal.group(1), read.start()))
+    # a property read, not a call and not a write
+    for read in re.finditer(r'(localStorage|sessionStorage)\.([A-Za-z_$][\w$]{0,40})(?![\w$])(?!\s*(?:\(|=(?!=)))', text):
+        if read.group(2) not in STORAGE_MEMBERS:
+            found.append((read.group(1), read.group(2), read.start()))
+    return found

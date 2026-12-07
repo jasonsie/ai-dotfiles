@@ -126,5 +126,43 @@ class UndecidedTest(DepthTwo):
         self.assertIn('| no impact | 0 | 0 |  | 1 | 1 | region |', chart)
 
 
+class ReadBeforePaintTest(DepthTwo):
+    HEAD = ('<!DOCTYPE html><html><head>\n'
+            '<script>const KEY="themePreference"; const t=localStorage.getItem(KEY); document.documentElement.className=t;'
+            ' if (localStorage.length && sessionStorage.getItem("seenBanner")) {} localStorage.lastVisit = 1;</script>\n'
+            '</head><body><h1>x</h1></body></html>')
+
+    def storage(self, html, stored=()):
+        log = {'storage': {'local': [{'key': key, 'chars': 20, 'shape': None} for key in stored]}}
+        self.load(html=html, files={'page-log.json': log})
+        return self.items('data-flow', 'storage')
+
+    def test_a_key_read_before_paint_has_an_item_though_nothing_wrote_it(self):
+        found = self.storage(self.HEAD)
+        local = found['localStorage']
+        self.assertEqual(local['value'], '0 keys stored; read before paint, not stored: themePreference')
+        self.assertEqual(local['flags']['read before paint'], ['themePreference'])
+        self.assertEqual((local['source']['file'], local['source']['line']), ('server HTML (HAR)', 2))
+        self.assertEqual(found['sessionStorage']['flags']['read before paint'], ['seenBanner'])
+        self.assertIn('browser storage: localStorage, sessionStorage',
+                      self.items('data-flow', 'hint')['candidate-flow']['value'])
+
+    def test_a_stored_key_that_is_also_read_is_one_key(self):
+        local = self.storage(self.HEAD, stored=('themePreference', 'cart'))['localStorage']
+        self.assertEqual(local['value'], '2 keys: themePreference, cart')
+        self.assertEqual(local['flags']['read before paint'], ['themePreference'])
+        self.assertNotIn('read, not stored', local['flags'])
+
+    def test_a_script_before_the_bodys_content_runs_before_paint_too(self):
+        html = '<html><body><script>document.body.dataset.t = localStorage.theme</script><main>x</main></body></html>'
+        self.assertEqual(self.storage(html)['localStorage']['flags']['read before paint'], ['theme'])
+
+    def test_a_script_that_runs_later_reads_nothing_before_paint(self):
+        read = 'localStorage.getItem("later")'
+        html = (f'<html><head><script type="module">{read}</script><script type="application/json">{read}</script></head>'
+                f'<body><main>x</main><script>{read}</script></body></html>')
+        self.assertEqual(self.storage(html), {})
+
+
 if __name__ == '__main__':
     unittest.main()
