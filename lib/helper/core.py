@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass, field
+from typing import NamedTuple
 import hashlib
 import json
 import os
@@ -27,14 +28,14 @@ import shutil
 import features as declared_features
 import hook_entries
 
-from .folder import CONFIG, ConfigError, through_link
+from .folder import CONFIG, ConfigError
 from .record import Record
-from .settings import parsed
+from .settings import current_text, parsed
 
 CORE = json.loads(Path(__file__).with_name('core.json').read_text())
 SOURCE = Path(__file__).resolve().parents[2]  # the helper's own checkout or package: where the core's code is
 SHARE = '.local/share/ai-dotfiles'
-COMMAND = '.local/bin/ai-dotfiles'
+COMMAND = hook_entries.DOOR.removeprefix('~/')
 LEFT_OUT = {'tests', '__pycache__'}
 
 
@@ -49,9 +50,17 @@ class Change:
     retired: tuple[str, ...] = ()    # folders of an earlier version, removed once the run is written
 
 
+class CorePlan(NamedTuple):
+    records: list
+    entry: dict | None     # the receipt's core section, before the apps holding door entries are added
+    change: Change | None  # what apply does to the folder and the links
+    settings: dict         # {app id: {key: value}}: the settings keys the named features add
+    chosen: list           # the named features the door runs (features.Feature)
+    skills: frozenset      # the core skills' paths in the apps' skill folders: a plugin's of that name gives way
+
+
 def plan(home, config, apps, named, receipt, source=SOURCE):
-    """(records, the receipt's core section or None, the Change or None, the settings keys the features add per
-    app, the chosen features the door runs)."""
+    """The core's part of the plan."""
     home, before = Path(home), receipt.get('core', {})
     names = config.features
     unknown = [name for name in names if name not in CORE['features']]
@@ -60,7 +69,7 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
     if names and not config.helper_version:
         raise ConfigError(f'{CONFIG}: features are named, so `helper` must name the helper\'s version')
     if not names and not before:
-        return [], None, None, {}, []
+        return CorePlan([], None, None, {}, [], frozenset())
     copies, left_out, skills = what_to_copy(names)
     folder = f'{SHARE}/{config.helper_version}' if names else ''
     checksum = tree_checksum(source, copies, left_out) if names else ''
@@ -81,10 +90,11 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
     records += link_records
     settings = {app.id: keys for app in named for feature, keys in app.feature_settings.items() if feature in names}
     chosen = [feature for feature in declared_features.find(source) if feature.name in names]
-    made = {path: target for path, target in wanted.items() if path not in blocked_links(link_records)}
-    entry = {'folder': folder, 'checksum': checksum, 'links': made} if names else None
+    left = {record.path for record in link_records if record.action == 'left'}
+    entry = {'folder': folder, 'checksum': checksum,
+             'links': {path: target for path, target in wanted.items() if path not in left}} if names else None
     change = Change(source, folder, copies, left_out, links, retired) if records else None
-    return records, entry, change, settings, chosen
+    return CorePlan(records, entry, change, settings, chosen, frozenset(wanted) - {COMMAND} - left)
 
 
 def what_to_copy(names):
@@ -138,10 +148,6 @@ def link_changes(home, wanted, before):
     return links, records
 
 
-def blocked_links(records):
-    return {record.path for record in records if record.action == 'left'}
-
-
 def hooks(home, apps, named, chosen, receipt, pending, backups):
     """(records, the apps holding door entries now) for the hook files of the named apps and of the apps that
     held entries before."""
@@ -153,10 +159,7 @@ def hooks(home, apps, named, chosen, receipt, pending, backups):
         wanted = hook_entries.entries(app.hooks.cli, chosen) if app.id in named_ids else ()
         target = home / app.hooks.path
         try:
-            if through_link(home, target) or (target.exists() and not target.is_file()):
-                raise ValueError('a link or a folder')
-            existed = target.is_file()
-            text = pending.get(app.hooks.path) or (target.read_text() if existed else '')
+            existed, text = current_text(home, app.hooks.path, pending)
             original = parsed(text, 'json')
             data = copy.deepcopy(original)
             hook_entries.place(data, app.hooks.cli, wanted)
@@ -169,7 +172,7 @@ def hooks(home, apps, named, chosen, receipt, pending, backups):
             continue
         kinds = ', '.join(kind for _, kind, _, _ in wanted)
         detail = f'door entries for {kinds}' if wanted else 'door entries removed'
-        approval = hook_entries.adapters.get(app.hooks.cli).hooks_approval
+        approval = hook_entries.approval(app.hooks.cli)
         written = (json.dumps(data, indent=2, ensure_ascii=False) + '\n').encode()
         backup = f'{backups}/{app.hooks.path}' if existed and app.hooks.path not in pending else ''
         records.append(Record('hooks', app.hooks.path, app.id, detail + (f'; {approval}' if approval else ''),
@@ -177,9 +180,9 @@ def hooks(home, apps, named, chosen, receipt, pending, backups):
     return records, holding
 
 
-def apply(home, change):
-    """Copy the folder and set the links; return the undo, run in reverse when a later write fails."""
-    home, undo = Path(home), []
+def apply(home, change, undo):
+    """Copy the folder and set the links, adding to `undo` as each is done: run in reverse when a write fails."""
+    home = Path(home)
     if change.folder:
         target = home / change.folder
         fresh = target.with_name(f'.{target.name}.new')
@@ -188,21 +191,23 @@ def apply(home, change):
             (fresh / inside).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(each, fresh / inside)
         old = target.with_name(f'.{target.name}.old')
+        undo.append(lambda: shutil.rmtree(fresh, ignore_errors=True))
         if target.exists():
             shutil.rmtree(old, ignore_errors=True)
             target.rename(old)
+            undo.append(lambda: old.rename(target))
         fresh.rename(target)
-        undo.append(lambda: (shutil.rmtree(target), old.exists() and old.rename(target)))
+        undo.append(lambda: target.rename(fresh))
     for path, wanted in change.links.items():
         link = home / path
         was = os.readlink(link) if link.is_symlink() else None
+        undo.append(lambda link=link, was=was: (link.unlink(missing_ok=True) if link.is_symlink() else None,
+                                                was and link.symlink_to(was)))
         if link.is_symlink():
             link.unlink()
         if wanted is not None:
             link.parent.mkdir(parents=True, exist_ok=True)
             link.symlink_to(home / wanted)
-        undo.append(lambda link=link, was=was: (link.unlink(missing_ok=True), was and link.symlink_to(was)))
-    return undo
 
 
 def finish(home, change):

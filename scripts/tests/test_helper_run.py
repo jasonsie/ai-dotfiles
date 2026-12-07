@@ -1420,6 +1420,31 @@ class Core(Folders):
         self.assertTrue((self.home / '.local/state/ai-dotfiles/helper/backups').is_dir(), 'the backups stay')
         self.assertNotIn('core', self.receipt())
 
+    def test_a_plugin_skill_of_a_core_skills_name_gives_way(self):
+        self.fetch('kit', '1.0.0', {'skills/small-commits/SKILL.md': '---\nname: small-commits\n---\nTheirs.\n'})
+        self.write_config(apps=['claude-code'], features=['small-commits'], helper=self.HELPER,
+                          plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.0.0'}])
+        self.apply()
+        self.assertNotIn('Theirs', (self.folder() / 'features/small-commits/SKILL.md').read_text())
+        self.assertTrue((self.home / '.claude/skills/small-commits').is_symlink())
+        self.assertEqual(self.records(), [])
+
+    def test_a_file_of_the_persons_at_the_command_is_left_and_not_claimed(self):
+        self.command().parent.mkdir(parents=True)
+        self.command().write_text('mine\n')
+        self.name_features('small-commits')
+        self.apply()
+        self.assertEqual(self.command().read_text(), 'mine\n')
+        self.assertNotIn('.local/bin/ai-dotfiles', self.receipt()['core']['links'])
+
+    def test_a_failure_while_the_core_is_placed_takes_it_all_back(self):
+        (self.home / '.local').mkdir()
+        (self.home / '.local/bin').write_text('a file where the folder goes\n')
+        self.name_features('small-commits')
+        with self.assertRaises(OSError):
+            self.apply()
+        self.assertEqual(list((self.home / '.local/share/ai-dotfiles').iterdir()), [])
+
     def test_the_features_skills_are_marked_as_the_cores(self):
         self.name_features('git')
         shown = run.render(self.plan())

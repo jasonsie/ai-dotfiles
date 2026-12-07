@@ -51,6 +51,16 @@ def edited(text, form, sets, unsets):
     return json.dumps(data, indent=2, ensure_ascii=False) + '\n'
 
 
+def current_text(home, path, pending):
+    """(whether the file is there, its text as this run leaves it so far); ValueError for a link or a folder there,
+    which is never written through or over."""
+    target = Path(home) / path
+    if through_link(home, target) or (target.exists() and not target.is_file()):
+        raise ValueError('a link or a folder')
+    existed = target.is_file()
+    return existed, pending.get(path) or (target.read_text() if existed else '')
+
+
 def checked(app, form, keys):
     """The app's wanted keys; ConfigError for one its file's format cannot hold."""
     if not isinstance(keys, dict):
@@ -87,10 +97,7 @@ def app_plan(home, path, form, app, keys, before, backups):
     written, was = (before or {}).get('keys', {}), (before or {}).get('was', {})
     target = home / path
     try:
-        if through_link(home, target) or (target.exists() and not target.is_file()):
-            raise ValueError('a link or a folder')
-        existed = target.is_file()
-        text = target.read_text() if existed else ''
+        existed, text = current_text(home, path, {})
         current = parsed(text, form)
         sets = {key: merged_into(get_dotted(current, key), value) for key, value in keys.items()
                 if not holds(get_dotted(current, key), value)}

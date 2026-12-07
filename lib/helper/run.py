@@ -143,7 +143,9 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     # Both are built from what this run places: an entry they lose is removed from the machine below.
     new_lock, new_receipt = {'plugins': {}}, {'plugins': {}}
     recorded = security.recorded_checksums(fetched)
-    checks, places, owner_of_item = [], [], {}
+    the_core = core.plan(home, config, declared, named, receipt, source)
+    # A core skill's link holds its name in that skill folder: a plugin's skill of the name gives way (D28's rule).
+    checks, places, owner_of_item = [], [], {tuple(path.rsplit('/', 1)): 'core' for path in the_core.skills}
 
     def place(target, data, mode, source, owners, files):
         """Plan writing `data` to `target` from `source` (a plugin's name, or rules.md) for the apps `owners`, and
@@ -203,17 +205,16 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
             record = None if target in placed else removal(home, target, was, name, backups)
             if record:
                 removals.append(record)
-    cores, core_entry, core_change, feature_settings, chosen = core.plan(home, config, declared, named, receipt, source)
-    wanted = {app: {**feature_settings.get(app, {}), **config.settings.get(app, {})}
-              for app in {*feature_settings, *config.settings}}
+    wanted = {app: {**the_core.settings.get(app, {}), **config.settings.get(app, {})}
+              for app in {*the_core.settings, *config.settings}}
     merges, merged = settings.plan(home, named, wanted, receipt, backups)
     if merged:
         new_receipt['settings'] = merged
     pending = {record.path: record.data.decode() for record in merges if record.data}
-    entries, holding = core.hooks(home, declared, named, chosen, receipt, pending, backups)
+    entries, holding = core.hooks(home, declared, named, the_core.chosen, receipt, pending, backups)
     pending |= {record.path: record.data.decode() for record in entries if record.data}
-    if core_entry is not None or holding:
-        new_receipt['core'] = {**(core_entry or {}), 'hooks': holding}
+    if the_core.entry is not None or holding:
+        new_receipt['core'] = {**(the_core.entry or {}), 'hooks': holding}
     search_path = os.environ.get('PATH', os.defpath) if path is None else path
     gone = [declared[app] for app in receipt.get('mcp', {}) if app in declared and declared[app] not in named]
     present = apps.present(named + gone, search_path)  # an app left out of apps still takes its servers back
@@ -221,7 +222,8 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     servers, kept = mcp.plan(home, declared, named, config.mcp, receipt, present, pending, backups)
     if kept:
         new_receipt['mcp'] = kept
-    records = checks + cores + sorted(places, key=lambda record: record.path) + merges + entries + servers + removals
+    records = (checks + the_core.records + sorted(places, key=lambda record: record.path)
+               + merges + entries + servers + removals)
     for name in sorted({*lock['plugins'], *new_lock['plugins']}):
         before, entry = lock['plugins'].get(name), new_lock['plugins'].get(name)
         if before != entry:
@@ -230,7 +232,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         records.append(Record('receipt', RECEIPT))
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
                 new_receipt, backups, frozenset(where.path for app in declared.values() for where in app.reads),
-                search_path, core_change,
+                search_path, the_core.change,
                 rules_missing=bool(rule_reads) and not rules.is_file(),
                 no_rules_file=tuple(app.name for app in named if not app.left_alone
                                     and 'rules' not in {where.kind for where in app.reads}))
@@ -290,7 +292,7 @@ def apply(plan, ask=key_at_terminal):
     undo, taken_back, core_undo = [], [], []
     try:
         if plan.core:
-            core_undo = core.apply(plan.home, plan.core)
+            core.apply(plan.home, plan.core, core_undo)
         for target, data, mode in kept:
             write_bytes(target, data, mode)
         for target, data, mode in writes:
