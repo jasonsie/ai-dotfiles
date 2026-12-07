@@ -33,7 +33,8 @@ evidence. It is the recipe for this deep dive and its verdict line ([report.md](
   a persisted value or an embedded payload); `embedded by the server`.
 - `client-cache`: TanStack Query, SWR, Apollo Client, urql, RTK Query or Relay, with the same
   flags. `embedded by the server` on a cache means the server prefilled it, so the first render
-  needed no request.
+  needed no request. Relay is found in the code (`argumentDefinitions`, `__fragmentOwner`) or by the
+  registers in the server's HTML.
 - `storage`: `localStorage` and `sessionStorage` by key name (ids in a name show as `{id}`), with
   the shape of each JSON value (a string of JSON is opened: redux-persist stores each slice that
   way); `IndexedDB` by database name; `cookies` by name, split into `httpOnly` (only the server
