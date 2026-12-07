@@ -999,6 +999,58 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
     `check`.
   - The door, as it is.
 
+- **D56. One `config.json` replaces `ai-clis.json`, `cli-settings.json`, `plugins.json` and
+  `mcp-servers.json`.** Chosen by the user on 2026-12-07, in their words: "figure out a proper config
+  (single file is preferred) and then the other could follow". The shape, each part chosen by the
+  user on 2026-12-07 from the agent's options:
+  - `apps` is an object: an app is on when its key is present; `"off": true` keeps its block and
+    acts as if the key were absent. Where each app reads things stays in `lib/helper/apps/<id>.json`.
+  - Settings sit under `apps.<id>.settings`, and every key is wrapped: `{"enforce": value}` is put
+    back on each run, `{"default": value}` is written only when the key is missing. A bare value,
+    both modes, or another mode is refused, and the error names the key. The user picked the
+    wrapper ("b") over two fields. The agent's reading, not yet confirmed: the receipt records a
+    `default` key as the person's from then on, so taking it out of `config.json` leaves the file
+    as it is.
+  - `plugins` stays a list, since its order breaks a name clash; a plugin and an MCP server take an
+    optional `apps` list, and without it go to every app that is on.
+  - The status line keys leave the config: the `statusline` feature brings them.
+  - The tool's own entry is `installer`, not a plugin and not `helper` ("Go with installer"): it
+    runs first, decides which fields are valid, and is never checked or removed by itself.
+  Rejected: settings by app at the top level (each plugin listed once per app); `settings` and
+  `defaults` as two fields; plugins as a map; an overlay file per machine; JSONC, TOML or YAML.
+
+- **D57. The tool is called the installer; its folders are renamed at the switch.** Chosen by the
+  user on 2026-12-07 ("all go with your recommend"). The user first chose to rename everything at
+  once ("b"); the agent then found that `lib/installer/` cannot sit beside `lib/install/installer.py`,
+  which every old step imports as `installer`, and the user took the agent's option a instead.
+  Until #208, `lib/helper/`, `docs/helper-folder.md` and the tests keep their names; at #208, when
+  `lib/install/` goes, they become `lib/installer/`, `docs/installer-folder.md` and
+  `test_installer_run.py`, and the backups move to `~/.local/state/ai-dotfiles/installer/backups/`.
+  Rejected: renaming `lib/install/installer.py` first (work thrown away at #208); another name for
+  the code folder.
+
+- **D58. The repo's layout after the switch.** Chosen by the user on 2026-12-07 ("all go with your
+  recommend"), the agent's drawing:
+
+  ```text
+  ai-dotfiles/                 the core only (D4)
+    package.json               `npx ai-dotfiles` (D11, D12)
+    config/                    the repo's lists only: cloud.json, upstream-docs.json
+    lib/installer/             was lib/helper/
+    lib/adapters/, door, features, commands, hook_entries, shell_reader
+    features/                  every core feature, one folder each with its feature.json:
+                               small-commits, herdr-title, worktree-guard (with worktree-flow),
+                               git, statusline (from scripts/), upstream-docs
+    skills/                    only what stays core; the rest leave as plugins (D4, D5)
+    starter/                   the folder `init` copies (D10)
+    scripts/, docs/
+  gone: lib/install/, install.sh, uninstall.sh, healthcheck.sh (D18), the four config files of D56,
+        global-agents.md (D53)
+  ```
+
+  Every move and rename is made at #208, in one step; until then only the config format of D56
+  is settled and built, on top of the stack. The old installer and `config/` are left alone.
+
 ## Parked
 
 - From D7: how a plugin carries hook code without importing the core. R8 points at the plugin's
