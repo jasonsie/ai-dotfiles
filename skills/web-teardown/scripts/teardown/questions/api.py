@@ -120,7 +120,7 @@ def graphql_operations(request: dict) -> list[dict]:
     on_graphql = bool(GRAPHQL_PATH.search(urlsplit(request['url']).path))
     return [op for op in found if isinstance(op, dict) and (
         (isinstance(op.get('query'), str) and GRAPHQL_TEXT.match(op['query']))
-        or persisted_id(op, on_graphql))]
+        or persisted_id(op, on_graphql) is not None)]
 
 
 def sent_body(request: dict):

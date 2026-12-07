@@ -123,7 +123,7 @@ def markdown(questions: dict[str, list[dict]], run: dict) -> str:
     moved = [f"{p['page']} asked {p['url']}, ended on {p['final_url']}" for p in run['pages'] if p.get('redirected')]
     if moved:
         lines += [f"Ended on another address than asked: {'; '.join(moved)}.", '']
-    warm = [f"{p['page']} after {', '.join(p['warm_after'])}" for p in run['pages'] if p.get('warm_after')]
+    warm = [f"{p['page']} after {earlier(p['warm_after'])}" for p in run['pages'] if p.get('warm_after')]
     if warm:
         lines += ['Loaded with a warm cache (the run\'s browser had already loaded pages of the same site, so these '
                   f"first loads are not a first visit's): {'; '.join(warm)}.", '']
@@ -137,6 +137,11 @@ def markdown(questions: dict[str, list[dict]], run: dict) -> str:
                 where(item.get('source')))) + ' |')
         lines.append('')
     return '\n'.join(lines)
+
+
+def earlier(pages: list[str]) -> str:
+    """A crawl's later pages follow dozens: the first is named, evidence.json lists them all."""
+    return pages[0] + (f' and {len(pages) - 1} more' if len(pages) > 1 else '')
 
 
 def template_table(run: dict) -> list[str]:

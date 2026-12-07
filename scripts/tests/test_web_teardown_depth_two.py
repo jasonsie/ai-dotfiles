@@ -107,6 +107,11 @@ class PersistedGraphqlTest(DepthTwo):
         self.assertEqual({name: item['flags']['calls'] for name, item in found.items()},
                          {'anonymous persisted eeeeeeeeeeee': 2, 'anonymous persisted ffffffffffff': 1})
 
+    def test_apollos_persisted_query_counts_without_its_hash(self):
+        body = {'extensions': {'persistedQuery': {'version': 1}}, 'variables': {}}
+        self.load(posted(SHOP + '/api/data', body, {'data': {}}))
+        self.assertEqual(list(self.items('api', 'style')), ['GraphQL'])
+
     def test_a_query_id_without_variables_is_no_graphql(self):
         self.load(posted(SHOP + '/events', {'queryID': 'd' * 32, 'event': 'click'}, {'status': 'ok'}))
         self.assertEqual(list(self.items('api', 'style')), ['REST'])
@@ -209,6 +214,15 @@ class WarmLoadTest(DepthTwo):
                           found['p02']['flags']['cached_bytes']), (['p01'], 1, 5000))
         self.assertEqual(found['p01']['flags']['from_cache'], 0)
         self.assertNotIn('warm_after', found['p01']['flags'])
+
+    def test_a_long_list_of_earlier_pages_is_cut_in_the_evidence_table(self):
+        self.two_pages()
+        for number in (3, 4):
+            url = f'{SHOP}/about/{number}'
+            self.env['STUB_URL'] = url
+            self.command('capture', url)
+        self.analyzed()
+        self.assertIn('p04 after p01 and 2 more', (self.report / 'evidence.md').read_text())
 
     def test_another_sites_page_leaves_this_one_cold(self):
         self.two_pages('https://other.test/')
