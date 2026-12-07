@@ -6,6 +6,7 @@ Run: python3 -m unittest discover -s scripts/tests -p 'test_web_teardown_depth_t
 """
 import json
 import unittest
+from urllib.parse import urlencode
 
 from test_web_teardown import FIXTURES
 from test_web_teardown_gaps import SHOP, Gaps, entry, har
@@ -55,6 +56,53 @@ class LibraryTest(DepthTwo):
         found = self.items('stack-and-hosting', 'library')['Relay']
         self.assertEqual((found['source']['file'], found['source']['line']), ('server HTML (HAR)', 2))
         self.assertIn('Relay', self.items('data-flow', 'client-cache'))
+
+
+def posted(url, body, answer, form=False, at=1):
+    """A POST with this body, a form or JSON, answered with JSON."""
+    found = entry(url, 'Fetch', json.dumps(answer), method='POST', at=at)
+    kind = 'application/x-www-form-urlencoded' if form else 'application/json'
+    found['request']['headers'] = [{'name': 'content-type', 'value': kind}]
+    found['request']['postData'] = {'mimeType': kind, 'text': urlencode(body) if form else json.dumps(body)}
+    return found
+
+
+class PersistedGraphqlTest(DepthTwo):
+    GRAPHQL = SHOP + '/_/graphql/'
+
+    def operations(self, *calls):
+        self.load(*calls)
+        return self.items('api', 'graphql-operation')
+
+    def test_a_query_sent_by_its_id_is_persisted_and_named_from_the_response_root(self):
+        found = self.operations(posted(self.GRAPHQL, {'queryID': 'abcdef0123456789', 'variables': {'q': 'SECRET-DEPTH-BODY'}},
+                                       {'data': {'v3GetPinQuery': {'title': 'SECRET-DEPTH-BODY'}}, 'extensions': {}}))
+        operation = found['v3GetPinQuery']
+        self.assertEqual(operation['value'], 'persisted')
+        self.assertEqual(operation['flags']['persisted'], 'abcdef012345')
+        self.assertEqual(operation['flags']['named_from'], 'response root')
+
+    def test_a_form_encoded_document_id_is_read_too(self):
+        body = {'doc_id': '7766554433221100', 'variables': json.dumps({'q': 'SECRET-DEPTH-BODY'})}
+        found = self.operations(posted(SHOP + '/api/query', body, {'data': {'viewer': {}, 'feed': {}}}, form=True))
+        self.assertEqual(found['viewer+feed']['value'], 'persisted')
+        self.assertIn('GraphQL', self.items('api', 'style'))
+
+    def test_a_given_name_wins_and_an_unanswered_query_stays_anonymous(self):
+        found = self.operations(
+            posted(self.GRAPHQL, {'operationName': 'Cart', 'queryID': 'a' * 16, 'variables': {}}, {'data': {'cart': {}}}),
+            posted(self.GRAPHQL, {'queryID': 'b' * 16, 'variables': {}}, {'errors': [{'message': 'SECRET-DEPTH-BODY'}]}, at=2))
+        self.assertEqual(sorted(found), ['Cart', 'anonymous persisted'])
+        self.assertNotIn('named_from', found['Cart']['flags'])
+
+    def test_a_response_keyed_by_data_names_nothing(self):
+        ids = {f'user{number}@example.test': {} for number in range(3)}
+        found = self.operations(posted(self.GRAPHQL, {'queryID': 'c' * 16, 'variables': {}}, {'data': ids}))
+        self.assertEqual(list(found), ['anonymous persisted'])
+
+    def test_a_query_id_without_variables_is_no_graphql(self):
+        self.load(posted(SHOP + '/events', {'queryID': 'd' * 32, 'event': 'click'}, {'status': 'ok'}))
+        self.assertEqual(list(self.items('api', 'style')), ['REST'])
 
 
 if __name__ == '__main__':
