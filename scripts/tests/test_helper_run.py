@@ -1056,6 +1056,38 @@ class Settings(Folders):
             self.apply()
         self.assertEqual(self.settings_file('claude-code').read_text(), '{"theme": "dark"}')
 
+    def test_a_value_of_the_persons_comes_back_when_its_key_leaves(self):
+        self.settings_file('claude-code').parent.mkdir(parents=True)
+        self.settings_file('claude-code').write_text('{"effortLevel": "low"}')
+        self.want({'claude-code': {'effortLevel': 'high'}})
+        self.apply()
+        self.want({})
+
+        self.apply()
+        self.assertEqual(json.loads(self.settings_file('claude-code').read_text()), {'effortLevel': 'low'})
+
+    def test_a_json_settings_file_that_is_not_an_object_is_blocked(self):
+        self.settings_file('claude-code').parent.mkdir(parents=True)
+        self.settings_file('claude-code').write_text('[]')
+        self.want({'claude-code': {'effortLevel': 'high'}})
+
+        self.assertEqual([record.action for record in self.records()], ['blocked'])
+
+    def test_a_toml_value_across_lines_that_cannot_be_taken_out_is_blocked(self):
+        self.want({'codex': {'tui.status_line': ['model']}})
+        self.apply()
+        self.settings_file('codex').write_text('[tui]\nstatus_line = [\n  "model",\n]\n')
+        self.want({}, 'codex')
+
+        self.assertEqual([record.action for record in self.records()], ['blocked'])
+        self.apply()
+        self.assertIn('"model"', self.settings_file('codex').read_text())
+
+    def test_a_toml_list_of_objects_is_refused(self):
+        self.want({'codex': {'mcp': [{'a': 1}]}})
+        with self.assertRaisesRegex(ConfigError, 'plain value'):
+            self.plan()
+
     def test_a_toml_key_deeper_than_one_table_is_refused(self):
         self.want({'codex': {'a.b.c': True}})
         with self.assertRaisesRegex(ConfigError, 'one table deep'):

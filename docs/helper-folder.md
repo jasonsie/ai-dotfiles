@@ -122,14 +122,15 @@ leaves keeps its rules file until `rules.md` is back. An app with no global rule
 `settings` holds, per app id, the keys merged into that app's settings file: Claude Code `~/.claude/settings.json`,
 Codex `~/.codex/config.toml`, Pi `~/.pi/agent/settings.json`, Antigravity `~/.gemini/antigravity-cli/settings.json`.
 Only a named app's keys are merged. A key is a dotted path, `statusLine` or `permissions.defaultMode`; in Codex's
-TOML it is a top-level key or `table.key`, and its value is not an object. Each key is written in the file's own
-format and every other key stays as it was; a missing file is created with the named keys only, and a file that
-does not parse is never written, and the plan says so. A key holds its value when the file's equals it or, for an
+TOML it is a top-level key or `table.key`, and its value is a plain value or a list of them. Each key is written in the file's own
+format and every other key stays as it was; a missing file is created with the named keys only. A file that does
+not parse, or holds a value the helper cannot take out (TOML written across lines), is never written, and the plan
+says so. A key named in `settings` is put back on each run, whatever the file holds. A key holds its value when the file's equals it or, for an
 object, holds each field named: a field the app adds on its own, as Antigravity adds `"enabled": true` to its
 status line, is no difference, so it makes no plan, and a write keeps it. A merge does not wait. A key taken out
 of `settings`, or whose app leaves `apps`, is taken out of the file while it still holds the value the helper
-wrote; one changed since, by the app or the person, is left and listed. A value the file held before the helper
-is the person's and is never taken out. The helper names no model: none of its defaults sets one, and the keys
+wrote; one changed since, by the app or the person, is left and listed. A value of the person's that the helper
+replaced comes back when its key leaves; one the file already held is never claimed, so never taken out. The helper names no model: none of its defaults sets one, and the keys
 that record consent to a permission dialog are left to the apps.
 
 A kind an app cannot load, such as Pi's personas, is named in the plan and nothing is written for it. Codex
@@ -159,7 +160,7 @@ out of git, because one machine's paths mean nothing on another. An example:
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
 | `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex and Pi read one skill folder, so a file there has both. |
 | `plugins.<name>.files.<path>.backup` | Only when the helper replaced a file that was there: where the old file is kept, from the home folder. It stays while the file is the helper's, and holds the first file replaced, the one from before the helper. |
-| `settings.<app>` | The settings file (`path`, `format`) and, under `keys`, each key the helper wrote with the value it wrote. |
+| `settings.<app>` | The settings file (`path`, `format`); under `keys`, each key the helper wrote with the value it wrote; under `was`, the person's value a key replaced, put back when the key leaves. |
 | `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 
 A file the receipt names, still holding what the helper wrote, is replaced with no question. Two other kinds of

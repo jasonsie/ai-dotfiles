@@ -4,8 +4,10 @@ Every key not named stays as it was, and the file is never linked or written fro
 holds its value when the file's equals the wanted one or, for an object, holds each wanted field: a field an app
 adds on its own (Antigravity puts `enabled` in its status line) is no difference, so it never makes a plan, and a
 write keeps it. A key that leaves config.json, or whose app leaves, is taken out only while it still holds what
-the helper wrote; one changed since is left and listed. The receipt keeps each app's file and the value written
-for each key; a value the file held before the helper is the person's and never taken out.
+the helper wrote; one changed since is left and listed. A key named in config.json is put back on each run,
+whatever the file holds. The receipt keeps each app's file, the value written for each key and, under `was`,
+the person's value the helper replaced, which comes back when the key leaves; a value the file held already is
+never claimed, so never taken out.
 """
 from __future__ import annotations
 
@@ -32,7 +34,10 @@ def merged_into(live, wanted):
 
 
 def parsed(text, form):
-    return tomllib.loads(text) if form == 'toml' else parse_json(text)
+    data = tomllib.loads(text) if form == 'toml' else parse_json(text)
+    if not isinstance(data, dict):
+        raise ValueError('not an object of keys')
+    return data
 
 
 def edited(text, form, sets, unsets):
@@ -51,9 +56,11 @@ def checked(app, form, keys):
     if not isinstance(keys, dict):
         raise ConfigError(f'{CONFIG}: settings.{app} must be an object of keys')
     for key, value in keys.items():
-        if form == 'toml' and (key.count('.') > 1 or isinstance(value, dict)):
+        nested = isinstance(value, dict) or (isinstance(value, list) and any(isinstance(each, (dict, list))
+                                                                             for each in value))
+        if form == 'toml' and (key.count('.') > 1 or nested):
             raise ConfigError(f'{CONFIG}: settings.{app}.{key}: a TOML key is top-level or one table deep '
-                              '(`table.key`), and its value is not an object')
+                              '(`table.key`), and its value is a plain value or a list of them')
     return keys
 
 
@@ -67,32 +74,45 @@ def plan(home, named, wanted, receipt, backups):
         where = files.get(app)
         path, form = (where.path, where.format) if where else (before[app]['path'], before[app]['format'])
         keys = checked(app, form, wanted.get(app, {})) if where else {}
-        written = before.get(app, {}).get('keys', {})
-        target = Path(home) / path
-        try:
-            if through_link(home, target) or (target.exists() and not target.is_file()):
-                raise ValueError('a link or a folder')
-            current = parsed(target.read_text() if target.exists() else '', form)
-        except ValueError as error:
-            records.append(Record('blocked', path, app, f'settings file not merged: {error}'.replace('\n', ' ')))
-            if app in before:
-                after[app] = before[app]
-            continue
+        app_records, entry = app_plan(Path(home), path, form, app, keys, before.get(app), backups)
+        records += app_records
+        if entry:
+            after[app] = entry
+    return records, after
+
+
+def app_plan(home, path, form, app, keys, before, backups):
+    """(records, the app's receipt entry or None) for one settings file: `keys` are wanted, `before` is the app's
+    receipt entry. A key leaving goes back to the person's value from before the helper (`was`), or out."""
+    written, was = (before or {}).get('keys', {}), (before or {}).get('was', {})
+    target = home / path
+    try:
+        if through_link(home, target) or (target.exists() and not target.is_file()):
+            raise ValueError('a link or a folder')
+        existed = target.is_file()
+        text = target.read_text() if existed else ''
+        current = parsed(text, form)
         sets = {key: merged_into(get_dotted(current, key), value) for key, value in keys.items()
                 if not holds(get_dotted(current, key), value)}
-        unsets = [key for key, value in written.items() if key not in keys and holds(get_dotted(current, key), value)]
-        records += [Record('left', path, app, f'{key}: changed since the helper wrote it; left as it is')
-                    for key, value in written.items()
-                    if key not in keys and get_dotted(current, key) is not MISSING and key not in unsets]
-        if sets or unsets:
-            text = target.read_text() if target.exists() else ''
-            parts = [f'set {", ".join(sets)}'] if sets else []
-            if unsets:
-                parts.append(f'unset {", ".join(unsets)}')
-            records.append(Record('settings', path, app, '; '.join(parts), edited(text, form, sets, unsets).encode(),
-                                  target.stat().st_mode & 0o777 if target.exists() else 0o644,
-                                  backup=f'{backups}/{path}' if target.exists() else ''))
-        claimed = {key: value for key, value in keys.items() if key in sets or key in written}
-        if claimed:
-            after[app] = {'path': path, 'format': form, 'keys': claimed}
-    return records, after
+        leaving = [key for key in written if key not in keys]
+        unchanged = [key for key in leaving if holds(get_dotted(current, key), written[key])]
+        restores = {key: was[key] for key in unchanged if key in was}
+        unsets = [key for key in unchanged if key not in was]
+        result = edited(text, form, {**sets, **restores}, unsets) if sets or unchanged else text
+    except ValueError as error:  # a value written across lines, too, which the line edits cannot take out
+        return [Record('blocked', path, app, f'settings file not merged: {error}'.replace('\n', ' '))], before
+    records = [Record('left', path, app, f'{key}: changed since the helper wrote it; left as it is')
+               for key in leaving if key not in unchanged and get_dotted(current, key) is not MISSING]
+    if sets or unchanged:
+        parts = [f'{verb} {", ".join(names)}' for verb, names in (('set', sets), ('restore', restores),
+                                                                  ('unset', unsets)) if names]
+        records.append(Record('settings', path, app, '; '.join(parts), result.encode(),
+                              target.stat().st_mode & 0o777 if existed else 0o644,
+                              backup=f'{backups}/{path}' if existed else ''))
+    claimed = {key: value for key, value in keys.items() if key in sets or key in written}
+    kept = {key: was[key] for key in claimed if key in was}
+    kept |= {key: get_dotted(current, key) for key in sets
+             if key not in written and get_dotted(current, key) is not MISSING}
+    if not claimed:
+        return records, None
+    return records, {'path': path, 'format': form, 'keys': claimed, **({'was': kept} if kept else {})}
