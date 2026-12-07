@@ -23,8 +23,8 @@ import sys
 import tempfile
 
 from . import adapt, apps, core, mcp, pipe, security, settings
-from .folder import (HOME, LOCK, RECEIPT, RULES, read_config, read_lock, read_receipt, through_link, write_bytes,
-                     write_json)
+from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, read_config, read_lock, read_receipt, through_link,
+                     write_bytes, write_json)
 from .record import Record
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
@@ -39,7 +39,7 @@ NEW = 'new'
 UPDATE = 'update'
 NOT_OURS = 'not ours'
 CHANGED_HERE = 'changed on this machine since the last run'
-BLOCKED = 'a link or a folder in the way'
+BLOCKED = 'a link, a file or a folder in the way'
 REPLACED = (NOT_OURS, CHANGED_HERE)  # backed up first, and the run waits for a key when a terminal is attached
 
 
@@ -70,6 +70,11 @@ def placement(home, path, data, ours):
     there. A link is never written through or backed up, so it blocks."""
     target = Path(home) / path
     if through_link(home, target.parent):
+        return BLOCKED
+    parent = target.parent
+    while parent != Path(home) and not parent.exists():
+        parent = parent.parent
+    if not parent.is_dir():
         return BLOCKED
     if not target.exists() and not target.is_symlink():
         return NEW
@@ -333,17 +338,14 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         new_receipt['rules'] = receipt['rules']  # nothing to write from, so nothing is taken away either
     tree = Path(person) / HOME
     if tree.is_dir():
-        new_receipt[HOME] = {'files': {}}
-        helpers = helper_paths(declared)
-        for inside, source in home_files(tree):
-            if source.is_symlink():
-                places.append(Record('left', inside, HOME, 'a link in home/; links are not copied'))
-            elif any(inside == path or inside.startswith(f'{path}/') for path in helpers):
-                places.append(Record('left', inside, HOME, 'a path the helper writes for an app; name it in '
-                                     'config.json instead'))
+        copied, was_copied = new_receipt.setdefault(HOME, {'files': {}})['files'], receipt.get(HOME, {'files': {}})
+        for target, file, left in home_copies(tree, reserved_paths(declared, home, person)):
+            if left:
+                places.append(Record('left', target, HOME, left))
+                if target in was_copied['files']:
+                    copied[target] = was_copied['files'][target]  # left, so not taken away either
             else:
-                place(inside, source.read_bytes(), source.stat().st_mode & 0o777, HOME, [],
-                      new_receipt[HOME]['files'], claim_equal=True)
+                place(target, file.read_bytes(), file.stat().st_mode & 0o777, HOME, [], copied, claim_equal=True)
     placed = {target for _, owned in receipt_owners(new_receipt) for target in owned['files']}
     removals = []
     for name, entry in receipt_owners(receipt):
@@ -417,22 +419,50 @@ def pipe_records(steps, went_through, ran_on):
     return records
 
 
-def home_files(tree):
-    """(path from the home folder, source) of each file and link in the person's home/, in path order; a linked
-    folder is listed, never entered."""
-    for folder, folders, files in os.walk(tree):
-        for name in sorted(files + [each for each in folders if Path(folder, each).is_symlink()]):
-            source = Path(folder, name)
-            yield source.relative_to(tree).as_posix(), source
+IGNORED = {'.DS_Store'}  # Finder writes one into any folder it shows
 
 
-def helper_paths(declared):
-    """Every path the helper writes for an app (what it reads, its MCP and hook files) or keeps for itself:
-    home/ never writes there."""
-    return ({where.path for app in declared.values() for where in app.reads}
-            | {app.mcp.path for app in declared.values() if app.mcp}
-            | {app.hooks.path for app in declared.values() if app.hooks}
-            | {STATE, core.SHARE, core.COMMAND})
+def home_copies(tree, reserved):
+    """(path from the home folder, source file, why it is left or '') of each file and link in the person's home/,
+    in path order. A linked folder is listed, never entered. A folder that cannot be read stops the plan: its files
+    would otherwise read as taken out of home/, and be removed."""
+    def unreadable(error):
+        raise ConfigError(f'{HOME}/: cannot read {error.filename}: {error.strerror}')
+
+    for folder, subfolders, names in os.walk(tree, onerror=unreadable):
+        for name in sorted(names + [each for each in subfolders if Path(folder, each).is_symlink()]):
+            if name not in IGNORED:
+                file = Path(folder, name)
+                target = file.relative_to(tree).as_posix()
+                yield target, file, why_left(file, target, reserved)
+
+
+def why_left(file, target, reserved):
+    """Why the home/ file `file` is not copied to `target`, or '' when it is."""
+    if file.is_symlink():
+        return 'a link in home/; links are not copied'
+    folded = target.casefold()
+    for path, why in reserved.items():
+        if folded == path or folded.startswith(f'{path}/'):
+            return why
+    return '' if os.access(file, os.R_OK) else 'cannot be read'
+
+
+def reserved_paths(declared, home, person):
+    """{path from the home folder, case folded as a Mac's disk compares them: why home/ leaves it}.
+
+    Each path the helper writes for an app, named or not (so naming it later clashes with nothing), each it keeps
+    for itself, and the person's folder when it sits under the home folder.
+    """
+    own = "the helper's own"
+    reserved = {STATE: own, core.SHARE: own, core.COMMAND: own}
+    for app in declared.values():
+        for path in [where.path for where in app.reads] + [each.path for each in (app.mcp, app.hooks) if each]:
+            reserved.setdefault(path, f'a path the helper writes for {app.name}; set it through config.json')
+    folder, under = Path(person).resolve(), Path(home).resolve()
+    if folder != under and folder.is_relative_to(under):
+        reserved[folder.relative_to(under).as_posix()] = 'your folder itself'
+    return {path.casefold(): why for path, why in reserved.items()}
 
 
 def removal(home, target, was, plugin, backups):

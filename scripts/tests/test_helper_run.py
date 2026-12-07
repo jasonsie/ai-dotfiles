@@ -300,7 +300,7 @@ class FirstRun(Folders):
         (self.home / '.claude').mkdir()
         (self.home / '.claude/skills').symlink_to(elsewhere)
 
-        self.assertIn('a link or a folder in the way',
+        self.assertIn(run.BLOCKED,
                       [r.detail for r in self.records() if r.path.startswith('.claude/skills/alpha/')])
         with self.assertRaises(RuntimeError):
             self.apply()
@@ -2172,6 +2172,53 @@ class Home(Folders):
         records = {r.path: r.action for r in self.records()}
         for path in ('.claude/skills/mine/SKILL.md', '.claude/settings.json', '.claude.json', '.claude/CLAUDE.md'):
             self.assertEqual(records.get(path), 'left', path)
+
+    def test_the_plan_shows_a_copy_with_no_app(self):
+        self.assertIn(f'place    ~/{self.GHOSTTY}    home ({run.NEW})', run.render(self.plan()))
+
+    def test_a_folder_that_cannot_be_read_stops_the_plan_and_removes_nothing(self):
+        self.apply()
+        locked = self.person / 'home/.config/herdr'
+        locked.chmod(0)
+        self.addCleanup(locked.chmod, 0o755)
+        with self.assertRaisesRegex(ConfigError, 'cannot read'):
+            self.plan()
+
+    def test_a_copied_file_turned_into_a_link_is_left_and_kept(self):
+        self.apply()
+        source = self.person / 'home' / self.NVIM
+        source.unlink()
+        source.symlink_to(self.person / 'home' / self.GHOSTTY)
+        self.assertEqual([(r.action, r.path) for r in self.records()], [('left', self.NVIM)])
+        self.apply()
+        self.assertTrue(self.on_machine(self.NVIM).is_file())
+        self.assertIn(self.NVIM, self.receipt()['home']['files'])
+
+    def test_a_file_that_cannot_be_read_is_left_and_named(self):
+        (self.person / 'home' / self.NVIM).chmod(0)
+        self.addCleanup((self.person / 'home' / self.NVIM).chmod, 0o644)
+        self.assertIn(('left', self.NVIM, 'cannot be read'), [(r.action, r.path, r.detail) for r in self.records()])
+
+    def test_the_persons_own_folder_under_home_is_left(self):
+        self.put('my-config/config.json', '{}\n')
+        plan = run.plan(self.person, self.fetched, self.person.parent, path=str(self.bin))
+        self.assertIn(('left', 'my-config/config.json', 'your folder itself'),
+                      [(r.action, r.path, r.detail) for r in plan.records])
+
+    def test_an_apps_path_in_other_case_is_left(self):
+        self.put('.CLAUDE/settings.json', '{}\n')
+        self.assertIn(('left', '.CLAUDE/settings.json'), [(r.action, r.path) for r in self.records()])
+
+    def test_finders_files_are_not_copied(self):
+        self.put('.config/.DS_Store', 'x')
+        self.apply()
+        self.assertFalse(self.on_machine('.config/.DS_Store').exists())
+
+    def test_a_file_where_a_folder_goes_blocks_the_run(self):
+        self.on_machine('.config/nvim', 'a file\n')
+        self.assertIn((self.NVIM, run.BLOCKED), [(r.path, r.detail) for r in self.records()])
+        with self.assertRaisesRegex(RuntimeError, 'nothing written'):
+            self.apply()
 
     def test_a_copy_goes_to_its_path_without_the_app(self):
         self.write_config(apps=['codex'], plugins=[])

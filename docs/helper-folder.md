@@ -230,9 +230,11 @@ Your folder wins. A copy that differs from what the last run wrote was changed o
 "changed on this machine since the last run", and the run waits for one key, backs the file up and replaces it.
 To keep the machine's version, copy it into `home/` first. A file you edited in `home/`, while the machine's copy
 still holds what was last written, is written with no wait. A file taken out of `home/` is removed on the next
-run, and a file of yours it had replaced comes back. A link in `home/` is not copied, nor a path the installer
-writes for an app (a folder it reads, its settings, MCP or hook file, `rules.md`'s copies); both are left and
-named in the plan.
+run, and a file of yours it had replaced comes back. Some files are left and named in the plan, and what an
+earlier run copied there stays: a link in `home/`, a file that cannot be read, a path the installer writes for an
+app (a folder it reads, its settings, MCP or hook file, `rules.md`'s copies; compared without case, as a Mac's
+disk does), and your folder itself when it sits under your home folder. Finder's `.DS_Store` files are skipped.
+A folder in `home/` that cannot be read stops the run.
 
 ## Name clashes and `which-skill`
 
