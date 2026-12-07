@@ -107,7 +107,7 @@ class Plan:
     lock: dict
     receipt: dict
     backups: str = ''  # this run's backup folder, from the home folder; unique to the run
-    folders: frozenset[str] = frozenset()  # every folder an app reads from: a removal never takes one away
+    app_paths: frozenset[str] = frozenset()  # every path an app reads from: a removal never takes one away
     rules_missing: bool = False  # no rules.md in the person's folder: rules files are neither written nor removed
     no_rules_file: tuple[str, ...] = ()  # the named apps that read no global rules file
 
@@ -116,6 +116,11 @@ class Plan:
         """Whether a person at a terminal is asked before the write: a file not ours, or changed here, is replaced,
         or anything is removed."""
         return any(record.detail in REPLACED or record.action == 'remove' for record in self.records)
+
+
+def receipt_owners(receipt):
+    """(owner, {'files': ...}) for each plugin of the receipt, then for rules.md when it has a rules section."""
+    return sorted(receipt['plugins'].items()) + ([(RULES, receipt['rules'])] if 'rules' in receipt else [])
 
 
 def folders(named):
@@ -146,8 +151,7 @@ def plan(person, fetched, home, path=None):
     reads = folders(named)
     plugin_reads = {where: owners for where, owners in reads.items() if where.kind in adapt.FORMATS}
     lock, receipt = read_lock(person), read_receipt(person)
-    previous = {target: entry for owner in [*receipt['plugins'].values(), receipt.get('rules', {'files': {}})]
-                for target, entry in owner['files'].items()}
+    previous = {target: entry for _, owned in receipt_owners(receipt) for target, entry in owned['files'].items()}
     ours = {target: entry['checksum'] for target, entry in previous.items()}
     backups = f'{STATE}/backups/{datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")}'
     # Both are built from what this run places: an entry they lose is removed from the machine below.
@@ -155,12 +159,13 @@ def plan(person, fetched, home, path=None):
     recorded = security.recorded_checksums(fetched)
     checks, places, owner_of_item = [], [], {}
 
-    def place(target, data, mode, owner, owners, files):
-        """Plan writing `data` to `target` for `owner` (a plugin, or rules.md), and claim it in `files`."""
+    def place(target, data, mode, source, owners, files):
+        """Plan writing `data` to `target` from `source` (a plugin's name, or rules.md) for the apps `owners`, and
+        claim it in `files`."""
         state = placement(home, target, data, ours)
         backup = f'{backups}/{target}' if state in REPLACED else ''
         if state is not None:
-            places.append(Record('place', target, owner, state, data, mode, tuple(owners), backup))
+            places.append(Record('place', target, source, state, data, mode, tuple(owners), backup))
         if state in (NEW, UPDATE, *REPLACED) or (state is None and target in ours):
             # The first backup is the person's own file from before the helper; a removal restores it.
             kept = previous.get(target, {}).get('backup') or backup
@@ -202,14 +207,12 @@ def plan(person, fetched, home, path=None):
     if rules.is_file():
         new_receipt['rules'] = {'files': {}}
         for where, owners in rule_reads.items():
-            place(where.folder, rules.read_bytes(), 0o644, RULES, owners, new_receipt['rules']['files'])
+            place(where.path, rules.read_bytes(), 0o644, RULES, owners, new_receipt['rules']['files'])
     elif 'rules' in receipt:
         new_receipt['rules'] = receipt['rules']  # nothing to write from, so nothing is taken away either
-    placed = {target for entry in [*new_receipt['plugins'].values(), new_receipt.get('rules', {'files': {}})]
-              for target in entry['files']}
-    owners_before = sorted(receipt['plugins'].items()) + ([(RULES, receipt['rules'])] if 'rules' in receipt else [])
+    placed = {target for _, owned in receipt_owners(new_receipt) for target in owned['files']}
     removals = []
-    for name, entry in owners_before:
+    for name, entry in receipt_owners(receipt):
         for target, was in sorted(entry['files'].items()):
             record = None if target in placed else removal(home, target, was, name, backups)
             if record:
@@ -223,7 +226,7 @@ def plan(person, fetched, home, path=None):
         records.append(Record('receipt', RECEIPT))
     absent = [app.id for app in apps.missing(named, os.environ.get('PATH', os.defpath) if path is None else path)]
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
-                new_receipt, backups, frozenset(where.folder for app in declared.values() for where in app.reads),
+                new_receipt, backups, frozenset(where.path for app in declared.values() for where in app.reads),
                 rules_missing=bool(rule_reads) and not rules.is_file(),
                 no_rules_file=tuple(app.name for app in named if not app.left_alone
                                     and 'rules' not in {where.kind for where in app.reads}))
@@ -292,7 +295,7 @@ def apply(plan, ask=key_at_terminal):
                 write_bytes(target, *contents(plan.home / record.restore))
             else:
                 target.unlink(missing_ok=True)
-                remove_empty_folders(plan.home, target.parent, plan.folders)
+                remove_empty_folders(plan.home, target.parent, plan.app_paths)
         for target, data in ((plan.person / LOCK, plan.lock), (plan.person / RECEIPT, plan.receipt)):
             undo.append(before_writing(target))
             write_json(target, data)
@@ -311,9 +314,9 @@ def remove_empty_folders(home, folder, kept):
     """Each folder from `folder` up while it is empty, stopping at a folder an app reads from (`kept`).
 
     Below such a folder, a folder is one item's (a skill's), so the helper made it; the app's folder and those
-    above it may be the person's, so they stay even when empty, as does the folder of a rules file."""
-    inside = folder.relative_to(home)
-    if not any(inside.is_relative_to(each) and inside.as_posix() != each for each in kept):
+    above it may be the person's, so they stay even when empty. A rules file sits in no such folder, so its own
+    folder stays."""
+    if not below_an_app_folder(folder.relative_to(home), kept):
         return
     while folder != home and folder.relative_to(home).as_posix() not in kept and not any(folder.iterdir()):
         folder.rmdir()
@@ -330,6 +333,10 @@ def put_back(target, before):
     except OSError:
         return False
     return True
+
+
+def below_an_app_folder(folder, kept):
+    return any(folder.is_relative_to(each) and folder.as_posix() != each for each in kept)
 
 
 def contents(path):

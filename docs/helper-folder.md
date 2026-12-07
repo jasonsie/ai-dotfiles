@@ -115,7 +115,8 @@ file and not a link, at its rules path; an edit of `rules.md` lands on the next 
 reads `~/.gemini/GEMINI.md` too, so that one file has every app that reads it as an owner and goes only when
 the last leaves (Antigravity is the one declared so far). A rules file the helper did not write is backed up and
 replaced after the wait, and comes back when its app leaves `config.json`. With no `rules.md`, no rules file is
-written or removed, and the plan says so. An app with no global rules file is named in the plan.
+written or removed, and the plan says so; the receipt keeps the rules files it had, so even an app that
+leaves keeps its rules file until `rules.md` is back. An app with no global rules file is named in the plan.
 
 A kind an app cannot load, such as Pi's personas, is named in the plan and nothing is written for it. Codex
 marks its prompts deprecated, and Antigravity its workflows; both still load them. Hooks, MCP servers,
@@ -143,8 +144,8 @@ out of git, because one machine's paths mean nothing on another. An example:
 |---|---|
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
 | `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex and Pi read one skill folder, so a file there has both. |
-| `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 | `plugins.<name>.files.<path>.backup` | Only when the helper replaced a file that was there: where the old file is kept, from the home folder. It stays while the file is the helper's, and holds the first file replaced, the one from before the helper. |
+| `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 
 A file the receipt names, still holding what the helper wrote, is replaced with no question. Two other kinds of
 file in the way are replaced too, after a backup: one the receipt does not name, and one changed on this machine

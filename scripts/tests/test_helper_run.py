@@ -19,7 +19,7 @@ from unittest import mock
 from support import ROOT
 
 sys.path.insert(0, str(ROOT / 'lib'))
-from helper import run  # noqa: E402
+from helper import apps, run  # noqa: E402
 from helper.folder import ConfigError  # noqa: E402
 
 SKILL_A = '---\nname: alpha\ndescription: The first skill.\n---\nDo alpha.\n'
@@ -838,7 +838,6 @@ class Removal(Folders):
         self.assertTrue((blocked / 'SKILL.md').exists())
 
 
-
 class Rules(Folders):
     """rules.md beside config.json is copied to every named app's global rules file (reading 14)."""
 
@@ -897,6 +896,33 @@ class Rules(Folders):
         self.assertIn('no rules.md in the folder', run.render(plan))
         run.apply(plan, ask=None)
         self.assertEqual((self.home / '.claude/CLAUDE.md').read_text(), 'Write short.\n')
+
+    def test_rules_md_is_copied_byte_for_byte(self):
+        (self.person / 'rules.md').write_bytes(b'\xff\xfe not UTF-8\r\n')
+        self.apply()
+        self.assertEqual((self.home / '.claude/CLAUDE.md').read_bytes(), b'\xff\xfe not UTF-8\r\n')
+
+    def test_a_link_at_a_rules_path_stops_the_run(self):
+        elsewhere = self.home.parent / 'elsewhere.md'
+        elsewhere.write_text('theirs\n')
+        (self.home / '.claude').mkdir()
+        (self.home / '.claude/CLAUDE.md').symlink_to(elsewhere)
+        self.write_rules()
+
+        with self.assertRaises(RuntimeError):
+            self.apply()
+        self.assertEqual(elsewhere.read_text(), 'theirs\n')
+
+    def test_an_app_with_no_rules_file_is_named(self):
+        declarations = self.home.parent / 'apps'
+        declarations.mkdir()
+        (declarations / 'plain.json').write_text('{"name": "Plain", "skills": "~/.plain/skills"}')
+        self.name_apps('plain')
+        self.write_rules()
+
+        with mock.patch.object(apps, 'DECLARATIONS', declarations):
+            plan = self.plan()
+        self.assertIn('rules    Plain reads no global rules file', run.render(plan))
 
     def test_removing_a_rules_file_leaves_its_folder(self):
         (self.home / '.claude').mkdir()

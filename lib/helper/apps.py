@@ -4,9 +4,9 @@ reads things. Adding an app is adding its file.
 A declaration holds `name`, the app's own name; `command`, the command on PATH that tells the app is installed;
 and, per kind of thing it reads (`skills`, `commands`, `agents`), where it reads it: a path from the home folder,
 or `{"path": ..., "format": ...}` when the app wants a format other than the plugin's own (the formats are in
-adapt.py). `rules` is the path of its global rules file, which gets the person's
-rules.md. A kind the app does not declare is one it cannot load. An app the helper never writes to holds
-`left_alone` instead: what the plan says about it. Today's installer keeps its own copy of these paths in
+adapt.py). `rules` is the path of its global rules file, which gets the person's rules.md. A kind the app does
+not declare is one it cannot load. An app the helper never writes to holds `left_alone` instead: what the plan
+says about it. Today's installer keeps its own copy of these paths in
 config/ai-clis.json until the switch.
 """
 from __future__ import annotations
@@ -27,7 +27,7 @@ FIELDS = {'name', 'command', 'left_alone', *KINDS}
 class Read(NamedTuple):
     """Where an app reads one kind of thing, and in which format."""
     kind: str
-    folder: str  # from the home folder, without the leading ~/; for rules, the file
+    path: str  # from the home folder, without the leading ~/: a folder, or for rules the file
     format: str
 
 
