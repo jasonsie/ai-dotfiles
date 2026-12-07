@@ -24,10 +24,10 @@ class Record:
     """One change the run will make, or one finding. `action` is place (a file), lock (an entry of the lock),
     receipt, remove (a file config.json no longer names: deleted, or restored from `restore`), left (a path the
     receipt lists that is no longer a file the helper wrote, dropped from the receipt and not touched), blocked (a
-    plugin skipped, `detail` says why), check (what the security check shows, blocking nothing), skipped (a kind
-    an app cannot load), not carried (a part of a plugin the adapter leaves), settings (an app's settings file,
-    its keys merged), mcp (an app's MCP servers, through its commands or its file), core (the core's folder),
-    not fetched (a plugin named and not among the fetched items), link (a link into it) or hooks (an app's hook
+    plugin skipped, `detail` says why), not fetched (a plugin named and not among the fetched items), check (what
+    the security check shows, blocking nothing), skipped (a kind an app cannot load), not carried (a part of a
+    plugin the adapter leaves), settings (an app's settings file, its keys merged), mcp (an app's MCP servers,
+    through its commands or its file), core (the core's folder), link (a link into it) or hooks (an app's hook
     file, its door entries)."""
     action: str
     path: str

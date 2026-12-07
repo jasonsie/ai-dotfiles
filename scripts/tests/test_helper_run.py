@@ -154,8 +154,9 @@ class FirstRun(Folders):
         receipt = json.loads((self.person / '.local/installed.json').read_text())
         owners = ['claude-code']
         kit = receipt['plugins']['kit']
-        self.assertEqual({key: kit[key] for key in ('version', 'adapter', 'reads', 'items')},
+        self.assertEqual({key: kit[key] for key in ('version', 'adapter', 'after', 'reads', 'items')},
                          {'version': '1.3.1', 'adapter': run.ADAPTER_REVISION,
+                          'after': [],
                           'reads': [['agents', '.claude/agents', 'markdown', owners],
                                     ['commands', '.claude/commands', 'markdown', owners],
                                     ['skills', '.claude/skills', 'markdown', owners]],
@@ -1530,7 +1531,7 @@ class Exists(Folders):
 
         plan = self.plan()
         self.assertEqual([(r.action, r.plugin, r.detail) for r in plan.records if r.plugin == 'kit'],
-                         [('not fetched', 'kit', '1.3.1 is not among the fetched items; nothing installed')])
+                         [('not fetched', 'kit', '1.3.1 is not among the fetched items; nothing installed here')])
         run.apply(plan, ask=None)
         self.assertTrue((self.home / '.claude/skills/gamma/SKILL.md').is_file())
         self.assertEqual(list(self.lock()['plugins']), ['tool'])
@@ -1560,8 +1561,7 @@ class Exists(Folders):
     def test_a_lock_without_a_receipt_treats_placed_files_as_not_ours(self):
         self.apply()
         (self.person / '.local/installed.json').unlink()
-        self.alpha_path = self.home / '.claude/skills/alpha/SKILL.md'
-        self.alpha_path.write_text('changed by hand\n')
+        (self.home / '.claude/skills/alpha/SKILL.md').write_text('changed by hand\n')
 
         plan = self.plan()
         self.assertEqual([(r.path, r.detail, bool(r.backup)) for r in plan.records if r.action == 'place'],
@@ -1584,6 +1584,36 @@ class Exists(Folders):
 
         self.apply()
         self.assertIn('Tool alpha', self.alpha())
+
+    def test_plugins_out_of_name_order_exist_and_a_swap_moves_a_name(self):
+        zed = {'name': 'zed', 'source': 'github:someone/zed', 'version': '1.0.0'}
+        self.fetch('zed', '1.0.0', {'skills/alpha/SKILL.md': '---\nname: alpha\n---\nZed alpha.\n'})
+        self.write_config(plugins=[zed, self.KIT])
+        self.apply()
+        self.assertEqual((self.plan().existing, self.needed()), ([('zed', '1.0.0'), ('kit', '1.3.1')], []))
+        self.write_config(plugins=[self.KIT, zed])
+
+        self.apply()
+        self.assertEqual(self.alpha(), SKILL_A)
+
+    def test_a_kept_plugin_holds_its_names_against_a_later_one(self):
+        self.write_config(plugins=[self.KIT, self.TOOL])
+        self.fetch('tool', '2.0.0', {'skills/alpha/SKILL.md': '---\nname: alpha\n---\nTool alpha.\n'})
+        self.apply()
+        self.write_config(plugins=[{**self.KIT, 'version': '1.4.0'}, {**self.TOOL, 'version': '2.1.0'}])
+        shutil.rmtree(self.fetched / 'kit')
+        self.fetch('tool', '2.1.0', {})
+
+        self.apply()
+        self.assertEqual(self.alpha(), SKILL_A)
+        self.assertNotIn('.claude/skills/alpha/SKILL.md', self.receipt()['plugins']['tool']['files'])
+
+    def test_a_lock_without_a_receipt_has_nothing_installed_here(self):
+        self.apply()
+        (self.person / '.local/installed.json').unlink()
+        shutil.rmtree(self.fetched / 'kit')
+        self.assertIn('1.3.1 is not among the fetched items; nothing installed here',
+                      [r.detail for r in self.records()])
 
     def test_a_later_plugin_changed_leaves_the_earlier_skipped_and_its_names(self):
         self.write_config(plugins=[self.KIT, self.TOOL])

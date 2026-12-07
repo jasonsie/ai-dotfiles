@@ -135,19 +135,20 @@ def existing(config, lock, receipt, plugin_reads):
     """The names of the plugins that exist (D25, D36): skipped, neither fetched, checked nor adapted again.
 
     One exists when config.json's version, the lock's checksum and the adapter revision match the receipt, it went
-    to the same folders for the same apps, and the core's features are the same. Each before it must exist too,
-    so a name an earlier plugin takes up or gives up (D28) always reaches the later ones.
+    to the same folders for the same apps after the same plugins, and the core's features are the same. Each before
+    it must exist too, so a name an earlier plugin takes up or gives up (D28) always reaches the later ones; one
+    blocked or not fetched makes every later one needed until it installs.
     """
     if sorted(config.features) != receipt.get('core', {}).get('features', []):
         return []
-    earlier, found, folders_now = list(receipt['plugins']), [], placed_for(plugin_reads)
+    found, folders_now = [], placed_for(plugin_reads)
     for index, plugin in enumerate(config.plugins):
         was = receipt['plugins'].get(plugin.name, {})
-        installed = {'version': plugin.version, 'checksum': was.get('checksum'), 'adapter': ADAPTER_REVISION}
-        if (earlier[:index + 1] != [each.name for each in config.plugins[:index + 1]]
-                or lock['plugins'].get(plugin.name) != installed
-                or (was.get('version'), was.get('adapter'), was.get('reads')) != (plugin.version, ADAPTER_REVISION,
-                                                                                folders_now)):
+        wanted = {'version': plugin.version, 'checksum': was.get('checksum'), 'adapter': ADAPTER_REVISION,
+                  'reads': folders_now, 'after': [each.name for each in config.plugins[:index]]}
+        as_installed = {key: was.get(key) for key in wanted}
+        as_locked = {key: lock['plugins'].get(plugin.name, {}).get(key) for key in ('version', 'checksum', 'adapter')}
+        if as_installed != wanted or as_locked != {key: wanted[key] for key in as_locked}:
             break
         found.append(plugin.name)
     return found
@@ -188,7 +189,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     the_core = core.plan(home, config, declared, named, receipt, source)
     # A core skill's link holds its name in that skill folder: a plugin's skill of the name gives way (D28's rule).
     checks, places, owner_of_item = [], [], {tuple(path.rsplit('/', 1)): 'core' for path in the_core.skills}
-    skipped, kept_as_is = existing(config, lock, receipt, plugin_reads), []
+    existing_names, existing_plugins = existing(config, lock, receipt, plugin_reads), []
 
     def place(target, data, mode, source, owners, files):
         """Plan writing `data` to `target` from `source` (a plugin's name, or rules.md) for the apps `owners`, and
@@ -205,25 +206,32 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
             files[target] = previous[target]  # apply refuses this run; nothing of it is removed
 
     def keep_installed(plugin):
-        """The lock says what was installed: a plugin not installed now keeps its old entry, and its files stay."""
+        """The lock says what was installed: a plugin not installed now keeps its lock and receipt entries, its
+        files and the names it holds (D28)."""
         if plugin.name in lock['plugins']:
             new_lock['plugins'][plugin.name] = lock['plugins'][plugin.name]
-        if plugin.name in receipt['plugins']:
-            new_receipt['plugins'][plugin.name] = receipt['plugins'][plugin.name]
-        locked = lock['plugins'].get(plugin.name)
-        return f'{locked["version"]} stays installed' if locked else 'nothing installed'
+        was = receipt['plugins'].get(plugin.name)
+        if was is not None:
+            new_receipt['plugins'][plugin.name] = was
+            for folder, name in was.get('items', []):
+                owner_of_item.setdefault((folder, name), plugin.name)
+
+    def still_installed(plugin):
+        """What this machine still has of `plugin`, by its receipt."""
+        was = receipt['plugins'].get(plugin.name)
+        version = was and (was.get('version') or lock['plugins'].get(plugin.name, {}).get('version'))
+        return f'{version} stays installed' if version else 'nothing installed here'
     for plugin in config.plugins:
         locked = lock['plugins'].get(plugin.name)
-        if plugin.name in skipped:
+        if plugin.name in existing_names:
             keep_installed(plugin)
-            kept_as_is.append((plugin.name, plugin.version))
-            for folder, name in receipt['plugins'][plugin.name]['items']:
-                owner_of_item.setdefault((folder, name), plugin.name)
+            existing_plugins.append((plugin.name, plugin.version))
             continue
         item = Path(fetched) / plugin.name
         if not item.is_dir():
             checks.append(Record('not fetched', plugin.name, plugin.name,
-                                 f'{plugin.version} is not among the fetched items; {keep_installed(plugin)}'))
+                                 f'{plugin.version} is not among the fetched items; {still_installed(plugin)}'))
+            keep_installed(plugin)
             continue
         entry = {'version': plugin.version, 'checksum': tree_checksum(item), 'adapter': ADAPTER_REVISION}
         # Checked once, when it came in: a new adapter revision alone adapts it again unchecked (D25).
@@ -231,17 +239,18 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
             blocks, notes = security.check(item, plugin.version, entry['checksum'], recorded.get(plugin.name), locked)
             checks += [Record('check', plugin.name, plugin.name, note) for note in notes]
             if blocks:
-                kept = keep_installed(plugin)
                 checks.append(Record('blocked', plugin.name, plugin.name,
-                                     '; '.join([*blocks, f'{plugin.version} not installed', kept])))
+                                     '; '.join([*blocks, f'{plugin.version} not installed', still_installed(plugin)])))
+                keep_installed(plugin)
                 continue
         new_lock['plugins'][plugin.name] = entry
         held = {kind: adapt.held(item, kind) for kind in adapt.FORMATS}
         if locked != entry:  # shown when the plugin is adapted, so a plan over a matching machine stays empty
             checks += findings(plugin.name, item, named, held)
         files, items = {}, []
-        new_receipt['plugins'][plugin.name] = {**entry, 'reads': placed_for(plugin_reads), 'items': items,
-                                               'files': files}
+        after = [each.name for each in config.plugins[:config.plugins.index(plugin)]]
+        new_receipt['plugins'][plugin.name] = {**entry, 'reads': placed_for(plugin_reads), 'after': after,
+                                               'items': items, 'files': files}
         for (kind, folder, form), owners in plugin_reads.items():
             for name, sources in held[kind].items():
                 # An item is the earlier plugin's, whole, when two hold one name (D28).
@@ -292,7 +301,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         records.append(Record('receipt', RECEIPT))
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
                 new_receipt, backups, frozenset(where.path for app in declared.values() for where in app.reads),
-                search_path, the_core.change, kept_as_is,
+                search_path, the_core.change, existing_plugins,
                 rules_missing=bool(rule_reads) and not rules.is_file(),
                 no_rules_file=tuple(app.name for app in named if not app.left_alone
                                     and 'rules' not in {where.kind for where in app.reads}))

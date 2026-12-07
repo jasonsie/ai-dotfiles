@@ -79,7 +79,8 @@ A plugin exists when its version in `config.json`, its checksum in the lock and 
 the receipt, and it went to the same folders for the same apps. A run skips it: it is not fetched, checked or
 adapted again, and the plan says `exists, skipped`. A plugin exists only when every plugin before it in
 `config.json` exists too and the core's `features` are the same, so a name an earlier plugin takes up or gives up
-reaches the later ones; changing the first plugin fetches all of them. `run.needed` lists the plugins a run has to
+reaches the later ones; changing the first plugin fetches all of them, and one blocked or not fetched makes the
+later ones needed until it installs. A plugin kept that way keeps the names it holds. `run.needed` lists the plugins a run has to
 fetch, before any fetch. A folder with a lock and no receipt (a new machine, or a folder deleted and remade)
 needs every plugin, and the files already placed are not the helper's: backed up, then replaced.
 
@@ -190,6 +191,7 @@ out of git, because one machine's paths mean nothing on another. An example:
       "version": "1.3.1", "checksum": "sha256-tree:9c0d…", "adapter": 2,
       "reads": [["skills", ".agents/skills", "markdown", ["codex", "pi"]],
                 ["skills", ".claude/skills", "markdown", ["claude-code"]]],
+      "after": [],
       "items": [[".claude/skills", "tdd"], [".agents/skills", "tdd"]],
       "files": {
         ".claude/skills/tdd/SKILL.md": {"checksum": "sha256:4b1e…", "apps": ["claude-code"]},
@@ -204,6 +206,7 @@ out of git, because one machine's paths mean nothing on another. An example:
 |---|---|
 | `plugins.<name>.version`, `.checksum`, `.adapter` | What this machine installed, as the lock says it; the plugin exists while they match the lock and `config.json`. |
 | `plugins.<name>.reads` | The folders it was adapted for: kind, folder, format and the apps reading it. |
+| `plugins.<name>.after` | The plugins `config.json` named before it then; the order decides who holds a name. |
 | `plugins.<name>.items` | The names it holds in each folder (a skill folder, a command, a persona), which a later plugin gives way to. |
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
 | `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex and Pi read one skill folder, so a file there has both. |
