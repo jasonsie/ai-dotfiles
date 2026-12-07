@@ -149,7 +149,7 @@ class SkillLinksTest(Sandbox):
         self.assertIn(RULES, context)
 
     def test_git_ignores_the_links(self):
-        ignored = subprocess.run(['git', '-C', str(ROOT), 'check-ignore', '-q', str(ROOT / '.claude/skills/grilling')])
+        ignored = subprocess.run(['git', '-C', str(ROOT), 'check-ignore', '-q', str(ROOT / '.claude/skills/which-skill')])
         self.assertEqual(ignored.returncode, 0, 'a link made in a cloud clone must never be committed')
 
     def test_each_local_only_skill_is_a_skill_and_says_why(self):

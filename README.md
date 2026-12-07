@@ -95,11 +95,12 @@ yours. After an uninstall, deleting the clone breaks nothing.
 
 ## Skills included
 
-Forty-seven skills install into every CLI. Most come from
-[mattpocock/skills](https://github.com/mattpocock/skills) (MIT), lightly adapted so the same
-file works in all four CLIs, and one from [affaan-m/ECC](https://github.com/affaan-m/ECC)
-(MIT). `skills/skills.lock` records each adaptation. The `which-skill` skill routes between
-them. Skills written for this repo include `daily-log`, `worktree-guard`, `small-commits`,
+Twenty-three skills install into every CLI from this repo, and the `mattpocock-skills` plugin adds
+twenty-nine: [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), lightly adapted
+so the same file works in all four CLIs, from the owner's fork
+[sieener/skill](https://github.com/sieener/skill). `onboard` comes from
+[affaan-m/ECC](https://github.com/affaan-m/ECC) (MIT); `skills/skills.lock` records the
+adaptations kept here. The `which-skill` skill routes between them all. Skills written for this repo include `daily-log`, `worktree-guard`, `small-commits`,
 `herdr-title`, the git skills (`approve` and its steps), `upstream-docs`, `collect-docs`,
 `house-style`, `tutor` and `portable-plugin`.
 

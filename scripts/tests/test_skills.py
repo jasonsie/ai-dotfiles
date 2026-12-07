@@ -339,7 +339,7 @@ class InstallSkillsTest(unittest.TestCase):
 
     def test_repo_skills_are_valid(self):
         names = skills.repo_skills(skills.WORKSPACE)
-        self.assertIn('grilling', names)
+        self.assertIn('which-skill', names)
         for name, folder in names.items():
             text = (folder / 'SKILL.md').read_text()
             self.assertTrue(text.startswith(f'---\nname: {name}\n'), name)
@@ -639,7 +639,7 @@ class SkillQualityTest(unittest.TestCase):
     def test_model_invoked_descriptions_do_not_collide(self):
         model_invoked = model_invoked_descriptions(skills.WORKSPACE)
         self.assertGreater(len(model_invoked), 0)
-        self.assertNotIn('implement-spec', model_invoked)  # disable-model-invocation: true excluded
+        self.assertNotIn('learn', model_invoked)  # disable-model-invocation: true excluded
         collisions = description_collisions(model_invoked, threshold=COLLISION_THRESHOLD)
         self.assertEqual(
             collisions,
