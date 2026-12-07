@@ -105,5 +105,26 @@ class PersistedGraphqlTest(DepthTwo):
         self.assertEqual(list(self.items('api', 'style')), ['REST'])
 
 
+class UndecidedTest(DepthTwo):
+    AUDIT = {'axeVersion': '4.11', 'counts': {'violations': 1, 'passes': 3, 'incomplete': 3},
+             'violations': [{'id': 'image-alt', 'impact': 'serious', 'nodeCount': 2, 'help': 'Images need alternative text'}],
+             'incomplete': [{'id': 'aria-required-children', 'impact': 'critical', 'nodeCount': 1, 'help': 'children'},
+                            {'id': 'color-contrast', 'impact': 'serious', 'nodeCount': 18, 'help': 'contrast'},
+                            {'id': 'region', 'impact': None, 'nodeCount': 1, 'help': 'regions'}]}
+
+    def test_rules_axe_left_undecided_are_counted_beside_the_violated_ones(self):
+        self.load(files={'a11y.json': self.AUDIT})
+        found = self.items('accessibility', 'by-impact')['findings by impact']['value']
+        self.assertIn('violated: critical 0, serious 1, moderate 0, minor 0;', found)
+        self.assertIn('undecided: critical 1, serious 1, moderate 0, minor 0, no impact 1', found)
+        chart = (self.report / 'anatomy/accessibility.md').read_text()
+        violated, undecided = self.blocks(chart, 'xychart-beta')
+        self.assertIn('bar [0, 1, 0, 0]', violated)
+        self.assertIn('bar [1, 1, 0, 0]', undecided)
+        self.assertIn('| critical | 0 | 0 |  | 1 | 1 | aria-required-children |', chart)
+        self.assertIn('| serious | 1 | 2 | image-alt | 1 | 18 | color-contrast |', chart)
+        self.assertIn('| no impact | 0 | 0 |  | 1 | 1 | region |', chart)
+
+
 if __name__ == '__main__':
     unittest.main()

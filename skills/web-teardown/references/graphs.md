@@ -49,7 +49,7 @@ the full graph is. Do not redraw them by hand.
 | Bytes by type, bytes by party | `pie showData` | `timeline.md`, "Bytes": decoded sizes where known, as the titles say | where the weight is: scripts against fonts and images, first party against each third party |
 | Second-visit sources | `pie showData` | `timeline.md`, "Second visit" | how a returning visit was served: from cache, revalidated, fetched |
 | Route tree | `mindmap` | `anatomy/routes.md` | the site's address space: kinds of address by section with their counts, and declared routes nothing seen matches |
-| Findings by impact | `xychart-beta` | `anatomy/accessibility.md` | accessibility rules violated, by impact |
+| Findings by impact | `xychart-beta` | `anatomy/accessibility.md` | accessibility rules violated, and in a second chart those undecided, by impact |
 | Region tree | `flowchart LR` | `anatomy/<page>/document.md`, "Body: regions and components" | the component tree with server text against rendered text; dashed boxes exist only after scripts |
 
 ## What the design draft generates
@@ -107,7 +107,7 @@ when the mechanism needs them.
 | SEO | a flowchart of what a crawler receives: server HTML, meta, sitemap, robots, canonical |
 | Internationalization | a flowchart of how a locale is chosen (address, cookie, `Accept-Language`, redirect) |
 | Design system | a flowchart from tokens (custom properties) to components and themes |
-| Accessibility | counts by impact (`xychart-beta`); the region tree with the landmarks marked |
+| Accessibility | counts by impact, violated and undecided (`xychart-beta`); the region tree with the landmarks marked |
 
 ## Examples, one per type
 

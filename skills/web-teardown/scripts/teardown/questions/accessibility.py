@@ -52,8 +52,9 @@ def analyze(page: dict, capture: dict, evidence) -> None:
 
 
 def analyze_run(run: Path, evidence) -> None:
-    """The captured pages' violated rules in one chart, by impact."""
+    """The captured pages' violated rules by impact, and apart from them those axe could not decide."""
     rules: dict[str, dict] = {}
+    undecided: dict[str, dict] = {}
     audited = False
     for path in sorted((run / 'capture').glob('p*/a11y.json')):
         try:
@@ -61,14 +62,18 @@ def analyze_run(run: Path, evidence) -> None:
         except (OSError, ValueError):
             continue
         audited = audited or bool(audit)
-        for found in audit.get('violations') or []:
-            rule = rules.setdefault(found.get('id', '?'), {'impact': found.get('impact'), 'nodes': 0})
-            rule['nodes'] = max(rule['nodes'], found.get('nodeCount', len(found.get('nodes') or [])))
+        for table, outcome in ((rules, 'violations'), (undecided, 'incomplete')):
+            for found in audit.get(outcome) or []:
+                rule = table.setdefault(found.get('id', '?'), {'impact': found.get('impact'), 'nodes': 0})
+                rule['nodes'] = max(rule['nodes'], found.get('nodeCount', len(found.get('nodes') or [])))
     if not audited:
         return
-    markdown, data = run_graphs.impact_chart(rules)
+    markdown, data = run_graphs.impact_chart(rules, undecided)
     written = run_graphs.write(run, 'accessibility', data, markdown)
-    counted = ', '.join(f"{row['impact']} {len(row['rules'])}" for row in data['impacts'])
+    counted = '; '.join(
+        f"{label}: " + ', '.join(f"{row['impact']} {len(row[key])}" for row in data['impacts']
+                                 if row[key] or row['impact'] in run_graphs.IMPACTS)
+        for label, key in (('violated', 'rules'), ('undecided', 'undecided')))
     evidence.add(QUESTION, kind='by-impact', page='', name='findings by impact', present=True,
                  value=f'{counted}; {written}', source={'load': 'first', 'file': written})
 
