@@ -603,5 +603,94 @@ class SecurityCheck(Folders):
         self.assertFalse((self.fetched / 'kit/ran').exists())
 
 
+
+class Adapter(Folders):
+    """Each app gets the fixture plugin's skills, commands and personas in its own format, and nothing else."""
+
+    CASES = json.loads((Path(__file__).with_name('helper_adapter_cases.json')).read_text())
+
+    def use_fixture(self, app):
+        """Fresh folders naming only `app`, with the cases' plugin as the one fetched item."""
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        root = Path(temp.name)
+        self.person, self.fetched, self.home, self.bin = (root / name for name in ('p', 'f', 'h', 'b'))
+        for folder in (self.person, self.fetched, self.home, self.bin):
+            folder.mkdir()
+        self.write_config(apps=[app], plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        for relative, text in self.CASES['plugin'].items():
+            (self.fetched / 'kit' / relative).parent.mkdir(parents=True, exist_ok=True)
+            (self.fetched / 'kit' / relative).write_text(text)
+        (self.fetched / 'kit/bin/kit').chmod(0o755)
+
+    def test_each_app_gets_the_expected_tree(self):
+        for app, case in self.CASES['apps'].items():
+            with self.subTest(app):
+                self.use_fixture(app)
+                plan = self.plan()
+                self.assertEqual([[r.action, r.path, r.detail] for r in plan.records
+                                  if r.action in ('skipped', 'not carried')], case['notes'])
+                run.apply(plan, ask=None)
+                self.assertEqual({path: data.decode() for path, data in tree(self.home).items()}, case['home'])
+                self.assertEqual(self.records(), [])
+
+    def test_the_earlier_plugin_wins_a_shared_command_or_persona(self):
+        self.write_config(apps=['claude-code'], plugins=[
+            {'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'},
+            {'name': 'later', 'source': 'github:someone/later', 'version': '2.0.0'}])
+        self.fetch('kit', '1.3.1', {'commands/review.md': 'kit review\n',
+                                    'agents/critic.md': '---\nname: critic\n---\nkit\n'})
+        self.fetch('later', '2.0.0', {'commands/review.md': 'later review\n',
+                                      'agents/other-file.md': '---\nname: critic\n---\nlater\n'})
+        self.apply()
+        self.assertEqual((self.home / '.claude/commands/review.md').read_text(), 'kit review\n')
+        self.assertEqual(sorted(path for path in tree(self.home) if '/agents/' in path), ['.claude/agents/critic.md'])
+
+    def test_a_persona_name_holding_a_path_stays_in_its_folder(self):
+        self.write_config(apps=['codex'], plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        self.fetch('kit', '1.3.1', {'agents/sly.md': '---\nname: x/../../../escaped\n---\nhi\n'})
+        self.apply()
+        self.assertIn('.codex/agents/sly.toml', tree(self.home))
+        self.assertEqual([path for path in tree(self.home.parent) if 'escaped' in path], [])
+
+    def test_a_persona_is_written_under_its_own_name(self):
+        self.fetch('kit', '1.3.1', {'agents/file-name.md': '---\nname: critic\n---\nhi\n'})
+        self.apply()
+        self.assertEqual([path for path in tree(self.home) if '/agents/' in path], ['.claude/agents/critic.md'])
+
+    def test_frontmatter_with_windows_line_ends_is_read(self):
+        self.write_config(apps=['pi'], plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        self.fetch('kit', '1.3.1', {})
+        (self.fetched / 'kit/commands').mkdir()
+        (self.fetched / 'kit/commands/go.md').write_bytes(b'---\r\ndescription: "Go"\r\n---\r\nGo to $0.\r\n')
+        self.apply()
+        self.assertEqual((self.home / '.pi/agent/prompts/go.md').read_text(),
+                         '---\ndescription: "Go"\n---\nGo to $1.\n')
+
+    def test_a_persona_for_codex_is_valid_toml(self):
+        import tomllib
+        self.write_config(apps=['codex'], plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        body = 'Say "hi" \\ then \u00e9, a tab\t, DEL \x7f, bell \x07.\n'
+        self.fetch('kit', '1.3.1', {'agents/critic.md': f'---\nname: critic\ndescription: "a: b"\n---\n{body}'})
+        self.apply()
+        persona = tomllib.loads((self.home / '.codex/agents/critic.toml').read_text())
+        self.assertEqual(persona, {'name': 'critic', 'description': 'a: b', 'developer_instructions': body})
+
+    def test_hooks_and_servers_in_the_manifest_are_not_carried_too(self):
+        self.fetch('kit', '1.3.1', {'.claude-plugin/plugin.json': json.dumps(
+            {'name': 'kit', 'hooks': {'SessionStart': []}, 'mcpServers': {'search': {'command': 's'}}})})
+        self.assertEqual([r.detail for r in self.records() if r.action == 'not carried'],
+                         ['hook SessionStart', 'MCP server search'])
+
+    def test_a_new_adapter_revision_adapts_again_unchecked(self):
+        self.apply()
+        lock = json.loads((self.person / 'config.lock.json').read_text())
+        lock['plugins']['kit']['adapter'] = run.ADAPTER_REVISION - 1
+        (self.person / 'config.lock.json').write_text(json.dumps(lock))
+
+        records = self.records()
+        self.assertEqual([(r.action, r.detail) for r in records], [('lock', 'checksum or adapter revision changed')])
+
+
 if __name__ == '__main__':
     unittest.main()

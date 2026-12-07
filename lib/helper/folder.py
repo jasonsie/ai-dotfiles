@@ -96,6 +96,12 @@ def read_json(path, empty):
     return json.loads(path.read_text()) if path.is_file() else empty
 
 
+def through_link(root, path):
+    """Whether `path`, or a folder between `root` and it, is a link."""
+    relative = Path(path).relative_to(root)
+    return any((Path(root) / Path(*relative.parts[:depth])).is_symlink() for depth in range(1, len(relative.parts) + 1))
+
+
 def write_bytes(path, data, mode=0o644):
     """Written whole or not at all: a temporary file beside it, then renamed over it."""
     path = Path(path)

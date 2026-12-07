@@ -1,1 +1,1 @@
-{"name": "Pi", "command": "pi", "skills": "~/.agents/skills"}
+{"name": "Pi", "command": "pi", "skills": "~/.agents/skills", "commands": {"path": "~/.pi/agent/prompts", "format": "prompt"}}
