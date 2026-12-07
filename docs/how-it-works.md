@@ -290,9 +290,10 @@ start <url>           sweep; the run's private folder and notes (--focus kept th
                       evidence's run block); one run in progress at a time
 capture               per named page: first load, second load, the HTML the server sent (the
                       JavaScript-off view), cookies and storage, page speed, accessibility audit,
-                      the React tree when React is found
+                      the React tree when React is found, and a sign-in wall if one is up
 journey, step         a journey the agent walks with the owner: each step's requests and the
-                      change in the page
+                      change in the page, with the count of each repeated structure before and
+                      after, and a sign-in wall that blocks it
 checks, crawl         the extra checks, refused in code unless the run started with them on
 analyze               numbered, redacted evidence (E1…) for the thirteen questions, per-template
                       artifacts (anatomy/), openapi.yaml, and the design draft (design/)
