@@ -2,9 +2,12 @@
 """Mirror upstream docs into docs/upstream/ and index them; the sources are config/upstream-docs.json.
 
 Kinds of source:
-  llms       an llms.txt index (Claude Code, Codex, Antigravity): every listed URL is fetched as
-             Markdown, as listed when it ends in .md, otherwise with .md appended, and saved under
-             its path below `prefix`; a `?surface=<s>` variant is saved as <page>.surface-<s>.md.
+  llms       an llms.txt index (Claude Code, Codex, Antigravity, Gemini CLI, Copilot CLI): every
+             listed URL is fetched as Markdown, as listed when it ends in .md, otherwise with .md
+             appended, and saved under its path below `prefix`; a `?surface=<s>` variant is saved as
+             <page>.surface-<s>.md.
+             An index that lists paths, not URLs (GitHub's page list for Copilot CLI), names a `base`
+             put before each match.
   docs-json  a docs.json whose `navigation` lists .md pages in a GitHub repository (Pi).
   github     files in GitHub repositories, named by path or glob under `repos` and fetched raw from
              the branch in `ref`; .html and .rst are converted to Markdown with pandoc.
@@ -40,7 +43,8 @@ MAINTAINED = f'> Mirror maintained by {WORKFLOW} — do not edit by hand.\n'
 INDEX_MD, INDEX_JSON, CATALOG = 'MIRROR-INDEX.md', 'MIRROR-INDEX.json', 'INDEX.md'
 KINDS = {'llms': ('index', 'urls', 'prefix', 'floor'), 'docs-json': ('index', 'raw', 'pages', 'floor'),
          'github': ('owner', 'repos')}
-STRINGS = ('name', 'description', 'index', 'urls', 'prefix', 'raw', 'pages', 'owner')
+OPTIONAL = {'llms': ('base',)}
+STRINGS = ('name', 'description', 'index', 'urls', 'prefix', 'base', 'raw', 'pages', 'owner')
 CONVERT = {'.html': 'html', '.rst': 'rst'}  # pandoc readers by extension
 OUTLINED = {'.md', '.mdx', '.markdown'}
 
@@ -56,7 +60,8 @@ def sources(path=CONFIG):
             raise ValueError(f'{where}: a source id is lowercase letters, digits and dashes')
         if not isinstance(spec, dict) or spec.get('kind') not in KINDS:
             raise ValueError(f'{where}: "kind" must be one of {", ".join(KINDS)}')
-        check_keys(where, spec, ('name', 'description', 'kind', *KINDS[spec['kind']]), ('notes',))
+        check_keys(where, spec, ('name', 'description', 'kind', *KINDS[spec['kind']]),
+                   ('notes', *OPTIONAL.get(spec['kind'], ())))
         for key in STRINGS:
             if key in spec and not (isinstance(spec[key], str) and spec[key]):
                 raise ValueError(f'{where}: "{key}" must be a non-empty string')
@@ -271,7 +276,7 @@ def described(known, source):
 
 def sync_llms(sid, spec, stage, auth):
     index = fetch(spec['index']).decode('utf-8', 'replace')
-    urls = sorted({m.group(0) for m in re.finditer(spec['urls'], index)})
+    urls = sorted({spec.get('base', '') + m.group(0) for m in re.finditer(spec['urls'], index)})
     if len(urls) < spec['floor']:
         return [], [f'the index lists {len(urls)} pages (< {spec["floor"]})'], False
     known, pages, misses = descriptions(index), [], []

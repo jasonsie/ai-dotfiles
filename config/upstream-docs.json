@@ -37,6 +37,37 @@
       "prefix": "https://antigravity.google/docs/",
       "floor": 60
     },
+    "gemini": {
+      "name": "Gemini CLI",
+      "description": "Official Gemini CLI docs: configuration and settings, GEMINI.md context files, custom commands, skills, extensions, MCP servers, hooks, tools and the changelog.",
+      "kind": "llms",
+      "index": "https://geminicli.com/llms.txt",
+      "urls": "http://geminicli\\.com/docs/[A-Za-z0-9._/-]+\\.md",
+      "prefix": "http://geminicli.com/docs/",
+      "floor": 80,
+      "notes": {
+        "Index": [
+          "geminicli.com's llms.txt lists its pages as http:// URLs, so urls and prefix use http; the fetch follows the redirect to https"
+        ]
+      }
+    },
+    "copilot": {
+      "name": "Copilot CLI",
+      "description": "Official GitHub Copilot CLI docs from docs.github.com: install, configuration, custom instructions, skills, MCP servers, custom agents, hooks, plugins, automation and the command and config-directory references.",
+      "kind": "llms",
+      "index": "https://docs.github.com/api/pagelist/en/free-pro-team@latest",
+      "urls": "(?m)^/en/copilot/(?:[a-z0-9-]+/)*[a-z0-9-]*(?:copilot-cli|cli-quickstart)[a-z0-9-]*(?:/[a-z0-9-]+)*$",
+      "base": "https://docs.github.com",
+      "prefix": "https://docs.github.com/en/copilot/",
+      "floor": 45,
+      "notes": {
+        "Skipped": [
+          "the Copilot SDK pages (how-tos/copilot-sdk): the SDK embeds the CLI in an app; not the CLI's own config",
+          "how-tos/use-copilot-agents/cloud-agent/use-cloud-agent-from-cli: Copilot's cloud agent, started from the CLI",
+          "Copilot in the IDE and on GitHub.com: another surface, with its own settings"
+        ]
+      }
+    },
     "google": {
       "name": "Google style and docs guides",
       "description": "Google's engineering style guides (19 languages plus Markdown docs), the Swift guide, the code review guide (eng-practices) and the OpenDocs documentation planning guides and templates.",

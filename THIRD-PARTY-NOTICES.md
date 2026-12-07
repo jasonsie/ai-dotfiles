@@ -37,6 +37,8 @@ cover them.
 | Folder | Source | License | Notes |
 |---|---|---|---|
 | `pi/` | [earendil-works/pi](https://github.com/earendil-works/pi), `packages/coding-agent/docs` | MIT | Copyright (c) 2025 Mario Zechner |
+| `gemini/` | [geminicli.com/docs](https://geminicli.com/docs), built from [google-gemini/gemini-cli](https://github.com/google-gemini/gemini-cli) `docs/` | Apache-2.0 | Copyright Google LLC |
+| `copilot/` | [docs.github.com](https://docs.github.com/en/copilot/how-tos/copilot-cli), the Copilot CLI pages, from [github/docs](https://github.com/github/docs) | CC-BY-4.0 | Copyright GitHub, Inc. Fetched as the site's Markdown rendering; the header line is the only change. |
 | `google/styleguide/` | [google/styleguide](https://github.com/google/styleguide) | CC-BY-3.0 (guides), Apache-2.0 (code samples and editor configs) | Copyright Google LLC. Pages converted from HTML are adaptations; the conversion is the only change. |
 | `google/eng-practices/` | [google/eng-practices](https://github.com/google/eng-practices) | CC-BY-3.0 | Copyright Google LLC |
 | `google/swift/` | [google/swift](https://github.com/google/swift) | Apache-2.0 | Copyright Google LLC and the Swift project authors |

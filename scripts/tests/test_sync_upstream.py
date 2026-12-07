@@ -41,7 +41,7 @@ class ConfigTest(unittest.TestCase):
             return sync.sources(path)
 
     def test_real_config_is_valid(self):
-        self.assertEqual(list(sync.sources()), ['claude', 'codex', 'pi', 'antigravity', 'google', 'facebook'])
+        self.assertEqual(list(sync.sources()), ['claude', 'codex', 'pi', 'antigravity', 'gemini', 'copilot', 'google', 'facebook'])
 
     def test_valid_specs_pass(self):
         self.assertEqual(list(self.check(LLMS)), ['s'])
@@ -178,6 +178,17 @@ class SyncTest(unittest.TestCase):
             pages, misses, ok = sync.sync_llms('s', dict(LLMS, floor=9), Path(temp), '')
             self.assertEqual((pages, ok), ([], False))
             self.assertIn('lists 5 pages (< 9)', misses[0])
+
+    def test_sync_llms_index_of_paths_takes_the_base(self):
+        spec = dict(LLMS, index='https://x/pagelist', urls=r'(?m)^/en/tool/[a-z/-]+$', base='https://x',
+                    prefix='https://x/en/tool/')
+        bodies = {'https://x/pagelist': b'/en/other/page\n/en/tool/a\n/en/tool/guide/b\n',
+                  'https://x/en/tool/a.md': b'# A\n', 'https://x/en/tool/guide/b.md': b'# B\n'}
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(sync, 'fetch', lambda url, headers=(): bodies[url]):
+            pages, misses, ok = sync.sync_llms('s', spec, Path(temp), '')
+            self.assertEqual([(p['path'], p['source']) for p in pages],
+                             [('a.md', 'https://x/en/tool/a'), ('guide/b.md', 'https://x/en/tool/guide/b')])
+            self.assertEqual((misses, ok), ([], True))
 
     def test_sync_docs_json(self):
         nav = {'navigation': [{'title': 'Start', 'items': [{'title': 'Overview', 'path': 'index.md'}, {'title': 'Use', 'path': 'usage.md'},
