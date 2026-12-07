@@ -1050,6 +1050,10 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
 
   Every move and rename is made at #208, in one step; until then only the config format of D56
   is settled and built, on top of the stack. The old installer and `config/` are left alone.
+  The user asked to remove the old way once the new one is done, and chose on 2026-12-07 ("a"),
+  the agent's recommendation, when: as the last step of #208, after the stack has landed and the
+  new installer has run on the owner's Mac. Rejected: removing it now, which leaves the Mac with
+  nothing to install hooks, the status line or plugins until #208 exists.
 
 ## Parked
 
