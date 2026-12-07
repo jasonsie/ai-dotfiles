@@ -2,9 +2,11 @@
 reads things. Adding an app is adding its file.
 
 A declaration holds `name`, the app's own name; `command`, the command on PATH that tells the app is installed;
-and, per kind of thing it reads, the path where it reads it, from the home folder (`skills`). An app the helper
-never writes to holds `left_alone` instead: what the plan says about it. Today's installer keeps its own copy of
-these paths in config/ai-clis.json until the switch.
+and, per kind of thing it reads (`skills`, `commands`, `agents`), where it reads it: a path from the home folder,
+or `{"path": ..., "format": ...}` when the app wants a format other than the plugin's own (the formats are in
+adapt.py). A kind the app does not declare is one it cannot load. An app the helper never writes to holds
+`left_alone` instead: what the plan says about it. Today's installer keeps its own copy of these paths in
+config/ai-clis.json until the switch.
 """
 from __future__ import annotations
 
@@ -12,9 +14,19 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import shutil
+from typing import NamedTuple
+
+from .adapt import FORMATS
 
 DECLARATIONS = Path(__file__).with_name('apps')
-FIELDS = {'name', 'command', 'skills', 'left_alone'}
+FIELDS = {'name', 'command', 'left_alone', *FORMATS}
+
+
+class Read(NamedTuple):
+    """Where an app reads one kind of thing, and in which format."""
+    kind: str
+    folder: str  # from the home folder, without the leading ~/
+    format: str
 
 
 @dataclass(frozen=True)
@@ -22,7 +34,7 @@ class App:
     id: str
     name: str
     command: str | None = None
-    skills: str | None = None       # from the home folder, without the leading ~/
+    reads: tuple[Read, ...] = ()
     left_alone: str | None = None
 
 
@@ -36,12 +48,19 @@ def declared():
             raise ValueError(f'{path}: needs "name"; unknown fields: {", ".join(unknown) or "none"}')
         if 'left_alone' in data and set(data) - {'name', 'left_alone'}:
             raise ValueError(f'{path}: an app left alone declares no command and no path')
-        if 'skills' in data and not data['skills'].startswith('~/'):
-            raise ValueError(f'{path}: "skills" must start with ~/')
         found[path.stem] = App(path.stem, data['name'], data.get('command'),
-                               data['skills'].removeprefix('~/') if 'skills' in data else None,
+                               tuple(where_it_reads(path, kind, data[kind]) for kind in FORMATS if kind in data),
                                data.get('left_alone'))
     return found
+
+
+def where_it_reads(path, kind, where):
+    folder, form = (where, 'markdown') if isinstance(where, str) else (where.get('path', ''), where.get('format'))
+    if not folder.startswith('~/'):
+        raise ValueError(f'{path}: the path of "{kind}" must start with ~/')
+    if form not in FORMATS[kind]:
+        raise ValueError(f'{path}: "{kind}" takes the format {" or ".join(FORMATS[kind])}, not {form}')
+    return Read(kind, folder.removeprefix('~/'), form)
 
 
 def missing(named, path):

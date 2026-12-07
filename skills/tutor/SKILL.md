@@ -32,7 +32,7 @@ Read-only; everything stays as found. The learner keeps the journal and the `tea
   the gap and choose examples at that level.
 - Today's block in the daily logger (`daily-log show`, from the
   [daily-log plugin](https://github.com/jasonsie/daily-log-plugin), else the week file under
-  `~/Documents/Claude/Projects/daily-logger`): only to spot a **live item**, a study line
+  `~/Developer/mine/tools/daily_logger`): only to spot a **live item**, a study line
   whose box is still `[ ]` and matches the question.
 - The vault (zkfy's `query` skill), when the topic is CS and the vault answers.
 

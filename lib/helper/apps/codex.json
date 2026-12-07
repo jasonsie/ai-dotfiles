@@ -1,1 +1,1 @@
-{"name": "Codex", "command": "codex", "skills": "~/.agents/skills"}
+{"name": "Codex", "command": "codex", "skills": "~/.agents/skills", "commands": {"path": "~/.codex/prompts", "format": "prompt"}, "agents": {"path": "~/.codex/agents", "format": "toml"}}
