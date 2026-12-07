@@ -95,18 +95,6 @@
       "license": "MIT",
       "local_edits": "none beyond the attribution line (CREDITS.md and the show-me credit in the frontmatter kept); description says what the skill does as well as when"
     },
-    "prototype": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/prototype/LOGIC.md",
-        "skills/engineering/prototype/SKILL.md",
-        "skills/engineering/prototype/UI.md",
-        "skills/engineering/prototype/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "contents list in UI.md; sub-shape B's route follows the project's routing convention"
-    },
     "retro": {
       "repo": "mattpocock/skills",
       "path": [
@@ -148,17 +136,6 @@
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "license": "MIT",
       "local_edits": "setup pointer and Skill-tool calls reworded; research tickets resolved in-session where the CLI has no sub-agents; one instruction when no tracker is provided (local-markdown, with its file named); ticket size given without a token count; the out-of-scope rule stated once"
-    },
-    "wizard": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/wizard/SKILL.md",
-        "skills/engineering/wizard/agents/openai.yaml",
-        "skills/engineering/wizard/template.sh"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "template.sh header names the wizard skill without a slash"
     },
     "to-questionnaire": {
       "repo": "mattpocock/skills",
