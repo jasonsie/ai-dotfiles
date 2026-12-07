@@ -30,18 +30,6 @@
       "license": "MIT",
       "local_edits": "renamed from code-review (Claude Code bundles a /code-review); setup pointer names setup-agent-skills; the two axes run in turn where the CLI has no sub-agents; the tracker doc named"
     },
-    "codebase-design": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/codebase-design/DEEPENING.md",
-        "skills/engineering/codebase-design/DESIGN-IT-TWICE.md",
-        "skills/engineering/codebase-design/SKILL.md",
-        "skills/engineering/codebase-design/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "design-it-twice draws the designs in turn where the CLI has no sub-agents; Port added to the glossary; DEEPENING.md points at the principles it repeated and says \"network\" for \"network boundary\""
-    },
     "diagnosing-bugs": {
       "repo": "mattpocock/skills",
       "path": [
@@ -171,20 +159,6 @@
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "license": "MIT",
       "local_edits": "template.sh header names the wizard skill without a slash"
-    },
-    "teach": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/productivity/teach/GLOSSARY-FORMAT.md",
-        "skills/productivity/teach/LEARNING-RECORD-FORMAT.md",
-        "skills/productivity/teach/MISSION-FORMAT.md",
-        "skills/productivity/teach/RESOURCES-FORMAT.md",
-        "skills/productivity/teach/SKILL.md",
-        "skills/productivity/teach/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "slash mention made a skill name; GLOSSARY.md in the workspace list, pointing at GLOSSARY-FORMAT.md; an \"Each session\" list of ordered steps; \"explainers\" made \"lessons\" in the format files"
     },
     "to-questionnaire": {
       "repo": "mattpocock/skills",
