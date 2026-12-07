@@ -983,7 +983,8 @@ class JourneyTest(Teardown):
         run = self.walk()
         self.assertTrue((run / 'capture/journeys/j01/s02/requests.json').is_file())
         self.assertEqual(list((run / 'browser/flows').iterdir()), [])
-        self.assertFalse(any('flow' in arg for call in self.calls('agent-browser') for arg in call[1]))
+        self.assertFalse(any('flow' in arg for call in self.calls('agent-browser') if 'eval' not in call[1]
+                             for arg in call[1]), 'no flow command; a script run in the page may say overflow')
 
     def test_the_flows_answer_shows_each_step_and_its_change(self):
         run = self.walk()
