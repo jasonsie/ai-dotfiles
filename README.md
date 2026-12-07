@@ -22,9 +22,8 @@ skill list to taste.
 | `config/global-agents.md` | Rules loaded in every project by every CLI | Symlinked as `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.gemini/GEMINI.md` |
 | `config/cli-settings.json` | `enforce`: settings this repo owns (safety settings, the status line), restored on every install. `default`: values the CLI writes back itself (model choices, consent to a permission dialog), written only when the CLI has none | Merged into each CLI's settings file (never symlinked, because CLIs write to these files) |
 | `config/mcp-servers.json` | MCP servers every CLI should have (today: context7 for library docs) | `claude`, `codex` and `pi mcp add`; merged into Antigravity's `mcp_config.json` |
-| `config/plugins.json` | The plugins every Mac gets: each one's GitHub repo, exact version and target CLIs (today: web-clipper for all four, zkfy for Claude) | Each CLI's own plugin manager at the release tag; a plugin's `bin/` commands in `~/.local/bin` from a checkout at that tag |
+| `config/plugins.json` | The plugins every Mac gets: each one's GitHub repo, exact version and target CLIs (today: daily-log, mattpocock-skills, web-clipper and zkfy, each for all four) | Each CLI's own plugin manager at the release tag; a plugin's `bin/` commands in `~/.local/bin` from a checkout at that tag |
 | `skills/<name>/` | Shared skills. Skills adapted from other repos are pinned in `skills/skills.lock` with source, commit and license | Symlinked into `~/.claude/skills`, `~/.agents/skills` (Codex and Pi), `~/.gemini/config/skills` |
-| `skills/daily-log/` | The `daily-log` command, which writes a daily work journal, and the day pass that writes yesterday's entries from the CLIs' sessions | `~/.local/bin/daily-log`; a LaunchAgent, `~/Library/LaunchAgents/com.ai-dotfiles.daily-log-day.plist`, that runs the pass at 04:00 |
 | `skills/worktree-guard/` | A hook that, in a repo switched on, keeps each task in its own git worktree and each worktree to one session | Hook entries in each CLI's hook file (Codex runs it only after approval in `/hooks`); a Pi extension; `ai-dotfiles worktree` commands |
 | `features/small-commits/` | A hook that gates `git commit` on size, subject and trailers | Hook entries in each CLI's hook file (Codex runs it only after approval in `/hooks`); a Pi extension; `ai-dotfiles commit check` |
 | `features/herdr-title/` | A hook that, inside a [Herdr](https://herdr.dev) pane, labels the agent's row in the sidebar with what your prompt is for, whose move it is and what the move is: `execute › run` while it works, `execute › wait › ask` when it waits for your answer; rows that need you sort to the top. The words and what decides them are `features/herdr-title/labels.json` | Hook entries in Claude Code's and Codex's hook files (Codex runs it only after approval in `/hooks`); a Pi extension. Antigravity has no hook for a submitted prompt. The sidebar rows that draw the tag are set by hand in Herdr's own config |
@@ -52,7 +51,8 @@ bash scripts/install.sh             # apply; every file it touches is backed up 
 ai-dotfiles check                   # read the live state back
 ```
 
-The first run links `ai-dotfiles` and `daily-log` into `~/.local/bin`. From then on:
+The first run links `ai-dotfiles` into `~/.local/bin`, beside each plugin's commands, such as
+`daily-log`. From then on:
 
 ```bash
 ai-dotfiles [install]     # apply the setup (idempotent: a second run reports 0 changes)
@@ -81,12 +81,9 @@ yours. After an uninstall, deleting the clone breaks nothing.
 - **Add a skill.** Create `skills/<name>/SKILL.md`, then run `ai-dotfiles`. For a skill
   adapted from another repository, add its source, commit and license to `skills/skills.lock`
   and keep its LICENSE file in the skill folder.
-- **The daily log.** At 04:00, when the day closes, a LaunchAgent runs the day pass
-  (`daily-log day --write`): yesterday's Claude Code, Codex and Pi sessions and git, piped
-  into one `claude -p` session that writes one entry per project into
-  `~/Documents/Claude/Projects/daily-logger` (or `DAILY_LOGGER_ROOT` when set). Sessions
-  never log on their own. By hand any time:
-  `daily-log add --done "<project>: <what>" "keyword: <tags>" "description: <one line>"`.
+- **The daily log.** The [daily-log plugin](https://github.com/jasonsie/daily-log-plugin)
+  writes a daily work journal; this repo installs it at its pin. Schedule its 04:00 pass once
+  with `daily-log schedule`; the plugin's README has the rest.
 - **Review the weekly upstream pull request.** Every Monday a GitHub Action refreshes
   `docs/upstream/` and opens a pull request from the `upstream-sync` branch. Its description
   lists which mirrored pages changed, which changes touch this setup, and which pinned skills
@@ -95,12 +92,12 @@ yours. After an uninstall, deleting the clone breaks nothing.
 
 ## Skills included
 
-Twenty-three skills install into every CLI from this repo, and the `mattpocock-skills` plugin adds
+Twenty-two skills install into every CLI from this repo, and the `mattpocock-skills` plugin adds
 twenty-nine: [mattpocock/skills](https://github.com/mattpocock/skills) (MIT), lightly adapted
 so the same file works in all four CLIs, from the owner's fork
 [sieener/skill](https://github.com/sieener/skill). `onboard` comes from
 [affaan-m/ECC](https://github.com/affaan-m/ECC) (MIT); `skills/skills.lock` records the
-adaptations kept here. The `which-skill` skill routes between them all. Skills written for this repo include `daily-log`, `worktree-guard`, `small-commits`,
+adaptations kept here. The `which-skill` skill routes between them all. Skills written for this repo include `worktree-guard`, `small-commits`,
 `herdr-title`, the git skills (`approve` and its steps), `upstream-docs`, `collect-docs`,
 `house-style`, `tutor` and `portable-plugin`.
 
