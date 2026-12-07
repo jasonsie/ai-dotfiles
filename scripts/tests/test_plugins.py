@@ -860,6 +860,27 @@ class PluginsStepTest(unittest.TestCase):
         self.assertEqual((self.fake.ran('pi install'), self.fake.ran('git clone --quiet --depth 1 --branch web-clipper--v2.2.0 https')), ([], []))
         self.assertEqual(self.link().read_text(), '#!/bin/sh\necho mine\n')
 
+    def test_a_command_the_skills_step_gives_up_is_taken_over_even_in_a_dry_run(self):
+        """daily-log moved from this repo to a plugin. The skills step, which runs first, removes a
+        retired command it still owns; a dry run removes nothing, so this step plans to replace it."""
+        import skills  # the module the plugins step reads
+        self.git.bins['jasonsie/web-clipper'] = ['web-clipper']
+        old = '/repo/skills/web-clipper/scripts/web_clipper.py'
+        self.link().parent.mkdir(parents=True)
+        os.symlink(old, self.link())
+        (self.home / skills.RECEIPT).parent.mkdir(parents=True, exist_ok=True)
+        (self.home / skills.RECEIPT).write_text(json.dumps({'version': 1, 'links': {str(self.link()): old}}))
+        with self.assertRaisesRegex(ValueError, f'refusing to replace: {self.link()}'):
+            self.step(write=False)  # owned by the skills step but not retired: still its own
+        with patch.object(skills, 'RETIRED_COMMANDS', ('web-clipper',)):
+            count, out = self.step(write=False)
+            self.assertIn(f'{self.link()}', out)
+            self.assertEqual(os.readlink(self.link()), old)
+            os.symlink('/elsewhere/web-clipper', self.home / 'other')
+            os.replace(self.home / 'other', self.link())  # no longer the skills step's link
+            with self.assertRaisesRegex(ValueError, f'refusing to replace: {self.link()}'):
+                self.step(write=False)
+
     def test_a_recorded_name_that_no_longer_holds_our_link_is_refused_too(self):
         self.git.bins['jasonsie/web-clipper'] = ['web-clipper']
         self.step()
