@@ -23,7 +23,7 @@ import re
 from .folder import through_link
 
 KIND_NAMES = {'skills': 'skills', 'commands': 'commands', 'agents': 'personas'}
-KIND_NAME = {'skills': 'skill', 'commands': 'command', 'agents': 'persona'}
+KIND_SINGULAR = {'skills': 'skill', 'commands': 'command', 'agents': 'persona'}
 WHICH_SKILL = 'which-skill'
 POSITIONAL = re.compile(r'\$ARGUMENTS\[(\d+)\]|\$(\d+)')
 # A persona's name becomes a file name in the app's folder, so it may not hold a path.
@@ -97,10 +97,41 @@ def adapted(form, name, files):
 
 
 def skill_card(skill_md):
-    """{description, person_only} of a skill, from its SKILL.md's frontmatter: what which-skill lists of it."""
-    fields = frontmatter(Path(skill_md).read_text())[0]
-    return {'description': fields.get('description', ''),
-            'person_only': fields.get('disable-model-invocation', '').lower() == 'true'}
+    """{description, person_only} of a skill, from its SKILL.md's frontmatter: what which-skill lists of it.
+
+    Read on its own, as a skill's description is often a folded or literal block, or wraps over lines; the
+    frontmatter the formats carry is read by `frontmatter`.
+    """
+    path = Path(skill_md)
+    text = path.read_bytes().decode('utf-8', errors='replace') if path.is_file() else ''
+    lines = text.replace('\r\n', '\n').split('\n')
+    end = lines.index('---', 1) if lines[:1] == ['---'] and '---' in lines[1:] else 0
+    return {'description': scalar(lines[1:end], 'description'),
+            'person_only': scalar(lines[1:end], 'disable-model-invocation').lower() == 'true'}
+
+
+def scalar(head, key):
+    """The text of the top-level key `key` in the frontmatter lines `head`: one line, a value wrapped over indented
+    lines, or a `|` or `>` block (folded to one line either way, as which-skill shows one); '' when absent."""
+    for index, line in enumerate(head):
+        name, colon, value = line.partition(':')
+        if not colon or line[:1].isspace() or name.strip() != key:
+            continue
+        value = value.split(' #', 1)[0].strip()
+        rest = []
+        for more in head[index + 1:]:
+            if more.strip() and not more[:1].isspace():
+                break
+            rest.append(more.strip())
+        if value[:1] in ('|', '>'):
+            value = ''
+        elif value[:1] in ('"', "'"):
+            try:
+                return json.loads(value) if value[0] == '"' else value[1:-1].replace("''", "'")
+            except ValueError:
+                return value
+        return ' '.join(part for part in [value, *rest] if part)
+    return ''
 
 
 def which_skill(cards):
@@ -146,8 +177,8 @@ def mapping(value):
 
 
 def frontmatter(text):
-    """({key: value} of the top-level scalar keys, body). Lists, mappings and block scalars of other keys are
-    skipped: the formats carry only `name`, `description` and `argument-hint`."""
+    """({key: value} of the top-level one-line keys, body). Lists, mappings and block scalars are skipped: the
+    formats carry only `name`, `description` and `argument-hint`; which-skill reads a skill's own (skill_card)."""
     text = text.replace('\r\n', '\n')
     end = text.find('\n---', 3)
     if not text.startswith('---\n') or end == -1:

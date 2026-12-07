@@ -2025,6 +2025,41 @@ class Clashes(Folders):
         self.apply()
         self.assertNotIn('Theirs', self.which())
 
+    def test_which_skill_reads_a_description_in_a_block_or_over_lines_and_a_flag_with_a_comment(self):
+        self.fetch('kit', '1.3.1', {
+            'skills/folded/SKILL.md': '---\nname: folded\ndescription: >\n  Folded over\n  two lines.\n---\nx\n',
+            'skills/wrapped/SKILL.md': '---\nname: wrapped\ndescription: Wrapped\n  on.\n'
+                                       'disable-model-invocation: true # only you\n---\nx\n'})
+        self.write_config(plugins=[self.KIT])
+        self.apply()
+        self.assertIn('| `folded` | Folded over two lines. |', self.which())
+        self.assertIn('| `wrapped` *(you type)* | Wrapped on. |', self.which())
+
+    def test_a_skill_file_that_is_not_utf8_is_listed_and_stops_nothing(self):
+        (self.fetched / 'kit/skills/alpha/SKILL.md').write_bytes(b'---\nname: alpha\ndescription: caf\xe9\n---\nx\n')
+        self.write_config(plugins=[self.KIT])
+        self.apply()
+        self.assertIn('| `alpha` | caf\ufffd |', self.which())
+
+    def test_a_core_skill_held_back_by_a_persons_folder_still_holds_its_name(self):
+        mine = self.home / '.claude/skills/small-commits/SKILL.md'
+        mine.parent.mkdir(parents=True)
+        mine.write_text('my own\n')
+        self.fetch('kit', '1.3.1', {'skills/small-commits/SKILL.md': '---\nname: small-commits\n---\nTheirs.\n'})
+        self.write_config(plugins=[self.KIT], features=['small-commits'],
+                          installer={'source': 'github:jasonsie/ai-dotfiles', 'version': '1.4.0'})
+        self.assertIn(('kit', 'its skill small-commits gives way to the core'), self.shadowed())
+        self.apply()
+        self.assertEqual(mine.read_text(), 'my own\n')
+        self.assertNotIn('`small-commits`', self.which())
+
+    def test_a_plugin_named_as_the_installers_own_is_refused(self):
+        for name in ('core', 'which-skill'):
+            with self.subTest(name):
+                self.write_config(plugins=[{**self.KIT, 'name': name}])
+                with self.assertRaisesRegex(ConfigError, f'"{name}" is the installer'):
+                    self.plan()
+
     def test_a_plan_over_a_matching_machine_stays_empty(self):
         self.write_config(plugins=[self.KIT, self.TOOL])
         self.apply()

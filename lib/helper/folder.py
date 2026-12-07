@@ -56,6 +56,7 @@ ENTRY = {'name', 'source', 'version', 'tag', 'apps'}
 APP_FIELDS = {'off', 'settings'}
 # A settings key is wrapped, so a value that is itself an object (a status line) is never read as the wrapper.
 MODES = {'enforce': 'settings', 'default': 'defaults'}
+RESERVED = {'core', 'which-skill'}  # the owners of the core's items: a plugin of the name would be taken for them
 SERVER_NAME = re.compile(r'[A-Za-z0-9_-]+')
 # An exact semantic version (semver.org): no `latest`, no range, no wildcard.
 EXACT = re.compile(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)'
@@ -94,6 +95,9 @@ def read_config(person, known_apps):
     for index, name in enumerate(names):
         if name in names[:index]:
             raise ConfigError(f'{CONFIG}: plugins[{index}].name: "{name}" is named twice')
+        if name in RESERVED:
+            raise ConfigError(f'{CONFIG}: plugins[{index}].name: "{name}" is the installer\'s own; name the plugin '
+                              'otherwise')
     return Config(apps=apps, plugins=tuple(plugins), settings=by_mode['settings'], defaults=by_mode['defaults'],
                   mcp=mcp, mcp_apps=mcp_apps, features=tuple(data.get('features', [])),
                   installer_version=data.get('installer', {}).get('version', ''), pipe=pipe)

@@ -223,11 +223,13 @@ only, such as `.claude-plugin/`, `prompts/`, `rules/` or a root `hooks.json`, is
 When two plugins hold a skill, a command or a persona of one name, the earlier plugin in `config.json` places it,
 whole; an item of the core's (a feature's skill, or the generated `which-skill`) wins over every plugin. The other
 is not placed, and the plan names it and the winner: `shadowed tool: its skill alpha gives way to kit, earlier in
-config.json`. Nothing is renamed or prefixed, and the run goes on. Reorder `plugins` to change the winner; the
+config.json`. A core skill keeps its name even where a folder of yours holds its place and its link is not made.
+Nothing is renamed or prefixed, and the run goes on; a plugin may not be named `core` or `which-skill`. Reorder `plugins` to change the winner; the
 files are then replaced with no wait, as they are the installer's.
 
 After the clashes, the run writes `which-skill/SKILL.md` into each skill folder: a table of the skills active
-there (the core's and the winning plugins'), each with its frontmatter `description`, and *(you type)* on one whose
+there (the core's and the winning plugins'), each with its frontmatter `description` (one line, wrapped, or a
+`|` or `>` block), and *(you type)* on one whose
 frontmatter says `disable-model-invocation: true`. It changes as the plugin list does; with no skill left, it goes.
 
 ## `.local/installed.json`, the receipt

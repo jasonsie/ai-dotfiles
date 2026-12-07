@@ -230,7 +230,8 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     scratch = tempfile.TemporaryDirectory(prefix='ai-dotfiles-pipe-')  # each plugin's copy
 
     def place(target, data, mode, source, owners, files):
-        """Plan writing `data` to `target` from `source` (a plugin's name, or rules.md) for the apps `owners`, and
+        """Plan writing `data` to `target` from `source` (a plugin's name, rules.md or which-skill) for the apps
+        `owners`, and
         claim it in `files`."""
         state = placement(home, target, data, ours)
         backup = f'{backups}/{target}' if state in REPLACED else ''
@@ -314,17 +315,14 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                     place(f'{folder}/{inside}', data, mode, plugin.name, owners, files)
     scratch.cleanup()
     checks = pipe_records(config.pipe, went_through, ran_on) + checks + [
-        Record('shadowed', name, plugin, f'its {adapt.KIND_NAME[kind]} {name} gives way to {winner_name(winner)}')
+        Record('shadowed', name, plugin, f'its {adapt.KIND_SINGULAR[kind]} {name} gives way to {winner_name(winner)}')
         for (plugin, kind, name), winner in shadowed.items()]
     core_cards = {path: adapt.skill_card(skill_md) for path, skill_md in the_core.skill_files.items()}
     for where, owners in skill_folders.items():
-        cards = {name: core_cards[f'{folder}/{name}'] if owner == 'core'
-                 else new_receipt['plugins'].get(owner, {}).get('skills', {}).get(name)
-                 for (folder, name), owner in owner_of_item.items() if folder == where.path and owner != WHICH}
-        if any(cards.values()):
+        cards = active_skills(where.path, owner_of_item, core_cards, new_receipt['plugins'])
+        if cards:
             files = new_receipt.setdefault(WHICH, {'files': {}})['files']
-            place(f'{where.path}/{WHICH}/SKILL.md', adapt.which_skill({name: card for name, card in cards.items()
-                                                                        if card}).encode(), 0o644, WHICH, owners, files)
+            place(f'{where.path}/{WHICH}/SKILL.md', adapt.which_skill(cards).encode(), 0o644, WHICH, owners, files)
     rules = Path(person) / RULES
     rule_reads = {where: owners for where, owners in reads.items() if where.kind == 'rules'}
     if rules.is_file():
@@ -372,6 +370,20 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 rules_missing=bool(rule_reads) and not rules.is_file(),
                 no_rules_file=tuple(app.name for app in named if not app.left_alone
                                     and 'rules' not in {where.kind for where in app.reads}))
+
+
+def active_skills(folder, owner_of_item, core_cards, plugins):
+    """{name: card} of the skills placed in the skill `folder`: each core skill linked there, and each winning
+    plugin's (`plugins` is the new receipt's section, which keeps their cards)."""
+    cards = {}
+    for (where, name), owner in owner_of_item.items():
+        if where != folder or owner == WHICH:
+            continue
+        card = core_cards.get(f'{folder}/{name}') if owner == 'core' else \
+            plugins.get(owner, {}).get('skills', {}).get(name)
+        if card:
+            cards[name] = card
+    return cards
 
 
 def winner_name(winner):
