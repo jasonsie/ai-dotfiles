@@ -5,8 +5,8 @@ files with fields: `config.json`, which the person writes; `config.lock.json`, w
 person commits; and `.local/installed.json`, the receipt, which the helper writes and git leaves out. This page
 names every field of the three. The helper's code that reads them is `lib/helper/folder.py`.
 
-The helper is being built (spec #191). Today it places one kind of thing, each plugin's skills, for one app,
-Claude Code. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
+The helper is being built (spec #191). Today it places one kind of thing, each plugin's skills, for four apps:
+Claude Code, Codex, Pi and Antigravity. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
 working as later tickets give them their effect.
 
 ## `config.json`
@@ -28,7 +28,7 @@ An example:
 | Field | Holds | Today |
 |---|---|---|
 | `helper` | The helper's own entry: `source` and `version`, as a plugin entry has, without `name`. | read, no effect yet |
-| `apps` | The apps to set up, by id. Known ids: `claude-code`. | acts |
+| `apps` | The apps to set up, by id: `claude-code`, `codex`, `pi`, `antigravity`, `claude-desktop`. | acts |
 | `features` | The core features that are on, by name. | read, no effect yet |
 | `plugins` | The plugins, in order. Each entry is described below. | acts |
 | `pipe` | The steps each plugin goes through, in order. | read, no effect yet |
@@ -70,6 +70,14 @@ The checksum is `sha256-tree:` and a SHA-256 hash. The hash covers each file of 
 inside the plugin and a hash of its bytes, in path order. It is taken over the folder, not the archive npm makes,
 so a fetch and an offline bundle give the same value.
 
+## The apps
+
+Each app the helper knows has one file in `lib/helper/apps/` that says where the app reads each kind of thing
+and which command shows it is installed. An app named in `apps` gets its files whether or not it is installed;
+the plan has one note that names the named apps whose command it did not find. An app not named is never
+touched. The Claude desktop app gets no files: its own config file holds credentials, and its Code tab reads
+Claude Code's files, which the plan says in one note.
+
 ## `.local/installed.json`, the receipt
 
 The receipt says what this machine got: every file the helper placed and a checksum of what it wrote. It stays
@@ -78,14 +86,18 @@ out of git, because one machine's paths mean nothing on another. An example:
 ```json
 {
   "plugins": {
-    "skill": {"files": {".claude/skills/tdd/SKILL.md": "sha256:4b1e…"}}
+    "skill": {"files": {
+      ".claude/skills/tdd/SKILL.md": {"checksum": "sha256:4b1e…", "apps": ["claude-code"]},
+      ".agents/skills/tdd/SKILL.md": {"checksum": "sha256:4b1e…", "apps": ["codex", "pi"]}
+    }}
   }
 }
 ```
 
 | Field | Holds |
 |---|---|
-| `plugins.<name>.files` | Each placed file, by its path from the home folder, with `sha256:` and the hash of the bytes written. |
+| `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
+| `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex and Pi read one skill folder, so a file there has both. |
 
 The helper replaces only a file the receipt names, and only while it still holds what the helper wrote. Two
 kinds of file in the way stop the run, and nothing is written: one the receipt does not name, and one changed on
