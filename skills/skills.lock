@@ -30,17 +30,6 @@
       "license": "MIT",
       "local_edits": "renamed from code-review (Claude Code bundles a /code-review); setup pointer names setup-agent-skills; the two axes run in turn where the CLI has no sub-agents; the tracker doc named"
     },
-    "diagnosing-bugs": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/diagnosing-bugs/SKILL.md",
-        "skills/engineering/diagnosing-bugs/agents/openai.yaml",
-        "skills/engineering/diagnosing-bugs/scripts/hitl-loop.template.sh"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "the HITL script is copied, edited and run by the user in their own terminal (an agent's shell has no keyboard)"
-    },
     "domain-modeling": {
       "repo": "mattpocock/skills",
       "path": [
@@ -53,16 +42,6 @@
       "license": "MIT",
       "local_edits": "the ADR tests and the context inference stated once, in SKILL.md"
     },
-    "grill-with-docs": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/grill-with-docs/SKILL.md",
-        "skills/engineering/grill-with-docs/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "Skill-tool call reworded to load the skill on every CLI"
-    },
     "implement-spec": {
       "repo": "mattpocock/skills",
       "path": [
@@ -72,17 +51,6 @@
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "license": "MIT",
       "local_edits": "setup pointer names setup-agent-skills; Skill-tool calls reworded; review step uses spec-review; one ticket at a time where the CLI has no sub-agents; slashes dropped from skill names in the description; step 7 adds bounded 3-round verify/fix/re-review loop with breaker and a ledger (one line per ruling and per round, in a text file outside the repo, shown to the user with step 8's result) (adapted from obra/superpowers@22f0b46 skills/subagent-driven-development/references/fix-loop.md and skills/receiving-code-review/SKILL.md, MIT); the draft-PR sentence moved to step 5, where it happens; \"controller session\" made \"this session\""
-    },
-    "improve-codebase-architecture": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/improve-codebase-architecture/HTML-REPORT.md",
-        "skills/engineering/improve-codebase-architecture/SKILL.md",
-        "skills/engineering/improve-codebase-architecture/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "Skill-tool calls reworded; slash mention made a skill name; explores in-session where the CLI has no sub-agents; contents list in HTML-REPORT.md; its examples say \"shallow modules\", the term the file requires; the candidate card has one spec, in HTML-REPORT.md; SKILL.md points at it"
     },
     "pr": {
       "repo": "mattpocock/skills",
@@ -146,16 +114,6 @@
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "license": "MIT",
       "local_edits": "step 2 asks the deadline and how the answers will be used, which the template needs"
-    },
-    "wait-what": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/productivity/wait-what/SKILL.md",
-        "skills/productivity/wait-what/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "none beyond the attribution line"
     },
     "writing-for-agents": {
       "repo": "mattpocock/skills",
