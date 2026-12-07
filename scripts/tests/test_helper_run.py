@@ -83,6 +83,12 @@ class Folders(unittest.TestCase):
     def receipt_entry(self, path, plugin='kit'):
         return json.loads((self.person / '.local/installed.json').read_text())['plugins'][plugin]['files'][path]
 
+    def receipt(self):
+        return json.loads((self.person / '.local/installed.json').read_text())
+
+    def lock(self):
+        return json.loads((self.person / 'config.lock.json').read_text())
+
     def mine_at_alpha(self, text='my own alpha\n'):
         mine = self.home / '.claude/skills/alpha/SKILL.md'
         mine.parent.mkdir(parents=True, exist_ok=True)
@@ -299,13 +305,14 @@ class FirstRun(Folders):
         self.assertFalse((self.person / 'config.lock.json').exists())
         self.assertFalse((self.person / '.local/installed.json').exists())
 
-    def test_a_file_the_plugin_dropped_stays_ours(self):
+    def test_a_file_a_new_release_dropped_is_removed(self):
         self.apply()
         (self.fetched / 'kit/skills/beta/scripts/run.py').unlink()
+        self.release('1.3.2', {})
 
         self.apply()
-        files = json.loads((self.person / '.local/installed.json').read_text())['plugins']['kit']['files']
-        self.assertIn('.claude/skills/beta/scripts/run.py', files, 'removal (#195) needs to know it is ours')
+        self.assertFalse((self.home / '.claude/skills/beta/scripts/run.py').exists())
+        self.assertNotIn('.claude/skills/beta/scripts/run.py', self.receipt()['plugins']['kit']['files'])
 
     def test_the_earlier_plugin_wins_a_shared_skill_path(self):
         later = {'name': 'later', 'source': 'github:someone/later', 'version': '2.0.0'}
@@ -690,6 +697,112 @@ class Adapter(Folders):
 
         records = self.records()
         self.assertEqual([(r.action, r.detail) for r in records], [('lock', 'checksum or adapter revision changed')])
+
+
+
+class Removal(Folders):
+    """What the receipt lists and config.json no longer names goes; a file the helper replaced comes back."""
+
+    PLACED = ['.claude/skills/alpha/SKILL.md', '.claude/skills/beta/SKILL.md', '.claude/skills/beta/scripts/run.py']
+
+    def drop_kit(self):
+        self.write_config(plugins=[])
+
+    def test_a_plugin_deleted_from_config_json_is_removed(self):
+        self.apply()
+        self.drop_kit()
+
+        self.assertEqual([(r.action, r.path, r.plugin) for r in self.records() if r.action == 'remove'],
+                         [('remove', path, 'kit') for path in self.PLACED])
+        self.apply()
+        self.assertEqual(tree(self.home), {})
+        self.assertNotIn('kit', self.lock()['plugins'])
+        self.assertNotIn('kit', self.receipt()['plugins'])
+        self.assertEqual(self.records(), [])
+
+    def test_a_replaced_file_comes_back_from_its_backup(self):
+        mine = self.mine_at_alpha('my own alpha, \u00e9\n')
+        before = mine.read_bytes()
+        self.apply()
+        self.drop_kit()
+
+        [record] = [r for r in self.records() if r.path == '.claude/skills/alpha/SKILL.md']
+        self.assertIn('restore', record.detail)
+        self.apply()
+        self.assertEqual(mine.read_bytes(), before)
+
+    def test_a_placed_file_changed_here_is_backed_up_before_it_goes(self):
+        self.apply()
+        placed = self.home / '.claude/skills/alpha/SKILL.md'
+        placed.write_text('edited here\n')
+        self.drop_kit()
+
+        plan = self.plan()
+        [record] = [r for r in plan.records if r.path == '.claude/skills/alpha/SKILL.md']
+        self.assertTrue(record.backup)
+        self.assertIn(f'backup ~/{record.backup}', run.render(plan))
+        run.apply(plan, ask=None)
+        self.assertFalse(placed.exists())
+        self.assertEqual((self.home / record.backup).read_text(), 'edited here\n')
+
+    def test_a_file_the_receipt_does_not_list_is_never_removed(self):
+        self.apply()
+        notes = self.home / '.claude/skills/alpha/notes.md'
+        notes.write_text('mine\n')
+        self.drop_kit()
+
+        self.apply()
+        self.assertEqual(tree(self.home), {'.claude/skills/alpha/notes.md': b'mine\n'})
+
+    def test_a_shared_file_goes_with_its_last_owner(self):
+        kit = [{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}]
+        self.write_config(apps=['codex', 'pi'], plugins=kit)
+        self.apply()
+        self.write_config(apps=['pi'], plugins=kit)
+
+        self.apply()
+        self.assertTrue((self.home / '.agents/skills/alpha/SKILL.md').exists())
+        self.assertEqual(self.receipt_entry('.agents/skills/alpha/SKILL.md')['apps'], ['pi'])
+        self.write_config(apps=[], plugins=kit)
+        self.apply()
+        self.assertFalse((self.home / '.agents/skills/alpha/SKILL.md').exists())
+
+    def test_a_removal_waits_with_a_terminal_and_never_without(self):
+        self.apply()
+        self.drop_kit()
+        waits = []
+
+        self.assertTrue(self.plan().waits)
+        with self.assertRaises(KeyboardInterrupt):
+            self.apply(ask=lambda: (_ for _ in ()).throw(KeyboardInterrupt))
+        self.assertEqual(sorted(tree(self.home)), self.PLACED)
+        self.apply(ask=lambda: waits.append('Enter'))
+        self.assertEqual(waits, ['Enter'])
+        self.assertEqual(tree(self.home), {})
+
+    def test_putting_the_name_back_brings_the_files_back(self):
+        self.apply()
+        self.drop_kit()
+        self.apply()
+        self.write_config(plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+
+        self.apply()
+        self.assertEqual(sorted(tree(self.home)), self.PLACED)
+
+    def test_naming_nothing_leaves_the_home_folder_as_it_was_but_the_backups(self):
+        self.mine_at_alpha()
+        (self.home / '.claude/settings.json').write_text('{}')
+        before = tree(self.home)
+        self.write_config(apps=['claude-code', 'codex'],
+                          plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        self.apply()
+        self.write_config(apps=[], plugins=[])
+
+        self.apply()
+        after = {path: data for path, data in tree(self.home).items() if not path.startswith('.local/state/')}
+        self.assertEqual(after, before)
+        self.assertTrue(any(path.startswith('.local/state/ai-dotfiles/helper/backups/') for path in tree(self.home)))
+        self.assertFalse((self.home / '.agents').exists(), 'the folders the helper made go with their files')
 
 
 if __name__ == '__main__':

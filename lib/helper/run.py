@@ -31,14 +31,16 @@ UPDATE = 'update'
 NOT_OURS = 'not ours'
 CHANGED_HERE = 'changed on this machine since the last run'
 BLOCKED = 'a link or a folder in the way'
+LEFT = 'left: no longer a file the helper wrote'
 REPLACED = (NOT_OURS, CHANGED_HERE)  # backed up first, and the run waits for a key when a terminal is attached
 
 
 @dataclass(frozen=True)
 class Record:
     """One change the run will make, or one finding. `action` is place (a file), lock (an entry of the lock),
-    receipt, blocked (a plugin skipped, `detail` says why), check (what the security check shows, blocking
-    nothing), skipped (a kind an app cannot load) or not carried (a part of a plugin the adapter leaves)."""
+    receipt, remove (a file config.json no longer names: deleted, or restored from `restore`), blocked (a plugin
+    skipped, `detail` says why), check (what the security check shows, blocking nothing), skipped (a kind an app
+    cannot load) or not carried (a part of a plugin the adapter leaves)."""
     action: str
     path: str
     plugin: str = ''
@@ -46,7 +48,8 @@ class Record:
     data: bytes = field(default=b'', compare=False, repr=False)  # place: what is written, and its mode
     mode: int = field(default=0o644, compare=False, repr=False)
     apps: tuple[str, ...] = ()  # place: the apps that read the file
-    backup: str = ''            # place: where the file it replaces is kept, from the home folder
+    backup: str = ''            # place, remove: where the file there now is kept first, from the home folder
+    restore: str = ''           # remove: the backup of the person's own file, put back in its place
 
 
 def file_checksum(data):
@@ -107,8 +110,10 @@ class Plan:
 
     @property
     def waits(self):
-        """Whether a person at a terminal is asked before the write: a file not ours, or changed here, is replaced."""
-        return any(record.detail in REPLACED for record in self.records)
+        """Whether a person at a terminal is asked before the write: a file not ours, or changed here, is replaced,
+        or anything is removed."""
+        return any(record.detail in REPLACED or (record.action == 'remove' and record.detail != LEFT)
+                   for record in self.records)
 
 
 def folders(named):
@@ -141,11 +146,10 @@ def plan(person, fetched, home, path=None):
     previous = {target: entry for plugin in receipt['plugins'].values() for target, entry in plugin['files'].items()}
     ours = {target: entry['checksum'] for target, entry in previous.items()}
     backups = f'{STATE}/backups/{datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")}'
-    # A plugin no longer named keeps its entries, as its files are still on the machine: removal is #195's.
-    new_lock = {'plugins': dict(lock['plugins'])}
-    new_receipt = {'plugins': {name: {'files': dict(entry['files'])} for name, entry in receipt['plugins'].items()}}
+    # Both are built from what this run places: an entry they lose is removed from the machine below.
+    new_lock, new_receipt = {'plugins': {}}, {'plugins': {}}
     recorded = security.recorded_checksums(fetched)
-    checks, places, owner_of_item, owner_of_path = [], [], {}, {}
+    checks, places, owner_of_item = [], [], {}
     for plugin in config.plugins:
         item = Path(fetched) / plugin.name
         if not item.is_dir():
@@ -159,6 +163,10 @@ def plan(person, fetched, home, path=None):
             if blocks:
                 # The lock says what was installed: a blocked plugin keeps its old entry, and its files stay.
                 checks.append(Record('blocked', plugin.name, plugin.name, '; '.join(blocks)))
+                if locked is not None:
+                    new_lock['plugins'][plugin.name] = locked
+                if plugin.name in receipt['plugins']:
+                    new_receipt['plugins'][plugin.name] = receipt['plugins'][plugin.name]
                 continue
         new_lock['plugins'][plugin.name] = entry
         held = {kind: adapt.held(item, kind) for kind in adapt.FORMATS}
@@ -172,7 +180,6 @@ def plan(person, fetched, home, path=None):
                     continue
                 for inside, data, mode in adapt.adapted(form, name, sources):
                     target = f'{folder}/{inside}'
-                    owner_of_path[target] = plugin.name
                     state = placement(home, target, data, ours)
                     backup = f'{backups}/{target}' if state in REPLACED else ''
                     if state is not None:
@@ -183,12 +190,15 @@ def plan(person, fetched, home, path=None):
                         kept = previous.get(target, {}).get('backup') or backup
                         if kept:
                             files[target]['backup'] = kept
-    for name, entry in new_receipt['plugins'].items():
-        for target in [target for target in entry['files'] if owner_of_path.get(target, name) != name]:
-            del entry['files'][target]  # another plugin places it now
-    records = checks + sorted(places, key=lambda record: record.path)
-    for name, entry in sorted(new_lock['plugins'].items()):
-        before = lock['plugins'].get(name)
+                    elif state == BLOCKED and target in previous:
+                        files[target] = previous[target]  # apply refuses this run; nothing of it is removed
+    placed = {target for entry in new_receipt['plugins'].values() for target in entry['files']}
+    removals = [record for name, entry in sorted(receipt['plugins'].items())
+                for target, was in sorted(entry['files'].items()) if target not in placed
+                for record in [removal(home, target, was, name, backups)] if record]
+    records = checks + sorted(places, key=lambda record: record.path) + removals
+    for name in sorted({*lock['plugins'], *new_lock['plugins']}):
+        before, entry = lock['plugins'].get(name), new_lock['plugins'].get(name)
         if before != entry:
             records.append(Record('lock', LOCK, name, lock_change(before, entry)))
     if not records and receipt != new_receipt:
@@ -198,7 +208,27 @@ def plan(person, fetched, home, path=None):
                 new_receipt, backups)
 
 
+def removal(home, target, was, plugin, backups):
+    """The record that takes `target` off the machine, or None when there is nothing to do.
+
+    The person's own file comes back from its backup. A file changed since the helper wrote it is backed up first;
+    a link or a folder there now is left, as it is no longer the helper's.
+    """
+    path = Path(home) / target
+    restore = was.get('backup', '') if (Path(home) / was.get('backup', '-')).is_file() else ''
+    if through_link(home, path.parent) or path.is_symlink() or (path.exists() and not path.is_file()):
+        return Record('remove', target, plugin, LEFT)
+    if not path.exists() and not restore:
+        return None
+    changed = path.exists() and file_checksum(path.read_bytes()) != was['checksum']
+    action = f'restore ~/{restore}' if restore else 'remove'
+    return Record('remove', target, plugin, f'{CHANGED_HERE}; {action}' if changed else action,
+                  backup=f'{backups}/{target}' if changed else '', restore=restore)
+
+
 def lock_change(before, after):
+    if after is None:
+        return 'removed'
     if before is None:
         return f'new at {after["version"]}'
     if before.get('version') != after['version']:
@@ -222,7 +252,9 @@ def apply(plan, ask=key_at_terminal):
     if plan.waits and ask is not None:
         ask()
     places = [record for record in plan.records if record.action == 'place']
-    kept = [(plan.home / record.backup, *contents(plan.home / record.path)) for record in places if record.backup]
+    removals = [record for record in plan.records if record.action == 'remove' and record.detail != LEFT]
+    kept = [(plan.home / record.backup, *contents(plan.home / record.path))
+            for record in places + removals if record.backup]
     writes = [(plan.home / record.path, record.data, record.mode) for record in places]
     undo = []
     try:
@@ -231,6 +263,14 @@ def apply(plan, ask=key_at_terminal):
         for target, data, mode in writes:
             undo.append(before_writing(target))
             write_bytes(target, data, mode)
+        for record in removals:
+            target = plan.home / record.path
+            undo.append(before_writing(target))
+            if record.restore:
+                write_bytes(target, *contents(plan.home / record.restore))
+            else:
+                target.unlink(missing_ok=True)
+                remove_empty_folders(plan.home, target.parent)
         for target, data in ((plan.person / LOCK, plan.lock), (plan.person / RECEIPT, plan.receipt)):
             undo.append(before_writing(target))
             write_json(target, data)
@@ -244,6 +284,13 @@ def apply(plan, ask=key_at_terminal):
             shutil.rmtree(plan.home / plan.backups, ignore_errors=True)
         raise
     return plan
+
+
+def remove_empty_folders(home, folder):
+    """Each folder from `folder` up to the home folder, while it is empty: the helper made it for its files."""
+    while folder != home and folder.is_dir() and not any(folder.iterdir()):
+        folder.rmdir()
+        folder = folder.parent
 
 
 def contents(path):
@@ -260,10 +307,12 @@ def render(plan):
     """The plan as lines for a person; a view over it, nothing more."""
     lines = []
     for record in plan.records:
+        backup = f'; backup ~/{record.backup}' if record.backup else ''
         if record.action == 'place':
-            backup = f'; backup ~/{record.backup}' if record.backup else ''
             lines.append(f'place    ~/{record.path}    {record.plugin} for {", ".join(record.apps)} '
                          f'({record.detail}{backup})')
+        elif record.action == 'remove':
+            lines.append(f'remove   ~/{record.path}    {record.plugin} ({record.detail}{backup})')
         elif record.action == 'skipped':
             lines.append(f'skipped  {record.plugin} for {record.path}: {record.detail}')
         elif record.action in ('lock', 'blocked', 'check', 'not carried'):
