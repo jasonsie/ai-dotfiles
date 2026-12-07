@@ -171,7 +171,7 @@ class RunnerTest(unittest.TestCase):
 
 
 class StepChecksTest(unittest.TestCase):
-    """The checks the healthcheck used to hold in shell: mcp and launchd, as (status, message) lines."""
+    """The checks the healthcheck used to hold in shell: mcp's, as (status, message) lines."""
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -212,20 +212,6 @@ class StepChecksTest(unittest.TestCase):
             run_patch, which_patch = says(output)
             with run_patch, which_patch:
                 self.assertIn(expected, mcp.checks(self.options))
-
-    def test_launchd_is_ok_only_when_the_job_is_scheduled_and_loaded(self):
-        def checks(platform='darwin', claude='/bin/claude', loaded=0):
-            with mock.patch('launchd.sys.platform', platform), mock.patch('launchd.shutil.which', return_value=claude), \
-                    mock.patch('launchd.subprocess.run', return_value=mock.Mock(returncode=loaded)):
-                return launchd.checks(self.options)
-        self.assertEqual(checks('linux'), [('skip', 'not macOS: no launchd')])
-        self.assertEqual(checks(claude=None), [('skip', 'claude not on PATH: nothing to schedule')])
-        plist = self.home / launchd.PLIST
-        self.assertEqual(checks(), [('FAIL', f'not scheduled: {plist} missing (run: ai-dotfiles)')])
-        plist.parent.mkdir(parents=True)
-        plist.write_text('')
-        self.assertEqual(checks(), [('ok', f'{launchd.LABEL} loaded')])
-        self.assertEqual(checks(loaded=113), [('FAIL', f'{launchd.LABEL} not loaded (run: ai-dotfiles)')])
 
 
 if __name__ == '__main__':

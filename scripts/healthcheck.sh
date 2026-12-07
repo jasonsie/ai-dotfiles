@@ -5,7 +5,7 @@
 #   - install.sh --dry-run reports zero pending changes: every instruction, skill, hook
 #     and command link is in place, and every managed setting is applied
 #   - each install step's own checks (lib/install/run.py check): shared MCP servers are listed by
-#     each CLI's own `mcp list`, the daily-log pass's LaunchAgent is loaded (when claude is installed)
+#     each CLI's own `mcp list`
 #   - ~/.local/bin is on PATH, so `ai-dotfiles` runs from any folder
 #   - `ai-dotfiles statusline`, the status line Claude Code and Antigravity run, renders a line
 #   - repo sources contain no machine-specific paths; unit tests pass
@@ -42,7 +42,7 @@ fi
 printf '%s\n' "$DRY" | sed -n 's/^Local choice kept: /  info  local choice kept: /p'
 printf '%s\n' "$DRY" | sed -n 's/^Warning: /  info  /p'
 
-# Each step's own checks (mcp: each CLI lists the shared servers; launchd: the daily-log pass is loaded).
+# Each step's own checks (mcp: each CLI lists the shared servers).
 STEP_CHECKS="$("$PYTHON" "$ROOT/lib/install/run.py" check 2>&1)"; STEP_STATUS=$?
 printf '%s\n' "$STEP_CHECKS"
 FAILS=$((FAILS + $(printf '%s\n' "$STEP_CHECKS" | grep -c '^  FAIL ')))
