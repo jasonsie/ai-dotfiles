@@ -263,11 +263,10 @@ class FirstRun(Folders):
         plan = self.plan()
 
         text = run.render(plan)
-        self.assertEqual(len(text.splitlines()), len(plan.records) + len(plan.notes))
         for record in plan.records:
             self.assertIn(record.path if record.action == 'place' else record.plugin, text)
-        for note in plan.notes:
-            self.assertIn(note.detail, text)
+        self.assertEqual(plan.absent, ['claude-code'])
+        self.assertIn('not found here: claude-code', text)
         self.apply()
         self.assertIn('nothing to do', run.render(self.plan()))
 
@@ -298,10 +297,10 @@ class Apps(Folders):
         self.write_config(apps=self.FOUR, plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
         self.on_path('claude', 'agy')
 
-        notes = [note.detail for note in self.plan().notes]
-        self.assertEqual(len([note for note in notes if 'not found' in note]), 1, notes)
-        self.assertIn('codex', ' '.join(notes))
-        self.assertIn('pi', ' '.join(notes))
+        plan = self.plan()
+        self.assertEqual(plan.absent, ['codex', 'pi'])
+        self.assertEqual([line for line in run.render(plan).splitlines() if 'not found' in line],
+                         ['apps     not found here: codex, pi (their files are written anyway)'])
         self.apply()
         self.assertTrue((self.home / '.agents/skills/alpha/SKILL.md').is_file())
         self.assertEqual(self.records(), [])
@@ -309,7 +308,9 @@ class Apps(Folders):
     def test_every_named_app_found_gives_no_note(self):
         self.on_path('claude')
 
-        self.assertEqual(self.plan().notes, [])
+        plan = self.plan()
+        self.assertEqual(plan.absent, [])
+        self.assertNotIn('not found', run.render(plan))
 
     def test_an_app_not_named_is_not_touched(self):
         self.on_path('claude', 'codex')
@@ -333,8 +334,9 @@ class Apps(Folders):
 
         plan = self.plan()
         self.assertEqual([r for r in plan.records if r.action == 'place'], [])
-        self.assertEqual([note.detail for note in plan.notes],
-                         ["Claude desktop: left alone; its Code tab reads Claude Code's files"])
+        self.assertEqual([app.id for app in plan.left_alone], ['claude-desktop'])
+        self.assertEqual([line for line in run.render(plan).splitlines() if 'left alone' in line],
+                         ["apps     Claude desktop: left alone; its Code tab reads Claude Code's files"])
         run.apply(plan)
         config.chmod(0o600)
         self.assertEqual(config.read_text(), '{"secret": "x"}')

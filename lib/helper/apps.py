@@ -36,9 +36,8 @@ def declared():
             raise ValueError(f'{path}: needs "name"; unknown fields: {", ".join(unknown) or "none"}')
         if 'left_alone' in data and set(data) - {'name', 'left_alone'}:
             raise ValueError(f'{path}: an app left alone declares no command and no path')
-        for key in ('skills',):
-            if key in data and not data[key].startswith('~/'):
-                raise ValueError(f'{path}: "{key}" must start with ~/')
+        if 'skills' in data and not data['skills'].startswith('~/'):
+            raise ValueError(f'{path}: "skills" must start with ~/')
         found[path.stem] = App(path.stem, data['name'], data.get('command'),
                                data['skills'].removeprefix('~/') if 'skills' in data else None,
                                data.get('left_alone'))

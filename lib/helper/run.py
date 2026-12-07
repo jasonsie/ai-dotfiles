@@ -30,7 +30,7 @@ REFUSED = (NOT_OURS, CHANGED_HERE)
 
 @dataclass(frozen=True)
 class Record:
-    """One line of the plan. `action` is place (a file), lock (an entry of the lock), receipt, or note."""
+    """One change the run will make. `action` is place (a file), lock (an entry of the lock) or receipt."""
     action: str
     path: str
     plugin: str = ''
@@ -103,11 +103,12 @@ def placement(home, path, data, ours):
 class Plan:
     """What a run will do, and what apply writes: the records, then the lock and the receipt.
 
-    `records` are the changes; none means the machine already matches the folder. `notes` only inform (apps not
-    found, an app left alone). Presence is asked here, once; apply never asks again.
+    `records` are the changes; none means the machine already matches the folder. `absent` (the ids of named apps
+    not found) and `left_alone` only inform. Presence is asked when the plan is made, once; apply never asks again.
     """
     records: list[Record]
-    notes: list[Record]
+    absent: list[str]
+    left_alone: list[apps.App]
     person: Path
     home: Path
     lock: dict
@@ -121,16 +122,6 @@ def skill_folders(named):
         if app.skills:
             owners.setdefault(app.skills, []).append(app.id)
     return owners
-
-
-def notes_on(named, path):
-    notes = []
-    absent = apps.missing(named, path)
-    if absent:
-        notes.append(Record('note', '', detail=f'apps not found here: {", ".join(app.id for app in absent)} '
-                                               '(their files are written anyway)'))
-    notes += [Record('note', '', detail=f'{app.name}: left alone; {app.left_alone}') for app in named if app.left_alone]
-    return notes
 
 
 def plan(person, fetched, home, path=None):
@@ -178,8 +169,9 @@ def plan(person, fetched, home, path=None):
             records.append(Record('lock', LOCK, name, lock_change(before, entry)))
     if not records and receipt != new_receipt:
         records.append(Record('receipt', RECEIPT))
-    path = os.environ.get('PATH', os.defpath) if path is None else path
-    return Plan(records, notes_on(named, path), Path(person), Path(home), new_lock, new_receipt)
+    absent = [app.id for app in apps.missing(named, os.environ.get('PATH', os.defpath) if path is None else path)]
+    return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
+                new_receipt)
 
 
 def lock_change(before, after):
@@ -223,7 +215,7 @@ def before_writing(target):
 
 
 def render(plan):
-    """The plan as lines for a person; a view over its records and notes, nothing more."""
+    """The plan as lines for a person; a view over it, nothing more."""
     lines = []
     for record in plan.records:
         if record.action == 'place':
@@ -232,5 +224,7 @@ def render(plan):
             lines.append(f'lock     {record.plugin}: {record.detail}')
         else:
             lines.append(f'receipt  {record.path}')
-    lines += [f'note     {note.detail}' for note in plan.notes]
+    if plan.absent:
+        lines.append(f'apps     not found here: {", ".join(plan.absent)} (their files are written anyway)')
+    lines += [f'apps     {app.name}: left alone; {app.left_alone}' for app in plan.left_alone]
     return '\n'.join(lines) if plan.records else '\n'.join(['nothing to do', *lines])
