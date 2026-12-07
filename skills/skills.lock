@@ -52,17 +52,6 @@
       "license": "MIT",
       "local_edits": "setup pointer names setup-agent-skills; Skill-tool calls reworded; review step uses spec-review; one ticket at a time where the CLI has no sub-agents; slashes dropped from skill names in the description; step 7 adds bounded 3-round verify/fix/re-review loop with breaker and a ledger (one line per ruling and per round, in a text file outside the repo, shown to the user with step 8's result) (adapted from obra/superpowers@22f0b46 skills/subagent-driven-development/references/fix-loop.md and skills/receiving-code-review/SKILL.md, MIT); the draft-PR sentence moved to step 5, where it happens; \"controller session\" made \"this session\""
     },
-    "pr": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/pr/CREDITS.md",
-        "skills/engineering/pr/SKILL.md",
-        "skills/engineering/pr/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "none beyond the attribution line (CREDITS.md and the show-me credit in the frontmatter kept); description says what the skill does as well as when"
-    },
     "retro": {
       "repo": "mattpocock/skills",
       "path": [
@@ -72,18 +61,6 @@
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "license": "MIT",
       "local_edits": "Skill-tool call reworded to load the skill on every CLI"
-    },
-    "tdd": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/tdd/SKILL.md",
-        "skills/engineering/tdd/agents/openai.yaml",
-        "skills/engineering/tdd/mocking.md",
-        "skills/engineering/tdd/tests.md"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "Skill-tool call reworded; the review stage points at spec-review; seams from the ticket or spec count as confirmed where no user can be asked (a sub-agent)"
     },
     "to-spec": {
       "repo": "mattpocock/skills",
@@ -125,16 +102,6 @@
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "license": "MIT",
       "local_edits": "\"Match the form to the failure\" table and no-nuance/exemption rules in SKILL.md, plus 20k size cap, layout hygiene, and optional RED->GREEN pressure-testing note in SKILL-MECHANICS.md (adapted from obra/superpowers@22f0b46 skills/writing-skills/SKILL.md, MIT); a sentence ties the table's prohibition row to Negation; the pressure test falls back to a fresh session where the CLI has no subagents; both pointers to SKILL-MECHANICS.md name its sections; frontmatter limits, body under 500 lines, one-level-deep references, contents lists, instruction patterns, script rules and scenario testing in SKILL-MECHANICS.md (restated from Anthropic's Skill authoring best practices, platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices), with the pressure test under its own optional heading; description says what the skill gives and covers a doc reached by pointer"
-    },
-    "migrate-to-shoehorn": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/misc/migrate-to-shoehorn/SKILL.md",
-        "skills/misc/migrate-to-shoehorn/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "installed as a devDependency with the repo's package manager; the search runs first, covers .tsx and skips import lines; the type check and the migrated tests close the loop"
     },
     "setup-pre-commit": {
       "repo": "mattpocock/skills",
