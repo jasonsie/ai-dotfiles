@@ -53,7 +53,7 @@ import agent_hooks  # noqa: E402  (the CLIs' hook formats)
 import adapters  # noqa: E402  (what differs between the CLIs)
 from hook_entries import (  # noqa: E402  (shared with the helper, which replaces this)
     DOOR, MARK, MERGE, OURS, RETIRE, RETIRED_MARKS, RETIRED_STATE, TOOL_EVENTS, check_named_entry, drop_emptied,
-    entries, group, handler, holds_ours, hook_table, is_ours, merge_events, merge_named, named_handlers, retire,
+    entries, group, handler, holds_ours, hook_table, is_ours, merge_events, merge_named, named_handlers, place, retire,
     retire_events, retire_named, strip_ours)
 
 PYTHON = installer.STATE + '/python3'  # the Python the door starts; scripts/ai-dotfiles reads this path
@@ -79,8 +79,7 @@ def plan_file(home, cli, chosen, uninstall=False):
         if not isinstance(original, dict):
             raise ValueError(f'{path}: expected a JSON object')
         data = copy.deepcopy(original)
-        MERGE[adapters.get(cli).hook_shape](data, cli, wanted)
-        retire(data, cli, wanted)
+        place(data, cli, wanted)
         return old if data == original else (json.dumps(data, indent=2, ensure_ascii=False) + '\n').encode()
 
     return installer.edit(path, change)

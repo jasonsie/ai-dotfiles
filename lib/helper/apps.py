@@ -7,13 +7,14 @@ or `{"path": ..., "format": ...}` when the app wants a format other than the plu
 adapt.py). `rules` is the path of its global rules file, which gets the person's rules.md; `settings`, of its
 settings file (format json, the default, or toml), which gets config.json's settings keys. `mcp` says where it
 keeps MCP servers (`path`, `format`, `key`) and, when it has them, the `add` and `remove` commands, with `{name}`,
-`{command}` and `{args}` filled in per server. A kind the app does not declare is one it cannot load. An app the
-helper never writes to holds `left_alone` instead: what the plan says about it. Today's installer keeps its own
-copy of these paths in config/ai-clis.json until the switch.
+`{command}` and `{args}` filled in per server. `hooks` names its hook file and the id the door knows it by;
+`feature_settings`, the settings keys a core feature adds, per feature. A kind the app does not declare is one
+it cannot load. An app the helper never writes to holds `left_alone` instead: what the plan says about it.
+Today's installer keeps its own copy of these paths in config/ai-clis.json until the switch.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from pathlib import Path
 import shutil
@@ -23,7 +24,7 @@ from .adapt import FORMATS
 
 DECLARATIONS = Path(__file__).with_name('apps')
 KINDS = {**FORMATS, 'rules': ('markdown',), 'settings': ('json', 'toml')}
-FIELDS = {'name', 'command', 'left_alone', 'mcp', *KINDS}
+FIELDS = {'name', 'command', 'left_alone', 'mcp', 'hooks', 'feature_settings', *KINDS}
 
 
 class Read(NamedTuple):
@@ -42,6 +43,12 @@ class Mcp(NamedTuple):
     remove: tuple[str, ...] = ()
 
 
+class Hooks(NamedTuple):
+    """An app's hook file, and the id the door knows it by (`ai-dotfiles hook <kind> --cli <cli>`)."""
+    path: str
+    cli: str
+
+
 @dataclass(frozen=True)
 class App:
     id: str
@@ -50,6 +57,8 @@ class App:
     reads: tuple[Read, ...] = ()
     left_alone: str | None = None
     mcp: Mcp | None = None
+    hooks: Hooks | None = None
+    feature_settings: dict = field(default_factory=dict)  # {core feature: {settings key: value}}
 
 
 def declared():
@@ -64,7 +73,8 @@ def declared():
             raise ValueError(f'{path}: an app left alone declares no command and no path')
         found[path.stem] = App(path.stem, data['name'], data.get('command'),
                                tuple(where_it_reads(path, kind, data[kind]) for kind in KINDS if kind in data),
-                               data.get('left_alone'), mcp_of(path, data.get('mcp')))
+                               data.get('left_alone'), mcp_of(path, data.get('mcp')), hooks_of(path, data.get('hooks')),
+                               data.get('feature_settings', {}))
     return found
 
 
@@ -86,6 +96,14 @@ def mcp_of(path, mcp):
         raise ValueError(f'{path}: "mcp" holds path (~/...), format (json or toml), key, and add and remove or neither')
     return Mcp(mcp['path'].removeprefix('~/'), mcp['format'], mcp['key'], tuple(mcp.get('add', ())),
                tuple(mcp.get('remove', ())))
+
+
+def hooks_of(path, hooks):
+    if hooks is None:
+        return None
+    if set(hooks) != {'path', 'cli'} or not str(hooks['path']).startswith('~/'):
+        raise ValueError(f'{path}: "hooks" holds path (~/...) and cli, the id the door knows the app by')
+    return Hooks(hooks['path'].removeprefix('~/'), hooks['cli'])
 
 
 def present(listed, path):

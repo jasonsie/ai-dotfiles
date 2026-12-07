@@ -1101,12 +1101,17 @@ class Settings(Folders):
     def test_nothing_the_helper_ships_names_a_model(self):
         shipped = [json.loads(path.read_text()) for path in (Path(run.__file__).parent / 'apps').glob('*.json')]
 
-        def words(value):
+        def keys_and_values(value):
             if isinstance(value, dict):
-                return [word for key, inner in value.items() for word in (key, *words(inner))]
-            return [str(value)]
-        named = [word for word in words(shipped)
-                 if re.search(r'model|opus|sonnet|haiku|gpt-|gemini-\d|claude-\d', word, re.I)]
+                return [(key, None) for key in value] + [pair for inner in value.values()
+                                                         for pair in keys_and_values(inner)]
+            if isinstance(value, list):
+                return [pair for inner in value for pair in keys_and_values(inner)]
+            return [(None, str(value))]
+        pairs = keys_and_values(shipped)
+        named = [key for key, _ in pairs if key and re.search(r'(^|_)model($|_)|Model', key)]
+        named += [value for _, value in pairs
+                  if value and re.search(r'opus|sonnet|haiku|gpt-\d|gemini-\d|claude-\d', value)]
         self.assertEqual(named, [])
 
 
@@ -1308,6 +1313,133 @@ class Mcp(Folders):
                 self.want(servers, 'pi')
                 with self.assertRaises(ConfigError):
                     self.plan()
+
+
+
+class Core(Folders):
+    """config.json's features: the helper's code in its own folder, the command, door entries, skills (#205)."""
+
+    HELPER = {'source': 'github:jasonsie/ai-dotfiles', 'version': '1.4.0'}
+    BAD = 'git commit -m bad'
+
+    def name_features(self, *names, version='1.4.0', apps=('claude-code', 'codex')):
+        self.write_config(apps=list(apps), features=list(names), helper={**self.HELPER, 'version': version})
+
+    def folder(self, version='1.4.0'):
+        return self.home / '.local/share/ai-dotfiles' / version
+
+    def command(self):
+        return self.home / '.local/bin/ai-dotfiles'
+
+    def door_entries(self, path, event='PreToolUse'):
+        hooks = json.loads((self.home / path).read_text()).get('hooks', {})
+        return [handler['command'] for group in hooks.get(event, []) for handler in group['hooks']
+                if 'ai-dotfiles hook' in handler['command']]
+
+    def send_commit(self):
+        """A `git commit` with no trailers, sent to the placed door as Claude Code would; the reply, or ''."""
+        repo = self.home.parent / 'repo'
+        if not repo.exists():
+            repo.mkdir()
+            subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+            (repo / 'a.txt').write_text('a\n')
+            subprocess.run(['git', '-C', str(repo), 'add', 'a.txt'], check=True)
+        event = {'session_id': 's', 'cwd': str(repo), 'tool_name': 'Bash', 'tool_input': {'command': self.BAD}}
+        done = subprocess.run([str(self.command()), 'hook', 'pre', '--cli', 'claude'], input=json.dumps(event),
+                              capture_output=True, text=True, env={**os.environ, 'HOME': str(self.home)})
+        self.assertEqual((done.returncode, done.stderr), (0, ''))
+        return done.stdout
+
+    def test_named_features_get_the_folder_the_command_and_one_door_entry_per_event(self):
+        self.name_features('small-commits')
+        self.apply()
+
+        self.assertTrue((self.folder() / 'lib/door.py').is_file())
+        self.assertTrue((self.folder() / 'features/small-commits/feature.json').is_file())
+        self.assertFalse((self.folder() / 'skills/worktree-guard').exists(), 'a feature not named is not placed')
+        self.assertEqual(os.path.realpath(self.command()), os.path.realpath(self.folder() / 'scripts/ai-dotfiles'))
+        self.assertEqual(self.door_entries('.claude/settings.json'),
+                         ['~/.local/bin/ai-dotfiles hook pre --cli claude || true'])
+        self.assertEqual(len(self.door_entries('.codex/hooks.json')), 1)
+        self.assertEqual(self.receipt()['core']['folder'], '.local/share/ai-dotfiles/1.4.0')
+        self.assertEqual(self.records(), [])
+
+    def test_a_hook_event_runs_the_named_features_and_only_those(self):
+        self.name_features('small-commits')
+        self.apply()
+        self.assertIn('missing trailer', self.send_commit())
+
+        self.name_features('worktree-guard')
+        self.apply()
+        self.assertNotIn('missing trailer', self.send_commit())
+        self.assertTrue((self.folder() / 'skills/git/scripts/git_run.py').is_file(), 'the code the guard needs')
+        self.assertFalse((self.folder() / 'skills/git/feature.json').exists(), 'and not its hooks')
+
+    def test_a_hook_event_still_works_after_the_persons_folder_moves(self):
+        self.name_features('small-commits')
+        self.apply()
+        shutil.move(self.person, self.person.with_name('moved'))
+        self.assertIn('missing trailer', self.send_commit())
+
+    def test_a_new_version_replaces_the_folder(self):
+        self.name_features('small-commits')
+        self.apply()
+        self.name_features('small-commits', version='1.5.0')
+
+        self.apply()
+        self.assertFalse(self.folder().exists())
+        self.assertEqual(os.path.realpath(self.command()),
+                         os.path.realpath(self.folder('1.5.0') / 'scripts/ai-dotfiles'))
+        self.assertEqual(self.receipt()['core']['folder'], '.local/share/ai-dotfiles/1.5.0')
+
+    def test_a_feature_taken_out_takes_its_hooks_and_skills_the_others_stay(self):
+        self.name_features('small-commits', 'worktree-guard')
+        self.apply()
+        self.assertTrue((self.home / '.claude/skills/small-commits/SKILL.md').is_file())
+        self.name_features('worktree-guard')
+
+        self.apply()
+        self.assertFalse((self.folder() / 'features/small-commits').exists())
+        self.assertFalse((self.home / '.claude/skills/small-commits').exists())
+        self.assertTrue((self.home / '.claude/skills/worktree-guard/SKILL.md').is_file())
+        self.assertNotIn('missing trailer', self.send_commit())
+
+    def test_no_feature_named_takes_out_the_folder_the_command_and_every_entry(self):
+        settings = self.home / '.claude/settings.json'
+        settings.parent.mkdir(parents=True)
+        settings.write_text('{"theme": "dark"}')
+        self.name_features('small-commits', 'statusline')
+        self.apply()
+        self.name_features()
+
+        self.apply()
+        self.assertFalse(self.folder().exists())
+        self.assertFalse(self.command().exists() or self.command().is_symlink())
+        self.assertEqual(json.loads(settings.read_text()), {'theme': 'dark'})
+        self.assertEqual(json.loads((self.home / '.codex/hooks.json').read_text()), {})
+        self.assertTrue((self.home / '.local/state/ai-dotfiles/helper/backups').is_dir(), 'the backups stay')
+        self.assertNotIn('core', self.receipt())
+
+    def test_the_features_skills_are_marked_as_the_cores(self):
+        self.name_features('git')
+        shown = run.render(self.plan())
+        self.assertIn('~/.claude/skills/approve', shown)
+        self.assertIn('(a core skill)', shown)
+
+    def test_the_status_line_is_a_settings_key_of_each_app(self):
+        self.name_features('statusline')
+        self.apply()
+        self.assertEqual(json.loads((self.home / '.claude/settings.json').read_text())['statusLine']['command'],
+                         '~/.local/bin/ai-dotfiles statusline')
+        self.assertIn('status_line', tomllib.loads((self.home / '.codex/config.toml').read_text())['tui'])
+
+    def test_features_need_the_helpers_version_and_known_names(self):
+        self.write_config(features=['small-commits'])
+        with self.assertRaisesRegex(ConfigError, 'version'):
+            self.plan()
+        self.name_features('emacs')
+        with self.assertRaisesRegex(ConfigError, 'emacs'):
+            self.plan()
 
 
 if __name__ == '__main__':

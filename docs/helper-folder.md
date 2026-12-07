@@ -28,9 +28,9 @@ An example:
 
 | Field | Holds | Today |
 |---|---|---|
-| `helper` | The helper's own entry: `source` and `version`, as a plugin entry has, without `name`. | read, no effect yet |
+| `helper` | The helper's own entry: `source` and `version`, as a plugin entry has, without `name`. Its version names the core's folder. | acts when a feature is named |
 | `apps` | The apps to set up, by id: `claude-code`, `codex`, `pi`, `antigravity`, `claude-desktop`. | acts |
-| `features` | The core features that are on, by name. | read, no effect yet |
+| `features` | The core features that are on, by name: `small-commits`, `worktree-guard`, `git`, `herdr-title`, `statusline`, `upstream-docs` (below, under the apps). | acts |
 | `plugins` | The plugins, in order. Each entry is described below. | acts |
 | `pipe` | The steps each plugin goes through, in order. | read, no effect yet |
 | `settings` | Settings keys per app id, merged into the app's own settings file (below, under the apps). | acts |
@@ -147,6 +147,22 @@ changed since, or an entry of that name the helper did not write, is left and li
 whose table gained a table of its own, such as `[mcp_servers.<name>.env]`, while Codex is missing. A failed run takes back
 each command it ran with the opposite command.
 
+`features` turns on the core's features: the commit gate (`small-commits`), the worktree guard, the git steps
+(`git`), the Herdr label (`herdr-title`), the status line and the docs skills (`upstream-docs`). The tools call
+them long after a run, so the helper copies its own running code (the door, the adapters, the named features
+and, for `upstream-docs`, the 24 MB docs mirror) into `~/.local/share/ai-dotfiles/<version>/`, the version
+`helper` names, and points `~/.local/bin/ai-dotfiles` at it. Your folder can then move without breaking a
+hook. Each named app with a hook file (Claude Code `~/.claude/settings.json`, Codex `~/.codex/hooks.json`,
+Antigravity `~/.gemini/config/hooks.json`) gets one door entry per event a named feature wants; Codex runs no new
+or changed entry until you approve it once in `/hooks`. Each feature's skills are links in every named app's
+skill folder into that folder, as they run code beside them, and the plan marks them as the core's.
+`statusline` adds each app's status line settings key. A feature not named is not copied, so its hooks do not
+run; one that another needs (the git steps and the guard use each other's code) is copied without its
+declaration. A new version replaces the folder; naming no feature takes out the folder, the command, the links
+and every door entry, and the backups stay. Pi has no hook file and takes its status line from an extension, so
+it gets only the skills. `ai-dotfiles install`, `update`, `uninstall` and `check` are today's installer's and do
+not run from the copied folder.
+
 A kind an app cannot load, such as Pi's personas, is named in the plan and nothing is written for it. Codex
 marks its prompts deprecated, and Antigravity its workflows; both still load them. Hooks, MCP servers,
 extensions and commands for PATH are not carried yet: the plan names each one. What a plugin ships for one tool
@@ -176,6 +192,7 @@ out of git, because one machine's paths mean nothing on another. An example:
 | `plugins.<name>.files.<path>.backup` | Only when the helper replaced a file that was there: where the old file is kept, from the home folder. It stays while the file is the helper's, and holds the first file replaced, the one from before the helper. |
 | `settings.<app>` | The settings file (`path`, `format`); under `keys`, each key the helper wrote with the value it wrote; under `was`, the person's value a key replaced, put back when the key leaves. |
 | `mcp.<app>` | The app's MCP file (`path`) and, under `servers`, each server the helper added with the entry it added. |
+| `core` | The core's `folder` and its `checksum`, the `links` the helper made into it (path: target), and the apps whose hook file holds door entries (`hooks`). |
 | `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 
 A file the receipt names, still holding what the helper wrote, is replaced with no question. Two other kinds of

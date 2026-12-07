@@ -35,10 +35,13 @@ class Config:
     plugins: tuple[Plugin, ...]
     settings: dict = field(default_factory=dict)  # {app id: {key: value}}, checked against the file's format later
     mcp: dict = field(default_factory=dict)  # {server name: {command, args}}
+    features: tuple[str, ...] = ()  # the core's features that are on
+    helper_version: str = ''        # the helper's version, which names the core's folder
 
 
-# Every field config.json may hold. Only apps, plugins, settings and mcp act yet; the rest are read so a folder written
-# to the spec's sample is accepted now and keeps working as later tickets give each its effect.
+# Every field config.json may hold. Only apps, plugins, settings, mcp, features and helper act yet; the rest
+# are read so a folder written to the spec's sample is accepted now and keeps working as later tickets give each
+# its effect.
 FIELDS = {'helper': dict, 'apps': list, 'features': list, 'plugins': list, 'pipe': list, 'settings': dict,
           'mcp': dict}
 ENTRY = {'name', 'source', 'version', 'tag'}
@@ -81,7 +84,8 @@ def read_config(person, known_apps):
         if name in names[:index]:
             raise ConfigError(f'{CONFIG}: plugins[{index}].name: "{name}" is named twice')
     return Config(apps=tuple(data.get('apps', [])), plugins=tuple(plugins), settings=data.get('settings', {}),
-                  mcp=data.get('mcp', {}))
+                  mcp=data.get('mcp', {}), features=tuple(data.get('features', [])),
+                  helper_version=data.get('helper', {}).get('version', ''))
 
 
 def checked_server(name, server):
