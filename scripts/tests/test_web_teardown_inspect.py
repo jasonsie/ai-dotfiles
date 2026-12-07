@@ -313,12 +313,13 @@ class CodeTest(Inspect):
         self.assertIn('is not in', self.inspect('code', 'main.js', '--find', 'no such text', expect=2))
         self.inspect('code', 'main.js', '--find', '', expect=2)
 
-    def test_the_documents_inline_scripts_can_be_read_but_never_its_data_or_markup(self):
+    def test_the_documents_inline_code_and_markup_can_be_read_but_never_its_data(self):
         self.kept()
         out = self.inspect('code', '/', '--find', 'getItem', '--context', '5')
-        self.assertIn('inline scripts of https://shop.example/', out)
+        self.assertIn('inline scripts, inline styles and server HTML of https://shop.example/', out)
         self.assertEqual([line.split(' | ')[0] for line in self.code_lines(out)], ['> 6'])
-        for text in ('SECRET-INSPECT-STATE', 'Heading from', 'note'):
+        self.assertIn('server HTML markup: line', self.inspect('code', '/', '--find', 'Heading from'))
+        for text in ('SECRET-INSPECT-STATE', 'note'):
             self.assertIn('is not in', self.inspect('code', SHOP + '/', '--find', text, expect=2))
 
     def test_a_signed_in_runs_document_is_not_quoted(self):

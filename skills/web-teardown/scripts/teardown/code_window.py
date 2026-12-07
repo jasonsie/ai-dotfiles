@@ -1,4 +1,4 @@
-"""Short windows of served code around a text: numbered lines, with what looks like a secret removed.
+"""Short windows of served code and markup around a text: numbered lines, with what looks like a secret removed.
 
 Recovered code belongs to the site, so a call shows a few lines, and a minified line only the
 characters around the match. Secrets are found over the whole script before anything is cut, so a

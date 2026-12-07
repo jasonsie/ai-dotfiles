@@ -177,7 +177,9 @@ Ranked for a feed. The focus goes first ([README.md](README.md)); a dive with no
 **Look in:** `design/components.md` (the repeated card structure, its count, server-sent or not);
 `inspect diff <page>` (positions or cards added after scripts); `inspect anatomy <page>` (the
 feed region and its markers); `inspect code <script> --find masonry`, `--find columnHeights`,
-`--find ResizeObserver`; stylesheets with `--find column-count` and `--find masonry`.
+`--find ResizeObserver`; stylesheets with `--find column-count` and `--find masonry`, and the same
+on the page (`inspect code <page> --find column-count`), which searches its inline `<style>` blocks;
+`--find 'class="'` and a card's class there shows what the server sent of the grid.
 
 **Tell the options apart:** the table under "How are cards laid out?". Two more markers: cards in
 the server HTML without positions, then positioned after hydration, show a server-rendered order

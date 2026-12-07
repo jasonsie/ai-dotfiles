@@ -111,8 +111,8 @@ Close each step only when its facts have anchors; a step you cannot anchor moves
 
 ## Markers by framework
 
-What to look for in the server HTML (`inspect anatomy`), and what to find in code (`inspect code
---find`). A marker in the HTML is observed; one only in code is shipped, not proven on.
+What to look for in the server HTML (`inspect anatomy`; `inspect code <page> --find` for the markup
+itself), and what to find in code (`inspect code --find`). A marker in the HTML is observed; one only in code is shipped, not proven on.
 
 | Framework | Server HTML marker | Build time or per request | Client entry to find |
 |---|---|---|---|

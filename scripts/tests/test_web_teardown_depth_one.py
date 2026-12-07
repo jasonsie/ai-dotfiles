@@ -201,6 +201,51 @@ class ImageFactsTest(Depth):
         self.assertFalse(kinds & {'images', 'image-types', 'lcp-element'})
 
 
+class InlineCodeTest(Depth):
+    """`inspect code <page>` reads the inline scripts, the inline <style> blocks and the server's markup."""
+
+    def setUp(self):
+        super().setUp()
+        self.env.update(STUB_HAR=str(DEPTH / 'markup.har'), STUB_HTML=str(DEPTH / 'markup.html'),
+                        STUB_URL='https://shop.example/')
+        self.run_folder = self.start(url='https://shop.example/')
+        self.do('capture')
+        self.do('analyze')
+
+    def find(self, text, expect=0, context='0'):
+        code, out, err = self.run_cmd('inspect', 'code', '/', '--find', text, '--context', context)
+        self.assertEqual(code, expect, out + err)
+        shown = (out + err).replace(text, '')  # the asker's own words may come back
+        self.assert_no_secret(shown)
+        return out if not expect else err
+
+    def lines(self, out):
+        return [line for line in out.splitlines() if ' | ' in line]
+
+    def test_an_inline_stylesheet_is_searched_with_numbered_lines(self):
+        out = self.find('column-count')
+        self.assertIn('found 1 time (inline scripts 0, inline <style> 1, markup 0)', out)
+        self.assertIn('inline <style>: line 5', out)
+        self.assertEqual(self.lines(out), ['> 5 |   .grid { column-count: 4 }'])
+
+    def test_the_server_markup_is_searched_as_written(self):
+        out = self.find('class="shiki')
+        self.assertIn('server HTML markup: line 10', out)
+        self.assertIn('<pre class="shiki github-dark"><code><span style="color:#369">const</span> a &amp; b', out)
+
+    def test_each_kind_is_counted_apart(self):
+        self.assertIn('found 3 times (inline scripts 1, inline <style> 1, markup 1)', self.find('grid'))
+
+    def test_values_in_the_markup_never_come_out(self):
+        for text in ('<meta', '<input', 'data-props', '<textarea', 'card ', 'nonce', '<form'):
+            self.assertIn('<', self.find(text, context='3'))
+
+    def test_state_data_and_masked_values_are_not_searched(self):
+        for text in ('SECRET-MARKUP-STATE', 'SECRET-MARKUP-JSON', 'SECRET-MARKUP-HIDDEN', 'SECRET-MARKUP-PROPS',
+                     'SECRET-MARKUP-CSRF', 'SECRET-MARKUP-ATTR', 'SECRET-MARKUP-TYPED', 'SECRET-MARKUP-NONCE'):
+            self.assertIn('is not in', self.find(text, expect=2))
+
+
 class QuietFiles(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass

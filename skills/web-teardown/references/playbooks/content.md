@@ -223,8 +223,8 @@ design); a static index costs one download and works offline.
 
 ### Code samples
 
-**Look in:** the `code-blocks` anchors; `inspect anatomy` (a code block in the server HTML: coloured
-or plain); `library` items (Shiki, Prism, highlight.js); `features.md` "copy to the clipboard";
+**Look in:** the `code-blocks` anchors; `inspect code <page> --find "<pre"` (a code block in the
+server HTML: its classes, coloured `span`s or plain text); `library` items (Shiki, Prism, highlight.js); `features.md` "copy to the clipboard";
 `scripts.md` "Routes loaded on demand" (a playground); `third-party` (StackBlitz, CodeSandbox).
 
 **Tell the options apart:** the table under "How are code samples highlighted and run?". A
