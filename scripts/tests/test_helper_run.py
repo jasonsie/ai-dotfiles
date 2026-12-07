@@ -8,6 +8,7 @@ Run: python3 -m unittest discover -s scripts/tests -p 'test_helper_run.py' -v
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -802,7 +803,39 @@ class Removal(Folders):
         after = {path: data for path, data in tree(self.home).items() if not path.startswith('.local/state/')}
         self.assertEqual(after, before)
         self.assertTrue(any(path.startswith('.local/state/ai-dotfiles/helper/backups/') for path in tree(self.home)))
-        self.assertFalse((self.home / '.agents').exists(), 'the folders the helper made go with their files')
+        self.assertEqual(list((self.home / '.agents/skills').iterdir()), [], "each skill's folder goes with it")
+
+    def test_an_apps_folder_the_person_made_stays_though_empty(self):
+        (self.home / '.claude/skills').mkdir(parents=True)
+        self.apply()
+        self.drop_kit()
+
+        self.apply()
+        self.assertTrue((self.home / '.claude/skills').is_dir())
+
+    def test_a_restore_whose_backup_is_gone_says_so(self):
+        self.mine_at_alpha()
+        self.apply()
+        shutil.rmtree(self.home / '.local/state')
+        self.drop_kit()
+
+        [record] = [r for r in self.records() if r.path == '.claude/skills/alpha/SKILL.md']
+        self.assertIn('is gone', record.detail)
+
+    def test_a_removal_that_fails_puts_everything_back(self):
+        mine = self.mine_at_alpha()
+        self.apply()
+        lock = (self.person / 'config.lock.json').read_bytes()
+        self.drop_kit()
+        blocked = self.home / '.claude/skills/beta'
+        blocked.chmod(0o555)
+        self.addCleanup(blocked.chmod, 0o755)
+
+        with self.assertRaises(OSError):
+            self.apply()
+        self.assertEqual(mine.read_text(), SKILL_A, 'the restore before the failure is undone')
+        self.assertEqual((self.person / 'config.lock.json').read_bytes(), lock)
+        self.assertTrue((blocked / 'SKILL.md').exists())
 
 
 if __name__ == '__main__':

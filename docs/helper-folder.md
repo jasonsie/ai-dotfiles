@@ -153,7 +153,8 @@ its app left `config.json` or a new release dropped it, is removed, and the lock
 named. A file that had replaced one of the person's gives that file back from its backup. A file changed on this
 machine since the helper wrote it is backed up first, and the plan names the backup. A file the receipt does
 not list is never touched, and a file several apps read goes only when the last of them leaves. A run that
-removes anything waits for one key when a terminal is attached, as a replacement does. A folder left empty by
-a removal goes too, up to the home folder. There is no uninstall: a `config.json` that names nothing leaves the
+removes anything waits for one key when a terminal is attached, as a replacement does. A skill's folder left
+empty goes too; an app's own folder, such as `~/.claude/skills`, stays even when empty. A file whose backup was
+deleted is removed, and the plan says the backup is gone. There is no uninstall: a `config.json` that names nothing leaves the
 home folder as it was before the first run, apart from the backups, which stay. A plugin the security check
 blocks keeps its files, its lock entry and its receipt entries.

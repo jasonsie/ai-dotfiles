@@ -31,16 +31,16 @@ UPDATE = 'update'
 NOT_OURS = 'not ours'
 CHANGED_HERE = 'changed on this machine since the last run'
 BLOCKED = 'a link or a folder in the way'
-LEFT = 'left: no longer a file the helper wrote'
 REPLACED = (NOT_OURS, CHANGED_HERE)  # backed up first, and the run waits for a key when a terminal is attached
 
 
 @dataclass(frozen=True)
 class Record:
     """One change the run will make, or one finding. `action` is place (a file), lock (an entry of the lock),
-    receipt, remove (a file config.json no longer names: deleted, or restored from `restore`), blocked (a plugin
-    skipped, `detail` says why), check (what the security check shows, blocking nothing), skipped (a kind an app
-    cannot load) or not carried (a part of a plugin the adapter leaves)."""
+    receipt, remove (a file config.json no longer names: deleted, or restored from `restore`), left (a path the
+    receipt lists that is no longer a file the helper wrote, dropped from the receipt and not touched), blocked (a
+    plugin skipped, `detail` says why), check (what the security check shows, blocking nothing), skipped (a kind
+    an app cannot load) or not carried (a part of a plugin the adapter leaves)."""
     action: str
     path: str
     plugin: str = ''
@@ -107,13 +107,13 @@ class Plan:
     lock: dict
     receipt: dict
     backups: str = ''  # this run's backup folder, from the home folder; unique to the run
+    folders: frozenset[str] = frozenset()  # every folder an app reads from: a removal never takes one away
 
     @property
     def waits(self):
         """Whether a person at a terminal is asked before the write: a file not ours, or changed here, is replaced,
         or anything is removed."""
-        return any(record.detail in REPLACED or (record.action == 'remove' and record.detail != LEFT)
-                   for record in self.records)
+        return any(record.detail in REPLACED or record.action == 'remove' for record in self.records)
 
 
 def folders(named):
@@ -193,9 +193,12 @@ def plan(person, fetched, home, path=None):
                     elif state == BLOCKED and target in previous:
                         files[target] = previous[target]  # apply refuses this run; nothing of it is removed
     placed = {target for entry in new_receipt['plugins'].values() for target in entry['files']}
-    removals = [record for name, entry in sorted(receipt['plugins'].items())
-                for target, was in sorted(entry['files'].items()) if target not in placed
-                for record in [removal(home, target, was, name, backups)] if record]
+    removals = []
+    for name, entry in sorted(receipt['plugins'].items()):
+        for target, was in sorted(entry['files'].items()):
+            record = None if target in placed else removal(home, target, was, name, backups)
+            if record:
+                removals.append(record)
     records = checks + sorted(places, key=lambda record: record.path) + removals
     for name in sorted({*lock['plugins'], *new_lock['plugins']}):
         before, entry = lock['plugins'].get(name), new_lock['plugins'].get(name)
@@ -205,7 +208,7 @@ def plan(person, fetched, home, path=None):
         records.append(Record('receipt', RECEIPT))
     absent = [app.id for app in apps.missing(named, os.environ.get('PATH', os.defpath) if path is None else path)]
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
-                new_receipt, backups)
+                new_receipt, backups, frozenset(where.folder for app in declared.values() for where in app.reads))
 
 
 def removal(home, target, was, plugin, backups):
@@ -215,13 +218,14 @@ def removal(home, target, was, plugin, backups):
     a link or a folder there now is left, as it is no longer the helper's.
     """
     path = Path(home) / target
-    restore = was.get('backup', '') if (Path(home) / was.get('backup', '-')).is_file() else ''
     if through_link(home, path.parent) or path.is_symlink() or (path.exists() and not path.is_file()):
-        return Record('remove', target, plugin, LEFT)
+        return Record('left', target, plugin, 'no longer a file the helper wrote')
+    backup = was.get('backup', '')
+    restore = backup if backup and (Path(home) / backup).is_file() else ''
     if not path.exists() and not restore:
         return None
     changed = path.exists() and file_checksum(path.read_bytes()) != was['checksum']
-    action = f'restore ~/{restore}' if restore else 'remove'
+    action = f'restore ~/{restore}' if restore else f'remove; its backup ~/{backup} is gone' if backup else 'remove'
     return Record('remove', target, plugin, f'{CHANGED_HERE}; {action}' if changed else action,
                   backup=f'{backups}/{target}' if changed else '', restore=restore)
 
@@ -252,7 +256,7 @@ def apply(plan, ask=key_at_terminal):
     if plan.waits and ask is not None:
         ask()
     places = [record for record in plan.records if record.action == 'place']
-    removals = [record for record in plan.records if record.action == 'remove' and record.detail != LEFT]
+    removals = [record for record in plan.records if record.action == 'remove']
     kept = [(plan.home / record.backup, *contents(plan.home / record.path))
             for record in places + removals if record.backup]
     writes = [(plan.home / record.path, record.data, record.mode) for record in places]
@@ -270,27 +274,41 @@ def apply(plan, ask=key_at_terminal):
                 write_bytes(target, *contents(plan.home / record.restore))
             else:
                 target.unlink(missing_ok=True)
-                remove_empty_folders(plan.home, target.parent)
+                remove_empty_folders(plan.home, target.parent, plan.folders)
         for target, data in ((plan.person / LOCK, plan.lock), (plan.person / RECEIPT, plan.receipt)):
             undo.append(before_writing(target))
             write_json(target, data)
-    except BaseException:
-        for target, before in reversed(undo):
-            if before is None:
-                target.unlink(missing_ok=True)
-            else:
-                write_bytes(target, *before)
+    except BaseException as error:
+        # Every path is tried: one that cannot be put back must not keep the others from it.
+        stuck = [str(target) for target, before in reversed(undo) if not put_back(target, before)]
+        if stuck:
+            error.add_note(f'not put back: {", ".join(stuck)}')
         if kept:
             shutil.rmtree(plan.home / plan.backups, ignore_errors=True)
         raise
     return plan
 
 
-def remove_empty_folders(home, folder):
-    """Each folder from `folder` up to the home folder, while it is empty: the helper made it for its files."""
-    while folder != home and folder.is_dir() and not any(folder.iterdir()):
+def remove_empty_folders(home, folder, kept):
+    """Each folder from `folder` up while it is empty, stopping at a folder an app reads from (`kept`).
+
+    Below such a folder, a folder is one item's (a skill's), so the helper made it; the app's folder and those
+    above it may be the person's, so they stay even when empty."""
+    while folder != home and folder.relative_to(home).as_posix() not in kept and not any(folder.iterdir()):
         folder.rmdir()
         folder = folder.parent
+
+
+def put_back(target, before):
+    """Return `target` to `before` ((bytes, mode), or None when it did not exist); False when that fails."""
+    try:
+        if before is None:
+            target.unlink(missing_ok=True)
+        elif not (target.is_file() and contents(target) == before):
+            write_bytes(target, *before)
+    except OSError:
+        return False
+    return True
 
 
 def contents(path):
@@ -315,6 +333,8 @@ def render(plan):
             lines.append(f'remove   ~/{record.path}    {record.plugin} ({record.detail}{backup})')
         elif record.action == 'skipped':
             lines.append(f'skipped  {record.plugin} for {record.path}: {record.detail}')
+        elif record.action == 'left':
+            lines.append(f'left     ~/{record.path}    {record.plugin} ({record.detail})')
         elif record.action in ('lock', 'blocked', 'check', 'not carried'):
             lines.append(f'{record.action:<8} {record.plugin}: {record.detail}')
         else:
