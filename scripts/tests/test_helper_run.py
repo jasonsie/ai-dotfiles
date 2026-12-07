@@ -470,10 +470,6 @@ class Refused(Folders):
         self.assertTrue(self.records())
 
 
-if __name__ == '__main__':
-    unittest.main()
-
-
 class SecurityCheck(Folders):
     """Each hard block skips its plugin with a reason; the counts and the patterns only inform (D29)."""
 
@@ -531,6 +527,12 @@ class SecurityCheck(Folders):
                 self.package(scripts={name: 'node setup.js', 'test': 'node test.js'})
                 self.assert_blocked(f'declares the install script {name}')
 
+    def test_a_package_json_that_is_no_manifest(self):
+        for text in ('[]', '{"version": "1.3.1", "scripts": 5}', '{"version": "1.3.1", "scripts": "postinstall"}', '{'):
+            with self.subTest(text):
+                (self.fetched / 'kit/package.json').write_text(text)
+                self.assert_blocked('not a package manifest')
+
     def test_other_scripts_pass(self):
         self.package(scripts={'test': 'node test.js', 'prepare': 'tsc'})
         self.assertEqual(self.blocked(), {})
@@ -544,6 +546,15 @@ class SecurityCheck(Folders):
                 self.assert_blocked(f'{path}:{original.count(chr(10)) + 1} holds the invisible character '
                                     f'U+{ord(char):04X}')
                 (self.fetched / 'kit' / path).write_text(original)
+
+    def test_the_joiner_inside_an_emoji_passes(self):
+        family, fire = '\U0001F468\u200d\U0001F469\u200d\U0001F467', '\u2764\ufe0f\u200d\U0001F525'
+        (self.fetched / 'kit/README.md').write_text(f'# kit {family} {fire}\n')
+        self.assertEqual(self.blocked(), {})
+
+    def test_the_joiner_between_letters_is_blocked(self):
+        (self.fetched / 'kit/README.md').write_text('# k\u200dit\n')
+        self.assert_blocked('README.md:1 holds the invisible character U+200D')
 
     def test_a_byte_order_mark_at_the_start_passes(self):
         (self.fetched / 'kit/README.md').write_text('\ufeff# kit\n')
@@ -585,3 +596,7 @@ class SecurityCheck(Folders):
             self.assertIn('postinstall', self.blocked()['kit'])
         self.assertEqual(list(Path.cwd().glob('ran')), [])
         self.assertFalse((self.fetched / 'kit/ran').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -272,9 +272,7 @@ def render(plan):
             backup = f'; backup ~/{record.backup}' if record.backup else ''
             lines.append(f'place    ~/{record.path}    {record.plugin} for {", ".join(record.apps)} '
                          f'({record.detail}{backup})')
-        elif record.action == 'lock':
-            lines.append(f'lock     {record.plugin}: {record.detail}')
-        elif record.action in ('blocked', 'check'):
+        elif record.action in ('lock', 'blocked', 'check'):
             lines.append(f'{record.action:<8} {record.plugin}: {record.detail}')
         else:
             lines.append(f'receipt  {record.path}')
