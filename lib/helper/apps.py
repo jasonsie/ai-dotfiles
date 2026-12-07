@@ -14,6 +14,7 @@ from dataclasses import dataclass
 import json
 from pathlib import Path
 import shutil
+from typing import NamedTuple
 
 from .adapt import FORMATS
 
@@ -21,12 +22,19 @@ DECLARATIONS = Path(__file__).with_name('apps')
 FIELDS = {'name', 'command', 'left_alone', *FORMATS}
 
 
+class Read(NamedTuple):
+    """Where an app reads one kind of thing, and in which format."""
+    kind: str
+    folder: str  # from the home folder, without the leading ~/
+    format: str
+
+
 @dataclass(frozen=True)
 class App:
     id: str
     name: str
     command: str | None = None
-    reads: tuple[tuple[str, str, str], ...] = ()  # (kind, folder from the home folder without ~/, format)
+    reads: tuple[Read, ...] = ()
     left_alone: str | None = None
 
 
@@ -41,18 +49,18 @@ def declared():
         if 'left_alone' in data and set(data) - {'name', 'left_alone'}:
             raise ValueError(f'{path}: an app left alone declares no command and no path')
         found[path.stem] = App(path.stem, data['name'], data.get('command'),
-                               tuple(read(path, kind, data[kind]) for kind in FORMATS if kind in data),
+                               tuple(where_it_reads(path, kind, data[kind]) for kind in FORMATS if kind in data),
                                data.get('left_alone'))
     return found
 
 
-def read(path, kind, where):
+def where_it_reads(path, kind, where):
     folder, form = (where, 'markdown') if isinstance(where, str) else (where.get('path', ''), where.get('format'))
     if not folder.startswith('~/'):
         raise ValueError(f'{path}: the path of "{kind}" must start with ~/')
     if form not in FORMATS[kind]:
         raise ValueError(f'{path}: "{kind}" takes the format {" or ".join(FORMATS[kind])}, not {form}')
-    return kind, folder.removeprefix('~/'), form
+    return Read(kind, folder.removeprefix('~/'), form)
 
 
 def missing(named, path):

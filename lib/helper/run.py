@@ -18,8 +18,7 @@ import shutil
 import sys
 
 from . import adapt, apps, security
-from .adapt import through_link
-from .folder import LOCK, RECEIPT, read_config, read_lock, read_receipt, write_bytes, write_json
+from .folder import LOCK, RECEIPT, read_config, read_lock, read_receipt, through_link, write_bytes, write_json
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
 ADAPTER_REVISION = 2
@@ -118,9 +117,17 @@ def folders(named):
     Codex and Pi read one skill folder, so its files are written once, for both."""
     owners = {}
     for app in named:
-        for read in app.reads:
-            owners.setdefault(read, []).append(app.id)
+        for where in app.reads:
+            owners.setdefault(where, []).append(app.id)
     return owners
+
+
+def findings(plugin, item, named, held):
+    """The skipped record for each kind an app cannot load, and a not-carried record for each part left."""
+    skipped = [Record('skipped', app.id, plugin, f'{app.name} loads no {adapt.KIND_NAMES[kind]}')
+               for app in named if not app.left_alone
+               for kind in adapt.FORMATS if held[kind] and kind not in {where.kind for where in app.reads}]
+    return skipped + [Record('not carried', plugin, plugin, line) for line in adapt.not_carried(item)]
 
 
 def plan(person, fetched, home, path=None):
@@ -154,19 +161,16 @@ def plan(person, fetched, home, path=None):
                 checks.append(Record('blocked', plugin.name, plugin.name, '; '.join(blocks)))
                 continue
         new_lock['plugins'][plugin.name] = entry
-        held = {kind: adapt.items(item, kind) for kind in adapt.FORMATS}
-        if locked != entry:
-            checks += [Record('skipped', app.id, plugin.name, f'{app.name} loads no {adapt.KIND_NAMES[kind]}')
-                       for app in named if not app.left_alone
-                       for kind in adapt.FORMATS if held[kind] and kind not in {read[0] for read in app.reads}]
-            checks += [Record('not carried', plugin.name, plugin.name, line) for line in adapt.not_carried(item)]
+        held = {kind: adapt.held(item, kind) for kind in adapt.FORMATS}
+        if locked != entry:  # shown when the plugin is adapted, so a plan over a matching machine stays empty
+            checks += findings(plugin.name, item, named, held)
         files = new_receipt['plugins'].setdefault(plugin.name, {'files': {}})['files']
         for (kind, folder, form), owners in reads.items():
             for name, sources in held[kind].items():
                 # An item is the earlier plugin's, whole, when two hold one name (D28).
                 if owner_of_item.setdefault((folder, name), plugin.name) != plugin.name:
                     continue
-                for inside, data, mode in adapt.adapted(kind, form, name, sources):
+                for inside, data, mode in adapt.adapted(form, name, sources):
                     target = f'{folder}/{inside}'
                     owner_of_path[target] = plugin.name
                     state = placement(home, target, data, ours)
