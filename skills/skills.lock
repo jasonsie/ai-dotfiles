@@ -20,16 +20,6 @@
       "license": "MIT",
       "local_edits": "skill, command, agent and script merged into the onboard skill (repo renamed upstream from everything-claude-code); generator rewritten in Python as a read-only facts script with tooling (runtime pins, package manager, frameworks, build, lint, tests, CI, containers, deploy, env files, data/API, hardware) and git sections; one GFM report at docs/onboarding.md: goal (what, how), system design (shape line, tech stack table, annotated folder tree with read-first marks, a layer map of the whole app with its components, workflow graphs of concepts, each concept listed with its layer and where it lives), conventions (files, code, errors, git), common tasks, where to look; starter AGENTS.md only when the repo has neither AGENTS.md nor CLAUDE.md, else suggestions in chat; chat prints the file unchanged; generated header and no overwrite of a hand-written report; cited file:line references reopened and diagram widths measured before the report is written"
     },
-    "spec-review": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/code-review/SKILL.md",
-        "skills/engineering/code-review/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "renamed from code-review (Claude Code bundles a /code-review); setup pointer names setup-agent-skills; the two axes run in turn where the CLI has no sub-agents; the tracker doc named"
-    },
     "implement-spec": {
       "repo": "mattpocock/skills",
       "path": [
@@ -49,36 +39,6 @@
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "license": "MIT",
       "local_edits": "Skill-tool call reworded to load the skill on every CLI"
-    },
-    "to-spec": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/to-spec/SKILL.md",
-        "skills/engineering/to-spec/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "setup pointer names setup-agent-skills; the seam check named as the one question beside \"do not interview\""
-    },
-    "to-questionnaire": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/productivity/to-questionnaire/SKILL.md",
-        "skills/productivity/to-questionnaire/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "step 2 asks the deadline and how the answers will be used, which the template needs"
-    },
-    "setup-pre-commit": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/misc/setup-pre-commit/SKILL.md",
-        "skills/misc/setup-pre-commit/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "detects bun.lock as well as bun.lockb; stages only its own files, asks before the commit and follows the repo's commit rules; a failing hook is fixed, never skipped; repeated notes dropped"
     },
     "which-skill": {
       "repo": "mattpocock/skills",
