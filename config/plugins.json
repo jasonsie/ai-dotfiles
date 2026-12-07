@@ -1,6 +1,11 @@
 {
   "version": 1,
   "plugins": {
+    "daily-log": {
+      "source": "jasonsie/daily-log-plugin",
+      "version": "1.0.0",
+      "targets": ["claude", "codex", "pi", "agy"]
+    },
     "mattpocock-skills": {
       "source": "sieener/skill",
       "version": "1.3.2-sieener.2",

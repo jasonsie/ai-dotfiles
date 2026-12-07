@@ -48,6 +48,11 @@ class StepListTest(unittest.TestCase):
         modules = {path.stem for path in (ROOT / 'lib/install').glob('*.py')}
         self.assertEqual(modules - set(steps.STEPS), {'installer', 'steps', 'run'} & modules)
 
+    def test_the_skills_step_releases_a_command_before_the_plugins_step_links_one(self):
+        """A command that moves from this repo into a plugin (daily-log) changes hands in one full
+        run: the skills step drops its own link, then the plugins step links the plugin's."""
+        self.assertLess(steps.STEPS.index('skills'), steps.STEPS.index('plugins'))
+
     def test_a_cloud_session_leaves_out_plugins_and_launchd_only(self):
         skipped = [module.__name__ for module in steps.load() if getattr(module, 'CLOUD_SKIP', None)]
         self.assertEqual(skipped, ['plugins', 'launchd'])
