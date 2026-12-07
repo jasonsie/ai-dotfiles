@@ -15,7 +15,6 @@ repo is gone, and lists the rest, which stay. Requires Python 3.11+ for tomllib.
 import copy
 import json
 from pathlib import Path
-import re
 import sys
 import tomllib
 
@@ -24,9 +23,10 @@ import installer
 WORKSPACE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(WORKSPACE / 'lib'))
 import adapters  # noqa: E402  (what differs between the CLIs)
+from helper.settings_file import (  # noqa: E402  (shared with the helper, which replaces this)
+    MISSING, del_dotted, drop_toml, get_dotted, merge_toml, parse_json, set_dotted)
 MANAGED = WORKSPACE / 'config/cli-settings.json'
 KINDS = ('enforce', 'default')
-MISSING = object()
 
 
 def load_managed(path):
@@ -47,40 +47,8 @@ def load_managed(path):
     return managed
 
 
-def parse_json(text):
-    return json.loads(text) if text.strip() else {}
-
-
 def parse(cli, text):
     return tomllib.loads(text) if adapters.get(cli).settings_format == 'toml' else parse_json(text)
-
-
-def set_dotted(data, dotted, value):
-    *parents, leaf = dotted.split('.')
-    node = data
-    for key in parents:
-        if not isinstance(node.get(key), dict):
-            node[key] = {}
-        node = node[key]
-    node[leaf] = value
-
-
-def get_dotted(data, dotted):
-    node = data
-    for key in dotted.split('.'):
-        if not isinstance(node, dict) or key not in node:
-            return MISSING
-        node = node[key]
-    return node
-
-
-def del_dotted(data, dotted):
-    *parents, leaf = dotted.split('.')
-    node = data
-    for key in parents:
-        node = node.get(key) if isinstance(node, dict) else None
-    if isinstance(node, dict):
-        node.pop(leaf, None)
 
 
 def merge_json(cli, text, keys):
@@ -90,88 +58,6 @@ def merge_json(cli, text, keys):
         set_dotted(data, key, value)
     adapters.get(cli).check_settings(data, keys)
     return text if data == original else json.dumps(data, indent=2, ensure_ascii=False) + '\n'
-
-
-def toml_value(value):
-    if isinstance(value, bool):
-        return 'true' if value else 'false'
-    if isinstance(value, (int, float)):
-        return str(value)
-    return json.dumps(value)
-
-
-def toml_section(lines, table):
-    """The (start, end) line range of `table` ('' for the keys before the first table), or None when absent."""
-    start = 0
-    if table:
-        header = re.compile(r'^\s*\[\s*' + re.escape(table) + r'\s*\]\s*(#.*)?$')
-        starts = [i + 1 for i, line in enumerate(lines) if header.match(line)]
-        if not starts:
-            return None
-        start = starts[0]
-    end = next((i for i in range(start, len(lines)) if lines[i].lstrip().startswith('[')), len(lines))
-    return start, end
-
-
-def upsert_toml(lines, table, leaf, value):
-    """The lines with `leaf = value` set in `table`, which is added at the end when absent."""
-    line = f'{leaf} = {toml_value(value)}\n'
-    section = toml_section(lines, table)
-    if section is None:
-        if lines and not lines[-1].endswith('\n'):
-            lines[-1] += '\n'
-        return lines + (['\n'] if lines else []) + [f'[{table}]\n', line]
-    start, end = section
-    pattern = re.compile(rf'^\s*{re.escape(leaf)}\s*=')
-    index = next((i for i in range(start, end) if pattern.match(lines[i])), None)
-    if index is not None:
-        lines[index] = line
-        return lines
-    body = lines[start:end]
-    while body and not body[-1].strip():
-        body.pop()
-    if body and not body[-1].endswith('\n'):
-        body[-1] += '\n'
-    body.append(line)
-    if end < len(lines):
-        body.append('\n')
-    return lines[:start] + body + lines[end:]
-
-
-def merge_toml(text, keys):
-    """Upsert each key: a plain key before the first table, `table.key` inside that table; other tables untouched."""
-    tomllib.loads(text)
-    lines = text.splitlines(keepends=True)
-    for key, value in keys.items():
-        table, _, leaf = key.rpartition('.')
-        if '.' in table:
-            raise ValueError(f'Codex managed keys are top-level or one table deep: {key}')
-        lines = upsert_toml(lines, table, leaf, value)
-    result = ''.join(lines)
-    parsed = tomllib.loads(result)
-    for key, value in keys.items():
-        if get_dotted(parsed, key) != value:
-            raise ValueError(f'Codex key did not round-trip: {key}')
-    return result
-
-
-def drop_toml(text, keys):
-    """The TOML without the lines that set `keys`; a value spanning lines fails the round trip and is refused."""
-    lines = text.splitlines(keepends=True)
-    for key in keys:
-        table, _, leaf = key.rpartition('.')
-        section = toml_section(lines, table)
-        if section is None:
-            continue
-        start, end = section
-        pattern = re.compile(rf'^\s*{re.escape(leaf)}\s*=')
-        lines = [line for i, line in enumerate(lines) if not (start <= i < end and pattern.match(line))]
-    result = ''.join(lines)
-    parsed = tomllib.loads(result)
-    for key in keys:
-        if get_dotted(parsed, key) is not MISSING:
-            raise ValueError(f'Codex key could not be removed: {key}')
-    return result
 
 
 def drop(cli, text, keys):
