@@ -416,35 +416,34 @@ agy models
 ```
 
 ```plaintext
-gemini-4-neon-xhigh            Gemini 4 Neon (XHigh)
-gemini-4-neon-high             Gemini 4 Neon (High)
-gemini-4-neon-medium           Gemini 4 Neon (Medium)
-gemini-4-neon-low              Gemini 4 Neon (Low)
-gemini-4-carbon-high           Gemini 4 Carbon (High)
-gemini-4-carbon-medium         Gemini 4 Carbon (Medium)
-gemini-4-carbon-low            Gemini 4 Carbon (Low)
-gemini-4-argon-high            Gemini 4 Argon (High)
-gemini-4-argon-medium          Gemini 4 Argon (Medium)
-gemini-4-hydrogen-xhigh        Gemini 4 Hydrogen (XHigh)
-gemini-4-hydrogen-high         Gemini 4 Hydrogen (High)
-gemini-4-hydrogen-medium       Gemini 4 Hydrogen (Medium)
-gemini-4-hydrogen-low          Gemini 4 Hydrogen (Low)
-gemini-pro-orchestrator-neon   Orchestrator (Neon)
-gemini-pro-orchestrator        Orchestrator (Carbon)
-gemini-pro-orchestrator-argon  Orchestrator (Argon)
-gemini-3.8-flash-high          Gemini 3.8 Flash (High)
-gemini-3.8-flash-medium        Gemini 3.8 Flash (Medium)
-gemini-3.7-flash-high          Gemini 3.7 Flash (High)
-gemini-3.7-flash-medium        Gemini 3.7 Flash (Medium)
-gemini-3.6-flash-high          Gemini 3.6 Flash (High)
-gemini-3.6-flash-medium        Gemini 3.6 Flash (Medium)
-gemini-3.1-pro-high            Gemini 3.1 Pro (High)
+gemini-4-neon-xhigh           Gemini 4 Neon (XHigh)
+gemini-4-neon-high            Gemini 4 Neon (High)
+gemini-4-neon-medium          Gemini 4 Neon (Medium)
+gemini-4-neon-low             Gemini 4 Neon (Low)
+gemini-4-carbon-high          Gemini 4 Carbon (High)
+gemini-4-carbon-medium        Gemini 4 Carbon (Medium)
+gemini-4-carbon-low           Gemini 4 Carbon (Low)
+gemini-4-hydrogen-xhigh       Gemini 4 Hydrogen (XHigh)
+gemini-4-hydrogen-high        Gemini 4 Hydrogen (High)
+gemini-4-hydrogen-medium      Gemini 4 Hydrogen (Medium)
+gemini-4-hydrogen-low         Gemini 4 Hydrogen (Low)
+gemini-pro-orchestrator-neon  Orchestrator (Neon)
+gemini-pro-orchestrator       Orchestrator (Carbon)
+gemini-4-argon-high           Gemini 4 Argon (High)
+gemini-4-argon-medium         Gemini 4 Argon (Medium)
+gemini-3.8-flash-high         Gemini 3.8 Flash (High)
+gemini-3.8-flash-medium       Gemini 3.8 Flash (Medium)
+gemini-3.7-flash-high         Gemini 3.7 Flash (High)
+gemini-3.7-flash-medium       Gemini 3.7 Flash (Medium)
+gemini-3.6-flash-high         Gemini 3.6 Flash (High)
+gemini-3.6-flash-medium       Gemini 3.6 Flash (Medium)
+gemini-3.1-pro-high           Gemini 3.1 Pro (High)
 ...
 ```
 
 ```bash
 # Pin a model by slug.
-agy -p "Reverse the string antigravity." --model gemini-3.8-flash-medium
+agy -p "Reverse the string antigravity." --model gemini-4-hydrogen-medium
 
 # Set reasoning effort (low, medium, high, xhigh, or max, depending on the model).
 agy -p "Outline a plan to add caching to this service." --effort high
@@ -459,7 +458,7 @@ Unlike the interactive UI, headless mode doesn’t silently fall back when `--mo
 
 There is no interactive prompt in headless mode, so tools that would normally ask for confirmation are handled by policy.
 
-By default, the CLI respects the execution and permission modes in your settings. Since `v1.5.7`, if `agentMode` isn’t set, `agy -p` runs in `auto` mode where `auto` mode is available, and in `default` mode otherwise; pass `--mode` or set `agentMode` to pin a mode in CI pipelines. In `default` mode, actions such as shell commands default to **Ask**; in `auto` mode, workspace file edits and sandboxed or safe, reversible commands run automatically, while risky or irreversible actions still require approval. Any tool action that requires approval it can’t obtain in headless mode is soft-denied: the run continues, exits `0`, and prints a notice to `stderr` naming the tool and how to allow it.
+By default, the CLI respects the execution and permission modes in your settings. Since `v1.5.7`, if `agentMode` isn’t set, `agy -p` runs in `auto` mode where `auto` mode is available, and in `default` mode otherwise; pass `--mode` or set `agentMode` to pin a mode in CI pipelines. In `default` mode, actions such as shell commands default to **Ask**; in `auto` mode, workspace file edits, outside-workspace file reads (`v1.5.14+`), and sandboxed or safe, reversible commands run automatically, while outside-workspace file writes and risky or irreversible actions still require approval. Any tool action that requires approval it can’t obtain in headless mode is soft-denied: the run continues, exits `0`, and prints a notice to `stderr` naming the tool and how to allow it.
 
 Grant a tool ahead of time by adding an `action(target)` rule under `permissions.allow` in `~/.gemini/antigravity-cli/settings.json`:
 
@@ -469,7 +468,7 @@ Grant a tool ahead of time by adding an `action(target)` rule under `permissions
     "allow": [
       "command(git)",
       "command(regex:npm run (build|lint|test))",
-      "write_file(src/)"
+      "write_file(/tmp/build-output)"
     ]
   }
 }

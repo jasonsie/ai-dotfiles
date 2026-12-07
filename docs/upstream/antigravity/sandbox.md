@@ -13,7 +13,7 @@ The terminal sandbox isolates agent shell commands inside OS-level container bou
 
 #### Overview
 
-Antigravity includes a **terminal sandbox**, enabled by default, that isolates shell commands executed by agents. Sandboxed commands can write to your project folders, temporary directories, and common build caches, and read system directories such as `/usr` and `/etc` so your tools keep working. Sensitive files such as `~/.ssh` and `.env` are blocked, anything not explicitly mounted is invisible inside the sandbox, and network access is limited to domains you’ve approved.
+Antigravity includes a **terminal sandbox**, enabled by default, that isolates shell commands executed by agents. Sandboxed commands can write to your project folders, temporary directories, and common build caches, and read system directories (such as `/usr` and `/etc` on macOS and Linux) so your tools keep working. Sensitive files and directories, such as `~/.ssh`, `.env`, `~/.git-credentials`, and user configuration folders (`~/.config` or `XDG_CONFIG_HOME`, `~/Library/Application Support` on macOS, and `AppData\Roaming` on Windows, outside built-in developer toolchains such as Git, Go, npm, and Python), are blocked by default, and network access is limited to domains you’ve approved. On macOS and Linux, anything not explicitly mounted is invisible inside the sandbox. On Windows, folders outside your user profile are readable but not writable inside the sandbox, and other files in your user profile and other users’ profiles stay hidden.
 
 The sandbox is built on native operating system primitives, so there are no virtual machines or Docker images to manage and no startup delay:
 
@@ -21,6 +21,7 @@ The sandbox is built on native operating system primitives, so there are no virt
 | --- | --- | --- |
 | **Linux** | Namespaces | Kernel namespaces isolate the filesystem, hide host processes, and cut off networking. |
 | **macOS** | `sandbox-exec` | Seatbelt profiles (SBPL) restrict filesystem access and socket connections. |
+| **Windows** | Process security environments | Commands run in an AppContainer inside a process security environment, which restricts filesystem and network access. Requires Windows 11 24H2 or later with the August 2026 update or later. |
 
 #### Configuration
 
@@ -63,7 +64,7 @@ command(regex:docker compose .*)
 
 The sandbox derives its access boundaries from your **[Permissions](/docs/permissions)** configuration:
 
-*   **Filesystem**: Your project folders are mounted read-write. Paths allowed under `read_file` are mounted read-only, and paths allowed under `write_file` are mounted read-write, on top of the default system mounts. Everything else is inaccessible.
+*   **Filesystem**: Your project folders are mounted read-write. Paths allowed under `read_file` are mounted read-only, and paths allowed under `write_file` are mounted read-write, on top of the default system mounts (use absolute paths or `*` for `read_file` and `write_file` rules when the sandbox is enabled). Everything else is inaccessible, except that on Windows, folders outside your user profile stay readable.
 *   **Network**: Sandboxed commands run without network access by default. Domains allowed under `read_url` are added to the sandbox’s outbound allowlist.
 
 ### Previous permission settings
@@ -74,7 +75,7 @@ Business and enterprise accounts use the behavior described in this section.
 
 #### Overview
 
-Antigravity includes a **terminal sandbox** that isolates shell commands executed by agents. Sandboxed commands can write to your project folders, temporary directories, and common build caches, and read system directories so your tools keep working. Sensitive files such as `.env` are blocked, and network access is limited to domains you’ve approved. On macOS and Linux, anything not explicitly mounted is invisible inside the sandbox. On Windows, the sandbox requires Windows 11 24H2 or later with the August 2026 update or later, and folders outside your user profile are readable but not writable inside it.
+Antigravity includes a **terminal sandbox** that isolates shell commands executed by agents. Sandboxed commands can write to your project folders, temporary directories, and common build caches, and read system directories so your tools keep working. Sensitive files and directories, such as `~/.ssh`, `.env`, `~/.git-credentials`, and user configuration folders (`~/.config` or `XDG_CONFIG_HOME`, `~/Library/Application Support` on macOS, and `AppData\Roaming` on Windows, outside built-in developer toolchains such as Git, Go, npm, and Python), are blocked by default, and network access is limited to domains you’ve approved. On macOS and Linux, anything not explicitly mounted is invisible inside the sandbox. On Windows, the sandbox requires Windows 11 24H2 or later with the August 2026 update or later, and folders outside your user profile are readable but not writable inside it.
 
 #### Configuration
 
@@ -111,20 +112,20 @@ When a command needs to run outside the sandbox—because it matches an `unsandb
 
 The sandbox derives its access boundaries from your **[Permissions](/docs/permissions)** configuration:
 
-*   **Filesystem**: Your project folders are mounted read-write. Paths allowed under `read_file` are mounted read-only, and paths allowed under `write_file` are mounted read-write, on top of the default system mounts. Everything else is inaccessible, except that on Windows, folders outside your user profile stay readable.
+*   **Filesystem**: Your project folders are mounted read-write. Paths allowed under `read_file` are mounted read-only, and paths allowed under `write_file` are mounted read-write, on top of the default system mounts (use absolute paths or `*` for `read_file` and `write_file` rules when the sandbox is enabled). Everything else is inaccessible, except that on Windows, folders outside your user profile stay readable.
 *   **Network**: When network access is enabled, domains allowed under `read_url` are added to the sandbox’s outbound allowlist.
 *   **Escape hatches (`unsandboxed`)**: To let specific commands run outside the sandbox without disabling it entirely, add an `unsandboxed` allow rule:
     
     ```text
     unsandboxed(git push)
-    unsandboxed(docker compose .*)
+    unsandboxed(regex:docker compose .*)
     ```
 
 ## Antigravity CLI
 
 ### How it works
 
-With the terminal sandbox enabled, Antigravity CLI executes commands inside an OS-level isolation boundary. Commands can write to your workspace, temporary directories, and common build caches, and read system directories (such as `/usr` and `/etc` on macOS and Linux) so your tools keep working. Sensitive files such as `~/.ssh` and `.env` are blocked, and network access is limited to domains you’ve approved. On macOS and Linux, anything not explicitly mounted is invisible inside the sandbox. On Windows, folders outside your user profile are readable but not writable inside the sandbox, and other files in your user profile and other users’ profiles stay hidden.
+With the terminal sandbox enabled, Antigravity CLI executes commands inside an OS-level isolation boundary. Commands can write to your workspace, temporary directories, and common build caches, and read system directories (such as `/usr` and `/etc` on macOS and Linux) so your tools keep working. Sensitive files and directories, such as `~/.ssh`, `.env`, `~/.git-credentials`, and user configuration folders (`~/.config` or `XDG_CONFIG_HOME`, `~/Library/Application Support` on macOS, and `AppData\Roaming` on Windows, outside built-in developer toolchains such as Git, Go, npm, and Python), are blocked by default, and network access is limited to domains you’ve approved. On macOS and Linux, anything not explicitly mounted is invisible inside the sandbox. On Windows, folders outside your user profile are readable but not writable inside the sandbox, and other files in your user profile and other users’ profiles stay hidden.
 
 The sandbox is built on native operating system primitives, so there are no virtual machines or Docker images to manage and no startup delay:
 
@@ -187,7 +188,7 @@ Your saved settings aren’t changed, so they take effect once the sandbox is av
 
 The sandbox derives its access boundaries from your **[Permissions](/docs/permissions)** configuration:
 
-*   **Filesystem**: Workspace folders and paths allowed under `write_file` are mounted read-write. Paths allowed under `read_file` are mounted read-only, on top of the default system mounts. Denied paths are blocked, and everything else is inaccessible, except that on Windows, folders outside your user profile stay readable.
+*   **Filesystem**: Workspace folders and paths allowed under `write_file` are mounted read-write. Paths allowed under `read_file` are mounted read-only, on top of the default system mounts. Denied paths are blocked, and everything else is inaccessible, except that on Windows, folders outside your user profile stay readable. Use absolute paths (or `*`) for `read_file` and `write_file` rules when the sandbox is enabled.
 *   **Network**: Sandboxed commands run without network access by default. Domains allowed under `read_url` are added to the sandbox’s outbound allowlist.
 *   **Commands outside the sandbox**: A `command` allow rule lets a matching command run without prompting, inside or outside the sandbox. This is useful for tools that can’t work inside the isolation boundary, such as Docker or commands that talk to system services. Business and enterprise accounts use an `unsandboxed` allow rule for this instead.
 
@@ -208,11 +209,11 @@ The following example configures sandbox allow and deny rules in `settings.json`
             "command(git diff)",
             "command(git push)",
             "read_file(/var/log/app)",
-            "write_file(src/)"
+            "write_file(/tmp/build-output)"
         ],
         "deny": [
-            "command(rm -rf /)",
-            "command(sudo *)",
+            "command(rm -rf)",
+            "command(sudo)",
             "write_file(/home/user/.ssh)"
         ]
     }
@@ -223,7 +224,8 @@ With this configuration:
 
 *   `npm test` and `git diff` run inside the sandbox.
 *   `git push` runs without prompting, even when it needs to run outside the sandbox, through `command(git push)`.
-*   `rm -rf /` and `sudo` are always blocked.
+*   `/var/log/app` is mounted read-only and `/tmp/build-output` is mounted read-write inside the sandbox.
+*   `rm -rf` and `sudo` commands are blocked on POSIX shells (on Windows PowerShell or Command Prompt, where commands require an exact match, use `regex:` patterns such as `command(regex:rm -rf( .*)?)`).
 
 ### Interactive prompts
 
@@ -252,6 +254,7 @@ For other accounts, these requests use the standard command prompt, and “alway
 
 Explore related documentation and guides:
 
+*   **[Verification and guardrails](/docs/learn/verification-and-guardrails)**: Pair OS-level sandboxing with permissions, tests, and diff review.
 *   **[Agent permissions](/docs/permissions)**: Configure allow, deny, and ask rules.
 *   **[Agent settings](/docs/agent-settings)**: Command execution policies and file access controls.
 *   **[Settings](/docs/settings)**: Global application and CLI preferences.

@@ -3,9 +3,13 @@
 
 # Agent permissions
 
-Available on: Antigravity App, Antigravity CLI, IDE extensions (VS Code, Visual Studio, Eclipse), Antigravity IDE
+Available on: Antigravity App, Antigravity CLI, Web, IDE extensions (VS Code, Visual Studio, Eclipse), Antigravity IDE
 
 Antigravity uses a unified fine-grained permission engine to evaluate sensitive tool operations across Deny, Ask, and Allow access lists. If you are using Antigravity with Gemini Enterprise, see [Antigravity in Gemini Enterprise](/docs/enterprise#autonomous-tool-permissions-and-human-in-the-loop-controls).
+
+Remote Agents
+
+Remote Agents use separate global permission settings (**Settings** > **General** > **Permissions** > **Remote**, or `/config` > **Remote Agent** in the CLI), default to **Always proceed (Turbo)**, and don’t support the **Auto** permission preset yet. [Learn more](/docs/remote-agents#permissions-and-settings).
 
 ## Antigravity App
 
@@ -85,12 +89,12 @@ The following table lists the supported permission actions, their target formats
 
 Each action matches its target as follows:
 
-*   **`read_file`**: Matches absolute paths or paths relative to project workspace roots. Grants recursive read access to all contained files and folders. Using `read_file(*)` matches all files on the system.
+*   **`read_file`**: Matches absolute paths or paths relative to project workspace roots (when the [terminal sandbox](/docs/sandbox) is enabled, use absolute paths or `*` in `allow` and `deny` rules). Grants recursive read access to all contained files and folders. Using `read_file(*)` matches all files on the system.
 *   **`write_file`**: Same as `read_file`. Implicitly grants `read_file` for the exact same target path.
 *   **`read_url`**: Matches hostnames and subdomains (for example, `google.com` covers `mail.google.com`). Ignores URL path segments. Using `read_url(*)` matches any domain.
 *   **`execute_url`**: Covers the [browser subagent](/docs/browser) opening or redirecting to a page on a domain. Matches hostnames and regular subdomains and ignores URL path segments, while isolating `localhost` by `:port` (for example, `localhost:3000` is separate from `localhost:8080`) and requiring explicit rules for sensitive Google subdomains (such as `mail.google.com`, `docs.google.com`, `drive.google.com`, and `console.cloud.google.com`). A `read_url` grant doesn’t cover it.
 *   **`download_url`**: Covers the built-in browser agent in the Antigravity App downloading files from a domain (configurable under **Browser Actuation Rules** in `v2.30.0+`, with interactive download prompts in `v2.31.0+`). Uses the same domain, `localhost:port`, and sensitive Google subdomain matching rules as `execute_url` (`data:` and `blob:` downloads always ask once, and executable or active-markup file types are blocked). Refer to [Browser use permissions and safety guardrails](/docs/browser#permissions-and-safety-guardrails).
-*   **`command`**: Matches by exact word or token prefix literally by default. To match by regular expression, start the target with the `regex:` prefix (each whitespace-separated token is evaluated as an anchored regular expression `^(?:pattern)$`, for example, `command(regex:npm run (build.*))`). Covers execution both inside and outside the sandbox.
+*   **`command`**: Matches by exact word or token prefix literally by default on POSIX shells. To match by regular expression, start the target with the `regex:` prefix (each whitespace-separated token is evaluated as an anchored regular expression `^(?:pattern)$`, for example, `command(regex:npm run (build.*))`). Covers execution both inside and outside the sandbox.
 *   **`mcp`**: Matches exact MCP tools or all tools on a specified server (applies equally to local and remote MCP servers). Using `mcp(*)` matches any tool.
 
 Note
@@ -99,7 +103,7 @@ Note
 
 ##### When commands require an exact match
 
-Certain shell constructs can hide arbitrary command execution behind an otherwise benign prefix—for example, command or process substitution (`$(...)`, backticks, `<(...)`), arithmetic contexts (`$((...))`), brace expansion (`{a,b}`), non-literal command names, network or file descriptor redirections, and developer-tool flags that execute subcommands (such as `git -c core.pager=<cmd>` or `tar --to-command`). When Antigravity detects any of these (or cannot cleanly parse the command), it disables prefix matching for the entire command line: the command runs without prompting only if a rule matches the full line **character-for-character** (or across the full raw line for `regex:` rules), and otherwise falls back to **Ask**.
+Certain shell constructs can hide arbitrary command execution behind an otherwise benign prefix, such as command or process substitution (`$(...)`, backticks, `<(...)`), arithmetic contexts (`$((...))`), brace expansion (`{a,b}`), non-literal command names, network or file descriptor redirections, and developer-tool flags that execute subcommands (such as `git -c core.pager=<cmd>` or `tar --to-command`). All commands executed in Windows shells (`PowerShell`, `pwsh`, and Command Prompt) also require an exact match (`v2.33.0+`), because their quoting and statement-chaining rules differ from POSIX shells. When Antigravity detects any of these (or cannot cleanly parse the command), it disables prefix matching for the entire command line: the command runs without prompting only if a rule matches the full line **character-for-character** (or across the full raw line for `regex:` rules, such as `command(regex:git( .*)?)`), and otherwise falls back to **Ask**.
 
 Standard shell composition still prefix-matches normally: pipelines, `&&`/`||`/`;` chains, quoted literals, plain `$VAR` arguments, simple file redirects, and transparent wrappers (`timeout`, `nohup`, `nice`, `env`, whose inner command is evaluated on its own). For example, with `command(git)` in your Allow list, `git status && git log` runs without prompting, while `git log $(whoami)` prompts for approval.
 
@@ -161,7 +165,7 @@ command(git)                             # Standard git commands
 command(regex:npm run (build|lint|test)) # Allow safe npm scripts using regex
 command(git push)                        # Allow git push, inside or outside the sandbox
 read_file(/var/log/app)                  # Read external log paths
-write_file(src/)                         # Edit relative src/ folder
+write_file(/tmp/build-output)            # Write to external build directory
 read_url(google.com)                     # Fetch Google subdomains
 mcp(linter/*)                            # Run linter MCP tools
 ```
@@ -172,7 +176,7 @@ The following examples show rules for the **Deny list**, which defines actions t
 command(rm -rf)                    # Block destructive deletions
 command(regex:curl .*)             # Block unvetted curl downloads
 command(sudo)                      # Block sudo privileges
-write_file(.git/)                  # Safeguard Git history
+read_file(/home/user/.aws)         # Block AWS credentials
 write_file(/home/user/.ssh)        # Safeguard SSH keys
 ```
 
@@ -219,13 +223,13 @@ The following table lists the supported permission actions in the previous permi
 
 Each action matches its target as follows:
 
-*   **`read_file`**: Matches absolute paths or paths relative to project workspace roots. Grants recursive read access to all contained files and folders. Using `read_file(*)` matches all files on the system.
+*   **`read_file`**: Matches absolute paths or paths relative to project workspace roots (when the [terminal sandbox](/docs/sandbox) is enabled, use absolute paths or `*` in `allow` and `deny` rules). Grants recursive read access to all contained files and folders. Using `read_file(*)` matches all files on the system.
 *   **`write_file`**: Same as `read_file`. Implicitly grants `read_file` for the exact same target path.
 *   **`read_url`**: Matches hostnames and subdomains (for example, `google.com` covers `mail.google.com`). Ignores URL path segments. Using `read_url(*)` matches any domain.
 *   **`execute_url`**: Covers the [browser subagent](/docs/browser) opening or redirecting to a page on a domain. Matches hostnames and regular subdomains and ignores URL path segments, while isolating `localhost` by `:port` (for example, `localhost:3000` is separate from `localhost:8080`) and requiring explicit rules for sensitive Google subdomains (such as `mail.google.com`, `docs.google.com`, `drive.google.com`, and `console.cloud.google.com`). A `read_url` grant doesn’t cover it.
 *   **`download_url`**: Covers the built-in browser agent in the Antigravity App downloading files from a domain (configurable under **Browser Actuation Rules** in `v2.30.0+`, with interactive download prompts in `v2.31.0+`). Uses the same domain, `localhost:port`, and sensitive Google subdomain matching rules as `execute_url` (`data:` and `blob:` downloads always ask once, and executable or active-markup file types are blocked). Refer to [Browser use permissions and safety guardrails](/docs/browser#permissions-and-safety-guardrails).
-*   **`command`**: Matches by exact word or token prefix literally by default. To match by regular expression, start the target with the `regex:` prefix (each whitespace-separated token is evaluated as an anchored regular expression `^(?:pattern)$`, for example, `command(regex:npm run (build.*))`).
-*   **`unsandboxed`**: Matches command prefixes word-by-word literally by default (or with `regex:`). Commands matching this grant execute outside container isolation when terminal sandboxing is enabled.
+*   **`command`**: Matches by exact word or token prefix literally by default on POSIX shells. To match by regular expression, start the target with the `regex:` prefix (each whitespace-separated token is evaluated as an anchored regular expression `^(?:pattern)$`, for example, `command(regex:npm run (build.*))`).
+*   **`unsandboxed`**: Matches command prefixes word-by-word literally by default on POSIX shells (or with `regex:`). Commands matching this grant execute outside container isolation when terminal sandboxing is enabled.
 *   **`mcp`**: Matches exact MCP tools or all tools on a specified server (applies equally to local and remote MCP servers). Using `mcp(*)` matches any tool.
 
 Note
@@ -234,7 +238,7 @@ Note
 
 ##### When commands require an exact match
 
-Certain shell constructs can hide arbitrary command execution behind an otherwise benign prefix—for example, command or process substitution (`$(...)`, backticks, `<(...)`), arithmetic contexts (`$((...))`), brace expansion (`{a,b}`), non-literal command names, network or file descriptor redirections, and developer-tool flags that execute subcommands (such as `git -c core.pager=<cmd>` or `tar --to-command`). On Windows shells like PowerShell or Command Prompt, commands whose syntax cannot be cleanly split into separate words also fall into this category. When Antigravity detects any of these, it disables prefix matching for the entire command line: the command runs without prompting only if a rule matches the full line **character-for-character** (or across the full raw line for `regex:` rules, such as `command(regex:git .*)`), and otherwise falls back to **Ask**.
+Certain shell constructs can hide arbitrary command execution behind an otherwise benign prefix, such as command or process substitution (`$(...)`, backticks, `<(...)`), arithmetic contexts (`$((...))`), brace expansion (`{a,b}`), non-literal command names, network or file descriptor redirections, and developer-tool flags that execute subcommands (such as `git -c core.pager=<cmd>` or `tar --to-command`). All commands executed in Windows shells (`PowerShell`, `pwsh`, and Command Prompt) also require an exact match (`v2.33.0+`), because their quoting and statement-chaining rules differ from POSIX shells. When Antigravity detects any of these, it disables prefix matching for the entire command line: the command runs without prompting only if a rule matches the full line **character-for-character** (or across the full raw line for `regex:` rules, such as `command(regex:git( .*)?)`), and otherwise falls back to **Ask**.
 
 Standard shell composition still prefix-matches normally: pipelines, `&&`/`||`/`;` chains, quoted literals, plain `$VAR` arguments, simple file redirects, and transparent wrappers (`timeout`, `nohup`, `nice`, `env`, whose inner command is evaluated on its own). For example, with `command(git)` in your Allow list, `git status && git log` runs without prompting, while `git log $(whoami)` prompts for approval.
 
@@ -295,7 +299,7 @@ command(git)                             # Standard git commands
 command(regex:npm run (build|lint|test)) # Allow safe npm scripts using regex
 unsandboxed(git push)                    # Allow git push outside sandbox
 read_file(/var/log/app)                  # Read external log paths
-write_file(src/)                         # Edit relative src/ folder
+write_file(/tmp/build-output)            # Write to external build directory
 read_url(google.com)                     # Fetch Google subdomains
 mcp(linter/*)                            # Run linter MCP tools
 ```
@@ -306,7 +310,7 @@ The following examples show rules for the **Deny list**, which defines actions t
 command(rm -rf)                    # Block destructive deletions
 command(regex:curl .*)             # Block unvetted curl downloads
 command(sudo)                      # Block sudo privileges
-write_file(.git/)                  # Safeguard Git history
+read_file(/home/user/.aws)         # Block AWS credentials
 write_file(/home/user/.ssh)        # Safeguard SSH keys
 ```
 
@@ -346,7 +350,7 @@ The supported actions, target format specifications, and default fallbacks are l
 
 | Action | Target Format | Default Fallback |
 | --- | --- | --- |
-| **`read_file`** | `read_file(/path)`, `read_file(dir)`, or `read_file(*)` | **Ask** (Auto-allowed in workspace) |
+| **`read_file`** | `read_file(/path)`, `read_file(dir)`, or `read_file(*)` | **Ask** (Auto-allowed in workspace, and outside workspace in `auto` mode in `v1.5.14+`) |
 | **`write_file`** | `write_file(/path)` or `write_file(*)` | **Ask** (Auto-allowed in workspace) |
 | **`read_url`** | `read_url(domain)` or `read_url(*)` | **Ask** |
 | **`execute_url`** | `execute_url(domain)` or `execute_url(*)` | **Ask** |
@@ -356,12 +360,12 @@ The supported actions, target format specifications, and default fallbacks are l
 
 The matching algorithm for each action is as follows:
 
-*   **`read_file`**: Matches absolute paths or paths relative to workspace roots. Grants recursive read access to all contained files and folders. `read_file(*)` matches all files on the system.
+*   **`read_file`**: Matches absolute paths or paths relative to workspace roots (when the [terminal sandbox](/docs/sandbox) is enabled, use absolute paths or `*` in `allow` and `deny` rules). Grants recursive read access to all contained files and folders. `read_file(*)` matches all files on the system.
 *   **`write_file`**: Same as `read_file`. Implicitly grants `read_file` for the exact same target path.
 *   **`read_url`**: Matches hostnames and subdomains (for example, `google.com` covers `mail.google.com`). Ignores URL path segments. `read_url(*)` matches any domain.
 *   **`execute_url`**: Covers the browser subagent opening a page on a domain, for example when it navigates to a URL or opens a new page. Matches hostnames and subdomains and ignores URL path segments. A `read_url` grant doesn’t cover it.
-*   **`command`**: Matches command prefixes word-by-word literally by default. If you want to use a regular expression, add the `regex:` prefix (for example, `command(regex:npm run (build|lint|test))`). Covers the command whether it runs inside or outside the terminal sandbox.
-*   **`unsandboxed`**: Business and enterprise accounts only. Other accounts ignore `unsandboxed` rules and show a warning; use `command` instead. Matches command prefixes word-by-word literally by default (or with `regex:`). Commands matching this grant execute outside container isolation when terminal sandboxing is enabled.
+*   **`command`**: Matches command prefixes word-by-word literally by default on POSIX shells. If you want to use a regular expression, add the `regex:` prefix (for example, `command(regex:npm run (build|lint|test))`). Covers the command whether it runs inside or outside the terminal sandbox.
+*   **`unsandboxed`**: Business and enterprise accounts only. Other accounts ignore `unsandboxed` rules and show a warning; use `command` instead. Matches command prefixes word-by-word literally by default on POSIX shells (or with `regex:`). Commands matching this grant execute outside container isolation when terminal sandboxing is enabled.
 *   **`mcp`**: Matches exact MCP tools or all tools on a specified server (applies to local and remote MCP servers). `mcp(*)` matches any tool.
 
 #### CLI global wildcard syntax
@@ -381,7 +385,7 @@ Antigravity ensures your permission rules work consistently whether you’re dev
 
 #### CLI cross-platform command matching
 
-On Windows shells like PowerShell or Command Prompt, commands that can’t be cleanly split into separate words require an exact match by default. To match a command and its subcommands on Windows, use the `regex:` prefix (for example, `command(regex:git .*)` to allow any `git` command).
+On Windows shells (`PowerShell`, `pwsh`, and Command Prompt), all commands require a full-line exact match by default (`v1.5.8+`), because their quoting and statement-chaining rules differ from POSIX shells. To match a command and its subcommands on Windows, use the `regex:` prefix across the full command line (for example, `command(regex:git( .*)?)` to allow `git` and any `git` subcommand).
 
 * * *
 
@@ -392,13 +396,13 @@ When an action isn’t explicitly listed in your `allow`, `deny`, or `ask` lists
 1.  **Workspaces are auto-allowed**: In standard operation, reading and writing files inside your active project directory is automatically allowed (and approved without interactive diff prompts in `auto` and `accept-edits` modes).
 2.  **Commands run in the sandbox in `auto` mode**: When `auto` mode is active, commands run inside the [Terminal sandbox](/docs/sandbox) without prompting, and commands that need to run outside the sandbox are evaluated automatically so only risky or irreversible actions pause for approval.
 3.  **Web browsing defaults to Ask**: Actions for `read_url` and `execute_url` default to **Ask**. Before the agent reads or opens a web page, it pauses and prompts for your approval unless an allow rule is configured.
-4.  **Other unconfigured actions default to Ask**: Unconfigured `mcp` tools, non-workspace file access, and commands outside `auto` mode default to **Ask**, subject to your active execution mode and `toolPermission` setting.
+4.  **Other unconfigured actions default to Ask**: Unconfigured `mcp` tools, non-workspace file writes (and non-workspace file reads outside `auto` mode in `v1.5.14+`), and commands outside `auto` mode default to **Ask**, subject to your active execution mode and `toolPermission` setting.
 
 ### Execution modes and the terminal sandbox
 
 Your fine-grained `allow`, `ask`, and `deny` rules always take precedence (`Deny > Ask > Allow`). For operations not covered by an explicit rule, Antigravity CLI evaluates your active [execution mode](/docs/cli/modes) (`--mode` or `agentMode` in `settings.json`) and `toolPermission` policy:
 
-*   **`auto` mode (`--mode=auto` or `"agentMode": "auto"`, default where available in `v1.5.7+`)**: Automatically approves workspace file edits and runs terminal commands inside the [Terminal sandbox](/docs/sandbox) by default. When a command needs to run outside the sandbox, Antigravity CLI automatically evaluates it so safe, reversible commands run without prompting, while risky or irreversible commands still pause for your approval. When active, the bottom-right status bar displays `auto` and the prompt placeholder reads `Auto mode: edits & safe commands auto-approved (shift+tab to cycle)`.
+*   **`auto` mode (`--mode=auto` or `"agentMode": "auto"`, default where available in `v1.5.7+`)**: Automatically approves workspace file edits, allows reading files outside your workspace without prompting (`v1.5.14+`; creating or editing files outside your workspace still asks for approval, and protected configuration files such as `mcp_config.json`, other projects’ conversations, and organization policies requiring outside-workspace file review still apply), and runs terminal commands inside the [Terminal sandbox](/docs/sandbox) by default. When a command needs to run outside the sandbox, Antigravity CLI automatically evaluates it so safe, reversible commands run without prompting, while risky or irreversible commands still pause for your approval. When active, the bottom-right status bar displays `auto` and the prompt placeholder reads `Auto mode: edits & safe commands auto-approved (shift+tab to cycle)`.
 *   **`accept-edits` mode (`--mode=accept-edits`)**: Automatically approves workspace file edits and creations while continuing to evaluate shell commands against your `toolPermission` policy and fine-grained rules.
 *   **`default` mode (select `default` in `/config`, or set `agentMode` to `""`)**: Prompts for interactive diff review before modifying or creating files, and evaluates shell commands against your `toolPermission` policy (`request-review` by default).
 *   **`toolPermission` overrides**: `strict` and `always-proceed` (`--dangerously-skip-permissions`) take precedence over `auto` mode. Outside `auto` mode, `proceed-in-sandbox` runs sandboxed commands without prompting and asks before commands outside the sandbox. Starting in `v1.4.4`, if the sandbox isn’t available on your machine, `proceed-in-sandbox` behaves like `request-review` (refer to [Terminal sandbox](/docs/sandbox)).
@@ -430,7 +434,7 @@ Add these rules to your `~/.gemini/antigravity-cli/settings.json` file:
             "command(git)",
             "command(regex:npm run (build|lint|test))",
             "read_file(/var/log/app)",
-            "write_file(src/)",
+            "write_file(/tmp/build-output)",
             "read_url(google.com)",
             "mcp(linter/*)"
         ],
@@ -438,7 +442,7 @@ Add these rules to your `~/.gemini/antigravity-cli/settings.json` file:
             "command(rm -rf)",
             "command(regex:curl .*)",
             "command(sudo)",
-            "write_file(.git/)",
+            "read_file(/home/user/.aws)",
             "write_file(/home/user/.ssh)"
         ],
         "ask": ["command(*)", "execute_url(aws.amazon.com)", "mcp(sql/execute_mutation)"]
@@ -450,6 +454,7 @@ Add these rules to your `~/.gemini/antigravity-cli/settings.json` file:
 
 Explore related documentation and guides:
 
+*   **[Verification and guardrails](/docs/learn/verification-and-guardrails)**: Combine permission rules, sandboxing, unit tests, and live browser checks.
 *   **[Permissions command](/docs/cli/commands/permissions)**: Manage rules interactively in the TUI.
 *   **[Sandbox customization](/docs/sandbox)**: Enforce OS-level container isolation boundaries.
 *   **[Plugins and skills](/docs/plugins)**: Create your own custom skills and slash commands.

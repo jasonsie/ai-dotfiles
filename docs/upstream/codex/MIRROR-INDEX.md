@@ -160,7 +160,7 @@ Pages: 205
 - [security/cli/reference.md](security/cli/reference.md): Arguments, output formats, scan artifacts, and exit codes for the Codex Security CLI.
 - [security/faq.md](security/faq.md): Understand cloud scan results, validation, patches, and commit monitoring.
 - [security/findings-and-fixes.md](security/findings-and-fixes.md): Triage a finding, compare evidence from different scanners, and review a patch before opening a pull request.
-- [security/notifications.md](security/notifications.md): Send Daybreak scan events to a workspace webhook.
+- [security/notifications.md](security/notifications.md): Connect a webhook to Daybreak, choose scan events, and use JSON schemas and examples to build your receiver.
 - [security/plugin.md](security/plugin.md): Install the Codex Security plugin, run your first read-only scan, and review the result in Codex.
 - [security/plugin/changelog.md](security/plugin/changelog.md): Notable user-facing changes to the Codex Security plugin.
 - [security/plugin/code-changes.md](security/plugin/code-changes.md): Review pull requests and local changes for security regressions manually or in CI/CD.

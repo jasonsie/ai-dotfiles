@@ -27,7 +27,7 @@ All plans receive the following baseline features:
 
 *   A high, generous quota, refreshed every five hours until the weekly limit is reached
 *   A higher weekly rate limit
-*   Access to frontier Gemini models—including Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Argon, and Gemini 4 Hydrogen—within your shared Gemini quota, plus paid-tier third-party models (refer to [Models](/docs/models) for availability)
+*   Access to frontier Gemini models—including Gemini 4 Neon, Gemini 4 Carbon, and Gemini 4 Hydrogen—within your shared Gemini quota, plus paid-tier third-party models (refer to [Models](/docs/models) for availability)
 
 **Google AI Pro trial** subscribers (standard free and promotional trials) receive different entitlements from paid Google AI Pro plans:
 
@@ -39,7 +39,7 @@ All plans receive the following baseline features:
 
 *   A meaningful quota, refreshed weekly
 *   A weekly rate limit
-*   Access to Gemini 4 Hydrogen (and Gemini 3.8 Flash until November 30, 2026)
+*   Access to Gemini 4 Hydrogen
 
 The baseline rate limits are primarily determined by available capacity and exist to prevent abuse. Under the hood, the rate limits correlate with the amount of work done by the agent, which can differ from prompt to prompt. As a result, you receive more prompts when your tasks are straightforward and the agent can complete the work quickly, while more complex tasks consume more quota.
 
@@ -56,9 +56,19 @@ Once you exhaust the baseline quota for a particular model, credit usage is cont
 
 You can view baseline quota usage across models on the **Settings** page.
 
+## Bring your own Gemini API key
+
+If you have a personal Google Account, you can use your own Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey) to bill local conversation model usage directly at Gemini Developer API pricing instead of using your Antigravity plan quota:
+
+*   **Antigravity App (desktop, `v2.38.0+`)**: Add your key in **Settings** > **Models** > **API Keys** and relaunch the app. Applies to local conversations and commit message generation only (Gemini models); cloud conversations and other features continue using your Antigravity plan. Refer to [Bring your own Gemini API key](/docs/models#bring-your-own-gemini-api-key) for setup steps and limitations.
+*   **Antigravity CLI**: Configure `modelProvider: "gemini"` and `GEMINI_API_KEY`. Refer to [Using a Gemini API key](/docs/install?tab=cli#using-a-gemini-api-key).
+
+Personal Gemini API keys aren’t supported for Google Workspace, [Gemini Enterprise](/docs/enterprise), or managed enterprise accounts.
+
 ## Other
 
 There is currently no support for the following options:
 
-*   Bring-your-own-key (BYOK) or bring-your-own-endpoint for additional rate limits
+*   Bring-your-own-key (BYOK) for enterprise or Google Workspace accounts, third-party model providers, or cloud conversations
+*   Bring-your-own-endpoint in the Antigravity App (custom Gemini-compatible endpoints are supported in [Antigravity CLI](/docs/install?tab=cli#point-the-cli-to-a-custom-endpoint) only)
 *   Organizational tiers through a custom contract

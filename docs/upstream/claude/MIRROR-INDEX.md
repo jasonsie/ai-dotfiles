@@ -5,7 +5,7 @@ Official Claude Code docs: setup, settings, permissions, hooks, MCP, skills, sub
 
 Consult through the `upstream-docs` skill (`find`, `outline`, `show`): read a section, not a file.
 
-Pages: 220
+Pages: 219
 
 - [accessibility.md](accessibility.md): Set up Claude Code for screen readers such as VoiceOver and NVDA, plus settings for screen magnifiers, reduced motion, and colorblind-friendly themes.
 - [admin-setup.md](admin-setup.md): A decision map for administrators deploying Claude Code, covering API providers, managed settings, policy enforcement, usage monitoring, and data handling.
@@ -48,7 +48,7 @@ Pages: 220
 - [amazon-bedrock.md](amazon-bedrock.md): Learn about configuring Claude Code through Amazon Bedrock, including setup, IAM configuration, and troubleshooting.
 - [analytics.md](analytics.md): View Claude Code usage metrics, track adoption, and measure engineering velocity in the analytics dashboard.
 - [approvals-classifiers.md](approvals-classifiers.md): Let a Claude Approvals rule depend on Code Review's answer or on a question you define. Add a classifier, read its answer, and limit what a run costs.
-- [approvals-github-rules.md](approvals-github-rules.md): See how the Claude Approvals check works with required reviews, CODEOWNERS, and merge queues, what can merge with no person, and who can change a policy
+- [approvals-github-rules.md](approvals-github-rules.md): See how the Claude Approvals check works with required reviews, CODEOWNERS, and merge queues, what can merge without human review, and who can change a policy
 - [approvals-policy.md](approvals-policy.md): Reference for the Claude Approvals policy file, `.claude/approvals.yml`: its keys, how rules combine, how approvals count, and an example policy.
 - [approvals-pull-requests.md](approvals-pull-requests.md): Find what a Claude Approvals check title means and what to do next, use the comment commands, and handle pull requests from Claude and from forks
 - [approvals-setup.md](approvals-setup.md): Turn on Claude Approvals in a GitHub repository: start in observe mode, enforce the policy, require the check, limit what it spends, and turn it off
@@ -171,7 +171,7 @@ Pages: 220
 - [plugins/mods/gallery.md](plugins/mods/gallery.md): See the interface elements a Claude Code mod can draw, such as text, buttons, fields, Markdown, code, and diffs, with sample code and terminal screenshots.
 - [plugins/mods/interface.md](plugins/mods/interface.md): Draw panes, a band above the prompt, buttons, and text fields from a Claude Code mod, handle presses and input, and keep state between redraws and sessions.
 - [plugins/mods/overview.md](plugins/mods/overview.md): Add panes, commands, and tool call rules to Claude Code with a mod. See what a mod can do, how to make or install one, and where mods run.
-- [plugins/mods/reference.md](plugins/mods/reference.md): Complete reference for Claude Code mods: hooks module layout, events, mods API methods, render sites, elements by surface, limits, and settings.
+- [plugins/mods/reference.md](plugins/mods/reference.md): Find the type declarations that list every mod event, method, and prop, and look up file layout, which app draws what, and limits.
 - [plugins/mods/test.md](plugins/mods/test.md): Write automated tests for a Claude Code mod that fire events, stub Claude Code's answers, and press buttons, with no session, sign-in, or network.
 - [plugins/mods/troubleshoot.md](plugins/mods/troubleshoot.md): Find out why a Claude Code mod does nothing: match the symptom or message to its cause, look up refusal messages, and read the debug log.
 - [plugins/org.md](plugins/org.md): Control which plugins Claude Code installs and allows across your organization through managed settings.
@@ -212,7 +212,6 @@ Pages: 220
 - [ship-command-troubleshooting.md](ship-command-troubleshooting.md): Look up a message or a symptom from `/ship` or `/steward`: a missing command, nothing committed or pushed, a watch that didn't start, or one that stopped.
 - [ship-command.md](ship-command.md): Run `/ship` to open a GitHub pull request, get a review, and have Claude work on feedback and failing checks, or `/steward` to skip the review on an open one.
 - [skills.md](skills.md): Create, manage, and share skills to extend Claude's capabilities in Claude Code. Includes custom commands and bundled skills.
-- [slack.md](slack.md): Delegate coding tasks from Slack. This earlier version answers mentions only from Pro, Max, and Ultra accounts in workspaces not connected to Claude Tag.
 - [statusline.md](statusline.md): Configure a custom status bar to monitor context window usage, costs, and git status in Claude Code
 - [sub-agents.md](sub-agents.md): Create and use specialized AI subagents in Claude Code for task-specific workflows and improved context management.
 - [terminal-config.md](terminal-config.md): Fix Shift+Enter for newlines, get a terminal bell when Claude finishes, configure tmux, match the color theme, and enable Vim mode in the Claude Code CLI.

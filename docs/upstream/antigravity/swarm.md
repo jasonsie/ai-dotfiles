@@ -9,7 +9,7 @@ The `/swarm` command runs a team of named agents that split your task, work on t
 
 Note
 
-**Plan availability**: The `/swarm` command is available on **all plans** across the Google Antigravity App and the Antigravity CLI (on business and enterprise accounts, when allowed by organization admin settings).
+**Plan availability**: The `/swarm` command is available on **all plans** across the Google Antigravity App and the Antigravity CLI (on business and enterprise accounts, when allowed by organization admin settings), and in [Remote Agents](/docs/remote-agents#automations-and-swarm).
 
 **Preview**: Swarm is in preview. Every worker is its own agent, so a swarm uses quota much faster than a single conversation.
 
@@ -230,6 +230,8 @@ Use the following guidelines to choose the right approach:
 
 ## Next steps
 
+*   [Build a playable 3D browser world](/docs/learn/build-3d-browser-world): Follow a hands-on walkthrough that pairs four parallel `/swarm` workers with `/browser` verification.
+*   [How AI agents work](/docs/learn/how-agents-work): Compare single agents, subagents, swarms, and Teamwork in the Learn guide.
 *   [Custom subagents](/docs/subagents): Learn how subagents run and how to define your own.
 *   [Teamwork agent teams (`/teamwork`)](/docs/teamwork): Run long-horizon multi-agent projects.
 *   [Boost deep reasoning (`/boost`)](/docs/boost): Apply multi-agent reasoning to hard problems.

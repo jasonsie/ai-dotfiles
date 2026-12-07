@@ -24,19 +24,45 @@ To open the conversation picker inside the TUI, follow these steps:
 /resume
 ```
 
+You can also jump directly to a specific thread from the prompt without opening the picker by passing its conversation ID (or any unique prefix, such as the short ID shown in the status line):
+
+```text
+/resume a1b2c3d4
+```
+
+If no conversation matches the ID—or if a short prefix matches more than one conversation—the CLI reports an error instead of opening the picker.
+
 ### Navigating and searching conversations
 
 The conversation picker displays a list of past conversations sorted by recency (newest first). Use the following controls to interact with the list:
 
-*   **Search**: Start typing to instantly filter conversations by their title, the first line of the first prompt, or conversation ID.
-*   **Navigate**: Use ↑/↓ to scroll through the filtered list.
-*   **Page**: Use ←/→ to page backward and forward through older history blocks.
-*   **Select**: Highlight your target session and press Enter to load it.
-*   **Exit**: Press Esc to clear the search. If the search is empty, Esc closes the picker and returns you to the prompt.
+*   **Search**: start typing to instantly filter conversations by their title, the first line of the first prompt, or conversation ID.
+*   **Navigate**: use ↑/↓ to scroll through the filtered list.
+*   **Page**: use ←/→ to page backward and forward through older history blocks.
+*   **Toggle grouping**: press Ctrl + F to switch between a flat chronological list (**Conversation View**) and conversations grouped by workspace (**Grouped View**) until you close the picker.
+*   **Expand or collapse a group**: in **Grouped View**, press Ctrl + E to expand or collapse the workspace group under the cursor.
+*   **Select**: highlight your target session and press Enter to load it.
+*   **Exit**: press Esc to clear the search. If the search is empty, Esc closes the picker and returns you to the prompt.
 
 The keyboard hints at the bottom of the picker show the available keys:
 
 ![The CLI tab of the conversation picker listing five past conversations, each with its step count and when it was last updated. The cursor is on the second conversation, and the keyboard hints show Navigate, Page, Select, Rename (F2), Delete (F4), Switch Tab, and Go back or Clear search.](/assets/image/docs/cli/resume-navigate.png)
+
+### Grouping conversations by workspace
+
+By default, the `/resume` picker displays a single flat list ordered from most recent to oldest (`none`). When your history spans more than one workspace, you can switch views temporarily or change your default layout:
+
+*   **Switch views temporarily**: press Ctrl + F inside the picker to toggle between **Grouped View** and **Conversation View** without changing your saved configuration. The toggle lasts until you close the picker, and the next `/resume` opens in your default view. In **Grouped View**, press Ctrl + E on a group header or any conversation in that group to expand or collapse it.
+*   **Set a persistent default in the settings panel** (`/config`): run `/config` (or `/settings`), select **Conversation Picker Grouping**, and choose `grouped` (group by workspace) or `none` (flat list).
+*   **Set a persistent default in the configuration file** (`settings.json`): set `pickerGrouping` in `~/.gemini/antigravity-cli/settings.json` (refer to [CLI settings](/docs/settings?tab=cli) for all configuration options).
+
+The following configuration makes workspace grouping the default whenever you open `/resume`:
+
+```json
+{
+    "pickerGrouping": "grouped"
+}
+```
 
 ### Renaming a conversation
 
@@ -137,6 +163,6 @@ The CLI resolves the session in the following sequence:
 
 Explore the following guides to learn more about managing sessions and settings:
 
-*   **[Managing conversations](/docs/cli/conversations)**: Learn about workspace scoping and branching with `/fork`.
+*   **[Managing conversations](/docs/cli/conversations)**: Learn about workspace scoping, branching with `/fork`, and listing, cleaning, or compacting saved conversations with `agy conversations`.
 *   **[CLI reference](/docs/cli/reference)**: View all available slash commands and default keybindings.
 *   **[Settings, rendering, and keybindings](/docs/cli/settings)**: Configure rendering modes and customize keyboard shortcuts.

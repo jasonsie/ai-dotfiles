@@ -22,7 +22,7 @@ Pages: 82
 | writing Markdown docs or READMEs | [styleguide/docguide/style.md](styleguide/docguide/style.md) | 28 |
 | configuring Eclipse CDT for the C++ guide | [styleguide/eclipse-cpp-google-style.xml](styleguide/eclipse-cpp-google-style.xml) | 17 |
 | writing Go: style guide, decisions, best practices | [styleguide/go/best-practices.md](styleguide/go/best-practices.md) | 140 |
-| writing Go: style guide, decisions, best practices | [styleguide/go/decisions.md](styleguide/go/decisions.md) | 128 |
+| writing Go: style guide, decisions, best practices | [styleguide/go/decisions.md](styleguide/go/decisions.md) | 131 |
 | writing Go: style guide, decisions, best practices | [styleguide/go/guide.md](styleguide/go/guide.md) | 20 |
 | writing Go: style guide, decisions, best practices | [styleguide/go/index.md](styleguide/go/index.md) | 9 |
 | configuring Emacs c-style for the C++ guide | [styleguide/google-c-style.el](styleguide/google-c-style.el) | 6 |
@@ -35,11 +35,11 @@ Pages: 82
 | writing Common Lisp: style | [styleguide/lispguide.md](styleguide/lispguide.md) | 75 |
 | writing Common Lisp: programming guide | [styleguide/lispprogrammingguide.md](styleguide/lispprogrammingguide.md) | 29 |
 | writing Objective-C | [styleguide/objcguide.md](styleguide/objcguide.md) | 74 |
-| writing Python | [styleguide/pyguide.md](styleguide/pyguide.md) | 115 |
+| writing Python | [styleguide/pyguide.md](styleguide/pyguide.md) | 116 |
 | configuring pylint for the Python guide | [styleguide/pylintrc](styleguide/pylintrc) | 13 |
-| writing Rust | [styleguide/rustguide.md](styleguide/rustguide.md) | 59 |
+| writing Rust | [styleguide/rustguide.md](styleguide/rustguide.md) | 58 |
 | writing shell scripts (bash) | [styleguide/shellguide.md](styleguide/shellguide.md) | 41 |
-| writing TypeScript | [styleguide/tsguide.md](styleguide/tsguide.md) | 132 |
+| writing TypeScript | [styleguide/tsguide.md](styleguide/tsguide.md) | 134 |
 | writing Verilog | [styleguide/verilogguide.md](styleguide/verilogguide.md) | 172 |
 | writing Vim script: full guide | [styleguide/vimscriptfull.md](styleguide/vimscriptfull.md) | 29 |
 | writing Vim script: style | [styleguide/vimscriptguide.md](styleguide/vimscriptguide.md) | 8 |

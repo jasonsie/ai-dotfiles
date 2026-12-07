@@ -85,7 +85,7 @@ You can inspect and cancel schedules from either surface:
 *   **Ask the agent**: tell the agent to list or cancel its schedules. It uses its task manager tool to show active timers and jobs and to kill the one you name.
 *   **CLI task panel**: run `/tasks` to open the Task Manager. Use the arrow keys to select a timer or recurring job, press k to kill it, press x to remove finished entries, and press Enter for details.
 
-## `/schedule` compared with Automations
+## `/schedule` compared with automations
 
 `/schedule` runs work while you’re still working in the current conversation. For unattended, recurring jobs that should keep running when no conversation is open, use [`/automation`](/docs/commands/automation) to have the agent set up a background automation. For a side-by-side comparison, refer to [`/automation` compared with `/schedule`](/docs/commands/automation#automation-compared-with-schedule).
 

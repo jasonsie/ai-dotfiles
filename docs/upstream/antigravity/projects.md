@@ -3,9 +3,13 @@
 
 # Projects
 
-Available on: Antigravity App, Antigravity CLI
+Available on: Antigravity App, Antigravity CLI, Web
 
 Projects organize multi-folder workspace configurations, isolated agent settings, and conversation histories across Antigravity surfaces.
+
+Remote Agents
+
+In Remote Agents, projects attach external **Resources** (GitHub repositories, Google Drive files, and uploaded files) instead of local folders, and support repeatable environment setup with `/env-setup`. [Learn more](/docs/remote-agents#projects-and-resources).
 
 ## Antigravity App
 
@@ -100,4 +104,4 @@ While interacting in an active session, you can copy and continue your current c
 /fork <project_id>
 ```
 
-When executed, the CLI forks your current conversation and associates the newly created conversation with `<project_id>`.
+When executed, the CLI forks your current conversation and associates the newly created conversation with `<project_id>`. For details on switching between branches and forking in the Antigravity App, see [Fork conversations](/docs/fork?tab=cli).

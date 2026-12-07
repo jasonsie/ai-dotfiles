@@ -7,6 +7,10 @@ Available on: Antigravity App, Antigravity CLI
 
 Talk with the agent out loud, and hear it answer in real time. With **voice mode in Antigravity**, enabled by **Gemini Live**, you speak to Antigravity the way you’d talk to a teammate on a call: give it a task, steer the work while it runs, and answer permission prompts without clicking.
 
+Remote Agents
+
+Voice mode (`/voice live`) and voice dictation (`/voice dictate`, `/record`) aren’t available in remote CLI sessions yet. [Learn more](/docs/remote-agents#current-limitations).
+
 ## Antigravity App
 
 Voice mode in the Antigravity App: ask for a fix out loud, let the agent work, and hear the result. The video has sound.

@@ -89,17 +89,19 @@ Back in the **Trigger** card, select a [schedule preset](#schedule-options).
 In the instructions box's toolbar, select a [permission mode](#permissions-for-scheduled-tasks) and model.
 
 * **Permission mode**: if you leave it unchanged, runs use your Claude Code settings.
-* **Model**: if the model menu reads **Default · Set by admin** and you don't pick another model, runs use the model your organization set in [managed settings](https://code.claude.com/docs/en/managed-settings.md). A [catch-up run](#missed-runs) that starts as the app opens can use the [runtime default for your account](https://code.claude.com/docs/en/model-config.md#default-model-setting) instead.
+* **Model**: when **Only on this computer** is on and your account can use a model your organization set in [managed settings](https://code.claude.com/docs/en/managed-settings.md), the menu button shows **Default** and that model's name. For example, if your organization set Sonnet 4.6, you see **Default · Sonnet 4.6**. Where Desktop can't name the model, the button reads **Default · Set by admin** instead.
+
+  If you then keep **Default**, Desktop starts runs with your organization's model. A [catch-up run](#missed-runs) that starts as the app opens can use the [runtime default for your account](https://code.claude.com/docs/en/model-config.md#default-model-setting) instead.
 
 **9. Create the task**
 
 Click **Create**. If you haven't trusted the folder yet, Desktop asks you to trust it at this point. The task's detail page opens.
 
-To see which model **Default · Set by admin** stands for, click **Run now** on the detail page to run the task at once. Then [open the run's session](#find-a-runs-session), where the row under the prompt box shows the model's name.
+If the model menu read **Default · Set by admin** and you want the model's name, click **Run now** on the detail page to run the task at once. Then [open the run's session](#find-a-runs-session), where the row under the prompt box shows the model's name.
 
 On the detail page, click the pencil icon to open the [**Edit** form](#manage-scheduled-tasks). There you can change the **Description** that Desktop filled in from your instructions, select **Worktree**, or switch the schedule to **Manual** or **Custom**.
 
-You can also create a task by describing what you want in any session. For example, "set up a daily code review that runs every morning at 9am" creates a recurring task. A request like "remind me at 3pm tomorrow to check the deploy" creates a one-time task that disables itself after it fires.
+You can also create a task by describing what you want in any [local Desktop session](https://code.claude.com/docs/en/desktop.md#environment-configuration). For example, "set up a daily code review that runs every morning at 9am" creates a recurring task. A request like "remind me at 3pm tomorrow to check the deploy" creates a one-time task that disables itself after it fires.
 
 ### Dialog with Only on this computer at the top
 
@@ -137,7 +139,7 @@ When you turn on **Only on this computer** under **Advanced settings**, the **Tr
 * **Manual**: no schedule, only runs when you click **Run now**. Useful for saving a prompt you trigger on demand
 * **Custom**: runs on a cron expression that you enter and that is evaluated in your local time, such as `0 9 * * *` for 9:00 AM each day. Write days of the week and months as numbers, since their names aren't accepted. Sunday is `0`, not `7`. The form rejects an expression that runs more often than once per hour.
 
-You can also ask Claude in any Desktop session to set the schedule. Claude isn't held to the once-per-hour limit and can set a single run at a future time. For example, ask "run the test suite every 30 minutes" or "next Monday at 9am, summarize the pull requests merged since Friday."
+You can also ask Claude in a local Desktop session to set the schedule. Claude isn't held to the once-per-hour limit and can set a single run at a future time. For example, ask "run the test suite every 30 minutes" or "next Monday at 9am, summarize the pull requests merged since Friday."
 
 ## How scheduled tasks run
 
@@ -149,6 +151,8 @@ Tasks only run while the desktop app is running and your computer is awake. If y
 >
 > For tasks that need to run even when your computer is off, or that should trigger on an API call or GitHub event, create a [cloud scheduled task](https://code.claude.com/docs/en/routines.md) instead.
 
+If a task's model [requires usage credits](https://code.claude.com/docs/en/model-config.md#fable-and-usage-credits) on your plan, Desktop can skip its runs, including **Run now**. To run the task again, open its [detail page](#manage-scheduled-tasks), then switch the model or choose to continue with usage credits.
+
 ### Find a run's session
 
 To open the session a run started, go to the task's [detail page](#manage-scheduled-tasks) and click that run's row in the **History** list.
@@ -158,7 +162,7 @@ The sidebar's session list can show a **Scheduled** group as well, with one row 
 * **Current layout**: open the [**Group and sort** menu](https://code.claude.com/docs/en/desktop.md#organize-and-find-sessions), select **Show**, then select **Scheduled**. The group starts collapsed, so click its heading to expand it.
 * **Earlier layout**: the group is in the session list with nothing to turn on
 
-In a run's session, whichever way you reached it, you can see what Claude did, review changes, and respond to permission prompts. Claude can edit files, run commands, create commits, and open pull requests, the same as in a session you start yourself.
+In a run's session, you can see what Claude did, review changes, and respond to permission prompts.
 
 ## Missed runs
 
@@ -179,7 +183,7 @@ MCP tools marked [`requiresUserInteraction`](https://code.claude.com/docs/en/mcp
 In the **Code** tab, click **Scheduled** in the sidebar, then click a task in the list to open its detail page. From here you can:
 
 * **Run now**: start the task immediately without waiting for the next scheduled time
-* **Status**: toggle between Active and Paused to pause or resume scheduled runs without deleting the task
+* **Status**: toggle between Active and Paused to pause or resume scheduled runs
 * **Edit**: change the instructions, schedule, folder, or other settings
 * **Review history**: see every past run, including skipped runs. Hover a skipped entry to see why: your computer was asleep, the previous run was still in progress, or other scheduled tasks were already running. Click **Show more** to load older entries.
 * **Review allowed permissions**: see and revoke saved tool approvals for this task from the **Always allowed** panel
@@ -187,7 +191,7 @@ In the **Code** tab, click **Scheduled** in the sidebar, then click a task in th
 
 You can also manage tasks by asking Claude, letting a task update itself, or editing a task's prompt on disk:
 
-* **Ask Claude**: list, create, edit, and pause tasks by asking Claude in any Desktop session. For example, "pause my dependency-audit task" or "show me my scheduled tasks." To delete a task, use the **Delete** button on its detail page.
+* **Ask Claude**: list, create, edit, and pause tasks by asking Claude in a local Desktop session. For example, "pause my dependency-audit task" or "show me my scheduled tasks."
 * **Let a task update itself**: for a task to change its own schedule or prompt with the `update_scheduled_task` MCP tool, click **Run now** and approve the call each time
 * **Edit the prompt on disk**: open `~/.claude/scheduled-tasks/<task-name>/SKILL.md`, or `scheduled-tasks/<task-name>/SKILL.md` under [`CLAUDE_CONFIG_DIR`](https://code.claude.com/docs/en/env-vars) if you set that variable. The file uses YAML frontmatter for `name` and `description`, with the prompt as the body. Changes take effect on the next run. Schedule, folder, and enabled state are not in this file: change them through the Edit form or ask Claude.
 

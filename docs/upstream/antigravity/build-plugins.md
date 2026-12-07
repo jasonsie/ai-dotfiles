@@ -319,6 +319,7 @@ Plugins can bundle [MCP server](/docs/mcp) definitions using the standard `mcpSe
 
 *   **Remote HTTPS (`url` / `serverUrl`) vs. local `stdio` (`command` + `args`)**: Prefer remote HTTPS MCP endpoints or cross-platform Node.js scripts (`"command": "node"`) so your plugin works across macOS, Linux, and Windows.
 *   **User-prompted credentials (`variables`) and OAuth (`oauth`)**: Declare `variables` inside a server entry (`mcpServers.<server>.variables`) to prompt users for API keys in a setup dialog before enabling the plugin, or configure `oauth` for browser-based sign-in.
+*   **Remote Agents compatibility**: [Remote Agents](/docs/remote-agents) runs in an isolated, headless environment and cannot complete interactive local browser logins inside a CLI or `stdio` process. To support Remote Agents, ship a hosted HTTPS MCP server with OAuth or user-prompted header `variables`, or ensure any CLI tool your plugin uses accepts credentials via an environment variable instead of requiring an interactive local browser login.
 
 ```json
 {
@@ -366,6 +367,31 @@ Note
 
 When a plugin declares MCP `variables`, installing it via `agy plugin install` leaves the plugin in a disabled state (`It is disabled until its MCP servers are configured: open /plugin and turn it on to fill them in.`) and `agy plugin enable <name>` prompts you to configure the variables interactively via `/plugin` in the CLI or the **Customizations** panel in the Antigravity App. Plugins that declare only `oauth` (without `variables`) install in an enabled state and prompt for browser sign-in when the MCP server connects.
 
+#### OAuth for local surfaces and Remote Agents
+
+Hosted HTTPS MCP plugins can authenticate users across both local surfaces (Antigravity App, Antigravity CLI, and Antigravity IDE) and [Remote Agents](/docs/remote-agents). How you configure your OAuth provider depends on whether it supports [RFC 7591 Dynamic Client Registration](https://datatracker.ietf.org/doc/html/rfc7591) (DCR):
+
+*   **Open Dynamic Client Registration (RFC 7591)**: If your authorization server exposes a `registration_endpoint` and accepts any `https://` redirect URI, no manual allowlisting or pre-registered client is needed. Antigravity dynamically registers its own OAuth client (`Google Antigravity` on local surfaces and `Google Antigravity Remote` on Remote Agents) and sends the matching redirect URI automatically.
+    
+*   **Dynamic Client Registration with a redirect URI allowlist**: If your authorization server restricts `redirect_uris` during registration, allowlist **both** callback URIs (keep your local entry when adding the Remote Agents entry):
+    
+    ```text
+    # Antigravity App, Antigravity CLI, and Antigravity IDE
+    https://antigravity.google/oauth-callback
+    
+    # Antigravity Remote Agents (antigravity.google.com)
+    https://antigravity.google.com/oauth/callback
+    ```
+    
+*   **No Dynamic Client Registration (pre-registered OAuth client)**: Register both redirect URIs above on your OAuth client:
+    
+    *   **Public PKCE clients (no client secret)**: Declare `oauth.clientId` directly in your plugin’s `mcp_config.json` (as shown in the `cloud-oauth` example above).
+    *   **Confidential clients (requiring a client secret)**: Do not commit a plaintext `clientSecret` in a published plugin’s `mcp_config.json`. Share your pre-registered OAuth client credentials for Remote Agents through the [Antigravity Marketplace partner intake form](https://forms.gle/2EX5RFYPoJe1UgxR9) or your Google partner contact instead.
+
+Note
+
+[Client ID Metadata Documents (CIMD)](/docs/mcp#client-id-metadata-document-cimd) are supported on local surfaces (Antigravity App, Antigravity CLI, and Antigravity IDE 2.6.0 or later), but are not used by Remote Agents. For full OAuth discovery, PKCE, CIMD, and DCR details, see [OAuth in the MCP guide](/docs/mcp#oauth).
+
 Bundled MCP servers appear in the **MCP** tab on the plugin detail page:
 
 ![The MCP tab of the Dart and Flutter plugin detail view in the Antigravity App, listing the bundled dart-mcp-server](/assets/image/docs/plugins/plugin-mcp-tab.png)
@@ -387,9 +413,8 @@ mainAgent: true
 subagent: true
 commandExecutionPolicy: sandbox
 tools:
-  - view_file
-  - grep_search
-  - find_by_name
+  - read_file
+  - search_web
   - send_message
 inheritMcp: true
 ---
@@ -487,7 +512,7 @@ Command hooks run with their working directory (`cwd`) set to `<plugin-root>`, r
 | `SessionStart` | A new conversation is initialized | _(none — flat handler array)_ | Return `{"injectSteps": [{"userMessage": "..."}]}` to inject startup context. |
 | `PreInvocation` | Before the model processes a user turn | _(none — flat handler array)_ | Return `{"injectSteps": [...]}` to attach dynamic context before model generation. |
 | `PostInvocation` | After the model finishes its response turn | _(none — flat handler array)_ | Return `{"injectSteps": [...], "terminationBehavior": "force_continue"}` for post-turn checks. |
-| `PreToolUse` | Before a tool executes | Tool name regex (`"run_command"`, `"mcp_.*"`) | Return `{"decision": "deny", "reason": "..."}` to block, `"ask"` / `"force_ask"` to prompt, or `"overwrite": {...}` to rewrite arguments. |
+| `PreToolUse` | Before a tool executes | Tool name regex (`"run_command"`, `"edit_file|write_file"`, `"call_mcp_tool|mcp_.*"`) | Return `{"decision": "deny", "reason": "..."}` to block, `"ask"` / `"force_ask"` to prompt, or `"overwrite": {...}` to rewrite arguments. |
 | `PostToolUse` | After a tool completes | Tool name regex | Receives the tool call and any error (not the tool output). Use it to log or audit tool calls, and return `{}`. |
 | `Stop` | Before the agent loop finishes | _(none — flat handler array)_ | Return `{"decision": "continue", "reason": "..."}` to prevent completion and keep the agent running until checks pass, or `{}` to allow the stop. |
 
@@ -576,10 +601,43 @@ Verify the following requirements before sharing or submitting your plugin:
 | **MCP `variables` scope** | `variables` is declared inside `mcpServers.<server>.variables` in `mcp_config.json` (not at the root of `mcp_config.json`), and `PLUGIN_ROOT` / `PLUGIN_DATA` are not duplicated in `"env"`. |
 | **Hooks structure & paths** | `<plugin-root>/hooks.json` wraps event arrays in a named hook object, uses relative script paths (`./scripts/...`) rather than `${PLUGIN_ROOT}`, and uses a flat handler array for `Stop`, `SessionStart`, `PreInvocation`, and `PostInvocation`. |
 | **Bundled local logo & executables** | `logo` in `plugin.json` points to a bundled 1:1 square file inside the plugin (such as `"assets/logo.svg"`), and helper executables are placed under `scripts/` so they retain `0755` permissions in Marketplace bundles. |
+| **OAuth redirect URIs & clients** | Hosted HTTPS MCP plugins using OAuth either support open [RFC 7591 Dynamic Client Registration](https://datatracker.ietf.org/doc/html/rfc7591) (accepting any `https://` redirect URI), allowlist both `https://antigravity.google/oauth-callback` (local) and `https://antigravity.google.com/oauth/callback` (Remote Agents), or provide a pre-registered OAuth client (never commit a plaintext `clientSecret` in `mcp_config.json`). |
 
 ### Publish to the Antigravity Marketplace
 
 Once your plugin passes `agy plugin validate` (with zero errors and no unresolved warnings on Antigravity files) and includes a complete `plugin.json` (`name`, `displayName`, `description`, `version`, `logo`, `suggestedPrompts`, and `author`), `README.md`, and bundled logo asset, submit it through the [Antigravity Marketplace partner intake form](https://forms.gle/2EX5RFYPoJe1UgxR9).
+
+### Share deep links to your plugin
+
+Once your plugin is published in the Antigravity Marketplace, you can embed `antigravity://` deep links in your documentation, release notes, or GitHub `README.md` so signed-in users can jump directly to your plugin’s detail page in the Antigravity App:
+
+| Destination | Deep link URL |
+| --- | --- |
+| **Partner plugin detail page** | `antigravity://customizations/marketplaces/antigravity-plugins-partners/plugins/<plugin-name>` |
+| **Partner plugin (short link)** | `antigravity://plugin/<plugin-name>?marketplace=antigravity-plugins-partners` |
+| **Google plugin detail page** | `antigravity://customizations/marketplaces/antigravity-plugins-official/plugins/<plugin-name>` |
+| **Google plugin (short link)** | `antigravity://plugin/<plugin-name>` |
+| **Marketplace skill detail page** | `antigravity://customizations/marketplaces/<marketplace>/skills/<skill-name>` |
+| **Marketplace browse tab** | `antigravity://customizations/marketplaces` |
+
+Replace `<plugin-name>` with the `name` field from your published `plugin.json` manifest. If a link names an unknown catalog entry, the Antigravity App safely falls back to the **Customizations > Marketplace** browse tab. Pair your deep link with a link to [Download Antigravity](/download) for new users and the matching CLI install command for terminal users:
+
+```html
+<!-- HTML link for partner documentation -->
+<a href="antigravity://customizations/marketplaces/antigravity-plugins-partners/plugins/my-plugin">
+  Open in Antigravity
+</a>
+```
+
+```bash
+# Install a published partner plugin from the Antigravity CLI
+agy plugin install my-plugin@antigravity-plugins-partners
+
+# Install a published Google plugin from the Antigravity CLI
+agy plugin install my-plugin
+```
+
+You can also link to your plugin’s web card on the [Marketplace catalog](/docs/marketplace/?plugin=stripe#browse-marketplace-plugins) using `https://antigravity.google/docs/marketplace/?plugin=<plugin-name>#browse-marketplace-plugins`.
 
 * * *
 

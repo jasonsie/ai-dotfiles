@@ -48,7 +48,7 @@ These keybindings apply to Antigravity CLI only. They don’t work in the Antigr
 | --- | --- | --- |
 | **Clear TUI screen** | Ctrl + L | Clear terminal output |
 | **Enter / submit** | Enter | Submit prompts or choices |
-| **Submit (alternate)** | Alt + M | Send one message the opposite way from your **Queued Messages** setting: right away instead of queued, or queued instead of right away (`prompt.submit_alternate`) |
+| **Submit (alternate)** | Alt + M | Send one message the opposite way from your **Queued Messages** setting: after the current step instead of queued until the turn ends, or queued instead of mid-turn (`prompt.submit_alternate`) |
 | **Escape / cancel** | Esc / Ctrl + C | Esc stops the stream, closes menus, or clears the prompt. Ctrl + C interrupts a running turn, or exits when you press it twice. |
 | **Exit CLI** | Ctrl + D | Terminate CLI TUI session |
 | **Suspend CLI** | Ctrl + Z | Push CLI session to terminal background |

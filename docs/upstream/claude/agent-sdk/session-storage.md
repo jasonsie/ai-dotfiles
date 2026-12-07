@@ -209,8 +209,15 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import { S3Client } from "@aws-sdk/client-s3";
 import { S3SessionStore } from "./S3SessionStore"; // copied from examples/session-stores/s3
 
+const bucket = process.env.TRANSCRIPT_BUCKET;
+if (!bucket) {
+  throw new Error(
+    "Set the TRANSCRIPT_BUCKET environment variable to the name of an S3 bucket your AWS account owns"
+  );
+}
+
 const store = new S3SessionStore({
-  bucket: "my-claude-sessions",
+  bucket,
   prefix: "transcripts",
   client: new S3Client({ region: "us-east-1" }),
 });
@@ -270,7 +277,7 @@ If you don't want a fresh session to leave a transcript on local disk, set `CLAU
 
 If you set `CLAUDE_CONFIG_DIR` to a temp directory and sign in with a [claude.ai login](https://code.claude.com/docs/en/authentication.md#credential-management) or an [`apiKeyHelper`](https://code.claude.com/docs/en/settings-reference#apikeyhelper) in your user `settings.json`, the run fails with `Not logged in`. To authenticate the run, set a long-lived token, set an API key, or copy your config files:
 
-* **Long-lived token**: if you run the agent yourself under your own Claude subscription, set `CLAUDE_CODE_OAUTH_TOKEN` in `env` to a token from [`claude setup-token`](https://code.claude.com/docs/en/authentication#generate-a-long-lived-token). You can only make model requests with that token, so your [claude.ai connectors](https://code.claude.com/docs/en/mcp.md#use-mcp-servers-from-claude-ai) aren't available in that run.
+* **Long-lived token**: if you run the agent yourself under your own Claude subscription, set `CLAUDE_CODE_OAUTH_TOKEN` in `env` to a token from [`claude setup-token`](https://code.claude.com/docs/en/authentication#generate-a-long-lived-token).
 * **API key**: set `ANTHROPIC_API_KEY` in `env`.
 * **Config files**: if you sign in through files in your usual config directory, such as OAuth credentials or an `apiKeyHelper` in your user `settings.json`, copy them into the temp directory.
 

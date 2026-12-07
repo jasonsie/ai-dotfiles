@@ -109,7 +109,7 @@ To rename a side question, double-click its name in the tab header, type a new n
 
 #### Promote or delete a side question
 
-To turn a side question into a full conversation, wait for it to finish, and then click **Promote to Conversation** in the tab header. If you’re asked where to create the conversation, such as the current folder or a new worktree, choose one. Antigravity opens the new conversation and closes the side question tab. You can’t promote a side question that’s still running or one that you asked in a subagent’s conversation.
+To turn a side question into a full conversation, wait for it to finish, and then click **Continue as a New Conversation** in the tab header. If you’re asked where to create the conversation, such as the current folder or a new worktree, choose one. Antigravity opens the new conversation and closes the side question tab. You can’t promote a side question that’s still running or one that you asked in a subagent’s conversation.
 
 To permanently delete a side question, click **Delete Side Question** in the tab header, and then click **Delete** to confirm. You can’t undo this action.
 
@@ -152,6 +152,7 @@ The CLI copies the full Markdown of the answer on screen, or of the most recent 
 
 ## Next steps
 
+*   **[Fork conversations](/docs/fork)**: branch a conversation into a full parallel session in the current folder, a new Git worktree, or the CLI.
 *   **[Context command (`/context`)](/docs/cli/commands/context)**: visualize how your main conversation consumes the model’s context window.
 *   **[Side panel and Overview panel](/docs/side-panel)**: open side questions and other tabs next to your conversation in the Antigravity App.
 *   **[Permissions](/docs/permissions)**: control which tool calls the agent, and any side question, can make without asking.

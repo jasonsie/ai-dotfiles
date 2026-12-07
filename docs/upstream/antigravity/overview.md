@@ -66,7 +66,7 @@ Gemini 4 NeonMedium
 
 Model
 
-Gemini 4 Neon _Medium_NewGemini 4 Carbon _Medium_NewGemini 4 Argon _Medium_Leaving SoonGemini 4 Hydrogen _Medium_NewOrchestrator _Gemini 4 Neon Medium_NewGemini 3.8 Flash _Medium_Leaving SoonClaude Sonnet 5.5 _Thinking_NewClaude Opus 5.5 _Thinking_NewGPT-OSS 120B _Medium_
+Gemini 4 Neon _Medium_NewGemini 4 Carbon _Medium_NewGemini 4 Hydrogen _Medium_NewOrchestrator _Gemini 4 Neon Medium_NewClaude Sonnet 5.5 _Thinking_NewClaude Opus 5.5 _Thinking_New
 
 TerminalsProject
 
@@ -175,7 +175,7 @@ Gemini 4 Neon Medium
 
 Model
 
-Gemini 4 NeonMediumNewGemini 4 CarbonMediumNewGemini 4 ArgonMediumLeaving SoonGemini 4 HydrogenMediumNewOrchestratorGemini 4 Neon MediumNewGemini 3.8 FlashMediumLeaving SoonClaude Sonnet 5.5 (Thinking)NewClaude Opus 5.5 (Thinking)NewGPT-OSS 120B (Medium)
+Gemini 4 NeonMediumNewGemini 4 CarbonMediumNewGemini 4 HydrogenMediumNewOrchestratorGemini 4 Neon MediumNewClaude Sonnet 5.5 (Thinking)NewClaude Opus 5.5 (Thinking)New
 
 Preview README.mdproject\_review.md
 
@@ -287,7 +287,7 @@ Google platform integrations
 
 Curated bundles of skills, MCP servers, and extensions engineered with product teams across Google—including Firebase, Android, Modern Web, Chrome DevTools, Flutter, Google Cloud Data, Maps, Science, and the Antigravity SDK.
 
-[View all bundles](/docs/build-with-google/)
+[View all bundles](/docs/build-with-google/)[Plugin Marketplace](/docs/marketplace/#browse-marketplace-plugins)
 
 * * *
 
@@ -304,6 +304,8 @@ Experience the model selector directly below. Antigravity lets you adjust reason
 † Available with paid Google AI Pro plans or on trial with eligible premium devices. To switch to a paid Google AI Pro plan, [submit a request](https://one.google.com/support).
 
 ‡ In [Gemini Enterprise](/docs/enterprise#supported-models-in-gemini-enterprise), Orchestrator only runs Gemini 4 Carbon (High) as the planner paired with Gemini 4 Hydrogen (High) as the executor; custom planner and executor selection is available on Google AI Pro and Google AI Ultra only.
+
+Greyed-out models are shown for reference and require a paid Google AI Pro or Google AI Ultra plan. See [Plans](/docs/plans) for details.
 
 * * *
 
@@ -452,27 +454,27 @@ Explore the documentation across six core architectural pillars:
 
 [
 
-Start Here
+Start here
 
-Get Started
+Get started
 
 Install the Antigravity App, set up the CLI, integrate the SDK, and configure IDE extensions.
 
 ](/docs/getting-started/)[
 
-Concepts
+Concepts and guides
 
 Learn
 
-Master foundational concepts including Workspaces, Git Worktrees, and Sessions.
+Build AI engineering fundamentals (prompting, context, and agents), then follow step-by-step build guides.
 
-](/docs/features/)[
+](/docs/learn/)[
 
 Extensibility
 
 Extend
 
-Author custom Skills (`SKILL.md`), connect MCP Servers, and define Lifecycle Hooks.
+Author custom skills (`SKILL.md`), connect MCP servers, and define lifecycle hooks.
 
 ](/docs/skills/)[
 
@@ -480,7 +482,7 @@ Security
 
 Enterprise
 
-Corporate SSO & BYOID, Regional Data Residency, VPC Service Controls, and Cloud Logging.
+Corporate SSO and BYOID, regional data residency, VPC Service Controls, and Cloud Logging.
 
 ](/docs/enterprise/)[
 
@@ -488,7 +490,7 @@ Ecosystem
 
 Build with Google
 
-Firebase, Chrome DevTools, Android CLI, Dart & Flutter, Science, and Data Agent Kit skills.
+Firebase, Chrome DevTools, Android CLI, Dart and Flutter, Science, and Data Agent Kit skills.
 
 ](/docs/build-with-google/)[
 

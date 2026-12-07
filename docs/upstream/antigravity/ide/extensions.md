@@ -89,9 +89,11 @@ If you are an individual developer, you can sign in with any personal Google Acc
 
 For enterprise developers, Antigravity integrates directly with **Gemini Enterprise** and Google Cloud governance (currently in **Preview** for Android Studio):
 
-1.  Click **Sign In** and select **Sign in with Gemini Enterprise**.
-2.  Authenticate using your corporate identity (including BYOID and Workforce Identity Federation).
-3.  Select your target **Google Cloud Project** and **Region** when prompted.
+1.  In VS Code, Visual Studio, or Eclipse, open the Antigravity panel and select **Use Business Account**. _(For IntelliJ-based IDEs, Zed, and Xcode, configure your authentication method in JSON settings instead — see [Agent configuration](/docs/install?tab=ide#agent-configuration-authtype).)_
+2.  Under **Business Account Sign In**, choose your organization’s sign-in method:
+    *   **Standard Google Cloud, Google Workspace, or Cloud Identity accounts**: Click **Continue with Google Cloud**.
+    *   **BYOID / Workforce Identity Federation (WIF)**: Skip **Continue with Google Cloud**, expand **Use Advanced SSO Config**, paste your administrator’s provider resource name into **WIF Config**, and click **Sign In with SSO**.
+3.  Complete browser authentication, then select your billing model and license (or target **Google Cloud Project** and **Region** when prompted).
 4.  **Enterprise guarantees**: Review the following enterprise protections:
     *   **Data privacy**: Your code, prompts, and agent transcripts are **never** used to train Google foundation models.
     *   **Compliance**: All agent interactions operate under the enterprise-grade Google Cloud Terms of Service.

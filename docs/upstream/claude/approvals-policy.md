@@ -71,7 +71,7 @@ Once the change merges, new pull requests get the new rules, and open ones get t
 
 To give a directory its own rules beside the root policy file, add a `.claude/approvals.yml` inside it, such as `services/billing/.claude/approvals.yml`.
 
-For each changed file, Approvals walks up from that file's directory. The first enforcing policy file that covers the changed file, and in which a rule with a `verdict` [applies](#how-rules-combine-into-one-verdict), decides for it. A `nested: inherit` rule in a policy file higher up counts as one of the deciding policy file's rules.
+For each changed file, Approvals walks up from that file's directory. The deciding policy file is the first enforcing one that covers the changed file and contains a rule with a `verdict` key that [applies](#how-rules-combine-into-one-verdict) to that file.
 
 * **The nearest policy file decides**: it can ask for less than the root policy file. Above it, only rules marked `nested: inherit` still count.
 * **`paths` start at the directory**: in `services/billing/.claude/approvals.yml`, write `api/**` to match the files under `services/billing/api/`
@@ -79,11 +79,16 @@ For each changed file, Approvals walks up from that file's directory. The first 
 * **Each policy file has its own `mode`**: while the root policy file observes, none of its rules count under a directory's enforcing policy file, the `nested: inherit` rules included
 * **Some custom classifiers go only under `advisory`**: that's a classifier whose [`tools`](https://code.claude.com/docs/en/approvals-classifiers#tools) list `reviewers` or `labels`, or that has an [input](https://code.claude.com/docs/en/approvals-classifiers.md#inputs) with no `merge`. List it in an enforced rule with no `if`. If a rule reads its result, the check on pull requests under a directory's policy file can read **Cannot evaluate: classifier outside advisory**
 
+## Rules for the whole file
+
+Follow these rules in every part of the file:
+
+* **Keys and fixed values**: write keys, and fixed values such as `observe` and `approves`, in lower case. Approvals refuses a file that has an unknown key
+* **Purposes, patterns, and conditions**: put double quotes around every purpose, `paths` pattern, and condition
+* **`!` items**: put double quotes around each `"!"` item outside a condition. Inside a condition, a `!` item takes single quotes. Approvals refuses a file that has an unquoted `!` item
+* **YAML**: keep the file to one YAML document, or Approvals refuses the file. Indent with spaces. Anchors, aliases, and `!!` tags draw at least a warning
+
 ## Top-level keys
-
-Approvals refuses a file that has an unknown key. Write keys, and fixed words such as `observe` and `approves`, in lower case. Put double quotes around every purpose, pattern, condition, and `"!"` item.
-
-Keep the file to one YAML document, quote each `!` item, and indent with spaces, or Approvals refuses the file. Anchors, aliases, and `!!` tags draw a warning.
 
 Write these keys at the top level of the file:
 
@@ -98,7 +103,7 @@ Write these keys at the top level of the file:
 
 ## Rule keys
 
-Give each rule a `purpose`, `paths`, and at least one of `verdict`, `advisory`, `findings`, and `reuse`. If `reuse` is the only one of the four that a rule has, the value of `reuse` has to be `false` or name a classifier. A rule with no `verdict` asks nobody and [covers](#how-rules-combine-into-one-verdict) no file.
+To add a rule to your policy file, give the rule the `purpose` and `paths` keys, and at least one of the `verdict`, `advisory`, and `findings` keys.
 
 You can write these keys on a rule:
 
@@ -113,7 +118,7 @@ You can write these keys on a rule:
 | [`reuse`](#reuse) | Condition or map | Keep nothing | What still counts after a push that changes the diff |
 | [`findings`](#findings) | Map | No list | Who may close a classifier's finding |
 | [`use`](#locals-and-use) | List of `"@name"` | | Locals whose keys are copied into the rule |
-| `mode` | `enforce`, `observe` | The file's | A rule that observes neither [applies nor covers](#how-rules-combine-into-one-verdict) a file |
+| `mode` | `enforce`, `observe` | The file's | Only an enforced rule [applies to or covers](#how-rules-combine-into-one-verdict) a file |
 | `nested` | `overwrite`, `inherit` | The file's | `inherit` keeps the rule in force under the policy files below |
 | `run` | `sequential`, `parallel` | The file's | Whether the rule's own classifiers start in turn or together |
 
@@ -126,7 +131,7 @@ Write each pattern as a path from the directory that holds the `.claude` folder.
 | `*` | Any characters within one folder |
 | `**` | Any number of folders, dot folders too. It has to be a whole segment, as in `**/*.go` |
 | `{a,b}`, `[ab]`, `?` | Alternatives, one character of a set, and any one character |
-| `infra/**` | Every file in the folder. A bare `infra` matches no file in it |
+| `infra/**` | Every file in the folder. A bare `infra` matches no file in it, and `infra/` is refused |
 | `*.md` | Markdown files beside the policy file's `.claude` folder. For any depth, write `**/*.md` |
 | `"!docs/**"` | Takes the files out of this rule only. A rule needs at least one pattern with no `!` |
 
@@ -136,8 +141,8 @@ Write a condition as `true`, `false`, or one double-quoted string with a fact's 
 
 * **Operators**: `=`, `!=`, `<`, `<=`, `>`, `>=`
 * **Joining**: `AND` and `OR` in capitals. Use parentheses to mix the two.
-* **Lists**: write `ANY` or `ALL` before `pr/authors` and `pr/approved_by`. Where the condition leads to a lighter verdict, use `ALL`: with `ANY`, one listed author relaxes the rule for everyone else's commits. Where it leads to a stricter one, use `ANY`: with `ALL`, one unlisted author switches it off.
-* **Quotes**: single quotes around a login or a branch pattern, and none around a team, a `bot:` name, or a fact, as in `"ALL pr/authors = ['ana-acme', acme/payments]"`
+* **Lists**: write `ANY` or `ALL` before `pr/authors` and `pr/approved_by`. Where the condition leads to a lighter verdict, use `ALL`: with `ANY`, one listed author relaxes the rule for everyone else's commits. Where it leads to a stricter one, use `ANY`: with `ALL`, one unlisted author switches it off. To test for an empty list, write neither, as in `"pr/approved_by = empty"`.
+* **Quotes**: single quotes around a login, a branch pattern, or a whole `!` item in a [list of people](#people-lists), as in `"ANY pr/authors = [humans, '!acme/interns']"`. No quotes around a team, a `bot:` name, or a fact without a `!`, as in `"ALL pr/authors = ['ana-acme', acme/payments]"`
 * **Classifiers**: `claude/code_review = pass`, `repo/change_risk <= medium`, and the other forms under [Read a classifier's answer from a rule](https://code.claude.com/docs/en/approvals-classifiers.md#read-a-classifier’s-answer-from-a-rule)
 
 A fact comes from the pull request itself:
@@ -149,7 +154,7 @@ A fact comes from the pull request itself:
 | `rule/files_changed`, `rule/files_added`, `rule/files_removed` | `"rule/files_changed = pr/files_changed"` | Counts among the files that this rule's `paths` match |
 | `pr/authors` | `"ALL pr/authors = bot:dependabot"` | Accounts that wrote or pushed a commit, and the account that opened the pull request |
 | `pr/opened_by` | `"pr/opened_by = acme/release"` | The account that opened the pull request. After someone else pushes to a bot's pull request, an override on `pr/opened_by = bot:dependabot` stops lowering what the rule asks for |
-| `pr/approved_by` | `"ANY pr/approved_by = acme/security"` | People with write access who approved the current diff. Authors and bots aren't among them. Also takes `= empty` and `!= empty` |
+| `pr/approved_by` | `"ANY pr/approved_by = acme/security"` | People with write access who approved the current diff. Authors and bots aren't among them. Also takes `= empty` and `!= empty`, with no `ANY` or `ALL` |
 | `pr/base` | `"pr/base = 'release/**'"` | The branch that the pull request targets |
 
 ### `verdict`
@@ -158,8 +163,8 @@ A `verdict` says what Claude does and who has to approve. In a rule's `verdict`,
 
 | Field | Values | Description |
 | :- | :- | :- |
-| `claude` | `approves`, `comments`, `blocks` | `approves`: Claude can post an approving review once the **Claude Approvals** check passes, if [every rule that applies says so and every changed file is covered](#how-rules-combine-into-one-verdict). The field starts no review, so where the rule reads no classifier, Claude can approve a change that no review has read. `comments`: Claude doesn't approve. `blocks`: the check fails, whoever approves |
-| `seats` | `0` to `16`, or a list of up to eight sets | How many [people](#how-people’s-approvals-are-counted) have to approve. A number `N` is short for `[{ count: N, from: humans }]`. Refused beside `blocks` |
+| `claude` | `approves`, `comments`, `blocks` | `approves`: Claude can post an approving review once the **Claude Approvals** check passes, if [every rule that applies says so and every changed file is covered](#how-rules-combine-into-one-verdict). `comments`: Claude withholds its approval. `blocks`: the check fails |
+| `seats` | `0` to `16`, or a list of up to eight sets | How many [accounts](#how-people’s-approvals-are-counted) the rule requires. The author [can be one of them](#whether-a-pull-request’s-author-counts). A number `N` is short for `[{ count: N, from: humans }]`. Refused with `claude: blocks` |
 | `max_age` | A whole number and `s`, `m`, `h`, or `d`, from `1m` to `83d` | How long an evaluation's results count. After that, the check fails with the title **Results are older than the policy allows** |
 
 Give each set in `seats` a `count`, from `1` to `16`, and a `from`, which is a [people list](#people-lists). Every set has to be filled, and one person can fill a seat in several sets.
@@ -178,9 +183,9 @@ A people list names accounts. Write one as a set's `from` under [`seats`](#verdi
 | `acme/payments` | A team of the repository's GitHub organization |
 | `bot:dependabot` | One bot, with no `[bot]` suffix. `bot:claude` means Claude's apps |
 | `pr/authors`, `pr/opened_by` | The accounts that the fact holds |
-| `"!pr/authors"` | Takes accounts away. Quote it, and put it beside an item with no `!` |
+| `"!pr/authors"` | Takes accounts away. Quote it, with single quotes in a condition, and put it beside an item with no `!` |
 
-If a set's `from` admits Claude, for example through `bots`, `everyone`, or `bot:claude`, and every rule that applies says `approves`, Approvals counts a seat in that set as filled before Claude approves. The **Claude Approvals** check can then pass with no person's approval.
+If a set's `from` list includes Claude, for example through `bots`, `everyone`, or `bot:claude`, and every applicable verdict says `approves`, Approvals can count Claude toward that set. The **Claude Approvals** check can then pass without human review.
 
 ### `override`
 
@@ -226,15 +231,15 @@ Write `reuse` in one of these forms:
 | `seats: <condition>` | People's approvals |
 | `<classifier>: <condition>` | That classifier's earlier answer |
 | `reuse: <condition>` | Both: the seats and the classifiers that the rule reads |
-| `false` | Nothing. `unset`, in an override, removes the rule's value |
+| `false` | Nothing, once a push changes one of the rule's files. `unset`, in an override, removes the rule's value |
 
 Before you rely on `reuse`, check these cases:
 
 * **Every rule that matches the files**: write `reuse` on each of them
 * **When `claude/diff` gives no answer**: a condition that reads it keeps nothing
-* **After a dismissal or a force-push**: the example keeps no approval that GitHub dismissed, and normally none given before a force-push. `reuse` can keep them under a `seats` condition that reads `claude/diff` and no other classifier, such as `"claude/diff <= same_intent"`.
-* **Earlier authors count too**: where `reuse` keeps `seats`, people who held the [author's seat](#whether-a-pull-request’s-author-counts) at an earlier commit can continue to count. Two of them can fill `seats: 2` with nobody approving. To prevent that, exclude authors from the set with `"!pr/authors"`.
-* **Files that a push left alone**: in a policy file that writes `reuse`, an approval can outlast a push to other files only. Those can be files that no rule covers, or whose rules couldn't count that person. An approval that GitHub dismissed normally doesn't
+* **After a dismissal or a force-push**: if the rules on the changed files use the example, an approval stops counting when GitHub dismisses it at a push. It also stops counting after a force-push that changes the diff and replaces the approved commit, as a rebase, amend, or squash does. You can keep those approvals with a `seats` condition whose only classifier is `claude/diff`, such as `"claude/diff <= same_intent"`.
+* **Earlier authors count too**: if your `reuse` key keeps approvals, people who [counted without approving](#whether-a-pull-request’s-author-counts) at an earlier commit can continue to count. Two such authors can meet `seats: 2` without anyone approving. To prevent that, exclude authors in the rule's verdict and overrides, as in `seats: [{ count: 2, from: [humans, "!pr/authors"] }]`.
+* **Pushes to other files**: once a policy file has a `reuse` key, a person's approval can still count after a push that changes only files where it couldn't count. Files that no rule covers are one example.
 
 ### `findings`
 
@@ -242,7 +247,7 @@ A classifier can report findings as review threads, and a condition can read the
 
 Until a rule's `findings` lists who may close findings, a person's resolve alone doesn't lower `.severity`. A classifier needs no list to close its own finding, as Code Review can when a later review finds it fixed.
 
-This example lets the `acme/leads` team, less the pull request's authors, close Code Review's findings:
+This example lets the `acme/leads` team close Code Review's findings, excluding the pull request's authors:
 
 ```yaml theme={null}
 # in .claude/approvals.yml, on a rule with no if, beside verdict
@@ -257,8 +262,8 @@ Under `findings`, write `resolution` with one of these values:
 | :- | :- |
 | A [people list](#people-lists) | One list for every classifier's findings. `resolution: humans` lets people with write access close them, the author included |
 | A map of classifier names to lists | A list for each classifier |
-| A list of sets, each `{ if, from }` | Each `if` can read `finding/severity`, as in `{ if: "finding/severity >= high", from: acme/leads }`. Where each `if` reads `finding/severity` alone, the first set whose `if` is true decides. End with a set that has no `if` |
-| `nobody` | No person's resolve alone closes a finding. A classifier can close its own findings |
+| A list of sets, each `{ if, from }` | Each set's `if` condition can read `finding/severity`, as in `{ if: "finding/severity >= high", from: acme/leads }`. When your conditions read only `finding/severity`, the first set whose condition is true decides. End with a set that omits the `if` key |
+| `nobody` | A person's resolve alone leaves the finding open. A classifier can close its own findings |
 
 To let people close findings, put a list on a rule that has no `if` and covers the finding's file. Put that rule in the [policy file that decides](#policy-files-in-subdirectories) for the file. For a resolve alone to count, every list that applies to that file has to admit the person who resolves.
 
@@ -294,8 +299,8 @@ rules:
 Check what a local can hold and where you can use it:
 
 * **What a local holds**: text, a number, `true` or `false`, a list, or one map
-* **Where `"@name"` can stand**: for the whole of `paths`, a people list, `seats`, `verdict`, or `override`, and for one item of `paths`, a people list, or `seats`. Inside a condition it takes no quotes of its own, as in `"pr/files_changed > @many"`.
-* **What `use` copies**: `verdict`, `override`, `if`, `paths`, `reuse`, `advisory`, and `findings`. What the rule writes itself wins: key by key inside `verdict`, `findings`, and a `reuse` map, and whole for any other key.
+* **Where `"@name"` can stand**: for the whole of `paths`, a people list, `seats`, `verdict`, or `override`, and for one item of `paths`, a people list, or `seats`. Inside a condition, write it unquoted, as in `"pr/files_changed > @many"`.
+* **What the `use` key copies**: the `verdict`, `override`, `if`, `paths`, `reuse`, `advisory`, and `findings` keys. Values you set on the rule replace the copied ones: key by key inside `verdict`, `findings`, and a `reuse` map, and as a whole for any other key.
 
 ## How rules combine into one verdict
 
@@ -307,8 +312,8 @@ Approvals takes the strictest of the verdicts that apply: `blocks` outranks `com
 
 Approvals picks a policy file, then rules, then verdicts:
 
-1. **The policy file**: for each changed file, the [nearest enforcing one](#policy-files-in-subdirectories) that covers it and in which a rule with a `verdict` applies. `nested: inherit` rules in policy files higher up count as its rules.
-2. **The rules**: the ones that apply to each changed file.
+1. **The policy file**: for each changed file, the [nearest enforcing one](#policy-files-in-subdirectories) that covers it and contains a rule with a `verdict` key that applies.
+2. **The rules**: the ones that apply to each changed file, in that policy file or marked `nested: inherit` in a policy file higher up.
 3. **Each rule's verdict**: its own, or its first true [`override`](#override).
 4. **One verdict for the pull request**: the strictest across all changed files. One person can fill a seat in several rules, and the shortest `max_age` applies.
 
@@ -316,10 +321,10 @@ Under an enforced policy, these cases end another way:
 
 | Case | What happens |
 | :- | :- |
-| No rule covers a changed file | Nobody is asked to review that file. A [protected file](#protected-files) can still need a person. Claude doesn't approve the pull request |
-| No rule covers any changed file | Normally no check appears. Where GitHub requires the check on the default branch, it normally ends neutral, with the title **Nothing ran, not blocking: no file is covered**. GitHub counts that as passing. With no root policy file, a pull request that changes no file under a directory's policy file can get no check, so a required check waits |
+| No rule covers a changed file | Approvals sets requirements for the covered files only, but can still require one person for a [protected file](#protected-files) |
+| No rule covers any changed file | Normally no check appears. If GitHub requires the check on the default branch, it normally ends neutral, with the title **Nothing ran, not blocking: no file is covered**. GitHub counts that as passing |
 | Rules cover a changed file, and none applies | The check fails, with a title that starts **No rule applies to** |
-| A file moves between a path that rules cover and one that they don't | No check appears, and Claude comments that Approvals did not run. Where GitHub requires the check, the pull request waits |
+| A file moves between a path that rules cover and one that they don't | Claude comments that Approvals did not run. If GitHub requires the check, you need permission to bypass that requirement to merge |
 
 To avoid these, cover every path with root rules that have no `if`, as the first rule of the [starter policy](#how-a-policy-file-works) does.
 
@@ -360,7 +365,7 @@ Where a rule covers a changed file, Approvals normally [asks for a person](#who-
 * **Git files**: `.gitmodules`, `.gitattributes`, symlinks, and submodule pointers
 * **Code owners**: any file named `CODEOWNERS`
 
-Don't rely on other files being protected. Write a rule for the ones that matter to you, such as `.github/`, `CLAUDE.md`, `AGENTS.md`, `.mcp.json`, and the rest of `.claude/`.
+Don't rely on other files being protected. Write a rule for the ones that matter to you, such as the `.github` folder, `CLAUDE.md`, `AGENTS.md`, `.mcp.json`, and the rest of the `.claude` folder.
 
 ### Who has to approve a change to a protected file
 

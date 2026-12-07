@@ -3,7 +3,7 @@
 
 # Browser use
 
-Available on: Antigravity App, Antigravity CLI, IDE extensions, Antigravity IDE
+Available on: Antigravity App, Antigravity CLI, Web, IDE extensions, Antigravity IDE
 
 In Google Antigravity, the agent can open web pages, interact with your running application, inspect console errors and failed network requests, take screenshots, and verify visual fixes before finishing a task.
 
@@ -11,7 +11,7 @@ Note
 
 **Availability across surfaces and accounts**:
 
-*   **Built-in browser agent (Antigravity App `v2.30.0+`)**: Rolling out on macOS, Windows, and Linux for **personal Google Accounts** across Free, Plus, Google AI Pro, and Google AI Ultra plans. No separate browser install or setup is required. Not yet available for business or enterprise accounts, [Remote Agents](/docs/remote-agents), or SSH workspace windows.
+*   **Built-in browser agent (Antigravity App `v2.30.0+`)**: Rolling out on macOS, Windows, and Linux for **personal Google Accounts** across Free, Plus, Google AI Pro, and Google AI Ultra plans. No separate browser install or setup is required. Not yet available for business or enterprise accounts or SSH workspace windows. For browser automation inside remote environments, see [Remote Agents](/docs/remote-agents#browser-use).
 *   **Chrome DevTools browser subagent ([`/browser`](/docs/commands/browser))**: Available in the **Antigravity CLI**, on business and enterprise accounts in the Antigravity App (unless disabled by your administrator), and in local workspaces in the [Antigravity IDE](/docs/ide/browser) (`v2.6.0+`, and the Google Antigravity VS Code extension `v1.9.0+`). The manual **built-in browser** side panel is available on all desktop Antigravity App accounts (`v2.26.0+`).
 
 Browser use in the Antigravity App: ask the agent to playtest a local checkout page, watch the browser subagent open localhost:5174/checkout in the built-in browser and reproduce a calculation error, inspect the Review diff after the code fix, and verify the updated total with zero console errors.
@@ -142,13 +142,13 @@ In the Antigravity App (`v2.30.0+`), open **Settings** > **Browser** to manage b
 
 ![The Browser page in Antigravity App Settings showing Built-in Browser preferences for Open Links In, Download Location, and Browsing History above Browser Subagent with Browser Actuation Rules](/assets/image/docs/browser/browser-settings.png)
 
-### Built-in Browser
+### Built-in browser
 
 *   **Open Links In**: Choose whether clicking web links in chat opens them in the **Built-in Browser** (default) or your **External Browser**.
 *   **Download Location**: View, **Change…**, or **Reset** the folder where built-in browser downloads are saved (`~/Downloads` by default).
 *   **Browsing History**: Click **Clear** to remove visited URLs and address-bar autocomplete suggestions. (To clear cookies and storage for a specific site, click the security icon in that site’s address bar and choose **Delete cookies and site data**.)
 
-### Browser Subagent
+### Browser subagent
 
 *   **Browser Actuation Rules**: Click **Edit** to open **Browser Actuation Permissions**, where you can add **Allow**, **Ask**, or **Deny** rules under **Execute URLs** (sites the subagent may open) and **Download files** (sites the subagent may download from). For matching rules and enterprise domain restrictions, refer to [Allowlist and denylist](/docs/ide/allowlist-denylist).
 *   **Browser Javascript Execution Policy** _(shown when using Chrome DevTools MCP)_: Controls whether the Chrome-based `/browser` subagent asks before running `evaluate_script` (**Request Review**, default), runs without asking (**Always Proceed**), or blocks custom in-page scripts (**Disabled**). When the built-in browser agent is active, arbitrary in-page JavaScript execution isn’t used, so this setting is hidden.
@@ -169,6 +169,8 @@ In the Antigravity App (`v2.30.0+`), open **Settings** > **Browser** to manage b
 
 ## Next steps
 
+*   [Verification and guardrails](/docs/learn/verification-and-guardrails): Learn how live browser checks fit into a layered agent verification loop.
+*   [Build a playable 3D browser world](/docs/learn/build-3d-browser-world): See `/browser` inspect lighting presets, console logs, and camera framing on a live Three.js app.
 *   [Browser command (`/browser`)](/docs/commands/browser): Set up Chrome remote debugging and explore Chrome DevTools MCP capabilities and example prompts.
 *   [Allowlist and denylist](/docs/ide/allowlist-denylist): Pre-configure site and file-download rules in **Browser Actuation Rules**.
 *   [Agent permissions](/docs/permissions): Learn how permission presets, `read_url`, `execute_url`, and `download_url` work together.
