@@ -193,7 +193,8 @@ Cover each of these with numbers from the run:
 ## Worked example: angular.dev
 
 The Rendering deep dive of the angular.dev report (run `angular.dev-2026-12-02`), at the heading
-levels it takes inside part 8: the dive a `###`, its seven parts `####`. Evidence ids are that run's.
+levels it takes inside part 8: the dive a `###`, its seven parts `####`. Evidence ids, file names, lines and
+numbers are that run's: copy the shape, and take every fact from your own run.
 
 ### Rendering: static generation, then hydration
 

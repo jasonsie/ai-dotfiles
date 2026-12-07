@@ -111,6 +111,8 @@ when the mechanism needs them.
 
 ## Examples, one per type
 
+The angular.dev examples come from the run of 2026-12-02; its ids, file names, lines and numbers are that run's: take yours from your own. Copy a graph's form, never its facts.
+
 **Component diagram** (`flowchart TB`): part 5's picture. Each node: name, responsibility, one
 proof. Dashed is unseen or shipped but not seen running.
 
