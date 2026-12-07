@@ -206,9 +206,9 @@ def plan(person, fetched, home, path=None):
     if merged:
         new_receipt['settings'] = merged
     search_path = os.environ.get('PATH', os.defpath) if path is None else path
-    absent = [app.id for app in apps.missing(named, search_path)]
-    asked = named + [declared[app] for app in receipt.get('mcp', {}) if app in declared and declared[app] not in named]
-    present = {app.id for app in asked if app.command} - {app.id for app in apps.missing(asked, search_path)}
+    gone = [declared[app] for app in receipt.get('mcp', {}) if app in declared and declared[app] not in named]
+    present = apps.present(named + gone, search_path)  # an app left out of apps still takes its servers back
+    absent = [app.id for app in named if app.command and app.id not in present]
     servers, kept = mcp.plan(home, declared, named, config.mcp, receipt, present,
                              {record.path: record.data.decode() for record in merges if record.data}, backups)
     if kept:
@@ -294,10 +294,11 @@ def apply(plan, ask=key_at_terminal):
                 target.unlink(missing_ok=True)
                 remove_empty_folders(plan.home, target.parent, plan.app_paths)
         for record in commands:
-            for command, back in record.steps:
-                run_command(plan, command)
-                taken_back.append(back)
-            mcp.read_back(plan.home, record.path, record.read_back)
+            for step in record.steps:
+                run_command(plan, step.run)
+                taken_back.append(step.undo)
+            if record.read_back:
+                mcp.read_back(plan.home, record.path, record.read_back)
         for target, data in ((plan.person / LOCK, plan.lock), (plan.person / RECEIPT, plan.receipt)):
             undo.append(before_writing(target))
             write_json(target, data)

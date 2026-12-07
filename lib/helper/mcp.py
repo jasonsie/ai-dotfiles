@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 
 from .folder import through_link
-from .record import Record
+from .record import Check, Record, Step
 from .settings import holds, merged_into, parsed
 from .settings_file import MISSING, drop_toml_table, parse_json, set_toml_table
 
@@ -38,17 +38,17 @@ def plan(home, apps, named, wanted, receipt, present, pending, backups):
     the receipt still lists. `apps` is every declared app by id; `present`, the ids of those on PATH; `pending`, a
     file's text as an earlier record of this run leaves it."""
     before = receipt.get('mcp', {})
+    named_ids = [app.id for app in named]
     records, after = [], {}
-    for app in [*(app.id for app in named if app.mcp), *sorted(set(before) - {app.id for app in named})]:
+    for app in [*named_ids, *sorted(set(before) - set(named_ids))]:
         declared = apps[app].mcp if app in apps else None
         if declared is None:
             continue
-        keys = wanted if app in {each.id for each in named} else {}
-        app_records, entry = app_plan(Path(home), app, declared, keys, before.get(app, {}).get('servers', {}),
-                                      app in present, pending, backups)
+        app_records, servers = app_plan(Path(home), app, declared, wanted if app in named_ids else {},
+                                        before.get(app, {}).get('servers', {}), app in present, pending, backups)
         records += app_records
-        if entry:
-            after[app] = {'path': declared.path, 'servers': entry}
+        if servers:
+            after[app] = {'path': declared.path, 'servers': servers}
     return records, after
 
 
@@ -62,7 +62,7 @@ def app_plan(home, app, declared, wanted, written, present, pending, backups):
         text = pending.get(declared.path) or (target.read_text() if existed else '')
         live = parsed(text, declared.format).get(declared.key, {})
     except ValueError as error:
-        return [Record('blocked', declared.path, app, f'MCP servers not added: {error}'.replace('\n', ' '))], written
+        return [blocked(declared.path, app, error)], written
     adds, removes, records = {}, [], []
     for name, entry in wanted.items():
         current = live.get(name, MISSING)
@@ -71,8 +71,7 @@ def app_plan(home, app, declared, wanted, written, present, pending, backups):
         if current is MISSING or (name in written and holds(current, written[name])):
             adds[name] = entry
         else:
-            records.append(Record('left', declared.path, app,
-                                  f'{name}: an entry the helper did not write, or changed since; left as it is'))
+            records.append(left(declared.path, app, name, 'an entry the helper did not write, or changed since'))
     for name, entry in written.items():
         current = live.get(name, MISSING)
         if name in wanted or current is MISSING:
@@ -80,22 +79,34 @@ def app_plan(home, app, declared, wanted, written, present, pending, backups):
         if holds(current, entry):
             removes.append(name)
         else:
-            records.append(Record('left', declared.path, app,
-                                  f'{name}: changed since the helper wrote it; left as it is'))
+            records.append(left(declared.path, app, name, 'changed since the helper wrote it'))
     owned = {name: entry for name, entry in wanted.items() if name in adds or name in written}
     if not adds and not removes:
         return records, owned
     if present and declared.add:
         return records + by_command(declared, app, adds, removes, live, written), owned
     try:
-        data = edited(text, declared, adds, removes, live)
-    except ValueError as error:  # a server's table holding a table of its own, which the line edits cannot take out
-        return [Record('blocked', declared.path, app, f'MCP servers not added: {error}'.replace('\n', ' '))], written
+        data, stuck = edited(text, declared, adds, removes, live)
+    except ValueError as error:
+        return [blocked(declared.path, app, error)], written
+    records += [left(declared.path, app, name, 'it holds a table of its own the helper did not write')
+                for name in stuck]
+    removes = [name for name in removes if name not in stuck]
+    if not adds and not removes:
+        return records, owned
     detail = '; '.join([*(described('add', name, entry) for name, entry in adds.items()),
                         *(f'remove {name}' for name in removes)]) + '; in its file'
     backup = f'{backups}/{declared.path}' if existed and declared.path not in pending else ''
     mode = target.stat().st_mode & 0o777 if existed else 0o644
     return records + [Record('mcp', declared.path, app, detail, data.encode(), mode, backup=backup)], owned
+
+
+def blocked(path, app, error):
+    return Record('blocked', path, app, f'MCP file not changed: {error}'.replace('\n', ' '))
+
+
+def left(path, app, name, why):
+    return Record('left', path, app, f'{name}: {why}; left as it is')
 
 
 def by_command(declared, app, adds, removes, live, written):
@@ -105,18 +116,20 @@ def by_command(declared, app, adds, removes, live, written):
 
     def remove(name):
         return argv(declared.remove, name, {'command': ''})
+
     def check(name, entry):
-        return {'format': declared.format, 'key': declared.key, 'name': name, 'entry': entry}
+        return Check(declared.format, declared.key, name, entry)
+
     records = []
     for name, entry in adds.items():
         # An entry of the helper's that config.json changed is replaced: an app's add may refuse a name it holds.
-        steps = ((remove(name), add(name, written[name])),) if name in live else ()
-        steps += ((add(name, entry), remove(name)),)
+        steps = (Step(remove(name), add(name, written[name])),) if name in live else ()
+        steps += (Step(add(name, entry), remove(name)),)
         detail = f'{described("add", name, entry)}; `{" ".join(add(name, entry))}`'
         records.append(Record('mcp', declared.path, app, detail, steps=steps, read_back=check(name, entry)))
     for name in removes:
         records.append(Record('mcp', declared.path, app, f'remove {name}; `{" ".join(remove(name))}`',
-                              steps=((remove(name), add(name, written[name])),), read_back=check(name, None)))
+                              steps=(Step(remove(name), add(name, written[name])),), read_back=check(name, None)))
     return records
 
 
@@ -125,27 +138,32 @@ def described(verb, name, entry):
 
 
 def edited(text, declared, adds, removes, live):
+    """(the file's new text, the servers it could not take out: a TOML table holding a table of its own)."""
+    stuck = []
     if declared.format == 'toml':
         for name, entry in adds.items():
             text = set_toml_table(text, f'{declared.key}.{name}', merged_into(live.get(name), entry))
         for name in removes:
-            text = drop_toml_table(text, f'{declared.key}.{name}')
-        return text
+            try:
+                text = drop_toml_table(text, f'{declared.key}.{name}')
+            except ValueError:
+                stuck.append(name)
+        return text, stuck
     data = parse_json(text)
     servers = data.setdefault(declared.key, {})
     for name, entry in adds.items():
         servers[name] = merged_into(live.get(name), entry)
     for name in removes:
         servers.pop(name)
-    return json.dumps(data, indent=2, ensure_ascii=False) + '\n'
+    return json.dumps(data, indent=2, ensure_ascii=False) + '\n', stuck
 
 
 def read_back(home, path, check):
     """RuntimeError unless the app's file now holds (or, for a removal, lacks) the server a command was run for."""
     target = Path(home) / path
-    live = parsed(target.read_text() if target.is_file() else '', check['format']).get(check['key'], {})
-    current = live.get(check['name'], MISSING)
-    if check['entry'] is None and current is not MISSING:
-        raise RuntimeError(f'{check["name"]} is still in ~/{path} after its removal')
-    if check['entry'] is not None and not holds(current, check['entry']):
-        raise RuntimeError(f'{check["name"]} is not in ~/{path} as config.json names it after its addition')
+    live = parsed(target.read_text() if target.is_file() else '', check.format).get(check.key, {})
+    current = live.get(check.name, MISSING)
+    if check.entry is None and current is not MISSING:
+        raise RuntimeError(f'{check.name} is still in ~/{path} after its removal')
+    if check.entry is not None and not holds(current, check.entry):
+        raise RuntimeError(f'{check.name} is not in ~/{path} as config.json names it after its addition')

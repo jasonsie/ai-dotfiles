@@ -88,9 +88,10 @@ def checked_server(name, server):
     """An MCP server: a name of letters, digits, - and _ (it becomes a TOML table's name), a command, its args."""
     if not SERVER_NAME.fullmatch(name):
         raise ConfigError(f'{CONFIG}: mcp: {json.dumps(name)} is not a server name (letters, digits, - and _)')
-    if not isinstance(server, dict) or set(server) - {'command', 'args'} or not isinstance(server.get('command'), str) \
-            or not server['command'] or not all(isinstance(each, str) for each in server.get('args', [])) \
-            or not isinstance(server.get('args', []), list):
+    command, args = (server.get('command'), server.get('args', [])) if isinstance(server, dict) else (None, None)
+    known = isinstance(server, dict) and not set(server) - {'command', 'args'}
+    if not (known and isinstance(command, str) and command and isinstance(args, list)
+            and all(isinstance(each, str) for each in args)):
         raise ConfigError(f'{CONFIG}: mcp.{name}: an object of `command` (a string) and `args` (a list of strings)')
 
 

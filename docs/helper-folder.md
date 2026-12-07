@@ -143,7 +143,8 @@ server; the helper never fetches a server's package and never starts one. A serv
 fetches its package at each start, so the plan marks it as needing the network. An entry that holds each field
 named is no difference, whatever fields the app adds. A server taken out of `mcp`, or whose app leaves `apps`, is
 removed while its entry still holds what the helper wrote, through `mcp remove` when the app is on PATH; one
-changed since, or an entry of that name the helper did not write, is left and listed. A failed run takes back
+changed since, or an entry of that name the helper did not write, is left and listed. So is a Codex server
+whose table gained a table of its own, such as `[mcp_servers.<name>.env]`, while Codex is missing. A failed run takes back
 each command it ran with the opposite command.
 
 A kind an app cannot load, such as Pi's personas, is named in the plan and nothing is written for it. Codex

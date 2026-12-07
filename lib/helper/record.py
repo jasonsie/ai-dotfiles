@@ -2,6 +2,21 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import NamedTuple
+
+
+class Step(NamedTuple):
+    """A command an mcp record runs, and the command that takes it back when the run fails later."""
+    run: tuple[str, ...]
+    undo: tuple[str, ...]
+
+
+class Check(NamedTuple):
+    """What an app's MCP file holds once its command ran: the server's entry, or None for a removal."""
+    format: str
+    key: str
+    name: str
+    entry: dict | None
 
 
 @dataclass(frozen=True)
@@ -21,5 +36,5 @@ class Record:
     apps: tuple[str, ...] = ()  # place: the apps that read the file
     backup: str = ''            # place, settings, remove: where the file there now is kept first, from the home folder
     restore: str = ''           # remove: the backup of the person's own file, put back in its place
-    steps: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = ()  # mcp: (command, the one taking it back)
-    read_back: dict = field(default_factory=dict, compare=False, repr=False)  # mcp: what the app's file then holds
+    steps: tuple[Step, ...] = ()  # mcp: the app's commands, in order
+    read_back: Check | None = field(default=None, compare=False, repr=False)  # mcp: checked after the commands

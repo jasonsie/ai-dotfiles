@@ -1260,6 +1260,18 @@ class Mcp(Folders):
         self.apply()
         self.assertEqual(self.servers('pi')['context7']['args'], ['mine'])
 
+    def test_a_toml_server_holding_a_table_of_its_own_is_left_and_the_rest_go_on(self):
+        self.want({'context7': self.SERVER, 'other': {'command': 'srv'}}, 'codex')
+        self.apply()
+        with open(self.home / '.codex/config.toml', 'a') as file:
+            file.write('\n[mcp_servers.context7.env]\nTOKEN = "mine"\n')
+        self.want({}, 'codex')
+
+        self.assertEqual(sorted(record.action for record in self.records()), ['left', 'mcp'])
+        self.apply()
+        self.assertEqual(sorted(self.servers('codex')), ['context7'])
+        self.assertEqual(self.servers('codex')['context7']['env'], {'TOKEN': 'mine'})
+
     def test_an_entry_of_that_name_the_helper_did_not_write_is_left(self):
         path = self.home / '.pi/agent/mcp.json'
         path.parent.mkdir(parents=True)
