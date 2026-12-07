@@ -154,9 +154,6 @@ has the reasoning and each CLI's commands.
 - **`portable-plugin`**: a plugin that runs in Claude Code, Codex, Pi and Antigravity from one
   repo: the rules its files follow, the check and the release; ai-dotfiles installs each
   plugin in `config/plugins.json` at its pin.
-- **`daily-log`**: record finished work in the daily logger through the `daily-log`
-  command; its grammar is what the learning-tutor and every `<subject>-tutor-daily`
-  task write; its hook nudges a session that changed files but logged nothing.
 - **`worktree-guard`**: in a repo switched on, each task works in its own worktree and
   an edit in the main checkout or another session's worktree is refused; the skill is how
   a session names its work, and `ai-dotfiles worktree` lists, archives and removes
@@ -200,7 +197,10 @@ isn't there, the line still names the one to use.
 - A CLI's own `ship` is the person's to type. Your finish in a worktree is `ship-pr`; the
   person's "ship it" means `approve`.
 - Plugins this setup installs: `zkfy:query` consults the person's CS knowledge vault before
-  a design or debugging call; `web-clipper:web-clipper` clips a URL into that vault.
+  a design or debugging call; `web-clipper:web-clipper` clips a URL into that vault;
+  `daily-log:daily-log` records finished work in the daily logger through its command, in
+  the grammar learning-tutor writes too
+  ([daily-log plugin](https://github.com/jasonsie/daily-log-plugin)).
 
 ## Repository setup
 
