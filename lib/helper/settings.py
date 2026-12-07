@@ -8,6 +8,9 @@ the helper wrote; one changed since is left and listed. A key named in config.js
 whatever the file holds. The receipt keeps each app's file, the value written for each key and, under `was`,
 the person's value the helper replaced, which comes back when the key leaves; a value the file held already is
 never claimed, so never taken out.
+
+A `default` key is written only while the file lacks it, and never claimed: from then on it is the app's, so `/model`
+changes it for good, and taking it out of config.json leaves the file as it is.
 """
 from __future__ import annotations
 
@@ -63,20 +66,18 @@ def current_text(home, path, pending):
 
 def checked(app, form, keys):
     """The app's wanted keys; ConfigError for one its file's format cannot hold."""
-    if not isinstance(keys, dict):
-        raise ConfigError(f'{CONFIG}: settings.{app} must be an object of keys')
     for key, value in keys.items():
         nested = isinstance(value, dict) or (isinstance(value, list) and any(isinstance(each, (dict, list))
                                                                              for each in value))
         if form == 'toml' and (key.count('.') > 1 or nested):
-            raise ConfigError(f'{CONFIG}: settings.{app}.{key}: a TOML key is top-level or one table deep '
+            raise ConfigError(f'{CONFIG}: apps.{app}.settings.{key}: a TOML key is top-level or one table deep '
                               '(`table.key`), and its value is a plain value or a list of them')
     return keys
 
 
-def plan(home, named, wanted, receipt, backups):
+def plan(home, named, wanted, defaults, receipt, backups):
     """(records, the receipt's new settings section) for the settings files of the named apps, and of the apps
-    whose keys the receipt still lists."""
+    whose keys the receipt still lists. `wanted` keys are put back on each run; `defaults` only fill a missing key."""
     files = {app.id: where for app in named for where in app.reads if where.kind == 'settings'}
     before = receipt.get('settings', {})
     records, after = [], {}
@@ -84,16 +85,18 @@ def plan(home, named, wanted, receipt, backups):
         where = files.get(app)
         path, form = (where.path, where.format) if where else (before[app]['path'], before[app]['format'])
         keys = checked(app, form, wanted.get(app, {})) if where else {}
-        app_records, entry = app_plan(Path(home), path, form, app, keys, before.get(app), backups)
+        fills = checked(app, form, defaults.get(app, {})) if where else {}
+        app_records, entry = app_plan(Path(home), path, form, app, keys, fills, before.get(app), backups)
         records += app_records
         if entry:
             after[app] = entry
     return records, after
 
 
-def app_plan(home, path, form, app, keys, before, backups):
-    """(records, the app's receipt entry or None) for one settings file: `keys` are wanted, `before` is the app's
-    receipt entry. A key leaving goes back to the person's value from before the helper (`was`), or out."""
+def app_plan(home, path, form, app, keys, fills, before, backups):
+    """(records, the app's receipt entry or None) for one settings file: `keys` are wanted, `fills` written where
+    missing, `before` is the app's receipt entry. A key leaving goes back to the person's value from before the
+    helper (`was`), or out; a key turned into a default is left to the app."""
     written, was = (before or {}).get('keys', {}), (before or {}).get('was', {})
     target = home / path
     try:
@@ -101,18 +104,21 @@ def app_plan(home, path, form, app, keys, before, backups):
         current = parsed(text, form)
         sets = {key: merged_into(get_dotted(current, key), value) for key, value in keys.items()
                 if not holds(get_dotted(current, key), value)}
-        leaving = [key for key in written if key not in keys]
+        filled = {key: value for key, value in fills.items()
+                  if key not in keys and get_dotted(current, key) is MISSING}
+        leaving = [key for key in written if key not in keys and key not in fills]
         unchanged = [key for key in leaving if holds(get_dotted(current, key), written[key])]
         restores = {key: was[key] for key in unchanged if key in was}
         unsets = [key for key in unchanged if key not in was]
-        result = edited(text, form, {**sets, **restores}, unsets) if sets or unchanged else text
+        changed = sets or filled or unchanged
+        result = edited(text, form, {**sets, **filled, **restores}, unsets) if changed else text
     except ValueError as error:  # a value written across lines, too, which the line edits cannot take out
         return [Record('blocked', path, app, f'settings file not merged: {error}'.replace('\n', ' '))], before
     records = [Record('left', path, app, f'{key}: changed since the helper wrote it; left as it is')
                for key in leaving if key not in unchanged and get_dotted(current, key) is not MISSING]
-    if sets or unchanged:
-        parts = [f'{verb} {", ".join(names)}' for verb, names in (('set', sets), ('restore', restores),
-                                                                  ('unset', unsets)) if names]
+    if changed:
+        parts = [f'{verb} {", ".join(names)}' for verb, names in (('set', sets), ('default', filled),
+                                                                  ('restore', restores), ('unset', unsets)) if names]
         records.append(Record('settings', path, app, '; '.join(parts), result.encode(),
                               target.stat().st_mode & 0o777 if existed else 0o644,
                               backup=f'{backups}/{path}' if existed else ''))

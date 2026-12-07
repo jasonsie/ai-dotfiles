@@ -50,8 +50,16 @@ class Folders(unittest.TestCase):
         self.fetch('kit', '1.3.1', {'skills/alpha/SKILL.md': SKILL_A, 'skills/beta/SKILL.md': SKILL_B,
                                     'skills/beta/scripts/run.py': 'print(1)\n', 'README.md': '# kit\n'})
 
-    def write_config(self, **fields):
-        config = {'apps': ['claude-code'], 'plugins': [], **fields}
+    def write_config(self, apps=('claude-code',), settings=None, defaults=None, **fields):
+        """config.json with `apps` on; `settings` and `defaults` give each app's keys by mode."""
+        blocks = {}
+        for app in apps:
+            keys = {key: {'enforce': value} for key, value in (settings or {}).get(app, {}).items()}
+            keys |= {key: {'default': value} for key, value in (defaults or {}).get(app, {}).items()}
+            blocks[app] = {'settings': keys} if keys else {}
+        self.write_raw({'apps': blocks, 'plugins': [], **fields})
+
+    def write_raw(self, config):
         (self.person / 'config.json').write_text(json.dumps(config))
 
     def fetch(self, name, version, files):
@@ -390,6 +398,26 @@ class Apps(Folders):
         self.assertEqual(self.receipt()['.claude/skills/alpha/SKILL.md']['apps'], ['claude-code'])
         self.assertEqual(self.records(), [])
 
+    def test_a_plugin_that_names_apps_goes_only_to_those(self):
+        self.write_config(apps=self.FOUR, plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1',
+                                                     'apps': ['claude-code', 'codex']}])
+        self.apply()
+        self.assertTrue((self.home / '.claude/skills/alpha/SKILL.md').is_file())
+        self.assertFalse((self.home / '.gemini/config/skills/alpha').exists())
+        self.assertEqual(self.receipt()['.agents/skills/alpha/SKILL.md']['apps'], ['codex'],
+                         'Pi reads the shared folder too, but the plugin is not named for it')
+
+    def test_an_app_turned_off_keeps_its_block_and_counts_as_absent(self):
+        kit = [{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}]
+        self.write_config(apps=['claude-code', 'antigravity'], plugins=kit)
+        self.apply()
+        self.write_raw({'apps': {'claude-code': {}, 'antigravity': {'off': True, 'settings': {
+            'enableTerminalSandbox': {'enforce': True}}}}, 'plugins': kit})
+        self.apply()
+        self.assertTrue((self.home / '.claude/skills/alpha/SKILL.md').is_file())
+        self.assertFalse((self.home / '.gemini/config/skills/alpha').exists(), 'its files go as if it were absent')
+        self.assertFalse((self.home / '.gemini/antigravity-cli/settings.json').exists(), 'its keys are not merged')
+
     def test_a_named_app_not_found_gets_its_files_and_one_note(self):
         self.write_config(apps=self.FOUR, plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
         self.on_path('claude', 'agy')
@@ -442,8 +470,11 @@ class Apps(Folders):
 class Refused(Folders):
     """config.json is refused with one line that names the field."""
 
-    def refusal(self, **fields):
-        self.write_config(**fields)
+    def refusal(self, raw=None, **fields):
+        if raw is None:
+            self.write_config(**fields)
+        else:
+            self.write_raw(raw)
         with self.assertRaises(ConfigError) as caught:
             self.plan()
         message = str(caught.exception)
@@ -465,12 +496,33 @@ class Refused(Folders):
             with self.subTest(version=version):
                 self.assertIn('plugins[0].version', self.refusal(plugins=self.entry(version=version)))
 
-    def test_the_helper_version_is_exact_too(self):
-        message = self.refusal(helper={'source': 'github:someone/helper', 'version': 'latest'})
-        self.assertIn('helper.version', message)
+    def test_the_installer_version_is_exact_too(self):
+        message = self.refusal(installer={'source': 'github:someone/installer', 'version': 'latest'})
+        self.assertIn('installer.version', message)
 
-    def test_an_app_the_helper_does_not_know(self):
-        self.assertIn('apps[1]', self.refusal(apps=['claude-code', 'notepad']))
+    def test_an_app_the_installer_does_not_know(self):
+        self.assertIn('notepad', self.refusal(apps=['claude-code', 'notepad']))
+
+    def test_the_old_helper_field_is_refused(self):
+        self.assertIn('"helper"', self.refusal(helper={'source': 'github:someone/helper', 'version': '1.4.0'}))
+
+    def test_apps_is_an_object_of_blocks(self):
+        self.assertIn('apps must be an object', self.refusal(raw={'apps': ['claude-code']}))
+        self.assertIn('apps.pi must be an object', self.refusal(raw={'apps': {'pi': True}}))
+        self.assertIn('apps.pi.colour', self.refusal(raw={'apps': {'pi': {'colour': 'blue'}}}))
+        self.assertIn('apps.pi.off', self.refusal(raw={'apps': {'pi': {'off': 'yes'}}}))
+
+    def test_a_settings_key_is_wrapped_in_exactly_one_mode(self):
+        for wrapped in ('high', {'type': 'command'}, {'enforce': 1, 'default': 2}, {'always': 1}, {}):
+            with self.subTest(wrapped=wrapped):
+                message = self.refusal(raw={'apps': {'pi': {'settings': {'effortLevel': wrapped}}}})
+                self.assertIn('apps.pi.settings.effortLevel', message)
+
+    def test_a_plugin_or_server_names_known_apps(self):
+        self.assertIn('plugins[0].apps', self.refusal(plugins=self.entry(apps=['notepad'])))
+        self.assertIn('plugins[0].apps', self.refusal(plugins=self.entry(apps=[])))
+        self.assertIn('mcp.context7.apps',
+                      self.refusal(mcp={'context7': {'command': 'npx', 'apps': ['notepad']}}))
 
     def test_exact_versions_pass(self):
         for version in ('1.3.1', '0.0.1', '2.0.0-rc.1', '1.0.0+build.5'):
@@ -479,7 +531,7 @@ class Refused(Folders):
                 self.plan()
 
     def test_the_sample_config_of_the_spec_is_read(self):
-        self.write_config(helper={'source': 'github:someone/helper', 'version': '1.4.0'},
+        self.write_config(installer={'source': 'github:someone/installer', 'version': '1.4.0'},
                           features=['small-commits'], plugins=self.entry(), pipe=['security-check', 'adapter'],
                           settings={'claude-code': {'effortLevel': 'high'}},
                           mcp={'context7': {'command': 'npx', 'args': ['-y', '@upstash/context7-mcp']}})
@@ -1090,7 +1142,7 @@ class Settings(Folders):
             self.plan()
 
     def test_settings_for_an_unknown_app_are_refused(self):
-        self.write_config(settings={'emacs': {'x': 1}})
+        self.write_raw({'apps': {'emacs': {'settings': {'x': {'enforce': 1}}}}})
         with self.assertRaisesRegex(ConfigError, 'emacs'):
             self.plan()
 
@@ -1110,6 +1162,38 @@ class Settings(Folders):
                   if value and re.search(r'opus|sonnet|haiku|gpt-\d|gemini-\d|claude-\d', value)]
         self.assertEqual(named, [])
 
+
+    def test_a_default_fills_a_missing_key_only_and_is_left_to_the_app(self):
+        self.write_config(apps=['claude-code'], defaults={'claude-code': {'model': 'opus', 'effortLevel': 'high'}})
+        self.settings_file('claude-code').parent.mkdir(parents=True)
+        self.settings_file('claude-code').write_text('{"effortLevel": "low"}')
+        self.apply()
+        self.assertEqual(json.loads(self.settings_file('claude-code').read_text()),
+                         {'effortLevel': 'low', 'model': 'opus'})
+        self.assertNotIn('settings', self.receipt(), 'a default is never claimed')
+
+        self.settings_file('claude-code').write_text('{"effortLevel": "low", "model": "sonnet"}')  # /model
+        self.assertEqual(self.records(), [])
+        self.write_config(apps=['claude-code'])
+        self.apply()
+        self.assertEqual(json.loads(self.settings_file('claude-code').read_text()),
+                         {'effortLevel': 'low', 'model': 'sonnet'}, 'a default taken out leaves the file')
+
+    def test_an_enforced_key_turned_into_a_default_is_handed_to_the_app(self):
+        self.want({'claude-code': {'model': 'opus'}})
+        self.apply()
+        self.write_config(apps=['claude-code'], defaults={'claude-code': {'model': 'opus'}})
+        self.apply()
+        self.assertEqual(json.loads(self.settings_file('claude-code').read_text()), {'model': 'opus'})
+        self.assertNotIn('settings', self.receipt())
+        self.write_config(apps=['claude-code'])
+        self.apply()
+        self.assertEqual(json.loads(self.settings_file('claude-code').read_text()), {'model': 'opus'})
+
+    def test_a_default_for_a_toml_file_keeps_its_rules(self):
+        self.write_config(apps=['codex'], defaults={'codex': {'a.b.c': 'x'}})
+        with self.assertRaisesRegex(ConfigError, 'apps.codex.settings.a.b.c'):
+            self.plan()
 
 
 # A stand-in for an app's command: it logs each call to ~/.calls and, as the app would, edits its MCP file.
@@ -1183,6 +1267,13 @@ class Mcp(Folders):
     def held(self, app):
         entry = self.servers(app).get('context7', {})
         return {key: entry.get(key) for key in self.SERVER}
+
+    def test_a_server_that_names_apps_goes_only_to_those(self):
+        self.want({'context7': {**self.SERVER, 'apps': ['codex']}}, 'claude-code', 'codex')
+        self.apply()
+        self.assertEqual(self.held('codex'), self.SERVER)
+        self.assertEqual(self.servers('claude-code'), {})
+        self.assertNotIn('apps', self.servers('codex')['context7'], 'the field is config.json\'s, not the app\'s')
 
     def test_a_missing_app_gets_the_entry_in_its_file_and_a_later_present_run_adds_nothing(self):
         for app in self.APPS:
@@ -1319,7 +1410,7 @@ class Core(Folders):
     BAD = 'git commit -m bad'
 
     def name_features(self, *names, version='1.4.0', apps=('claude-code', 'codex')):
-        self.write_config(apps=list(apps), features=list(names), helper={**self.HELPER, 'version': version})
+        self.write_config(apps=list(apps), features=list(names), installer={**self.HELPER, 'version': version})
 
     def folder(self, version='1.4.0'):
         return self.home / '.local/share/ai-dotfiles' / version
@@ -1418,7 +1509,7 @@ class Core(Folders):
 
     def test_a_plugin_skill_of_a_core_skills_name_gives_way(self):
         self.fetch('kit', '1.0.0', {'skills/small-commits/SKILL.md': '---\nname: small-commits\n---\nTheirs.\n'})
-        self.write_config(apps=['claude-code'], features=['small-commits'], helper=self.HELPER,
+        self.write_config(apps=['claude-code'], features=['small-commits'], installer=self.HELPER,
                           plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.0.0'}])
         self.apply()
         self.assertNotIn('Theirs', (self.folder() / 'features/small-commits/SKILL.md').read_text())
@@ -1454,7 +1545,7 @@ class Core(Folders):
                          '~/.local/bin/ai-dotfiles statusline')
         self.assertIn('status_line', tomllib.loads((self.home / '.codex/config.toml').read_text())['tui'])
 
-    def test_features_need_the_helpers_version_and_known_names(self):
+    def test_features_need_the_installers_version_and_known_names(self):
         self.write_config(features=['small-commits'])
         with self.assertRaisesRegex(ConfigError, 'version'):
             self.plan()
@@ -1577,6 +1668,22 @@ class Exists(Folders):
         self.write_config(apps=['claude-code', 'codex'], plugins=[self.KIT])
         self.assertEqual(self.needed(), [('kit', '1.3.1')])
         self.assertIn('.agents/skills/alpha/SKILL.md', [r.path for r in self.records() if r.action == 'place'])
+
+    def test_an_app_a_plugin_does_not_name_leaves_it_existing(self):
+        only_claude = {**self.KIT, 'apps': ['claude-code']}
+        self.write_config(apps=['claude-code'], plugins=[only_claude])
+        self.apply()
+        self.write_config(apps=['claude-code', 'codex'], plugins=[only_claude])
+        self.assertEqual(self.needed(), [])
+
+    def test_naming_one_more_app_on_a_plugin_needs_it_again(self):
+        self.write_config(apps=['claude-code', 'codex'], plugins=[{**self.KIT, 'apps': ['claude-code']}])
+        self.apply()
+        self.write_config(apps=['claude-code', 'codex'], plugins=[{**self.KIT, 'apps': ['claude-code', 'codex']}])
+        self.assertEqual(self.needed(), [('kit', '1.3.1')])
+        self.apply()
+        self.assertEqual(self.receipt()['plugins']['kit']['files']['.agents/skills/alpha/SKILL.md']['apps'],
+                         ['codex'])
 
     def test_a_name_an_earlier_plugin_gives_up_reaches_the_later_one(self):
         self.write_config(plugins=[self.KIT, self.TOOL])
