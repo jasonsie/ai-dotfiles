@@ -1,12 +1,12 @@
 ---
 name: upstream-docs
-description: Look a rule up in the mirrored upstream docs instead of guessing. Holds Google's and Meta's coding-style guides (C++, Python, Go, Java, JavaScript, TypeScript, Shell, Swift, Rust, Objective-C, C#, HTML/CSS, Markdown), Google's code review guide, Google's and Meta's docs-writing guides, and the official Claude Code, Codex, Pi and Antigravity docs. Use when a style question comes up while writing or reviewing code, when writing READMEs, docs, commit messages or PR descriptions, when reviewing a PR, or when asked how Claude Code, Codex, Pi or Antigravity is configured (settings, hooks, MCP, skills, permissions, sandbox).
+description: Look a rule up in the mirrored upstream docs instead of guessing. Holds Google's and Meta's coding-style guides (C++, Python, Go, Java, JavaScript, TypeScript, Shell, Swift, Rust, Objective-C, C#, HTML/CSS, Markdown), Google's code review guide, Google's and Meta's docs-writing guides, and the official Claude Code, Codex, Pi, Antigravity, Gemini CLI and Copilot CLI docs. Use when a style question comes up while writing or reviewing code, when writing READMEs, docs, commit messages or PR descriptions, when reviewing a PR, or when asked how Claude Code, Codex, Pi, Antigravity, Gemini CLI or Copilot CLI is configured (settings, hooks, MCP, skills, permissions, sandbox).
 ---
 
 # Upstream docs
 
 `docs/upstream/` in the ai-dotfiles repo holds machine-written mirrors, one folder per source
-(`claude`, `codex`, `pi`, `antigravity`, `google`, `facebook`; GitHub files at
+(`claude`, `codex`, `pi`, `antigravity`, `gemini`, `copilot`, `google`, `facebook`; GitHub files at
 `<source>/<repo>/<path>`). Each source's `MIRROR-INDEX.json` carries titles, `when` labels
 (the task a page serves) and heading outlines with line numbers. `query.py` answers from
 those indexes; a page can run to megabytes, so the unit of reading is a section.

@@ -147,8 +147,8 @@ has the reasoning and each CLI's commands.
 - **`house-style`**: learn the company's document style from a sample: one template per
   document type, global, with per-project deltas; every CLI then writes documents in it.
 - **`upstream-docs`**: look a rule up in the mirrored Google and Meta style guides,
-  Google's code review guide, the docs-writing guides and the Claude Code, Codex, Pi and
-  Antigravity docs: find a page, outline it, show one section.
+  Google's code review guide, the docs-writing guides and the Claude Code, Codex, Pi,
+  Antigravity, Gemini CLI and Copilot CLI docs: find a page, outline it, show one section.
 - **`collect-docs`**: add a source to that mirror: survey an org, repository or docs site,
   write its entry in `config/upstream-docs.json`, sync and index it.
 - **`portable-plugin`**: a plugin that runs in Claude Code, Codex, Pi and Antigravity from one
