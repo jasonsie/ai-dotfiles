@@ -35,7 +35,8 @@ class Folders(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         root = Path(temp.name)
         self.person, self.fetched, self.home = root / 'my-config', root / 'fetched', root / 'home'
-        for folder in (self.person, self.fetched, self.home):
+        self.bin = root / 'bin'  # the commands on PATH: none, until a test puts a fake there
+        for folder in (self.person, self.fetched, self.home, self.bin):
             folder.mkdir()
         self.write_config(plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
         self.fetch('kit', '1.3.1', {'skills/alpha/SKILL.md': SKILL_A, 'skills/beta/SKILL.md': SKILL_B,
@@ -54,17 +55,26 @@ class Folders(unittest.TestCase):
             (folder / relative).parent.mkdir(parents=True, exist_ok=True)
             (folder / relative).write_text(text)
 
+    def on_path(self, *commands):
+        for command in commands:
+            fake = self.bin / command
+            fake.write_text('#!/bin/sh\n')
+            fake.chmod(0o755)
+
     def plan(self):
-        return run.plan(self.person, self.fetched, self.home)
+        return run.plan(self.person, self.fetched, self.home, path=str(self.bin))
+
+    def records(self):
+        return self.plan().records
 
     def apply(self):
-        return run.apply(self.person, self.fetched, self.home)
+        return run.apply(self.plan())
 
 
 class FirstRun(Folders):
 
     def test_the_plan_places_each_skill_file_for_claude_code(self):
-        records = self.plan()
+        records = self.records()
 
         placed = sorted(record.path for record in records if record.action == 'place')
         self.assertEqual(placed, ['.claude/skills/alpha/SKILL.md', '.claude/skills/beta/SKILL.md',
@@ -83,7 +93,7 @@ class FirstRun(Folders):
     def test_a_second_plan_is_empty(self):
         self.apply()
 
-        self.assertEqual(self.plan(), [])
+        self.assertEqual(self.records(), [])
 
     def test_the_lock_names_version_checksum_and_adapter_revision(self):
         self.apply()
@@ -100,7 +110,7 @@ class FirstRun(Folders):
         before = json.loads((self.person / 'config.lock.json').read_text())['plugins']['kit']['checksum']
         (self.fetched / 'kit/README.md').write_text('# kit, changed\n')
 
-        self.assertEqual([(r.action, r.plugin) for r in self.plan()], [('lock', 'kit')])
+        self.assertEqual([(r.action, r.plugin) for r in self.records()], [('lock', 'kit')])
         self.apply()
         after = json.loads((self.person / 'config.lock.json').read_text())['plugins']['kit']['checksum']
         self.assertNotEqual(before, after)
@@ -109,23 +119,24 @@ class FirstRun(Folders):
         self.apply()
 
         receipt = json.loads((self.person / '.local/installed.json').read_text())
+        owners = ['claude-code']
         self.assertEqual(receipt, {'plugins': {'kit': {'files': {
             # sha256 of each file's text, from `shasum -a 256`
-            '.claude/skills/alpha/SKILL.md':
-                'sha256:cfa6d665292e0a79a2352bbc5fe32188ed88b56200c7082bb270fbd8ce0315f1',
-            '.claude/skills/beta/SKILL.md':
-                'sha256:e20efee7c89abb426d9c74a11216cf812413e3581d52ee01c1bdf185949de362',
-            '.claude/skills/beta/scripts/run.py':
-                'sha256:cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213',
+            '.claude/skills/alpha/SKILL.md': {'apps': owners, 'checksum':
+                'sha256:cfa6d665292e0a79a2352bbc5fe32188ed88b56200c7082bb270fbd8ce0315f1'},
+            '.claude/skills/beta/SKILL.md': {'apps': owners, 'checksum':
+                'sha256:e20efee7c89abb426d9c74a11216cf812413e3581d52ee01c1bdf185949de362'},
+            '.claude/skills/beta/scripts/run.py': {'apps': owners, 'checksum':
+                'sha256:cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213'},
         }}}})
 
     def test_a_lost_receipt_is_written_again(self):
         self.apply()
         (self.person / '.local/installed.json').unlink()
 
-        self.assertEqual([r.action for r in self.plan()], ['receipt'])
+        self.assertEqual([r.action for r in self.records()], ['receipt'])
         self.apply()
-        self.assertEqual(self.plan(), [])
+        self.assertEqual(self.records(), [])
 
     def test_a_file_the_helper_did_not_write_is_not_replaced(self):
         mine = self.home / '.claude/skills/alpha/SKILL.md'
@@ -133,7 +144,7 @@ class FirstRun(Folders):
         mine.write_text('my own alpha\n')
 
         self.assertIn(('place', '.claude/skills/alpha/SKILL.md', 'not ours'),
-                      [(r.action, r.path, r.detail) for r in self.plan()])
+                      [(r.action, r.path, r.detail) for r in self.records()])
         with self.assertRaises(RuntimeError):
             self.apply()
         self.assertEqual(mine.read_text(), 'my own alpha\n')
@@ -144,11 +155,11 @@ class FirstRun(Folders):
         mine.parent.mkdir(parents=True)
         mine.write_text(SKILL_A)
 
-        self.assertNotIn('.claude/skills/alpha/SKILL.md', [r.path for r in self.plan()])
+        self.assertNotIn('.claude/skills/alpha/SKILL.md', [r.path for r in self.records()])
         self.apply()
         files = json.loads((self.person / '.local/installed.json').read_text())['plugins']['kit']['files']
         self.assertNotIn('.claude/skills/alpha/SKILL.md', files)
-        self.assertEqual(self.plan(), [])
+        self.assertEqual(self.records(), [])
 
     def test_a_placed_file_changed_on_this_machine_is_not_replaced(self):
         self.apply()
@@ -157,7 +168,7 @@ class FirstRun(Folders):
         (self.fetched / 'kit/skills/alpha/SKILL.md').write_text(SKILL_A + 'More.\n')
 
         self.assertIn('changed on this machine since the last run',
-                      [r.detail for r in self.plan() if r.path == '.claude/skills/alpha/SKILL.md'])
+                      [r.detail for r in self.records() if r.path == '.claude/skills/alpha/SKILL.md'])
         with self.assertRaises(RuntimeError):
             self.apply()
         self.assertEqual(placed.read_text(), 'edited here\n')
@@ -167,10 +178,10 @@ class FirstRun(Folders):
         (self.fetched / 'kit/skills/alpha/SKILL.md').write_text(SKILL_A + 'More.\n')
 
         self.assertIn(('place', '.claude/skills/alpha/SKILL.md', 'update'),
-                      [(r.action, r.path, r.detail) for r in self.plan()])
+                      [(r.action, r.path, r.detail) for r in self.records()])
         self.apply()
         self.assertEqual((self.home / '.claude/skills/alpha/SKILL.md').read_text(), SKILL_A + 'More.\n')
-        self.assertEqual(self.plan(), [])
+        self.assertEqual(self.records(), [])
 
     def test_nothing_is_written_through_a_linked_folder_in_home(self):
         elsewhere = self.home.parent / 'elsewhere'
@@ -178,7 +189,7 @@ class FirstRun(Folders):
         (self.home / '.claude').mkdir()
         (self.home / '.claude/skills').symlink_to(elsewhere)
 
-        self.assertIn('not ours', [r.detail for r in self.plan() if r.path.startswith('.claude/skills/alpha/')])
+        self.assertIn('not ours', [r.detail for r in self.records() if r.path.startswith('.claude/skills/alpha/')])
         with self.assertRaises(RuntimeError):
             self.apply()
         self.assertEqual(tree(elsewhere), {})
@@ -191,7 +202,7 @@ class FirstRun(Folders):
         (self.fetched / 'kit/skills/evil').symlink_to(outside)
         (self.fetched / 'kit/skills/alpha/linked').symlink_to(outside)
 
-        placed = [r.path for r in self.plan()]
+        placed = [r.path for r in self.records()]
         self.assertFalse([path for path in placed if 'evil' in path or 'linked' in path], placed)
 
     def test_a_failed_write_puts_every_written_file_back(self):
@@ -225,7 +236,7 @@ class FirstRun(Folders):
         self.assertFalse((self.home / '.claude/skills/alpha/extra.md').exists(), 'a skill is never mixed')
         receipt = json.loads((self.person / '.local/installed.json').read_text())['plugins']
         self.assertEqual(receipt['later']['files'], {})
-        self.assertEqual(self.plan(), [])
+        self.assertEqual(self.records(), [])
 
     def test_a_skill_moves_to_a_plugin_placed_earlier_in_the_list(self):
         self.apply()
@@ -234,13 +245,13 @@ class FirstRun(Folders):
         self.fetch('first', '1.0.0', {'skills/alpha/SKILL.md': 'the first alpha\n'})
 
         self.assertIn(('.claude/skills/alpha/SKILL.md', 'first', 'update'),
-                      [(r.path, r.plugin, r.detail) for r in self.plan()])
+                      [(r.path, r.plugin, r.detail) for r in self.records()])
         self.apply()
         self.assertEqual((self.home / '.claude/skills/alpha/SKILL.md').read_text(), 'the first alpha\n')
         receipt = json.loads((self.person / '.local/installed.json').read_text())['plugins']
         self.assertIn('.claude/skills/alpha/SKILL.md', receipt['first']['files'])
         self.assertNotIn('.claude/skills/alpha/SKILL.md', receipt['kit']['files'])
-        self.assertEqual(self.plan(), [])
+        self.assertEqual(self.records(), [])
 
     def test_a_plugin_missing_from_the_fetched_items_is_named(self):
         self.write_config(plugins=[{'name': 'absent', 'source': 'github:someone/absent', 'version': '1.0.0'}])
@@ -249,13 +260,86 @@ class FirstRun(Folders):
             self.plan()
 
     def test_printing_is_a_view_over_the_records(self):
-        records = self.plan()
+        plan = self.plan()
 
-        text = run.render(records)
-        self.assertEqual(len(text.splitlines()), len(records))
-        for record in records:
+        text = run.render(plan)
+        for record in plan.records:
             self.assertIn(record.path if record.action == 'place' else record.plugin, text)
-        self.assertEqual(run.render([]), 'nothing to do')
+        self.assertEqual(plan.absent, ['claude-code'])
+        self.assertIn('not found here: claude-code', text)
+        self.apply()
+        self.assertIn('nothing to do', run.render(self.plan()))
+
+
+class Apps(Folders):
+    """Each app is a declaration; presence is asked once and feeds one note."""
+
+    FOUR = ['claude-code', 'codex', 'pi', 'antigravity']
+
+    def receipt(self):
+        return json.loads((self.person / '.local/installed.json').read_text())['plugins']['kit']['files']
+
+    def test_the_four_apps_each_get_the_skills_and_the_shared_folder_one_copy(self):
+        self.write_config(apps=self.FOUR, plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        self.on_path('claude', 'codex', 'pi', 'agy')
+
+        placed = [r.path for r in self.records() if r.action == 'place' and r.path.endswith('alpha/SKILL.md')]
+        self.assertEqual(sorted(placed), ['.agents/skills/alpha/SKILL.md', '.claude/skills/alpha/SKILL.md',
+                                          '.gemini/config/skills/alpha/SKILL.md'])
+        self.apply()
+        for folder in ('.claude/skills', '.agents/skills', '.gemini/config/skills'):
+            self.assertEqual((self.home / folder / 'alpha/SKILL.md').read_text(), SKILL_A)
+        self.assertEqual(self.receipt()['.agents/skills/alpha/SKILL.md']['apps'], ['codex', 'pi'])
+        self.assertEqual(self.receipt()['.claude/skills/alpha/SKILL.md']['apps'], ['claude-code'])
+        self.assertEqual(self.records(), [])
+
+    def test_a_named_app_not_found_gets_its_files_and_one_note(self):
+        self.write_config(apps=self.FOUR, plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        self.on_path('claude', 'agy')
+
+        plan = self.plan()
+        self.assertEqual(plan.absent, ['codex', 'pi'])
+        self.assertEqual([line for line in run.render(plan).splitlines() if 'not found' in line],
+                         ['apps     not found here: codex, pi (their files are written anyway)'])
+        self.apply()
+        self.assertTrue((self.home / '.agents/skills/alpha/SKILL.md').is_file())
+        self.assertEqual(self.records(), [])
+
+    def test_every_named_app_found_gives_no_note(self):
+        self.on_path('claude')
+
+        plan = self.plan()
+        self.assertEqual(plan.absent, [])
+        self.assertNotIn('not found', run.render(plan))
+
+    def test_an_app_not_named_is_not_touched(self):
+        self.on_path('claude', 'codex')
+        theirs = self.home / '.agents/skills/alpha/SKILL.md'
+        theirs.parent.mkdir(parents=True)
+        theirs.write_text('codex own alpha\n')
+
+        self.apply()
+        self.assertEqual(theirs.read_text(), 'codex own alpha\n')
+        self.assertEqual(sorted(p.relative_to(self.home).as_posix() for p in (self.home / '.agents').rglob('*')),
+                         ['.agents/skills', '.agents/skills/alpha', '.agents/skills/alpha/SKILL.md'])
+
+    def test_the_claude_desktop_app_is_left_alone_with_one_note(self):
+        self.write_config(apps=['claude-desktop'], plugins=[
+            {'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        config = self.home / 'Library/Application Support/Claude/claude_desktop_config.json'
+        config.parent.mkdir(parents=True)
+        config.write_text('{"secret": "x"}')
+        config.chmod(0o000)
+        self.addCleanup(config.chmod, 0o600)
+
+        plan = self.plan()
+        self.assertEqual([r for r in plan.records if r.action == 'place'], [])
+        self.assertEqual([app.id for app in plan.left_alone], ['claude-desktop'])
+        self.assertEqual([line for line in run.render(plan).splitlines() if 'left alone' in line],
+                         ["apps     Claude desktop: left alone; its Code tab reads Claude Code's files"])
+        run.apply(plan)
+        config.chmod(0o600)
+        self.assertEqual(config.read_text(), '{"secret": "x"}')
 
 
 class Refused(Folders):
@@ -302,7 +386,7 @@ class Refused(Folders):
                           features=['small-commits'], plugins=self.entry(), pipe=['security-check', 'adapter'],
                           settings={'claude-code': {'effortLevel': 'high'}},
                           mcp={'context7': {'command': 'npx', 'args': ['-y', '@upstash/context7-mcp']}})
-        self.assertTrue(self.plan())
+        self.assertTrue(self.records())
 
 
 if __name__ == '__main__':
