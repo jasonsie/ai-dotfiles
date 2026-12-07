@@ -123,6 +123,10 @@ def markdown(questions: dict[str, list[dict]], run: dict) -> str:
     moved = [f"{p['page']} asked {p['url']}, ended on {p['final_url']}" for p in run['pages'] if p.get('redirected')]
     if moved:
         lines += [f"Ended on another address than asked: {'; '.join(moved)}.", '']
+    warm = [f"{p['page']} after {', '.join(p['warm_after'])}" for p in run['pages'] if p.get('warm_after')]
+    if warm:
+        lines += ['Loaded with a warm cache (the run\'s browser had already loaded pages of the same site, so these '
+                  f"first loads are not a first visit's): {'; '.join(warm)}.", '']
     titles = dict(QUESTIONS)
     for key, items in questions.items():
         lines += [f'## {titles[key]}', '', '| Id | Page | Kind | Name | Value | Flags | Where |',

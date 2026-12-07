@@ -78,6 +78,7 @@ def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, 
             'decoded': decoded_size(entry, measured),
             'transfer': (traced or {}).get('transfer'), 'cache': cache_status(response, traced),
             'render_blocking': (traced or {}).get('render_blocking'), 'priority': (traced or {}).get('priority'),
+            'from_cache': from_cache(response, traced),
             'party': party(request['url']), 'evaluation_ms': evaluated.pop(request['url'], None),
             'trigger': asked, 'named': written, 'second_visit': again.of(request['url']),
         })
@@ -85,12 +86,12 @@ def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, 
         asked, written = attribution.called(call, call['url'])
         rows.append({'url': call['url'], 'method': 'GET', 'type': call['type'], 'status': None,
                      'start_ms': round(call.get('at') or 0), 'duration_ms': None, 'size': 0, 'decoded': None, 'transfer': None,
-                     'cache': None, 'render_blocking': None, 'priority': None, 'party': party(call['url']),
+                     'cache': None, 'from_cache': False, 'render_blocking': None, 'priority': None, 'party': party(call['url']),
                      'evaluation_ms': None, 'trigger': asked, 'named': written, 'second_visit': None})
     rows.sort(key=lambda row: row['start_ms'])
     return redacted({
         'url': page.get('final_url') or page['url'], 'asked': page['url'] if addresses.moved(page) else None,
-        'document': served.document,
+        'document': served.document, 'warm_after': page.get('warm_after'), 'weights': weights(rows),
         'traced': bool((summary or {}).get('requests')), 'recorder': 'calls' in (log or {}),
         'milestones': (summary or {}).get('paint', {}), 'long_tasks': (summary or {}).get('long_tasks', []),
         'evaluations': (summary or {}).get('evaluations', []),
@@ -142,6 +143,31 @@ def decoded_size(entry: dict, measured: dict) -> int | None:
     return measured.get(entry['request']['url']) or None
 
 
+def from_cache(response: dict, traced: dict | None) -> bool:
+    """Whether the body came from the browser's cache: the trace says so, or the recording holds a body
+    that put no bytes on the wire."""
+    if response.get('status') == 304 or (traced or {}).get('from_service_worker'):
+        return False
+    content = response.get('content', {})
+    unsent = response.get('bodySize') == 0 and content.get('size') == 0 and bool(content.get('text'))
+    return bool((traced or {}).get('from_cache')) or unsent
+
+
+def weights(rows: list[dict]) -> dict:
+    """The load's requests and bytes by type, and how many of each came from the browser's cache."""
+    types: dict[str, dict] = {}
+    for row in rows:
+        found = types.setdefault(row['type'], {'requests': 0, 'cached': 0, 'bytes': 0, 'cached_bytes': 0})
+        size = row['decoded'] or row['size']
+        found['requests'] += 1
+        found['bytes'] += size
+        if row['from_cache']:
+            found['cached'] += 1
+            found['cached_bytes'] += size
+    total = {key: sum(found[key] for found in types.values()) for key in ('requests', 'cached', 'bytes', 'cached_bytes')}
+    return {'types': types, 'total': total}
+
+
 def cache_status(response: dict, traced: dict | None) -> str | None:
     """How the response was served: from the browser, from a service worker, or what a CDN says of it."""
     words = []
@@ -149,7 +175,7 @@ def cache_status(response: dict, traced: dict | None) -> str | None:
         words.append('revalidated (304)')
     elif (traced or {}).get('from_service_worker'):
         words.append('from a service worker')
-    elif (traced or {}).get('from_cache'):
+    elif from_cache(response, traced):
         words.append('from the browser cache')
     words += edge_words(header_map(response.get('headers', [])))
     return ', '.join(words) or None
@@ -167,7 +193,10 @@ def redacted(value, name: str = ''):
 def add_evidence(evidence, found: dict, artifact: str) -> None:
     how = Counter(row['trigger']['how'] for row in found['requests'])
     counts = f"{how['observed']} triggers observed, {how['inferred']} inferred, {how[None]} unknown"
+    total, warm = found['weights']['total'], found['warm_after']
+    cache = f"; warm cache, {total['cached']} from it" if warm else ''
     evidence.add('rendering', kind='timeline', page=found['page'], name=found['template'], present=True,
-                 value=f"{len(found['requests'])} requests: {counts}; {artifact}",
-                 flags={'traced': found['traced'], 'pages': found['pages']},
+                 value=f"{len(found['requests'])} requests: {counts}{cache}; {artifact}",
+                 flags={'traced': found['traced'], 'pages': found['pages'], 'from_cache': total['cached'],
+                        'cached_bytes': total['cached_bytes'], **({'warm_after': warm} if warm else {})},
                  source={'load': 'first', 'file': 'first.har'})

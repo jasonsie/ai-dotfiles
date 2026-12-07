@@ -164,5 +164,50 @@ class ReadBeforePaintTest(DepthTwo):
         self.assertEqual(self.storage(html), {})
 
 
+class WarmLoadTest(DepthTwo):
+    """Two pages in one run's browser: the second gets main.js from the cache the first filled."""
+
+    def two_pages(self, second_url=SHOP + '/about'):
+        cached = entry(SHOP + '/main.js?token=SECRET-DEPTH-QUERY', text='m' * 5000, wire=0, at=10)
+        self.captured(har(entry(SHOP + '/', 'Document', PAGE), entry(SHOP + '/main.js', text='m' * 5000, wire=900, at=10)))
+        recording = self.root / 'second.har'
+        recording.write_text(json.dumps(har(entry(second_url, 'Document', PAGE), cached,
+                                            entry(SHOP + '/new.js', text='n' * 1000, wire=400, at=20))))
+        self.env.update(STUB_HAR=str(recording), STUB_URL=second_url)
+        self.command('capture', second_url)
+        self.evidence = self.analyzed()
+
+    def timelines(self):
+        return {item['page']: item for item in self.evidence['rendering'] if item['kind'] == 'timeline'}
+
+    def test_a_page_loaded_after_another_of_its_site_says_its_cache_was_warm(self):
+        self.two_pages()
+        run = json.loads((self.run_folder / 'evidence.json').read_text())['run']
+        self.assertEqual([page.get('warm_after') for page in run['pages']], [None, ['p01']])
+        self.assertIn('Loaded with a warm cache', (self.report / 'evidence.md').read_text())
+        self.assertIn('p02 after p01', (self.report / 'evidence.md').read_text())
+        self.assertIn('Warm cache: p01', self.artifact('timeline.md', 'p02'))
+        self.assertNotIn('Warm cache', self.artifact('timeline.md', 'p01'))
+        self.assertIn('warm cache: p01', self.command('inspect', 'timeline', 'p02'))
+
+    def test_a_templates_weights_say_which_bytes_came_from_the_cache(self):
+        self.two_pages()
+        text = self.artifact('timeline.md', 'p02')
+        total = len(PAGE) + 5000 + 1000
+        self.assertIn(f'1 of 3 requests came from the browser cache: 5000 of {total} bytes', text)
+        self.assertIn('| script | 2 | 1 | 6000 | 5000 |', text)
+        self.assertIn(f'| document | 1 | 0 | {len(PAGE)} | 0 |', text)
+        found = self.timelines()
+        self.assertEqual((found['p02']['flags']['warm_after'], found['p02']['flags']['from_cache'],
+                          found['p02']['flags']['cached_bytes']), (['p01'], 1, 5000))
+        self.assertEqual(found['p01']['flags']['from_cache'], 0)
+        self.assertNotIn('warm_after', found['p01']['flags'])
+
+    def test_another_sites_page_leaves_this_one_cold(self):
+        self.two_pages('https://other.test/')
+        run = json.loads((self.run_folder / 'evidence.json').read_text())['run']
+        self.assertEqual([page.get('warm_after') for page in run['pages']], [None, None])
+
+
 if __name__ == '__main__':
     unittest.main()
