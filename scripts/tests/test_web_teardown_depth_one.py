@@ -240,6 +240,12 @@ class InlineCodeTest(Depth):
         for text in ('<meta', '<input', 'data-props', '<textarea', 'card ', 'nonce', '<form'):
             self.assertIn('<', self.find(text, context='3'))
 
+    def test_addresses_in_the_markup_are_redacted_as_addresses(self):
+        out = self.find('<a href')
+        self.assertIn('<a href="/go?x-shop-api-key=<redacted>">go</a>', out)
+        for text in ('SECRET-MARKUP-LINK', 'SECRET-MARKUP-SRCSET', 'SECRET-MARKUP-PASSWORD'):
+            self.assertIn('is not in', self.find(text, expect=2))
+
     def test_state_data_and_masked_values_are_not_searched(self):
         for text in ('SECRET-MARKUP-STATE', 'SECRET-MARKUP-JSON', 'SECRET-MARKUP-HIDDEN', 'SECRET-MARKUP-PROPS',
                      'SECRET-MARKUP-CSRF', 'SECRET-MARKUP-ATTR', 'SECRET-MARKUP-TYPED', 'SECRET-MARKUP-NONCE'):

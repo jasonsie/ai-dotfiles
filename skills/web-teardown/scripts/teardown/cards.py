@@ -14,6 +14,7 @@ from .design.components import repeated_groups, signature, structure_name
 from .design.site import walk
 
 SHOWN = 8
+KEPT = 500  # names stored per moment, the most numerous first
 
 
 def snapshot(run) -> dict | None:
@@ -43,7 +44,8 @@ def counted(root: dom.Node) -> dict:
         name = structure_name(members[0])
         counts[name] = len(members)
         repeated.append(name)
-    return {'counts': dict(counts), 'repeated': list(dict.fromkeys(repeated))}
+    kept = {**{name: counts[name] for name in repeated}, **dict(counts.most_common(KEPT))}
+    return {'counts': kept, 'repeated': list(dict.fromkeys(repeated))}
 
 
 def changes(before: dict | None, after: dict | None) -> list[tuple[str, int, int]]:

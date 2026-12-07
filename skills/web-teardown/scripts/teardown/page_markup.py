@@ -4,7 +4,8 @@ values rather than structure.
 The contents of scripts, styles and text areas are left out (scripts and styles are searched on their
 own, state and data blocks not at all). So is the value of every input, of a meta tag or attribute with
 a secret-sounding name, of a nonce, and of an attribute that holds JSON or a long data value: that is
-the page's state. Line numbers stay the document's.
+the page's state. Addresses in attributes are redacted as addresses are everywhere. Line numbers stay
+the document's.
 """
 from __future__ import annotations
 
@@ -17,6 +18,8 @@ from . import code_window, redact
 
 SECRET_NAME = re.compile(code_window.NAMES, re.I)
 EMPTIED = ('script', 'style', 'textarea')
+ADDRESSES = ('href', 'src', 'action', 'formaction', 'poster', 'data-src', 'data-href', 'data-url', 'content')
+ADDRESS_SETS = ('srcset', 'imagesrcset', 'data-srcset')
 DATA_VALUE = 500  # characters: a data- or srcdoc attribute longer than this holds state
 
 
@@ -28,6 +31,23 @@ def hidden(tag: str, name: str, value: str, secret_meta: bool) -> bool:
     if (name.startswith('data-') or name == 'srcdoc') and len(value) > DATA_VALUE:
         return True
     return unquote(value).lstrip().startswith(('{', '[{', '["', '[['))
+
+
+def redacted_address(value: str) -> str:
+    """The address as written, unless it carries something redaction takes out."""
+    if not value.startswith(('http:', 'https:', '/', './', '../', '?')):
+        return value
+    found = redact.url(value)
+    authority = value.partition('//')[2].partition('/')[0]
+    return found if redact.SECRET in found or '@' in authority else value
+
+
+def shown(name: str, value: str) -> str:
+    """An attribute's value with its addresses redacted."""
+    if name in ADDRESS_SETS:
+        return ', '.join(' '.join([redacted_address(words[0]), *words[1:]]) if (words := entry.split()) else entry
+                         for entry in re.split(r',\s+', value))
+    return redacted_address(value) if name in ADDRESSES else value
 
 
 class Masked(HTMLParser):
@@ -48,9 +68,10 @@ class Masked(HTMLParser):
         secret_meta = tag == 'meta' and any(SECRET_NAME.search(named.get(key) or '') or 'nonce' in (named.get(key) or '')
                                             for key in ('name', 'property', 'itemprop', 'http-equiv', 'id'))
         masked = {name for name, value in attrs if value and hidden(tag, name, value, secret_meta)}
-        if not masked:
+        if not masked and all(value is None or shown(name, value) == value for name, value in attrs):
             return self.put(self.get_starttag_text())
-        written = [name if value is None else f'{name}="{redact.SECRET if name in masked else html.escape(value)}"'
+        escaped = lambda text: html.escape(text).replace(html.escape(redact.SECRET), redact.SECRET)  # noqa: E731
+        written = [name if value is None else f'{name}="{redact.SECRET if name in masked else escaped(shown(name, value))}"'
                    for name, value in attrs]
         self.put(f"<{' '.join([tag, *written])}>")
 
