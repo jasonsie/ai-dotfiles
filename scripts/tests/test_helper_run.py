@@ -210,7 +210,7 @@ class FirstRun(Folders):
 
     def test_a_listed_file_unchanged_since_is_replaced_without_a_wait(self):
         self.apply()
-        (self.fetched / 'kit/skills/alpha/SKILL.md').write_text(SKILL_A + 'More.\n')
+        self.release('1.3.2', {'skills/alpha/SKILL.md': SKILL_A + 'More.\n'})
 
         self.apply(ask=never)
         self.assertEqual((self.home / '.claude/skills/alpha/SKILL.md').read_text(), SKILL_A + 'More.\n')
@@ -219,7 +219,7 @@ class FirstRun(Folders):
         self.mine_at_alpha()
         self.apply()
         backup = self.receipt_entry('.claude/skills/alpha/SKILL.md')['backup']
-        (self.fetched / 'kit/skills/alpha/SKILL.md').write_text(SKILL_A + 'More.\n')
+        self.release('1.3.2', {'skills/alpha/SKILL.md': SKILL_A + 'More.\n'})
 
         self.apply()
         self.assertEqual(self.receipt_entry('.claude/skills/alpha/SKILL.md')['backup'], backup)
@@ -480,7 +480,7 @@ class SecurityCheck(Folders):
         plan = self.plan()
         self.assertIn(reason, self.blocked(plan).get('kit', ''))
         self.assertEqual([r.path for r in plan.records if r.action == 'place'], [])
-        run.apply(plan)
+        run.apply(plan, ask=None)
         self.assertFalse((self.home / '.claude').exists())
         self.assertNotIn('kit', json.loads((self.person / 'config.lock.json').read_text())['plugins'])
 
