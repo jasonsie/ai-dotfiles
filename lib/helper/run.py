@@ -10,9 +10,11 @@ folder.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 import hashlib
 import os
 from pathlib import Path
+import sys
 
 from . import apps
 from .folder import LOCK, RECEIPT, read_config, read_lock, read_receipt, write_bytes, write_json
@@ -20,12 +22,15 @@ from .folder import LOCK, RECEIPT, read_config, read_lock, read_receipt, write_b
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
 ADAPTER_REVISION = 1
 
+# The helper's own state, under the home folder and never in the person's folder: backups hold a person's files.
+STATE = '.local/state/ai-dotfiles/helper'
+
 NEW = 'new'
 UPDATE = 'update'
 NOT_OURS = 'not ours'
 CHANGED_HERE = 'changed on this machine since the last run'
-# Placements apply refuses until the wait and the backup land (#194).
-REFUSED = (NOT_OURS, CHANGED_HERE)
+BLOCKED = 'a link or a folder in the way'
+REPLACED = (NOT_OURS, CHANGED_HERE)  # backed up first, and the run waits for a key when a terminal is attached
 
 
 @dataclass(frozen=True)
@@ -37,6 +42,7 @@ class Record:
     detail: str = ''
     source: Path | None = field(default=None, compare=False, repr=False)
     apps: tuple[str, ...] = ()  # place: the apps that read the file
+    backup: str = ''            # place: where the file it replaces is kept, from the home folder
 
 
 def file_checksum(data):
@@ -83,14 +89,15 @@ def skill_files(item):
 
 
 def placement(home, path, data, ours):
-    """How writing `data` to `path` under `home` stands: one of NEW, UPDATE, REFUSED, or None when it is there."""
+    """How writing `data` to `path` under `home` stands: NEW, UPDATE, one of REPLACED, BLOCKED, or None when it is
+    there. A link is never written through or backed up, so it blocks."""
     target = Path(home) / path
     if through_link(home, target.parent):
-        return NOT_OURS
+        return BLOCKED
     if not target.exists() and not target.is_symlink():
         return NEW
     if target.is_symlink() or not target.is_file():
-        return NOT_OURS
+        return BLOCKED
     current = target.read_bytes()
     if current == data:
         return None
@@ -114,6 +121,11 @@ class Plan:
     lock: dict
     receipt: dict
 
+    @property
+    def waits(self):
+        """Whether a person at a terminal is asked before the write: a file not ours, or changed here, is replaced."""
+        return any(record.detail in REPLACED for record in self.records)
+
 
 def skill_folders(named):
     """{skill folder: the ids of the named apps that read it}, in the order config.json names the apps."""
@@ -132,8 +144,9 @@ def plan(person, fetched, home, path=None):
     named = [declared[app] for app in config.apps]
     folders = skill_folders(named)
     lock, receipt = read_lock(person), read_receipt(person)
-    ours = {target: entry['checksum']
-            for plugin in receipt['plugins'].values() for target, entry in plugin['files'].items()}
+    previous = {target: entry for plugin in receipt['plugins'].values() for target, entry in plugin['files'].items()}
+    ours = {target: entry['checksum'] for target, entry in previous.items()}
+    backups = f'{STATE}/backups/{datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")}'
     # A plugin no longer named keeps its entries, as its files are still on the machine: removal is #195's.
     new_lock = {'plugins': dict(lock['plugins'])}
     new_receipt = {'plugins': {name: {'files': dict(entry['files'])} for name, entry in receipt['plugins'].items()}}
@@ -155,10 +168,15 @@ def plan(person, fetched, home, path=None):
                 owner_of_path[target] = plugin.name
                 data = source.read_bytes()
                 state = placement(home, target, data, ours)
+                backup = f'{backups}/{target}' if state in REPLACED else ''
                 if state is not None:
-                    places.append(Record('place', target, plugin.name, state, source, tuple(owners)))
-                if state in (NEW, UPDATE) or (state is None and target in ours):
+                    places.append(Record('place', target, plugin.name, state, source, tuple(owners), backup))
+                if state in (NEW, UPDATE, *REPLACED) or (state is None and target in ours):
                     files[target] = {'checksum': file_checksum(data), 'apps': owners}
+                    # The first backup is the person's own file from before the helper; removal (#195) restores it.
+                    kept = previous.get(target, {}).get('backup') or backup
+                    if kept:
+                        files[target]['backup'] = kept
     for name, entry in new_receipt['plugins'].items():
         for target in [target for target in entry['files'] if owner_of_path.get(target, name) != name]:
             del entry['files'][target]  # another plugin places it now
@@ -182,15 +200,31 @@ def lock_change(before, after):
     return 'checksum or adapter revision changed'
 
 
-def apply(plan):
-    """Write the plan: every placement, then the lock and the receipt; on a failure everything written goes back."""
-    refused = [record.path for record in plan.records if record.detail in REFUSED]
-    if refused:
-        raise RuntimeError(f'not written by the helper or changed since; refusing to replace: {", ".join(refused)}')
+def key_at_terminal():
+    """Wait for Enter when a person is at a terminal; Ctrl-C raises KeyboardInterrupt. Without one, go on."""
+    if sys.stdin.isatty() and sys.stdout.isatty():
+        input('Enter to go on, Ctrl-C to stop ')
+
+
+def apply(plan, ask=key_at_terminal):
+    """Write the plan: the backups, every placement, then the lock and the receipt; on a failure everything written
+    goes back. When the plan waits, `ask` is called once first (None: no terminal, no wait); an interrupt there
+    writes nothing."""
+    blocked = [record.path for record in plan.records if record.detail == BLOCKED]
+    if blocked:
+        raise RuntimeError(f'{BLOCKED}; nothing written: {", ".join(blocked)}')
+    if plan.waits and ask is not None:
+        ask()
+    places = [record for record in plan.records if record.action == 'place' and record.source is not None]
+    backups = [(plan.home / record.backup, *before_writing(plan.home / record.path)[1])
+               for record in places if record.backup]
     writes = [(plan.home / record.path, record.source.read_bytes(), record.source.stat().st_mode & 0o777)
-              for record in plan.records if record.action == 'place' and record.source is not None]
+              for record in places]
     undo = []
     try:
+        for target, data, mode in backups:
+            undo.append((target, None))
+            write_bytes(target, data, mode)
         for target, data, mode in writes:
             undo.append(before_writing(target))
             write_bytes(target, data, mode)
@@ -219,7 +253,9 @@ def render(plan):
     lines = []
     for record in plan.records:
         if record.action == 'place':
-            lines.append(f'place    ~/{record.path}    {record.plugin} for {", ".join(record.apps)} ({record.detail})')
+            backup = f'; backup ~/{record.backup}' if record.backup else ''
+            lines.append(f'place    ~/{record.path}    {record.plugin} for {", ".join(record.apps)} '
+                         f'({record.detail}{backup})')
         elif record.action == 'lock':
             lines.append(f'lock     {record.plugin}: {record.detail}')
         else:
