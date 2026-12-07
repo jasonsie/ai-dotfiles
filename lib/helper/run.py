@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 import hashlib
 import os
 from pathlib import Path
+import shutil
 import sys
 
 from . import apps
@@ -120,6 +121,7 @@ class Plan:
     home: Path
     lock: dict
     receipt: dict
+    backups: str = ''  # this run's backup folder, from the home folder; unique to the run
 
     @property
     def waits(self):
@@ -189,7 +191,7 @@ def plan(person, fetched, home, path=None):
         records.append(Record('receipt', RECEIPT))
     absent = [app.id for app in apps.missing(named, os.environ.get('PATH', os.defpath) if path is None else path)]
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
-                new_receipt)
+                new_receipt, backups)
 
 
 def lock_change(before, after):
@@ -216,14 +218,11 @@ def apply(plan, ask=key_at_terminal):
     if plan.waits and ask is not None:
         ask()
     places = [record for record in plan.records if record.action == 'place' and record.source is not None]
-    backups = [(plan.home / record.backup, *before_writing(plan.home / record.path)[1])
-               for record in places if record.backup]
-    writes = [(plan.home / record.path, record.source.read_bytes(), record.source.stat().st_mode & 0o777)
-              for record in places]
+    kept = [(plan.home / record.backup, *contents(plan.home / record.path)) for record in places if record.backup]
+    writes = [(plan.home / record.path, *contents(record.source)) for record in places]
     undo = []
     try:
-        for target, data, mode in backups:
-            undo.append((target, None))
+        for target, data, mode in kept:
             write_bytes(target, data, mode)
         for target, data, mode in writes:
             undo.append(before_writing(target))
@@ -237,15 +236,20 @@ def apply(plan, ask=key_at_terminal):
                 target.unlink(missing_ok=True)
             else:
                 write_bytes(target, *before)
+        if kept:
+            shutil.rmtree(plan.home / plan.backups, ignore_errors=True)
         raise
     return plan
 
 
+def contents(path):
+    """(bytes, mode) of a file."""
+    return path.read_bytes(), path.stat().st_mode & 0o777
+
+
 def before_writing(target):
     """(target, (bytes, mode)) to put back, or (target, None) when it did not exist."""
-    if not target.is_file():
-        return target, None
-    return target, (target.read_bytes(), target.stat().st_mode & 0o777)
+    return target, contents(target) if target.is_file() else None
 
 
 def render(plan):

@@ -284,7 +284,8 @@ class FirstRun(Folders):
         with self.assertRaises(OSError):
             self.apply()
         self.assertEqual(mine.read_text(), 'my own alpha\n')
-        self.assertEqual(tree(self.home / '.local/state'), {}, 'the backups made are removed')
+        self.assertEqual(list((self.home / '.local/state/ai-dotfiles/helper/backups').iterdir()), [],
+                         "the run's backup folder is removed")
         self.assertFalse((self.person / 'config.lock.json').exists())
         self.assertFalse((self.person / '.local/installed.json').exists())
 
