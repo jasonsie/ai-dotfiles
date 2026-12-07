@@ -77,18 +77,28 @@ def route_tree(host: str, kinds: dict[str, int], unseen: list[str]) -> tuple[lis
     return markdown, {'host': host, 'kinds': kinds, 'declared_not_seen': unseen}
 
 
-def impact_chart(rules: dict[str, dict]) -> tuple[list[str], dict]:
-    """The rules axe found violated on the captured pages, counted once each, by impact."""
+def impact_chart(rules: dict[str, dict], undecided: dict[str, dict]) -> tuple[list[str], dict]:
+    """The rules axe found violated on the captured pages, counted once each, by impact; and in a chart
+    of their own those it could not decide, which a person has to check."""
     rows = []
-    for impact in IMPACTS:
-        names = sorted(name for name, rule in rules.items() if rule['impact'] == impact)
-        rows.append({'impact': impact, 'rules': names, 'elements': sum(rules[name]['nodes'] for name in names)})
-    counts = [len(row['rules']) for row in rows]
+    for impact in (*IMPACTS, None):
+        row = {'impact': impact or 'no impact'}
+        for key, nodes, table in (('rules', 'elements', rules), ('undecided', 'undecided_elements', undecided)):
+            row[key] = sorted(name for name, rule in table.items()
+                              if (rule['impact'] if rule['impact'] in IMPACTS else None) == impact)
+            row[nodes] = sum(table[name]['nodes'] for name in row[key])
+        if impact or row['rules'] or row['undecided']:
+            rows.append(row)
     markdown = ['# Accessibility findings by impact', '',
-                'Rules violated on any captured page, each counted once; elements are the most one page had, per rule.', '',
-                '```mermaid', 'xychart-beta', '    title "Accessibility findings by impact"',
-                f"    x-axis [{', '.join(IMPACTS)}]", f'    y-axis "rules violated" 0 --> {max(*counts, 1)}',
-                f"    bar [{', '.join(map(str, counts))}]", '```', '',
-                '| Impact | Rules | Elements | Which |', '|---|---|---|---|']
-    markdown += [f"| {row['impact']} | {len(row['rules'])} | {row['elements']} | {', '.join(row['rules'])} |" for row in rows]
+                'Rules violated on any captured page, each counted once; elements are the most one page had, per rule. '
+                'Undecided rules are those axe could not judge on some page: not passes.', '']
+    for title, axis, key in (('Accessibility findings by impact', 'rules violated', 'rules'),
+                             ('Rules axe left undecided, by impact', 'rules undecided', 'undecided')):
+        counts = [len(row[key]) for row in rows[:len(IMPACTS)]]
+        markdown += ['```mermaid', 'xychart-beta', f'    title "{title}"', f"    x-axis [{', '.join(IMPACTS)}]",
+                     f'    y-axis "{axis}" 0 --> {max(*counts, 1)}', f"    bar [{', '.join(map(str, counts))}]", '```', '']
+    markdown += ['| Impact | Rules | Elements | Which | Undecided | Elements | Which undecided |',
+                 '|---|---|---|---|---|---|---|']
+    markdown += [f"| {row['impact']} | {len(row['rules'])} | {row['elements']} | {', '.join(row['rules'])} | "
+                 f"{len(row['undecided'])} | {row['undecided_elements']} | {', '.join(row['undecided'])} |" for row in rows]
     return markdown, {'impacts': rows}

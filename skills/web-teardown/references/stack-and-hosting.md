@@ -28,9 +28,12 @@ line ([report.md](report.md)).
   that fit its rule through the site's own host name, as `angular.dev` fits AngularJS's; leave it out
   of the verdict unless something else shows it. `allowed-only`: only the `Content-Security-Policy`
   header names it, so the page may call it and the run did not see it used.
-- Libraries inside chunks (Shiki, OGL, three.js, Monaco, CodeMirror, D3 and the like) are `library`
-  items too, named by a marker in the shipped code; `inspect code` says when a match lies in encoded
-  data rather than in code.
+- Libraries inside chunks are `library` items too, named by a marker in the shipped code, never by a
+  mention of their name; `inspect code` says when a match lies in encoded data rather than in code.
+  Among them: Shiki, OGL, three.js, D3; editors (Monaco, CodeMirror, ProseMirror, Tiptap, Lexical,
+  Slate, Quill) and Yjs; AG Grid, TanStack Table and Virtual, ECharts; hls.js, dash.js; Socket.IO
+  client, Relay, Algolia, WebContainer. Relay is also named by the registers a server writes into its
+  HTML (`__…_RELAY_…`). Tiptap is built on ProseMirror, so a Tiptap site shows both.
 - `library` and `source-map`: what the served JavaScript and its source maps show (see the code
   items under "Code-level questions" in the skill). A library item backs a fingerprint match or
   adds a version a fingerprint could not read.

@@ -1,0 +1,18 @@
+{
+  "hls.js": "t.trigger(\"hlsMediaAttaching\",{media:e,url:\"https://cdn.shop.example/v.m3u8?token=SECRET-DEPTH-QUERY\"});",
+  "dash.js": "e.__dashjs_factory_name=\"MediaPlayer\";",
+  "AG Grid": "n.classList.add(\"ag-root-wrapper\");",
+  "TanStack Table": "e.getCoreRowModel=()=>e._getCoreRowModel();",
+  "TanStack Virtual": "this.getVirtualItemForOffset=e=>this.options.items[e];",
+  "ECharts": "var Yr=\"_echarts_instance_\";",
+  "ProseMirror": "a.classList.add(\"ProseMirror-focused\");",
+  "Tiptap": "console.warn(\"[tiptap warn]: duplicate extension names\");",
+  "Lexical": "e.__lexicalEditor=this;",
+  "Slate": "createElement(\"div\",{\"data-slate-editor\":!0});",
+  "Quill": "this.root=this.addContainer(\"ql-editor\");",
+  "Yjs": "console.error(\"Yjs was already imported. This breaks constructor checks.\");",
+  "Socket.IO client": "this.onclose(\"io client disconnect\");",
+  "Relay": "var FRAGMENT_OWNER_KEY=\"__fragmentOwner\";",
+  "Algolia": "headers:{\"x-algolia-application-id\":app,\"x-algolia-api-key\":\"SECRET-DEPTH-KEY\"}",
+  "WebContainer": "throw new Error(\"Only a single WebContainer instance can be booted\");"
+}

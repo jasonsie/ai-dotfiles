@@ -26,8 +26,9 @@ recipe for this deep dive and its verdict line ([report.md](report.md)).
   `critical`) and how many elements it flags. `inspect a11y <page>` shows each rule's elements,
   by selector and failure summary, redacted; their markup stays in the private folder, and on a
   signed-in run nothing of them shows, since a selector can hold the person's own data.
-- `by-impact`: the run's violated rules counted once each by impact, charted in
-  `anatomy/accessibility.md`.
+- `by-impact`: the run's violated rules counted once each by impact, and apart from them the rules
+  axe left undecided; each charted in `anatomy/accessibility.md`. Zero violated with a critical rule
+  undecided is not a clean result: say both.
 - `incomplete`: checks axe could not decide (often contrast over an image or gradient); a person
   has to look.
 - `keyboard` (`tab order`, only after `capture --keyboard`): what held the focus after each of 40
@@ -164,7 +165,7 @@ One row per level of care. Fill the last column with this site's items.
 - [ ] The screen-reader path: landmarks, outline, language, icon text hidden.
 - [ ] The keyboard path: skip link, order, each custom widget's keys, scroll boxes.
 - [ ] What is missing before scripts run, and what the user settings change.
-- [ ] Findings-by-impact chart; the region tree with landmarks; a why-not table with this site's
+- [ ] Findings-by-impact charts, violated and undecided; the region tree with landmarks; a why-not table with this site's
       items.
 
 On angular.dev, for instance: the home page breaks three rules (E554): `color-contrast`, serious,

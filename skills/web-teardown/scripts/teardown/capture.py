@@ -10,7 +10,7 @@ from __future__ import annotations
 import base64
 import json
 from pathlib import Path
-from urllib.parse import unquote, urljoin, urlparse
+from urllib.parse import unquote, urljoin, urlparse, urlsplit
 
 from . import Refusal, addresses, browser, discovery, fingerprints, hars, keyboard, redact, runs, trace
 from .paths import private_folder
@@ -18,7 +18,7 @@ from .questions.auth_signals import bot_checks
 from .questions.code import map_reference, scripts
 from .questions.rendering import DEVICE
 from .questions.security_headers import ISOLATED
-from .questions.stack import FRAMEWORK_GLOBALS
+from .questions.stack import FRAMEWORK_GLOBALS, site
 
 MAPS_PER_PAGE = 10
 MAP_LIMIT = 20_000_000  # characters; a larger map is noted, not kept
@@ -62,7 +62,8 @@ def capture(given: list[str], announce: bool = True, revisit: bool = True, tabbe
     failed = 0
     for url in given or data['pages']:
         page = f"p{data['pages'].index(url) + 1:02d}"
-        record = {'page': page, 'url': url, **first_load(run, private_folder(folder / page), url,
+        warm = loaded_before(index, url)
+        record = {'page': page, 'url': url, **({'warm_after': warm} if warm else {}), **first_load(run, private_folder(folder / page), url,
                                                           data.get('mobile', False), revisit,
                                                           traced=starts_a_template(data['pages'], url),
                                                           tabbed=tabbed,
@@ -77,6 +78,13 @@ def capture(given: list[str], announce: bool = True, revisit: bool = True, tabbe
     if announce:
         print('next: web-teardown analyze')
     return 1 if failed else 0
+
+
+def loaded_before(index: dict, url: str) -> list[str]:
+    """The run's pages of this address's site that its browser has already loaded: their files are cached."""
+    own = site(urlsplit(url).hostname or '')
+    return sorted(page for page, record in index.items() if 'first.har' in record['files']
+                  and site(urlsplit(record.get('final_url') or record['url']).hostname or '') == own)
 
 
 def starts_a_template(pages: list[str], url: str) -> bool:

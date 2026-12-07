@@ -10,9 +10,10 @@ from __future__ import annotations
 import re
 from urllib.parse import urljoin
 
-from .. import boot, hars, redact
-from .security_headers import source
+from .. import boot, dom, hars, redact
+from .security_headers import main_document, source
 
+RELAY_REGISTERS = r'\b__[A-Z0-9]+_RELAY_[A-Z0-9_]+'  # the calls a server puts in its HTML to fill Relay's store
 LIBRARIES = (  # (name, marker the minified code keeps, version pattern or None)
     ('React DOM', r'rendererPackageName:"react-dom"',
      r'version:"(\d+\.\d+\.\d+[^"]*)",rendererPackageName:"react-dom"'),
@@ -53,6 +54,22 @@ LIBRARIES = (  # (name, marker the minified code keeps, version pattern or None)
     ('D3', r'too late; already (?:scheduled|started|running)', None),
     ('Leaflet', r'["\'`]leaflet-(?:pane|zoom-animated)\b', None),
     ('Mapbox GL', r'["\'`]mapboxgl-(?:canvas|ctrl|marker)\b', None),
+    ('Relay', r'__RELAY_DEVTOOLS_HOOK__|\b__fragmentOwner\b|\bargumentDefinitions\b|' + RELAY_REGISTERS, None),
+    ('Algolia', r'x-algolia-(?:agent|application-id)|Algolia for JavaScript', None),
+    ('WebContainer', r'Only a single WebContainer instance|WebContainer already torn down', None),
+    ('hls.js', r'\bhlsMediaAttach(?:ing|ed)\b', None),
+    ('dash.js', r'__dashjs_factory_name', None),
+    ('AG Grid', r'["\'`.]ag-root-wrapper\b', None),
+    ('TanStack Table', r'\bgetCoreRowModel\b|Columns require an id', None),
+    ('TanStack Virtual', r'\bgetVirtualItemForOffset\b', None),
+    ('ECharts', r'_echarts_instance_', None),
+    ('ProseMirror', r'\bProseMirror-(?:focused|selectednode|trailingBreak|widget)\b', None),
+    ('Tiptap', r'\[tiptap (?:error|warn)\]', None),
+    ('Lexical', r'__lexical(?:Editor|Key_)|data-lexical-editor', None),
+    ('Slate', r'data-slate-(?:editor|node|leaf)\b', None),
+    ('Quill', r'["\'`.]ql-(?:editor|clipboard)\b', None),
+    ('Yjs', r'Yjs was already imported|__ \$YJS\$ __', None),
+    ('Socket.IO client', r'["\'`]io (?:client|server) disconnect', None),
 )
 ROUTE = re.compile(r'\bpath\s*:\s*["\'](/[^"\'\s]{0,120})["\']')
 API = re.compile(r'["\'`]((?:https?://[a-z0-9.-]+)?/(?:api|graphql|gql|rest|trpc|v\d+)\b[^"\'`\s]{0,120})["\'`]'
@@ -101,6 +118,11 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         for hit in API.finditer(text):
             path = redact.url((hit.group(1) or hit.group(2)).split('?', 1)[0])
             add('api', 'api-path', path, value='an address the code calls', source=where(hit.start()))
+    for line, text in inline_scripts(entries, page):
+        hit = re.search(RELAY_REGISTERS, text)
+        if hit:
+            add('stack-and-hosting', 'library', 'Relay', value='present',
+                source={'load': 'first', 'file': 'server HTML (HAR)', 'line': line + text.count('\n', 0, hit.start())})
     route_definitions(page, entries, evidence)
     for item in capture.get('maps') or []:
         sources = (item.get('map') or {}).get('sources') or []
@@ -112,6 +134,14 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         add('stack-and-hosting', 'source-map', redact.url(item['script']),
             value=f"{len(sources)} sources: {tree or 'no first-party folders'}; packages: {', '.join(packages) or 'none'}",
             flags={'sources': len(sources), 'packages': packages}, source={'load': 'first', 'file': item['file']})
+
+
+def inline_scripts(entries: list[dict], page: dict) -> list[tuple[int, str]]:
+    """(line, text) of each script written into the server's HTML."""
+    document = main_document(entries, page)
+    html = (document or {}).get('response', {}).get('content', {}).get('text') or ''
+    return [(node.line, node.raw()) for node in dom.parse(html).elements()
+            if node.tag == 'script' and 'src' not in node.attrs]
 
 
 def route_definitions(page: dict, entries: list[dict], evidence) -> None:

@@ -150,7 +150,7 @@ One row per pattern, per resource type that matters. Fill the last column with t
       revalidates.
 - [ ] A why-not table with this site's headers in every row.
 
-On angular.dev, for instance: the document is `max-age=3600` with an `etag` (E191), served from
+On angular.dev, for instance (the run of 2026-12-02; its ids, file names, lines and numbers are that run's: take yours from your own): the document is `max-age=3600` with an `etag` (E191), served from
 Fastly with `x-cache: HIT` (E200), and on the second visit it came from the browser cache with no
 request (E205); `versions.json` revalidated with a 304 because the code asks for it with
 `cache:'no-cache'` (E209, `main-QC4SN65M.js:2703`); 11 of 12 scripts are `immutable` for a year

@@ -154,7 +154,7 @@ sequenceDiagram
 - [ ] Unknown paths, redirects, scroll and transitions, or why the run could not see them.
 - [ ] A why-not table with this site's markers in every row.
 
-On angular.dev, for instance: `scripts.md` lists 12 `loadComponent` routes at
+On angular.dev, for instance (the run of 2026-12-02; its ids, file names, lines and numbers are that run's: take yours from your own): `scripts.md` lists 12 `loadComponent` routes at
 `main-QC4SN65M.js:2703` (the root `''` to `chunk-CLPOnGin.js`, a wildcard `**`); the address
 space is a deep regular tree (`/api/*/*`, 682 addresses, E128); each template's server HTML
 differs, so every address is its own prerendered file; `provideRouter` takes over links after

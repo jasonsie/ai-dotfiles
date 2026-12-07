@@ -75,6 +75,8 @@ tools check ─▶ opening question ─▶ start ─▶ capture ─▶ analyze �
    would; add `--keyboard` when the owner asks about accessibility or keyboard use (40 Tab presses
    per page, nothing activated). Each page gets a line: `ok`, or what failed. A failed
    page becomes an open point in the report, not a reason to stop. Done when every page has a line.
+   One browser loads them all, so a later page of the same site starts with a warm cache (the run
+   block's `warm_after`): never give its weight or times as a first visit's.
    Then walk each journey as [references/flows.md](references/flows.md) says. Done when every
    journey has its steps, or the point where it stopped. With the extra checks on, say again what
    they do and the risk the owner accepted, then run `web-teardown checks` and `web-teardown crawl`;
