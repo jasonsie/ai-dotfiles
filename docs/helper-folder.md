@@ -71,8 +71,17 @@ The checksum is `sha256-tree:` and a SHA-256 hash. The hash covers each file of 
 inside the plugin and a hash of its bytes, in path order. It is taken over the folder, not the archive npm makes,
 so a fetch and an offline bundle give the same value.
 
-The lock says what was installed, never what was only asked for. A plugin the security check blocks keeps its
-old entry, or gets none.
+The lock says what was installed, never what was only asked for. A plugin the security check blocks, or one
+missing from the fetched items, keeps its old entry, or gets none, and its files stay; the plan names the version
+asked for and the one still installed. A version typed back to an earlier one installs that one again.
+
+A plugin exists when its version in `config.json`, its checksum in the lock and the adapter revision all match
+the receipt, and it went to the same folders for the same apps. A run skips it: it is not fetched, checked or
+adapted again, and the plan says `exists, skipped`. A plugin exists only when every plugin before it in
+`config.json` exists too and the core's `features` are the same, so a name an earlier plugin takes up or gives up
+reaches the later ones; changing the first plugin fetches all of them. `run.needed` lists the plugins a run has to
+fetch, before any fetch. A folder with a lock and no receipt (a new machine, or a folder deleted and remade)
+needs every plugin, and the files already placed are not the helper's: backed up, then replaced.
 
 ## The security check
 
@@ -177,22 +186,31 @@ out of git, because one machine's paths mean nothing on another. An example:
 ```json
 {
   "plugins": {
-    "skill": {"files": {
-      ".claude/skills/tdd/SKILL.md": {"checksum": "sha256:4b1e…", "apps": ["claude-code"]},
-      ".agents/skills/tdd/SKILL.md": {"checksum": "sha256:4b1e…", "apps": ["codex", "pi"]}
-    }}
+    "skill": {
+      "version": "1.3.1", "checksum": "sha256-tree:9c0d…", "adapter": 2,
+      "reads": [["skills", ".agents/skills", "markdown", ["codex", "pi"]],
+                ["skills", ".claude/skills", "markdown", ["claude-code"]]],
+      "items": [[".claude/skills", "tdd"], [".agents/skills", "tdd"]],
+      "files": {
+        ".claude/skills/tdd/SKILL.md": {"checksum": "sha256:4b1e…", "apps": ["claude-code"]},
+        ".agents/skills/tdd/SKILL.md": {"checksum": "sha256:4b1e…", "apps": ["codex", "pi"]}
+      }
+    }
   }
 }
 ```
 
 | Field | Holds |
 |---|---|
+| `plugins.<name>.version`, `.checksum`, `.adapter` | What this machine installed, as the lock says it; the plugin exists while they match the lock and `config.json`. |
+| `plugins.<name>.reads` | The folders it was adapted for: kind, folder, format and the apps reading it. |
+| `plugins.<name>.items` | The names it holds in each folder (a skill folder, a command, a persona), which a later plugin gives way to. |
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
 | `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex and Pi read one skill folder, so a file there has both. |
 | `plugins.<name>.files.<path>.backup` | Only when the helper replaced a file that was there: where the old file is kept, from the home folder. It stays while the file is the helper's, and holds the first file replaced, the one from before the helper. |
 | `settings.<app>` | The settings file (`path`, `format`); under `keys`, each key the helper wrote with the value it wrote; under `was`, the person's value a key replaced, put back when the key leaves. |
 | `mcp.<app>` | The app's MCP file (`path`) and, under `servers`, each server the helper added with the entry it added. |
-| `core` | The core's `folder` and its `checksum`, the `links` the helper made into it (path: target), and the apps whose hook file holds door entries (`hooks`). |
+| `core` | The `features` named, the core's `folder` and its `checksum`, the `links` the helper made into it (path: target), and the apps whose hook file holds door entries (`hooks`). |
 | `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 
 A file the receipt names, still holding what the helper wrote, is replaced with no question. Two other kinds of
