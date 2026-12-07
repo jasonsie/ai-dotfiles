@@ -129,21 +129,6 @@
       "license": "MIT",
       "local_edits": "Skill-tool call reworded to load the skill on every CLI"
     },
-    "setup-agent-skills": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/setup-matt-pocock-skills/SKILL.md",
-        "skills/engineering/setup-matt-pocock-skills/agents/openai.yaml",
-        "skills/engineering/setup-matt-pocock-skills/domain.md",
-        "skills/engineering/setup-matt-pocock-skills/issue-tracker-github.md",
-        "skills/engineering/setup-matt-pocock-skills/issue-tracker-gitlab.md",
-        "skills/engineering/setup-matt-pocock-skills/issue-tracker-local.md",
-        "skills/engineering/setup-matt-pocock-skills/triage-labels.md"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "renamed from setup-matt-pocock-skills; edits AGENTS.md first, else CLAUDE.md, else creates AGENTS.md; triage-labels column renamed; slash mentions made skill names; creates wayfinder's five labels; the tracker templates name the map body as wayfinder's"
-    },
     "tdd": {
       "repo": "mattpocock/skills",
       "path": [
@@ -166,16 +151,6 @@
       "license": "MIT",
       "local_edits": "setup pointer names setup-agent-skills; the seam check named as the one question beside \"do not interview\""
     },
-    "to-tickets": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/to-tickets/SKILL.md",
-        "skills/engineering/to-tickets/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "setup pointers name setup-agent-skills"
-    },
     "wayfinder": {
       "repo": "mattpocock/skills",
       "path": [
@@ -196,16 +171,6 @@
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "license": "MIT",
       "local_edits": "template.sh header names the wizard skill without a slash"
-    },
-    "handoff": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/productivity/handoff/SKILL.md",
-        "skills/productivity/handoff/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "Skill-tool mention reworded"
     },
     "teach": {
       "repo": "mattpocock/skills",
