@@ -44,7 +44,12 @@
       "index": "https://geminicli.com/llms.txt",
       "urls": "http://geminicli\\.com/docs/[A-Za-z0-9._/-]+\\.md",
       "prefix": "http://geminicli.com/docs/",
-      "floor": 80
+      "floor": 80,
+      "notes": {
+        "Index": [
+          "geminicli.com's llms.txt lists its pages as http:// URLs, so urls and prefix use http; the fetch follows the redirect to https"
+        ]
+      }
     },
     "copilot": {
       "name": "Copilot CLI",

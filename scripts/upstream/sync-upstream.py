@@ -2,9 +2,10 @@
 """Mirror upstream docs into docs/upstream/ and index them; the sources are config/upstream-docs.json.
 
 Kinds of source:
-  llms       an llms.txt index (Claude Code, Codex, Antigravity): every listed URL is fetched as
-             Markdown, as listed when it ends in .md, otherwise with .md appended, and saved under
-             its path below `prefix`; a `?surface=<s>` variant is saved as <page>.surface-<s>.md.
+  llms       an llms.txt index (Claude Code, Codex, Antigravity, Gemini CLI, Copilot CLI): every
+             listed URL is fetched as Markdown, as listed when it ends in .md, otherwise with .md
+             appended, and saved under its path below `prefix`; a `?surface=<s>` variant is saved as
+             <page>.surface-<s>.md.
              An index that lists paths, not URLs (GitHub's page list for Copilot CLI), names a `base`
              put before each match.
   docs-json  a docs.json whose `navigation` lists .md pages in a GitHub repository (Pi).

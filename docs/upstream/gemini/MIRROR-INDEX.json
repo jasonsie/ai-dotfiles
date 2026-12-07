@@ -97,4 +97,8 @@
  {"path": "tools/web-fetch.md", "title": "Web fetch tool (`web_fetch`)", "description": null, "when": null, "source": "http://geminicli.com/docs/tools/web-fetch", "license": null, "commit": null, "bytes": 1826, "lines": 45, "headings": [[1, "Web fetch tool (`web_fetch`)", 4], [2, "Technical reference", 9], [3, "Arguments", 14], [2, "Technical behavior", 20], [2, "Use cases", 35], [2, "Next steps", 41]]},
  {"path": "tools/web-search.md", "title": "Web search tool (`google_web_search`)", "description": null, "when": null, "source": "http://geminicli.com/docs/tools/web-search", "license": null, "commit": null, "bytes": 1294, "lines": 35, "headings": [[1, "Web search tool (`google_web_search`)", 4], [2, "Technical reference", 9], [3, "Arguments", 14], [2, "Technical behavior", 18], [2, "Use cases", 25], [2, "Next steps", 31]]}
 ],
-"notes": {}}
+"notes": {
+  "Index": [
+   "geminicli.com's llms.txt lists its pages as http:// URLs, so urls and prefix use http; the fetch follows the redirect to https"
+  ]
+ }}

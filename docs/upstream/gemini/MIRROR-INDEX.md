@@ -103,3 +103,7 @@ Pages: 96
 - [tools/tracker.md](tools/tracker.md)
 - [tools/web-fetch.md](tools/web-fetch.md)
 - [tools/web-search.md](tools/web-search.md)
+
+## Index
+
+- geminicli.com's llms.txt lists its pages as http:// URLs, so urls and prefix use http; the fetch follows the redirect to https

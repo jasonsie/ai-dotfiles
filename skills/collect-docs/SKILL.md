@@ -59,7 +59,8 @@ entries are the schema.
   `.html` and `.rst` are converted to Markdown, `.mdx` stays; `"convert": false` keeps a file
   verbatim. A rule package (a loader file plus operational files): mirror those, exclude its
   CONTRIB and `*.contrib.md` files.
-- `llms`: `index`, `urls`, `prefix`, `floor`; `base` when the index lists paths, not URLs (put before each match). `docs-json`: `index`, `raw`, `pages`, `floor`.
+- `llms`: `index`, `urls`, `prefix`, `floor`; `base` when the index lists paths, not URLs
+  (put before each match). `docs-json`: `index`, `raw`, `pages`, `floor`.
 - `notes`: `Enforcers`, `Outside the org`, `Skipped` with reasons. They render into the
   source's `MIRROR-INDEX.md`, so the next survey starts from them.
 
