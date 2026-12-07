@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
 
-from . import Refusal, addresses, browser, discovery, fingerprints, hars, keyboard, redact, runs, trace
+from . import Refusal, addresses, browser, discovery, fingerprints, hars, keyboard, redact, runs, trace, walls
 from .paths import private_folder
 from .questions.auth_signals import bot_checks
 from .questions.code import map_reference, scripts
@@ -119,6 +119,12 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, revisit: bool, t
         (folder / 'rendered.html').write_text(json.loads(snapshot.stdout)['data']['result'])
     except (ValueError, KeyError, TypeError):
         problems.append('no rendered snapshot')
+    wall = walls.check(run)
+    if wall:
+        (folder / 'wall.json').write_text(json.dumps(wall, indent=1) + '\n')
+        problems.append('a sign-in wall covers the page')
+    else:
+        (folder / 'wall.json').unlink(missing_ok=True)  # a page captured again
     problems += page_log(run, folder)  # before vitals loads the page again and its recorder starts over
     jar = browser.run(run, ['--json', 'cookies'])
     try:

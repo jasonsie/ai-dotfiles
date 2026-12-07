@@ -10,7 +10,8 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .. import redact, step_triggers
+from .. import redact, step_triggers, walls
+from ..files import read_json
 from . import api
 
 QUESTION = 'flows'
@@ -18,6 +19,11 @@ TRIGGERS_SHOWN = 8
 
 
 def analyze_run(run: Path, evidence) -> None:
+    for page in read_json(run / 'capture/pages.json') or []:
+        found = read_json(run / 'capture' / page['page'] / 'wall.json')
+        if found:
+            add_wall(evidence, found, 'was up after the load', page=page['page'], name='sign-in wall',
+                     source={'load': 'first', 'file': 'wall.json'})
     root = run / 'capture/journeys'
     served = step_triggers.Steps(run) if root.is_dir() else None
     for folder in sorted(root.glob('j*')) if root.is_dir() else []:
@@ -31,15 +37,27 @@ def analyze_run(run: Path, evidence) -> None:
                 if address and short(address, own) not in visited:
                     visited.append(short(address, own))
         changes = [{**change(step, own), 'triggers': triggers(step, own, served)} for step in steps]
+        blocked = [step['record']['step'] for step in steps if step['after'].get('wall')]
         evidence.add(QUESTION, kind='journey', page='', name=f"{folder.name} {steps[0]['record']['name']}", present=True,
                      value=f'{len(steps)} steps: ' + ' → '.join(step['record']['label'] for step in steps),
                      flags={'pages': visited, 'requests': sum(c['requests'] for c in changes),
-                            'api calls': sum(len(c['api']) for c in changes)},
+                            'api calls': sum(len(c['api']) for c in changes),
+                            **({'blocked by sign-in': blocked} if blocked else {})},
                      source={'load': f'journey {folder.name}', 'file': 'step.json'})
         for step, found in zip(steps, changes):
             evidence.add(QUESTION, kind='step', page='', name=f"{step['record']['step']} {step['record']['label']}",
                          present=True, value=found.pop('summary'), flags=found,
                          source={'load': f"journey step {step['record']['step']}", 'file': 'requests.json'})
+            wall = step['after'].get('wall')
+            if wall:
+                when = 'was already up when the step began' if step['before'].get('wall') else 'appeared during the step'
+                add_wall(evidence, wall, when, page='', name=f"{step['record']['step']} {step['record']['label']}",
+                         source={'load': f"journey step {step['record']['step']}", 'file': 'after.json'})
+
+
+def add_wall(evidence, found: dict, when: str, **item) -> None:
+    evidence.add(QUESTION, kind='wall', present=True, flags=walls.flags(found),
+                 value=f'blocked by sign-in: a dialog with a sign-in form {when} ({walls.blocking(found)})', **item)
 
 
 def read(folder: Path) -> dict:
@@ -79,6 +97,8 @@ def change(step: dict, own: str) -> dict:
     text = (after.get('text') or 0) - (before.get('text') or 0)
     title = f"{before.get('title')} → {after.get('title')}" if before.get('title') != after.get('title') else None
     parts = [moved]
+    if after.get('wall'):
+        parts.insert(0, 'blocked by sign-in')
     if url_before != url_after:
         parts.append(f'{short(url_before, own)} → {short(url_after, own)}')
     parts.append(f"{len(labels)} API call{'s' if len(labels) != 1 else ''}, {len(requests)} requests")

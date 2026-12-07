@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import datetime
 import json
 
-from . import Refusal, browser, redact, runs
+from . import Refusal, browser, redact, runs, walls
 from .paths import private_folder
 
 STATE = ('/* web-teardown state */ (() => { let local = [], session = []; '
@@ -20,7 +20,7 @@ STATE = ('/* web-teardown state */ (() => { let local = [], session = []; '
          'return {url: location.href, title: document.title, origin: performance.timeOrigin, '
          'text: document.body ? document.body.innerText.length : 0, nav: window.__wt ? window.__wt.nav : [], '
          'calls: window.__wt ? window.__wt.calls : [], '
-         'local: local, session: session}; })()')
+         'local: local, session: session, wall: ' + walls.CHECK + '}; })()')
 
 
 def journey(name: str) -> int:

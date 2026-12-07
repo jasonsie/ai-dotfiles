@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html><head><title>Walls</title><style>
+  body { margin: 0; } .feed { height: 3000px; }
+  header { position: fixed; top: 0; left: 0; right: 0; height: 60px; background: #eee; }
+  .backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); }
+  .box { position: fixed; top: 100px; left: 100px; width: 300px; background: #fff; }
+  .corner { position: fixed; right: 0; bottom: 0; width: 280px; background: #fff; }
+</style></head><body>
+<header><input type="email" aria-label="Email"><button>Sign in</button></header>
+<div class="feed"><button id="wall" style="margin-top:80px">Open wall</button> <button id="modal">Open modal</button>
+<button id="popover">Open popover</button> <button id="news">Open newsletter</button></div>
+<template id="t-wall"><div class="layer"><div class="backdrop"></div><div class="box" role="dialog">
+  <input type="email" value="SECRET-WALL-EMAIL"><input type="password"><button>Continue with Google</button></div></div></template>
+<template id="t-modal"><dialog><h2>Log in</h2><input type="password"></dialog></template>
+<template id="t-popover"><div class="corner" role="dialog"><h2>Log in</h2><input type="password"></div></template>
+<template id="t-news"><div class="layer"><div class="backdrop"></div><div class="box" role="dialog">Sign up for our newsletter
+  <input type="email"><button>Subscribe</button></div></div></template>
+<script>
+  for (const name of ['wall', 'modal', 'popover', 'news']) {
+    document.getElementById(name).onclick = () => {
+      document.querySelectorAll('body > .layer, body > dialog, body > .corner').forEach((el) => el.remove());
+      document.body.append(document.getElementById('t-' + name).content.cloneNode(true));
+      document.body.style.overflow = name === 'wall' ? 'hidden' : '';
+      if (name === 'modal') document.querySelector('body > dialog').showModal();
+    };
+  }
+</script>
+</body></html>

@@ -45,6 +45,12 @@ Each step keeps the requests it caused (from the browser's request log, cleared 
   (History API calls, named), `address change` or `none`; the address and title before and after;
   the API calls it caused, labelled as in the API answer; telemetry beacons; documents loaded;
   cookies and storage keys added or removed (names only); the text the page gained or lost.
+- `wall`: a sign-in wall, a dialog or overlay with a sign-in form that blocks the page (`scroll
+  locked`, `clicks intercepted`): up after a page's first load, or at the end of a step (the value
+  says whether it appeared during it). The journey then carries `blocked by sign-in` with those
+  steps. Report the journey as blocked by sign-in there, cite the item in the coverage, and do not
+  try to get past it. The check reads sign-in wording in English only and no frames: a page that
+  looks walled without the item is your reading, marked inferred.
 - The same step seen by the other questions: `step-flow` (data flow: writes, `repeated` calls,
   `served by`), `navigation` and `chunks` (routing: History API calls, the route chunks a
   client-side step loaded), `hop` (authentication, for a sign-in journey).
@@ -80,7 +86,7 @@ step's anchor is its evidence id, and a request's is its method and path.
    and the address: a results list, a new page, a dialog, an error. Say whether something showed
    before the answer arrived (an optimistic change, a spinner) when the step's order shows it.
 6. **Branches and failures.** A step that returned an error status (its `error-shape`), a
-   validation message, a redirect, a refused bot check: what the person sees, and what the site
+   validation message, a redirect, a refused bot check, a `wall`: what the person sees, and what the site
    does next. A multi-step form or cart is a state machine: write its states and what moves
    between them.
 7. **Where it stopped.** The step before an order, a message or a settings change, and what the
