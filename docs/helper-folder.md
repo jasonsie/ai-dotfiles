@@ -70,6 +70,28 @@ The checksum is `sha256-tree:` and a SHA-256 hash. The hash covers each file of 
 inside the plugin and a hash of its bytes, in path order. It is taken over the folder, not the archive npm makes,
 so a fetch and an offline bundle give the same value.
 
+The lock says what was installed, never what was only asked for. A plugin the security check blocks keeps its
+old entry, or gets none.
+
+## The security check
+
+Each plugin that is new, or whose version or checksum differs from the lock, is checked before anything of it
+is placed. The check reads the plugin's files; it never runs one, opens no connection and follows no link. One
+of these blocks the plugin, which is skipped with its reasons while the other plugins go on:
+
+- Its checksum differs from the one the fetch recorded, in `checksums.json` beside the fetched items
+  (`{"<name>": "sha256-tree:…"}`), when there is one.
+- Its version is the lock's but its checksum is not: a release changed under one version number.
+- Its `package.json` is missing, or names another version than `config.json` asks for.
+- A link in it points outside its folder.
+- Its `package.json` declares an install script: `preinstall`, `install` or `postinstall`.
+- A text file in it holds an invisible zero-width or bidirectional character. A byte order mark at the start of
+  a file is allowed.
+
+The plan also shows, and blocks nothing on, the count of the plugin's scripts, hook files and extension files,
+and each line that pipes a download, or decoded text, into a shell. A plugin whose version and checksum match the
+lock was checked when it came in and is not checked again; a new adapter revision alone adapts it unchecked.
+
 ## The apps
 
 Each app the helper knows has one file in `lib/helper/apps/` that says where the app reads each kind of thing
