@@ -29,10 +29,14 @@ SKILL_A = '---\nname: alpha\ndescription: The first skill.\n---\nDo alpha.\n'
 SKILL_B = '---\nname: beta\ndescription: The second skill.\n---\nDo beta.\n'
 
 
-def tree(folder):
-    """Every file under `folder`, relative path -> bytes."""
+INDEX = '/which-skill/SKILL.md'  # the generated which-skill: its own tests in Clashes
+
+
+def tree(folder, index=False):
+    """Every file under `folder`, relative path -> bytes; the generated which-skill only with `index`."""
     return {path.relative_to(folder).as_posix(): path.read_bytes()
-            for path in sorted(Path(folder).rglob('*')) if path.is_file()}
+            for path in sorted(Path(folder).rglob('*'))
+            if path.is_file() and (index or not path.as_posix().endswith(INDEX))}
 
 
 class Folders(unittest.TestCase):
@@ -117,10 +121,11 @@ class FirstRun(Folders):
     def test_the_plan_places_each_skill_file_for_claude_code(self):
         records = self.records()
 
-        placed = sorted(record.path for record in records if record.action == 'place')
+        placed = sorted(record.path for record in records
+                        if record.action == 'place' and record.plugin != 'which-skill')
         self.assertEqual(placed, ['.claude/skills/alpha/SKILL.md', '.claude/skills/beta/SKILL.md',
                                   '.claude/skills/beta/scripts/run.py'])
-        self.assertEqual({record.plugin for record in records if record.action == 'place'}, {'kit'})
+        self.assertEqual({record.plugin for record in records if record.action == 'place'}, {'kit', 'which-skill'})
         self.assertEqual(tree(self.home), {}, 'a plan writes nothing')
 
     def test_applied_the_skills_are_real_files_and_nothing_else_changed(self):
@@ -689,7 +694,8 @@ class Adapter(Folders):
                 self.assertEqual([[r.action, r.path, r.detail] for r in plan.records
                                   if r.action in ('skipped', 'not carried')], case['notes'])
                 run.apply(plan, ask=None)
-                self.assertEqual({path: data.decode() for path, data in tree(self.home).items()}, case['home'])
+                self.assertEqual({path: data.decode() for path, data in tree(self.home, index=True).items()},
+                                 case['home'])
                 self.assertEqual(self.records(), [])
 
     def test_the_earlier_plugin_wins_a_shared_command_or_persona(self):
@@ -764,9 +770,10 @@ class Removal(Folders):
         self.drop_kit()
 
         self.assertEqual([(r.action, r.path, r.plugin) for r in self.records() if r.action == 'remove'],
-                         [('remove', path, 'kit') for path in self.PLACED])
+                         [('remove', path, 'kit') for path in self.PLACED]
+                         + [('remove', '.claude/skills/which-skill/SKILL.md', 'which-skill')])
         self.apply()
-        self.assertEqual(tree(self.home), {})
+        self.assertEqual(tree(self.home, index=True), {}, 'no skill left, so no index either')
         self.assertNotIn('kit', self.lock()['plugins'])
         self.assertNotIn('kit', self.receipt()['plugins'])
         self.assertEqual(self.records(), [])
@@ -1918,6 +1925,110 @@ class Pipe(Folders):
         self.apply()
         self.assertFalse(marker.exists())
         self.assertFalse((self.person / 'nodes').exists())
+
+
+class Clashes(Folders):
+    """Two plugins, or a plugin and the core, holding one name: the earlier wins, the core over all, the shadowed
+    one named in the plan; then which-skill from the active skills (#200, D28, D30)."""
+
+    KIT = {'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}
+    TOOL = {'name': 'tool', 'source': 'github:someone/tool', 'version': '2.0.0'}
+    TOOL_ALPHA = "---\nname: alpha\ndescription: Tool's alpha.\n---\nTool alpha.\n"
+    GAMMA = '---\nname: gamma\ndescription: Only you start gamma.\ndisable-model-invocation: true\n---\nGamma.\n'
+
+    def setUp(self):
+        super().setUp()
+        self.fetch('tool', '2.0.0', {'skills/alpha/SKILL.md': self.TOOL_ALPHA, 'skills/gamma/SKILL.md': self.GAMMA})
+
+    def shadowed(self, plan=None):
+        return [(r.plugin, r.detail) for r in (plan or self.plan()).records if r.action == 'shadowed']
+
+    def which(self, folder='.claude/skills'):
+        path = self.home / folder / 'which-skill/SKILL.md'
+        return path.read_text() if path.exists() else ''
+
+    def test_the_earlier_plugin_wins_a_skill_and_the_plan_names_the_shadowed_one(self):
+        self.write_config(plugins=[self.KIT, self.TOOL])
+        self.assertEqual(self.shadowed(), [('tool', 'its skill alpha gives way to kit, earlier in config.json')])
+        self.apply()
+        self.assertEqual((self.home / '.claude/skills/alpha/SKILL.md').read_text(), SKILL_A)
+
+    def test_reordered_the_other_wins_and_its_files_replace_without_a_wait(self):
+        self.write_config(plugins=[self.KIT, self.TOOL])
+        self.apply()
+        self.write_config(plugins=[self.TOOL, self.KIT])
+
+        plan = self.plan()
+        self.assertEqual(self.shadowed(plan), [('kit', 'its skill alpha gives way to tool, earlier in config.json')])
+        self.assertIn(('.claude/skills/alpha/SKILL.md', run.UPDATE),
+                      [(r.path, r.detail) for r in plan.records if r.action == 'place'])
+        self.assertFalse(plan.waits)
+        run.apply(plan, ask=None)
+        self.assertEqual((self.home / '.claude/skills/alpha/SKILL.md').read_text(), self.TOOL_ALPHA)
+
+    def test_commands_and_personas_clash_the_same_way(self):
+        command, persona = '---\ndescription: Go.\n---\nGo {kit}.\n', '---\nname: critic\ndescription: c\n---\n{kit}\n'
+        self.fetch('kit', '1.3.1', {'commands/go.md': command.format(kit='kit'),
+                                    'agents/critic.md': persona.format(kit='kit')})
+        self.fetch('tool', '2.0.0', {'commands/go.md': command.format(kit='tool'),
+                                     'agents/critic.md': persona.format(kit='tool')})
+        self.write_config(plugins=[self.KIT, self.TOOL])
+        self.assertEqual(set(self.shadowed()), {('tool', f'its {kind} gives way to kit, earlier in config.json')
+                                                for kind in ('skill alpha', 'command go', 'persona critic')})
+        self.apply()
+        self.assertIn('Go kit.', (self.home / '.claude/commands/go.md').read_text())
+        self.assertIn('kit', (self.home / '.claude/agents/critic.md').read_text())
+
+    def test_the_cores_item_shadows_a_plugins(self):
+        self.fetch('kit', '1.3.1', {'skills/small-commits/SKILL.md': '---\nname: small-commits\n---\nTheirs.\n'})
+        self.write_config(plugins=[self.KIT], features=['small-commits'],
+                          installer={'source': 'github:jasonsie/ai-dotfiles', 'version': '1.4.0'})
+        self.assertIn(('kit', 'its skill small-commits gives way to the core'), self.shadowed())
+
+    def test_which_skill_lists_the_active_skills_and_marks_the_ones_only_you_start(self):
+        self.write_config(plugins=[self.KIT, self.TOOL])
+        self.apply()
+
+        which = self.which()
+        self.assertIn('name: which-skill', which)
+        self.assertIn('| `alpha` | The first skill. |', which)
+        self.assertIn('| `beta` | The second skill. |', which)
+        self.assertIn('| `gamma` *(you type)* | Only you start gamma. |', which)
+        self.assertNotIn("Tool's alpha", which)
+        self.assertEqual(self.receipt()['which-skill']['files']['.claude/skills/which-skill/SKILL.md']['apps'],
+                         ['claude-code'])
+
+    def test_which_skill_follows_the_plugin_list(self):
+        self.write_config(plugins=[self.KIT, self.TOOL])
+        self.apply()
+        self.write_config(plugins=[self.TOOL])
+        self.apply()
+        which = self.which()
+        self.assertIn("Tool's alpha", which)
+        self.assertNotIn('`beta`', which)
+
+        self.write_config(plugins=[])
+        self.apply()
+        self.assertEqual(self.which(), '', 'no skill, no index')
+
+    def test_which_skill_reaches_every_skill_folder_and_lists_the_cores_skills(self):
+        self.write_config(apps=['claude-code', 'codex'], plugins=[self.KIT], features=['small-commits'],
+                          installer={'source': 'github:jasonsie/ai-dotfiles', 'version': '1.4.0'})
+        self.apply()
+        self.assertIn('`small-commits`', self.which('.agents/skills'))
+        self.assertEqual(self.which('.agents/skills'), self.which())
+
+    def test_a_plugins_own_which_skill_gives_way_to_the_generated_one(self):
+        self.fetch('kit', '1.3.1', {'skills/which-skill/SKILL.md': '---\nname: which-skill\n---\nTheirs.\n'})
+        self.write_config(plugins=[self.KIT])
+        self.assertIn(('kit', 'its skill which-skill gives way to the generated which-skill'), self.shadowed())
+        self.apply()
+        self.assertNotIn('Theirs', self.which())
+
+    def test_a_plan_over_a_matching_machine_stays_empty(self):
+        self.write_config(plugins=[self.KIT, self.TOOL])
+        self.apply()
+        self.assertEqual(self.records(), [])
 
 
 if __name__ == '__main__':

@@ -57,6 +57,7 @@ class CorePlan(NamedTuple):
     settings: dict         # {app id: {key: value}}: the settings keys the named features add
     chosen: list           # the named features the door runs (features.Feature)
     skills: frozenset      # the core skills' paths in the apps' skill folders: a plugin's of that name gives way
+    skill_files: dict = {}  # {a core skill's path in a skill folder: its SKILL.md in the helper's code}
 
 
 def plan(home, config, apps, named, receipt, source=SOURCE):
@@ -94,7 +95,9 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
     entry = {'features': sorted(names), 'folder': folder, 'checksum': checksum,
              'links': {path: target for path, target in wanted.items() if path not in left}} if names else None
     change = Change(source, folder, copies, left_out, links, retired) if records else None
-    return CorePlan(records, entry, change, settings, chosen, frozenset(wanted) - {COMMAND} - left)
+    made = frozenset(wanted) - {COMMAND} - left
+    return CorePlan(records, entry, change, settings, chosen, made,
+                    {path: Path(source) / wanted[path].removeprefix(f'{folder}/') / 'SKILL.md' for path in made})
 
 
 def what_to_copy(names):

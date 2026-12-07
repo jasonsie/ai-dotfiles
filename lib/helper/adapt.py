@@ -23,6 +23,8 @@ import re
 from .folder import through_link
 
 KIND_NAMES = {'skills': 'skills', 'commands': 'commands', 'agents': 'personas'}
+KIND_NAME = {'skills': 'skill', 'commands': 'command', 'agents': 'persona'}
+WHICH_SKILL = 'which-skill'
 POSITIONAL = re.compile(r'\$ARGUMENTS\[(\d+)\]|\$(\d+)')
 # A persona's name becomes a file name in the app's folder, so it may not hold a path.
 FILE_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
@@ -92,6 +94,28 @@ def adapted(form, name, files):
     (_, source), = files
     inside, text = CONVERTERS[form](name, *frontmatter(source.read_text()))
     return [(inside, text.encode(), source.stat().st_mode & 0o666)]
+
+
+def skill_card(skill_md):
+    """{description, person_only} of a skill, from its SKILL.md's frontmatter: what which-skill lists of it."""
+    fields = frontmatter(Path(skill_md).read_text())[0]
+    return {'description': fields.get('description', ''),
+            'person_only': fields.get('disable-model-invocation', '').lower() == 'true'}
+
+
+def which_skill(cards):
+    """The generated which-skill (D30): {skill name: its card} of the active skills, as a SKILL.md."""
+    rows = [f'| `{name}`{" *(you type)*" if card["person_only"] else ""} | '
+            f'{" ".join(card["description"].split()).replace("|", "/")} |' for name, card in sorted(cards.items())]
+    return '\n'.join([
+        '---', f'name: {WHICH_SKILL}',
+        'description: Pick the skill for a task from the skills installed here; marks the ones only the person can '
+        'start. Use when unsure which skill fits.',
+        '---', '', '# Which skill', '',
+        'ai-dotfiles writes this list from the skills installed here, and rewrites it on each run. Read a skill\'s',
+        '`SKILL.md` before you rely on what it does. A skill marked *(you type)* is one only the person starts: ask',
+        'them to type `/<name>` and say why in one line.', '',
+        '| Skill | What it is for |', '|---|---|', *rows, ''])
 
 
 def not_carried(item):
