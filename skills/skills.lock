@@ -75,16 +75,6 @@
       "license": "MIT",
       "local_edits": "Skill-tool call reworded to load the skill on every CLI"
     },
-    "implement": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/implement/SKILL.md",
-        "skills/engineering/implement/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "Skill-tool calls reworded to load the skill on every CLI; review step uses spec-review; verify-before-fixing and technical pushback rule on review findings (adapted from obra/superpowers@22f0b46 skills/receiving-code-review/SKILL.md, MIT)"
-    },
     "implement-spec": {
       "repo": "mattpocock/skills",
       "path": [
@@ -128,16 +118,6 @@
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "license": "MIT",
       "local_edits": "contents list in UI.md; sub-shape B's route follows the project's routing convention"
-    },
-    "research": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/research/SKILL.md",
-        "skills/engineering/research/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "researches in-session where the CLI has no background agents"
     },
     "retro": {
       "repo": "mattpocock/skills",
@@ -195,18 +175,6 @@
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "license": "MIT",
       "local_edits": "setup pointers name setup-agent-skills"
-    },
-    "triage": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/triage/AGENT-BRIEF.md",
-        "skills/engineering/triage/OUT-OF-SCOPE.md",
-        "skills/engineering/triage/SKILL.md",
-        "skills/engineering/triage/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "setup pointer names setup-agent-skills; Skill-tool call reworded; grills one question at a time, like the local grilling; slash mentions made skill names; contents lists in AGENT-BRIEF.md and OUT-OF-SCOPE.md"
     },
     "wayfinder": {
       "repo": "mattpocock/skills",
