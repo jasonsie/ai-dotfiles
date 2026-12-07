@@ -1,3 +1,4 @@
+import json
 import re
 import unittest
 
@@ -11,6 +12,16 @@ NAME = re.compile(r'`([a-z][a-z0-9]*(?:-[a-z0-9]+)*)`')
 USER_TYPED = re.compile(r'`([a-z][a-z0-9]*(?:-[a-z0-9]+)*)` \*\(you type\)\*')
 # Bare names the look-alikes section may name although no repo skill has them: CLI built-ins.
 LOOK_ALIKES = {'code-review', 'simplify', 'init', 'ship'}
+# The skills the mattpocock-skills plugin ships at PLUGIN_PIN, which which-skill routes by bare name,
+# split by who starts them. A new pin in config/plugins.json fails test_plugin_skills_match_the_pin
+# until these are read again from the plugin at its tag.
+PLUGIN, PLUGIN_PIN = 'mattpocock-skills', '1.3.2-sieener.2'
+PLUGIN_USER_ONLY = {'ask-matt', 'grill-me', 'grill-with-docs', 'handoff', 'implement', 'implement-spec',
+                    'improve-codebase-architecture', 'retro', 'setup-agent-skills', 'teach',
+                    'to-questionnaire', 'to-spec', 'to-tickets', 'triage', 'wait-what', 'wayfinder'}
+PLUGIN_SKILLS = PLUGIN_USER_ONLY | {'codebase-design', 'diagnosing-bugs', 'domain-modeling', 'grilling',
+                                    'migrate-to-shoehorn', 'pr', 'prototype', 'research', 'setup-pre-commit',
+                                    'spec-review', 'tdd', 'wizard', 'writing-for-agents'}
 
 
 def router_text(file):
@@ -44,22 +55,29 @@ def user_only():
 
 
 class WhichSkillTest(unittest.TestCase):
-    """which-skill names every skill of the repo, and only those, and marks the ones only the person starts."""
+    """which-skill names every skill of the repo, and only those or the plugin's, and marks the ones only
+    the person starts."""
 
     def test_routes_every_skill_and_names_no_other(self):
         skills = set(skills_step.repo_skills(ROOT)) - {'which-skill'}  # bundles (skills/git/) flattened
         found = named('SKILL.md')
         self.assertEqual(sorted(skills - found), [], 'skills which-skill does not route')
-        self.assertEqual(sorted(found - skills - LOOK_ALIKES), [], 'names in which-skill that are not skills')
+        self.assertEqual(sorted(found - skills - PLUGIN_SKILLS - LOOK_ALIKES), [],
+                         'names in which-skill that are not skills')
 
     def test_phase_boundaries_names_only_skills(self):
-        skills = set(skills_step.repo_skills(ROOT))
+        skills = set(skills_step.repo_skills(ROOT)) | PLUGIN_SKILLS
         self.assertEqual(sorted(named('PHASE-BOUNDARIES.md') - skills), [])
 
     def test_marks_exactly_the_skills_only_the_person_starts(self):
         marked = set(USER_TYPED.findall(router_text('SKILL.md')))
-        self.assertEqual(sorted(marked - user_only()), [], 'marked (you type) but an agent can load it')
-        self.assertEqual(sorted(user_only() - marked), [], 'only the person starts it, never marked (you type)')
+        person_starts = user_only() | (PLUGIN_USER_ONLY & named('SKILL.md'))
+        self.assertEqual(sorted(marked - person_starts), [], 'marked (you type) but an agent can load it')
+        self.assertEqual(sorted(person_starts - marked), [], 'only the person starts it, never marked (you type)')
+
+    def test_plugin_skills_match_the_pin(self):
+        pins = json.loads((ROOT / 'config/plugins.json').read_text())['plugins']
+        self.assertEqual(pins[PLUGIN]['version'], PLUGIN_PIN, 'read PLUGIN_SKILLS again at the new pin')
 
     def test_agents_can_load_which_skill(self):
         self.assertFalse(claude_locked(ROUTER))

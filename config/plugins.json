@@ -1,6 +1,11 @@
 {
   "version": 1,
   "plugins": {
+    "mattpocock-skills": {
+      "source": "sieener/skill",
+      "version": "1.3.2-sieener.2",
+      "targets": ["claude", "codex", "pi", "agy"]
+    },
     "web-clipper": {
       "source": "jasonsie/web-clipper",
       "version": "2.2.1",
