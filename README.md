@@ -84,7 +84,7 @@ yours. After an uninstall, deleting the clone breaks nothing.
 - **The daily log.** At 04:00, when the day closes, a LaunchAgent runs the day pass
   (`daily-log day --write`): yesterday's Claude Code, Codex and Pi sessions and git, piped
   into one `claude -p` session that writes one entry per project into
-  `~/Documents/Claude/Projects/daily-logger` (or `DAILY_LOGGER_ROOT` when set). Sessions
+  `~/Developer/mine/tools/daily_logger` (or `DAILY_LOGGER_ROOT` when set). Sessions
   never log on their own. By hand any time:
   `daily-log add --done "<project>: <what>" "keyword: <tags>" "description: <one line>"`.
 - **Review the weekly upstream pull request.** Every Monday a GitHub Action refreshes
