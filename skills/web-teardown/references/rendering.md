@@ -43,6 +43,10 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   recording, the trace or the page recorder; one marked inferred is where the address is written
   in served code, so cite it as inferred. Lines and columns count from 1. The item's `traced` flag
   says whether a Chrome trace backs it; without one, the Blocking and Priority columns are empty.
+  `warm_after` names pages of the same site the run's browser had loaded before this one, so its
+  cache was warm: `timeline.md` "Bytes" then says, by type, which requests and bytes came from the
+  cache (also the flags `from_cache`, `cached_bytes`). A load without `warm_after` is cold only as
+  far as the run knows: a journey or `ab` visit before `capture` warms the cache too.
 - `anatomy`, `render-context`, `bootstrap`, `client-only`: per page template (a kind of address
   among the captured pages; the item's page is its first). `anatomy` names the folder
   `anatomy/<page>/` beside the report: `document.md` (first response, loading order, render markers,
@@ -195,7 +199,8 @@ Cover each of these with numbers from the run:
 ## Worked example: angular.dev
 
 The Rendering deep dive of the angular.dev report (run `angular.dev-2026-12-02`), at the heading
-levels it takes inside part 8: the dive a `###`, its seven parts `####`. Evidence ids are that run's.
+levels it takes inside part 8: the dive a `###`, its seven parts `####`. Evidence ids, file names, lines and
+numbers are that run's: copy the shape, and take every fact from your own run.
 
 ### Rendering: static generation, then hydration
 

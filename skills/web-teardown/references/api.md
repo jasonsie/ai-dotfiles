@@ -39,9 +39,13 @@ values. It is the recipe for this deep dive and its verdict line ([report.md](re
 - `convention`: versioning (path, header, query, media type), pagination (page number, offset,
   cursor, link header), path naming and field naming, from the site's own REST calls only.
 - `graphql-operation`: each operation by name, with its type (query, mutation, subscription,
-  or persisted when only a hash was sent), the variables' and data's shapes, the persisted-query
-  hash's first 12 characters, whether it came in a batch or returned errors, and the pagination
-  style its variables or data show.
+  or persisted when an id stood for the query's text: Apollo's `persistedQuery` hash, `queryID`,
+  `queryHash`, `documentId` or `doc_id` beside the variables, or `id` on a GraphQL address; JSON or
+  form body), the variables' and data's shapes, the id's first 12 characters, whether it came in a
+  batch or returned errors, and the pagination style its variables or data show. An operation sent
+  without a name takes the root fields of its answer's `data` (`named_from: response root`): that is
+  a schema field, not always the operation's own name. With no such answer it is `anonymous persisted
+  <id>`, one item per id.
 - `trpc-procedure`: each procedure, query or mutation, batched or not, with input and output shapes.
 - `grpc-web-method`: each service and method.
 - `websocket`: each connection the page recorder saw (the HAR holds none), what speaks over it

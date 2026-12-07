@@ -277,6 +277,10 @@ def timeline_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
     lines = [heading('timeline', analyzed, template, first),
              f"{len(found['requests'])} requests of the first load; "
              + ('traced' if found['traced'] else 'not traced: every trigger but a recorded call is inferred')]
+    if found.get('warm_after'):
+        total = found['weights']['total']
+        lines.append(f"warm cache: {', '.join(found['warm_after'])} loaded before it; {total['cached']} requests, "
+                     f"{anatomy.size(total['cached_bytes'])}, came from the browser cache")
     if found['milestones']:
         lines.append('first load (trace) milestones: ' + ', '.join(f"{name.replace('_', ' ')} {ms:g} ms"
                                                 for name, ms in sorted(found['milestones'].items(), key=lambda m: m[1])))

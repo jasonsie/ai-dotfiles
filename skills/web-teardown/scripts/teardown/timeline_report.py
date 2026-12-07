@@ -18,13 +18,16 @@ def markdown(found: dict) -> str:
              + f", first load; the template's pages: {', '.join(found['pages'])}. "
              'Times are milliseconds from the start of the navigation. '
              + ('Traced.' if found['traced'] else 'Not traced: every trigger but a recorded call is inferred.'), '']
+    if found['warm_after']:
+        lines += [f"Warm cache: {', '.join(found['warm_after'])} of the same site had been loaded in this browser, so "
+                  "this load's weight and times are not a first visit's.", '']
     if found['milestones']:
         lines += ['First load (trace) milestones: ' + ', '.join(f"{name.replace('_', ' ')} {ms:g} ms"
                                              for name, ms in sorted(found['milestones'].items(), key=lambda m: m[1])) + '.', '']
     lines += ['## Waterfall', '', *timeline_graphs.waterfall(found),
               '## Request graph', '', 'Solid edges were observed; dashed ones are inferred, or have no seen origin.', '',
               *timeline_graphs.request_graph(found),
-              '## Bytes', '', *timeline_graphs.bytes_graphs(found),
+              '## Bytes', '', *cache_weights(found), *timeline_graphs.bytes_graphs(found),
               '## Second visit', '', *timeline_graphs.second_visit(found)]
     lines += ['## Requests', '',
               '| # | Start | Duration | Status | Type | Wire size | Decoded size | Cache | Second visit | Blocking | Priority | Address | Trigger |',
@@ -45,6 +48,19 @@ def markdown(found: dict) -> str:
         lines += [f"- at {task['start_ms']:g} ms, {task['ms']:g} ms" for task in found['long_tasks']]
         lines.append('')
     return '\n'.join(lines)
+
+
+def cache_weights(found: dict) -> list[str]:
+    """Which of the load's bytes the browser's cache answered; nothing to say of a cold load that used none."""
+    total = found['weights']['total']
+    if not (total['cached'] or found['warm_after']):
+        return []
+    lines = [f"{total['cached']} of {total['requests']} requests came from the browser cache: "
+             f"{total['cached_bytes']} of {total['bytes']} bytes (decoded where known).", '',
+             '| Type | Requests | From cache | Bytes | Bytes from cache |', '|---|---|---|---|---|']
+    lines += [f"| {cell(kind)} | {row['requests']} | {row['cached']} | {row['bytes']} | {row['cached_bytes']} |"
+              for kind, row in sorted(found['weights']['types'].items(), key=lambda pair: -pair[1]['bytes'])]
+    return lines + ['']
 
 
 def described(row: dict, shown) -> str:

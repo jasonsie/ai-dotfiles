@@ -60,6 +60,10 @@ SOCKET_KINDS = (  # (what speaks over a WebSocket, a pattern on its address and 
     ('GraphQL over WebSocket', r'graphql-(?:transport-)?ws'), ('Socket.IO', r'/socket\.io/'), ('Phoenix', r'/websocket\?vsn='),
     ('SignalR', r'signalr|/hubs?/'), ('Action Cable', r'/cable\b'), ('Pusher', r'pusher(?:app)?\.com'), ('Ably', r'ably\.io'),
 )
+GRAPHQL_PATH = re.compile(r'/(?:graphql|gql)(?:/|$)')
+PERSISTED_IDS = ('queryid', 'queryhash', 'documentid', 'doc_id')  # what a client sends in place of the query's text
+ROOT_NAME = re.compile(r'[_A-Za-z]\w{0,59}')
+ROOT_NAMES = 3
 GRAPHQL_TEXT = re.compile(r'\s*(?:(query|mutation|subscription)\b\s*([_A-Za-z]\w*)?|\{)')
 
 
@@ -93,7 +97,7 @@ def style(entry: dict) -> str:
         return 'server-sent events'
     if '/trpc/' in path:
         return 'tRPC'
-    if re.search(r'/(?:graphql|gql)(?:/|$)', path) or graphql_operations(request):
+    if GRAPHQL_PATH.search(path) or graphql_operations(request):
         return 'GraphQL'
     return 'REST'
 
@@ -106,16 +110,52 @@ def parsed(text):
 
 
 def graphql_operations(request: dict) -> list[dict]:
-    """The GraphQL operations a request carries: a JSON body (one, or a batch) or GET parameters."""
-    body = parsed((request.get('postData') or {}).get('text'))
-    found = body if isinstance(body, list) else [body]
+    """The GraphQL operations a request carries: a JSON body (one, or a batch), a form or GET parameters."""
+    found = sent_body(request)
+    found = found if isinstance(found, list) else [found]
     if request['method'] == 'GET':
         params = dict(parse_qsl(urlsplit(request['url']).query))
         found = [{'operationName': params.get('operationName'), 'query': params.get('query'),
                   'variables': parsed(params.get('variables')), 'extensions': parsed(params.get('extensions'))}]
+    on_graphql = bool(GRAPHQL_PATH.search(urlsplit(request['url']).path))
     return [op for op in found if isinstance(op, dict) and (
         (isinstance(op.get('query'), str) and GRAPHQL_TEXT.match(op['query']))
-        or 'persistedQuery' in (op.get('extensions') if isinstance(op.get('extensions'), dict) else {}))]
+        or persisted_id(op, on_graphql) is not None)]
+
+
+def sent_body(request: dict):
+    """A request's JSON body, or its form fields with the variables decoded."""
+    text = (request.get('postData') or {}).get('text')
+    body = parsed(text)
+    sent = header_map(request.get('headers', [])).get('content-type', [''])[0].lower()
+    if body is None and isinstance(text, str) and 'x-www-form-urlencoded' in sent:
+        body = dict(parse_qsl(text))
+        if 'variables' in body:
+            body['variables'] = parsed(body['variables'])
+    return body
+
+
+def persisted_id(op: dict, on_graphql: bool) -> str | None:
+    """The id that stands for the query's text: Apollo's hash, or a compiler's id sent beside the variables.
+    A bare `id` counts only on a GraphQL address: elsewhere it is any record's."""
+    extensions = op.get('extensions')
+    apollo = extensions.get('persistedQuery') if isinstance(extensions, dict) else None
+    if apollo is not None:
+        return str(apollo.get('sha256Hash') or '') if isinstance(apollo, dict) else ''
+    if 'variables' not in op or isinstance(op.get('query'), str):
+        return None
+    names = PERSISTED_IDS + (('id',) if on_graphql else ())
+    sent = {str(key).lower(): value for key, value in op.items()}
+    return next((str(sent[name]) for name in names if isinstance(sent.get(name), (str, int)) and sent[name]), None)
+
+
+def root_name(reply) -> str | None:
+    """An unnamed operation's name from what it answered: the fields at the root of `data`."""
+    data = reply.get('data') if isinstance(reply, dict) else None
+    if not isinstance(data, dict) or not data or redact.keyed_by_data(data):
+        return None
+    names = [key for key in data if key != '__typename' and ROOT_NAME.fullmatch(str(key))]
+    return '+'.join(names[:ROOT_NAMES]) or None
 
 
 def template(path: str) -> str:
@@ -283,19 +323,22 @@ class Calls:
         batch = isinstance(parsed((request.get('postData') or {}).get('text')), list)
         for index, op in enumerate(graphql_operations(request) or [{}]):
             head = GRAPHQL_TEXT.match(op.get('query') or '')
-            persisted = ((op.get('extensions') or {}).get('persistedQuery') or {}).get('sha256Hash') \
-                if isinstance(op.get('extensions'), dict) else None
+            persisted = persisted_id(op, bool(GRAPHQL_PATH.search(urlsplit(request['url']).path)))
             kind = (head.group(1) or 'query') if head else 'persisted' if persisted else 'unknown'
-            name = op.get('operationName') or (head.group(2) if head and head.group(2) else None) or f'anonymous {kind}'
+            name = op.get('operationName') or (head.group(2) if head and head.group(2) else None)
+            reply = answers[index] if index < len(answers) else None
+            from_root = None if name or head else root_name(reply)
+            unnamed = f'anonymous {kind} {persisted[:12]}' if persisted else f'anonymous {kind}'  # each id is its own query
+            name = name or from_root or unnamed
             found = self.record(self.operations, str(name), page, source(entry), value=kind, calls=0, endpoint=endpoint,
-                                variables=None, persisted=None, batch=False, response=None, errors=False, pagination=None)
+                                variables=None, persisted=None, batch=False, response=None, errors=False, pagination=None,
+                                named_from='response root' if from_root else None)
             found['calls'] += 1
             found['batch'] = found['batch'] or batch
             if isinstance(op.get('variables'), (dict, list)) and found['variables'] is None:
                 found['variables'] = redact.body_shape(json.dumps(op['variables']))
             if persisted:
                 found['persisted'] = str(persisted)[:12]
-            reply = answers[index] if index < len(answers) else None
             variables = op.get('variables') if isinstance(op.get('variables'), dict) else {}
             data = reply.get('data') if isinstance(reply, dict) else None
             found['pagination'] = pagination(list(variables.items()), data, {}) or found['pagination']
@@ -376,7 +419,8 @@ class Calls:
         for name, found in sorted(self.operations.items()):
             add('graphql-operation', name, found, found['value'], calls=found['calls'], endpoint=found['endpoint'],
                 variables=found['variables'], persisted=found['persisted'], batch=found['batch'] or None,
-                response=found['response'], errors=found['errors'] or None, pagination=found['pagination'])
+                response=found['response'], errors=found['errors'] or None, pagination=found['pagination'],
+                **({'named_from': found['named_from']} if found['named_from'] else {}))
         for name, found in sorted(self.procedures.items()):
             add('trpc-procedure', name, found, found['value'], calls=found['calls'], endpoint=found['endpoint'],
                 batch=', batched' in found['value'] or None, input=found['input'], output=found['output'])

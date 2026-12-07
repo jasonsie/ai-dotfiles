@@ -58,7 +58,8 @@ def analyze(run_name: str | None) -> int:
         'pages': [{'page': p['page'], 'url': redact.url(p['url']),
                    'final_url': redact.url(p.get('final_url') or p['url']),
                    'problems': [redact.text(problem) for problem in p.get('problems', [])],
-                   **({'redirected': True} if addresses.moved(p) else {})} for p in pages],
+                   **({'redirected': True} if addresses.moved(p) else {}),
+                   **({'warm_after': p['warm_after']} if p.get('warm_after') else {})} for p in pages],
     }
     templates = {name: [p['page'] for p in members] for name, members in addresses.page_templates(pages)}
     summary['templates'] = [{'template': name, 'pages': ids} for name, ids in templates.items()]
