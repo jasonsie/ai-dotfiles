@@ -17,6 +17,7 @@ CONFIG = 'config.json'
 LOCK = 'config.lock.json'
 RECEIPT = '.local/installed.json'
 RULES = 'rules.md'
+HOME = 'home'  # the tree copied into the home folder, path for path
 
 
 class ConfigError(ValueError):

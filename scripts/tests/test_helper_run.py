@@ -2066,5 +2066,118 @@ class Clashes(Folders):
         self.assertEqual(self.records(), [])
 
 
+class Home(Folders):
+    """home/ in the person's folder, copied path for path; the folder wins over a copy changed here (#202, D54)."""
+
+    GHOSTTY, HERDR, NVIM = '.config/ghostty/config', '.config/herdr/config.toml', '.config/nvim/init.lua'
+
+    def setUp(self):
+        super().setUp()
+        self.write_config(plugins=[])
+        self.put(self.GHOSTTY, 'font-size = 14\n')
+        self.put(self.HERDR, '[ui]\ntheme = "dark"\n')
+        self.put(self.NVIM, 'require("config.lazy")\n')
+
+    def put(self, path, text):
+        source = self.person / 'home' / path
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_text(text)
+        return source
+
+    def on_machine(self, path, text=None):
+        target = self.home / path
+        if text is not None:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text)
+        return target
+
+    def placed(self, plan=None):
+        return {r.path: r.detail for r in (plan or self.plan()).records if r.action == 'place'}
+
+    def test_the_tree_lands_path_for_path_and_nothing_else_in_those_folders_changes(self):
+        log = self.on_machine('.config/herdr/herdr.log', 'started\n')
+        self.on_machine('.config/nvim/lazy-lock.json', '{}\n')
+        self.apply()
+
+        self.assertEqual(self.on_machine(self.GHOSTTY).read_text(), 'font-size = 14\n')
+        self.assertEqual(self.on_machine(self.HERDR).read_text(), '[ui]\ntheme = "dark"\n')
+        self.assertEqual(self.on_machine(self.NVIM).read_text(), 'require("config.lazy")\n')
+        self.assertEqual(log.read_text(), 'started\n')
+        self.assertEqual(self.on_machine('.config/nvim/lazy-lock.json').read_text(), '{}\n')
+        self.assertEqual(self.records(), [])
+
+    def test_a_first_run_over_equal_files_writes_nothing_and_claims_them(self):
+        for path in (self.GHOSTTY, self.HERDR, self.NVIM):
+            self.on_machine(path, (self.person / 'home' / path).read_text())
+        plan = self.plan()
+        self.assertEqual(([r.action for r in plan.records], plan.waits), (['receipt'], False))
+        run.apply(plan, ask=None)
+        self.assertEqual(sorted(self.receipt()['home']['files']), sorted([self.GHOSTTY, self.HERDR, self.NVIM]))
+
+    def test_a_copy_changed_here_is_named_waited_for_backed_up_and_replaced(self):
+        self.apply()
+        self.on_machine(self.HERDR, '[ui]\ntheme = "light"\n')
+
+        plan = self.plan()
+        self.assertEqual(self.placed(plan), {self.HERDR: run.CHANGED_HERE})
+        self.assertTrue(plan.waits)
+        backup = next(r.backup for r in plan.records if r.action == 'place')
+        run.apply(plan, ask=None)
+        self.assertEqual((self.home / backup).read_text(), '[ui]\ntheme = "light"\n')
+        self.assertEqual(self.on_machine(self.HERDR).read_text(), '[ui]\ntheme = "dark"\n')
+
+    def test_the_source_edited_and_the_copy_not_is_written_with_no_wait(self):
+        self.apply()
+        self.put(self.GHOSTTY, 'font-size = 16\n')
+        plan = self.plan()
+        self.assertEqual((self.placed(plan), plan.waits), ({self.GHOSTTY: run.UPDATE}, False))
+
+    def test_both_changed_is_changed_here(self):
+        self.apply()
+        self.put(self.GHOSTTY, 'font-size = 16\n')
+        self.on_machine(self.GHOSTTY, 'font-size = 12\n')
+        self.assertEqual(self.placed(), {self.GHOSTTY: run.CHANGED_HERE})
+
+    def test_a_file_taken_out_of_home_goes_and_the_persons_own_comes_back(self):
+        self.on_machine(self.GHOSTTY, 'my own\n')
+        self.apply()
+        (self.person / 'home' / self.GHOSTTY).unlink()
+        (self.person / 'home' / self.NVIM).unlink()
+
+        self.assertEqual({r.path for r in self.records() if r.action == 'remove'}, {self.GHOSTTY, self.NVIM})
+        self.apply()
+        self.assertEqual(self.on_machine(self.GHOSTTY).read_text(), 'my own\n')
+        self.assertFalse(self.on_machine(self.NVIM).exists())
+
+    def test_copies_are_files_with_their_sources_mode(self):
+        (self.person / 'home' / self.NVIM).chmod(0o600)
+        script = self.put('.local/bin/hello', '#!/bin/sh\necho hi\n')
+        script.chmod(0o755)
+        self.apply()
+        self.assertFalse(any(path.is_symlink() for path in self.home.rglob('*')))
+        self.assertEqual(self.on_machine('.local/bin/hello').stat().st_mode & 0o777, 0o755)
+        self.assertEqual(self.on_machine(self.NVIM).stat().st_mode & 0o777, 0o600)
+
+    def test_a_link_in_home_is_left_and_named(self):
+        (self.person / 'home/.config/linked').symlink_to(self.person / 'home' / self.GHOSTTY)
+        plan = self.plan()
+        self.assertIn(('left', '.config/linked'), [(r.action, r.path) for r in plan.records])
+        run.apply(plan, ask=None)
+        self.assertFalse(self.on_machine('.config/linked').exists())
+
+    def test_a_path_an_app_reads_or_the_helper_writes_is_left_and_named(self):
+        self.write_config(apps=['claude-code'], plugins=[])
+        for path in ('.claude/skills/mine/SKILL.md', '.claude/settings.json', '.claude.json', '.claude/CLAUDE.md'):
+            self.put(path, 'x\n')
+        records = {r.path: r.action for r in self.records()}
+        for path in ('.claude/skills/mine/SKILL.md', '.claude/settings.json', '.claude.json', '.claude/CLAUDE.md'):
+            self.assertEqual(records.get(path), 'left', path)
+
+    def test_a_copy_goes_to_its_path_without_the_app(self):
+        self.write_config(apps=['codex'], plugins=[])
+        self.apply()
+        self.assertTrue(self.on_machine(self.GHOSTTY).is_file())
+
+
 if __name__ == '__main__':
     unittest.main()
