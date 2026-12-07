@@ -319,6 +319,22 @@ class SocketLinkTest(unittest.TestCase):
         self.assertEqual(seen['made'], 1, 'the run made its link')
         self.assertEqual(socket_links(seen['root']), [])
 
+    def test_a_test_that_sets_up_twice_leaves_no_link_from_either_home(self):
+        homes = []
+
+        class Twice(Teardown):
+            def runTest(self):
+                for again in (False, True):
+                    if again:
+                        self.setUp()
+                    self.start()
+                    self.run_cmd('ab', 'open', 'https://example.com/')
+                    homes.append(self.root)
+
+        result = unittest.TextTestRunner(stream=io.StringIO()).run(Twice())
+        self.assertTrue(result.wasSuccessful(), result.failures + result.errors)
+        self.assertEqual([socket_links(home) for home in homes], [[], []])
+
 
 if __name__ == '__main__':
     unittest.main()
