@@ -164,6 +164,7 @@ class Teardown(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(prefix='web-teardown 空間 ')
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
+        self.addCleanup(self.unlink_sockets)
         self.home = self.root / 'home'
         self.work = self.root / 'work'
         fake_bin = self.root / 'bin'
@@ -180,6 +181,16 @@ class Teardown(unittest.TestCase):
         self.tools = self.home / '.local/share/web-teardown/tools'
         self.state = self.home / '.local/state/web-teardown'
         self.env['WEB_TEARDOWN_FINGERPRINTS_URL'] = self.upstream().as_uri()
+
+    def unlink_sockets(self):
+        """A run no test ended leaves its short socket link outside this home."""
+        for base in {Path('/tmp'), Path(tempfile.gettempdir())}:
+            for link in base.glob('wt-*'):
+                try:
+                    if os.readlink(link).startswith(f'{self.root}{os.sep}'):
+                        link.unlink()
+                except OSError:  # not a link, or another run deleted it
+                    continue
 
     def upstream(self):
         """webappanalyzer's layout at the pinned commit, holding the tiny fixture fingerprints."""
