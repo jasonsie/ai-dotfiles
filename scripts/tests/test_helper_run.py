@@ -1110,5 +1110,193 @@ class Settings(Folders):
         self.assertEqual(named, [])
 
 
+
+# A stand-in for an app's command: it logs each call to ~/.calls and, as the app would, edits its MCP file.
+FAKE_APP = """#!{python}
+import json, os, re, sys
+from pathlib import Path
+home, args = Path(os.environ['HOME']), sys.argv[1:]
+with open(home / '.calls', 'a') as log:
+    log.write(json.dumps([os.path.basename(sys.argv[0]), *args]) + '\\n')
+path, form = home / {file!r}, {form!r}
+text = path.read_text() if path.exists() else ''
+if args[:2] == ['mcp', 'add']:
+    name, (command, *rest) = args[args.index('--') - 1], args[args.index('--') + 1:]
+    if form == 'toml':
+        text += f'\\n[mcp_servers.{{name}}]\\ncommand = {{json.dumps(command)}}\\nargs = {{json.dumps(rest)}}\\n'
+    else:
+        data = json.loads(text or '{{}}')
+        data.setdefault('mcpServers', {{}})[name] = {{'type': 'stdio', 'command': command, 'args': rest}}
+        text = json.dumps(data)
+elif args[:2] == ['mcp', 'remove']:
+    name = args[-1]
+    if form == 'toml':
+        text = re.sub(rf'\\n?\\[mcp_servers\\.{{name}}\\]\\n(?:[^\\[\\n].*\\n?)*', '', text)
+    else:
+        data = json.loads(text)
+        data['mcpServers'].pop(name)
+        text = json.dumps(data)
+else:
+    sys.exit(f'unexpected call: {{args}}')
+path.parent.mkdir(parents=True, exist_ok=True)
+path.write_text(text)
+"""
+
+
+class Mcp(Folders):
+    """config.json's MCP servers: through the app's command when present, in its file when missing (#204)."""
+
+    APPS = {'claude-code': ('claude', '.claude.json', 'json'), 'codex': ('codex', '.codex/config.toml', 'toml'),
+            'pi': ('pi', '.pi/agent/mcp.json', 'json'),
+            'antigravity': ('agy', '.gemini/config/mcp_config.json', 'json')}
+    SERVER = {'command': 'npx', 'args': ['-y', '@upstash/context7-mcp']}
+
+    def setUp(self):
+        super().setUp()
+        npx = self.bin / 'npx'
+        npx.write_text(f'#!/bin/sh\ntouch {self.home}/.npx-ran\n')
+        npx.chmod(0o755)
+
+    def want(self, servers, *names, **fields):
+        self.write_config(apps=list(names), mcp=servers, **fields)
+
+    def install(self, app):
+        command, file, form = self.APPS[app]
+        fake = self.bin / command
+        fake.write_text(FAKE_APP.format(python=sys.executable, file=file, form=form))
+        fake.chmod(0o755)
+
+    def servers(self, app):
+        _, file, form = self.APPS[app]
+        path = self.home / file
+        if not path.exists():
+            return {}
+        if form == 'toml':
+            return tomllib.loads(path.read_text()).get('mcp_servers', {})
+        return json.loads(path.read_text()).get('mcpServers', {})
+
+    def calls(self):
+        log = self.home / '.calls'
+        return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+
+    def held(self, app):
+        entry = self.servers(app).get('context7', {})
+        return {key: entry.get(key) for key in self.SERVER}
+
+    def test_a_missing_app_gets_the_entry_in_its_file_and_a_later_present_run_adds_nothing(self):
+        for app in self.APPS:
+            with self.subTest(app):
+                self.want({'context7': self.SERVER}, app)
+                self.apply()
+                self.assertEqual(self.held(app), self.SERVER)
+                self.install(app)
+                self.assertEqual(self.records(), [])
+        self.assertFalse([call for call in self.calls() if call[1:3] == ['mcp', 'add']])
+
+    def test_a_present_app_gets_the_entry_through_its_command(self):
+        for app in ('claude-code', 'codex', 'pi'):
+            with self.subTest(app):
+                self.install(app)
+                self.want({'context7': self.SERVER}, app)
+                self.apply()
+                [added] = [call for call in self.calls() if call[:3] == [self.APPS[app][0], 'mcp', 'add']]
+                self.assertEqual(added[-3:], ['npx', '-y', '@upstash/context7-mcp'])
+                self.assertEqual(self.held(app), self.SERVER)
+                self.assertEqual(self.records(), [])
+        self.assertFalse((self.home / '.npx-ran').exists(), 'no server package is fetched or started')
+
+    def test_antigravity_present_still_gets_its_file_having_no_command(self):
+        (self.bin / 'agy').write_text('#!/bin/sh\nexit 1\n')
+        (self.bin / 'agy').chmod(0o755)
+        self.want({'context7': self.SERVER}, 'antigravity')
+        self.apply()
+        self.assertEqual(self.held('antigravity'), self.SERVER)
+
+    def test_an_npx_entry_is_marked_as_needing_the_network(self):
+        self.want({'context7': self.SERVER, 'local': {'command': '/usr/local/bin/srv'}}, 'pi')
+        shown = run.render(self.plan())
+        self.assertIn('add context7 (needs the network at each start: npx -y)', shown)
+        self.assertNotIn('add local (needs', shown)
+
+    def test_an_unchanged_entry_leaves_through_the_command_or_the_file(self):
+        for app, present in (('claude-code', True), ('codex', True), ('pi', True), ('codex', False),
+                             ('antigravity', False)):
+            with self.subTest(app=app, present=present):
+                for command, _, _ in self.APPS.values():
+                    (self.bin / command).unlink(missing_ok=True)
+                if present:
+                    self.install(app)
+                self.want({'context7': self.SERVER, 'other': {'command': 'srv'}}, app)
+                self.apply()
+                self.want({'other': {'command': 'srv'}}, app)
+
+                self.assertFalse(self.plan().waits)
+                self.apply()
+                self.assertNotIn('context7', self.servers(app))
+                self.assertIn('other', self.servers(app))
+                self.assertEqual(self.calls()[-1][:3] == [self.APPS[app][0], 'mcp', 'remove'], present)
+                self.want({}, app)
+                self.apply()
+
+    def test_a_server_config_json_changed_is_replaced_through_the_command(self):
+        self.install('pi')
+        self.want({'context7': self.SERVER}, 'pi')
+        self.apply()
+        self.want({'context7': {'command': 'npx', 'args': ['-y', 'other']}}, 'pi')
+
+        self.apply()
+        self.assertEqual([call[:3] for call in self.calls()[-2:]], [['pi', 'mcp', 'remove'], ['pi', 'mcp', 'add']])
+        self.assertEqual(self.servers('pi')['context7']['args'], ['-y', 'other'])
+
+    def test_a_changed_entry_is_left_and_listed(self):
+        self.want({'context7': self.SERVER}, 'pi')
+        self.apply()
+        path = self.home / '.pi/agent/mcp.json'
+        path.write_text(json.dumps({'mcpServers': {'context7': {'command': 'npx', 'args': ['mine']}}}))
+        self.want({}, 'pi')
+
+        [record] = self.records()
+        self.assertEqual(record.action, 'left')
+        self.apply()
+        self.assertEqual(self.servers('pi')['context7']['args'], ['mine'])
+
+    def test_an_entry_of_that_name_the_helper_did_not_write_is_left(self):
+        path = self.home / '.pi/agent/mcp.json'
+        path.parent.mkdir(parents=True)
+        path.write_text(json.dumps({'mcpServers': {'context7': {'command': 'mine'}}}))
+        self.want({'context7': self.SERVER}, 'pi')
+
+        self.assertEqual([record.action for record in self.records()], ['left'])
+        self.apply()
+        self.assertEqual(self.servers('pi')['context7'], {'command': 'mine'})
+
+    def test_a_failed_run_takes_back_a_server_its_command_added(self):
+        self.install('pi')
+        self.want({'context7': self.SERVER}, 'pi')
+        (self.person / '.local').mkdir()
+        (self.person / '.local').chmod(0o555)
+        self.addCleanup((self.person / '.local').chmod, 0o755)
+
+        with self.assertRaises(OSError):
+            self.apply()
+        self.assertEqual([call[:3] for call in self.calls()], [['pi', 'mcp', 'add'], ['pi', 'mcp', 'remove']])
+        self.assertNotIn('context7', self.servers('pi'))
+
+    def test_codex_settings_and_servers_share_its_file(self):
+        self.want({'context7': self.SERVER}, 'codex', settings={'codex': {'approval_policy': 'on-request'}})
+        self.apply()
+        written = tomllib.loads((self.home / '.codex/config.toml').read_text())
+        self.assertEqual(written['approval_policy'], 'on-request')
+        self.assertEqual(written['mcp_servers']['context7'], self.SERVER)
+        self.assertEqual(self.records(), [])
+
+    def test_a_server_config_json_cannot_name_is_refused(self):
+        for servers in ({'a.b': {'command': 'x'}}, {'ok': {'command': 'x', 'url': 'https://e'}}, {'ok': {'args': []}}):
+            with self.subTest(servers):
+                self.want(servers, 'pi')
+                with self.assertRaises(ConfigError):
+                    self.plan()
+
+
 if __name__ == '__main__':
     unittest.main()

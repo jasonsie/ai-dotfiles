@@ -5,7 +5,9 @@ A declaration holds `name`, the app's own name; `command`, the command on PATH t
 and, per kind of thing it reads (`skills`, `commands`, `agents`), where it reads it: a path from the home folder,
 or `{"path": ..., "format": ...}` when the app wants a format other than the plugin's own (the formats are in
 adapt.py). `rules` is the path of its global rules file, which gets the person's rules.md; `settings`, of
-its settings file (format json, the default, or toml), which gets config.json's settings keys. A kind the app does
+its settings file (format json, the default, or toml), which gets config.json's settings keys. `mcp` says
+where it keeps MCP servers (`path`, `format`, `key`) and, when it has them, the `add` and `remove` commands, with
+`{name}`, `{command}` and `{args}` filled in per server. A kind the app does
 not declare is one it cannot load. An app the helper never writes to holds `left_alone` instead: what the plan
 says about it. Today's installer keeps its own copy of these paths in
 config/ai-clis.json until the switch.
@@ -22,7 +24,7 @@ from .adapt import FORMATS
 
 DECLARATIONS = Path(__file__).with_name('apps')
 KINDS = {**FORMATS, 'rules': ('markdown',), 'settings': ('json', 'toml')}
-FIELDS = {'name', 'command', 'left_alone', *KINDS}
+FIELDS = {'name', 'command', 'left_alone', 'mcp', *KINDS}
 
 
 class Read(NamedTuple):
@@ -32,6 +34,15 @@ class Read(NamedTuple):
     format: str
 
 
+class Mcp(NamedTuple):
+    """Where an app keeps its MCP servers, and the commands that add and remove one (none: its file is written)."""
+    path: str
+    format: str
+    key: str
+    add: tuple[str, ...] = ()
+    remove: tuple[str, ...] = ()
+
+
 @dataclass(frozen=True)
 class App:
     id: str
@@ -39,6 +50,7 @@ class App:
     command: str | None = None
     reads: tuple[Read, ...] = ()
     left_alone: str | None = None
+    mcp: Mcp | None = None
 
 
 def declared():
@@ -53,7 +65,7 @@ def declared():
             raise ValueError(f'{path}: an app left alone declares no command and no path')
         found[path.stem] = App(path.stem, data['name'], data.get('command'),
                                tuple(where_it_reads(path, kind, data[kind]) for kind in KINDS if kind in data),
-                               data.get('left_alone'))
+                               data.get('left_alone'), mcp_of(path, data.get('mcp')))
     return found
 
 
@@ -64,6 +76,17 @@ def where_it_reads(path, kind, where):
     if form not in KINDS[kind]:
         raise ValueError(f'{path}: "{kind}" takes the format {" or ".join(KINDS[kind])}, not {form}')
     return Read(kind, folder.removeprefix('~/'), form)
+
+
+def mcp_of(path, mcp):
+    if mcp is None:
+        return None
+    if (set(mcp) - {'path', 'format', 'key', 'add', 'remove'} or not str(mcp.get('path', '')).startswith('~/')
+            or mcp.get('format') not in ('json', 'toml') or not mcp.get('key')
+            or bool(mcp.get('add')) != bool(mcp.get('remove'))):
+        raise ValueError(f'{path}: "mcp" holds path (~/...), format (json or toml), key, and add and remove or neither')
+    return Mcp(mcp['path'].removeprefix('~/'), mcp['format'], mcp['key'], tuple(mcp.get('add', ())),
+               tuple(mcp.get('remove', ())))
 
 
 def missing(named, path):
