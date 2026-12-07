@@ -98,11 +98,16 @@ out of git, because one machine's paths mean nothing on another. An example:
 |---|---|
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
 | `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex and Pi read one skill folder, so a file there has both. |
+| `plugins.<name>.files.<path>.backup` | Only when the helper replaced a file that was there: where the old file is kept, from the home folder. It stays while the file is the helper's, and holds the first file replaced, the one from before the helper. |
 
-The helper replaces only a file the receipt names, and only while it still holds what the helper wrote. Two
-kinds of file in the way stop the run, and nothing is written: one the receipt does not name, and one changed on
-this machine since the last run. A file that already holds what the helper would write is left as it is, and
-the receipt names it only if the helper wrote it before. A file stays in the receipt after its plugin drops it,
+A file the receipt names, still holding what the helper wrote, is replaced with no question. Two other kinds of
+file in the way are replaced too, after a backup: one the receipt does not name, and one changed on this machine
+since the last run. The plan names each with its backup. When a terminal is attached, the run then waits for one
+key after the whole plan: Enter goes on, Ctrl-C stops and nothing is written, not even a backup. With no
+terminal it never waits, and no flag changes any of this. Backups go in `~/.local/state/ai-dotfiles/helper/backups/<time>/`,
+path for path, never in the person's folder. A link, or a folder where a file goes, stops the run, and nothing
+is written: the helper never writes through a link. A file that already holds what the helper would write is
+left as it is, and the receipt names it only if the helper wrote it before. A file stays in the receipt after its plugin drops it,
 so a later run can remove it. When two plugins hold a skill of one name, the earlier plugin in `config.json`
 places the whole skill.
 

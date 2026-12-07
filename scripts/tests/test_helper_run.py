@@ -67,8 +67,22 @@ class Folders(unittest.TestCase):
     def records(self):
         return self.plan().records
 
-    def apply(self):
-        return run.apply(self.plan())
+    def apply(self, ask=None):
+        """Apply a fresh plan; `ask` is the terminal's wait (None: no terminal attached)."""
+        return run.apply(self.plan(), ask=ask)
+
+    def receipt_entry(self, path, plugin='kit'):
+        return json.loads((self.person / '.local/installed.json').read_text())['plugins'][plugin]['files'][path]
+
+    def mine_at_alpha(self, text='my own alpha\n'):
+        mine = self.home / '.claude/skills/alpha/SKILL.md'
+        mine.parent.mkdir(parents=True, exist_ok=True)
+        mine.write_text(text)
+        return mine
+
+
+def never(*args):
+    raise AssertionError('the run waited')
 
 
 class FirstRun(Folders):
@@ -138,17 +152,68 @@ class FirstRun(Folders):
         self.apply()
         self.assertEqual(self.records(), [])
 
-    def test_a_file_the_helper_did_not_write_is_not_replaced(self):
-        mine = self.home / '.claude/skills/alpha/SKILL.md'
-        mine.parent.mkdir(parents=True)
-        mine.write_text('my own alpha\n')
+    def test_a_file_not_ours_is_backed_up_then_replaced(self):
+        mine = self.mine_at_alpha()
 
-        self.assertIn(('place', '.claude/skills/alpha/SKILL.md', 'not ours'),
-                      [(r.action, r.path, r.detail) for r in self.records()])
-        with self.assertRaises(RuntimeError):
-            self.apply()
+        plan = self.plan()
+        [record] = [r for r in plan.records if r.path == '.claude/skills/alpha/SKILL.md']
+        self.assertEqual(record.detail, 'not ours')
+        self.assertTrue(record.backup.startswith('.local/state/ai-dotfiles/helper/backups/'), record.backup)
+        self.assertTrue(record.backup.endswith('/.claude/skills/alpha/SKILL.md'), record.backup)
+        self.assertIn(f'backup ~/{record.backup}', run.render(plan))
+        run.apply(plan, ask=None)
+        self.assertEqual(mine.read_text(), SKILL_A)
+        self.assertEqual(self.receipt_entry('.claude/skills/alpha/SKILL.md')['backup'], record.backup)
+        backup = self.home / record.backup
+        self.assertEqual(backup.read_text(), 'my own alpha\n')
+        self.assertFalse(str(backup).startswith(str(self.person)))
+        self.assertEqual(self.records(), [])
+
+    def test_with_a_terminal_the_run_waits_once_then_applies(self):
+        mine = self.mine_at_alpha()
+        (self.home / '.claude/skills/beta').mkdir(parents=True)
+        (self.home / '.claude/skills/beta/SKILL.md').write_text('my own beta\n')
+        waits = []
+
+        self.assertTrue(self.plan().waits)
+        self.apply(ask=lambda: waits.append('Enter'))
+        self.assertEqual(waits, ['Enter'])
+        self.assertEqual(mine.read_text(), SKILL_A)
+
+    def test_an_interrupt_at_the_wait_writes_nothing_not_even_the_backup(self):
+        mine = self.mine_at_alpha()
+        before = tree(self.home)
+
+        def interrupt():
+            raise KeyboardInterrupt
+
+        with self.assertRaises(KeyboardInterrupt):
+            self.apply(ask=interrupt)
+        self.assertEqual(tree(self.home), before)
+        self.assertFalse((self.home / '.local/state').exists())
         self.assertEqual(mine.read_text(), 'my own alpha\n')
-        self.assertFalse((self.person / 'config.lock.json').exists())
+        self.assertEqual(tree(self.person), {'config.json': (self.person / 'config.json').read_bytes()})
+
+    def test_a_plan_with_nothing_to_replace_does_not_wait(self):
+        self.assertFalse(self.plan().waits)
+        self.apply(ask=never)
+
+    def test_a_listed_file_unchanged_since_is_replaced_without_a_wait(self):
+        self.apply()
+        (self.fetched / 'kit/skills/alpha/SKILL.md').write_text(SKILL_A + 'More.\n')
+
+        self.apply(ask=never)
+        self.assertEqual((self.home / '.claude/skills/alpha/SKILL.md').read_text(), SKILL_A + 'More.\n')
+
+    def test_the_backup_stays_in_the_receipt_while_the_file_is_ours(self):
+        self.mine_at_alpha()
+        self.apply()
+        backup = self.receipt_entry('.claude/skills/alpha/SKILL.md')['backup']
+        (self.fetched / 'kit/skills/alpha/SKILL.md').write_text(SKILL_A + 'More.\n')
+
+        self.apply()
+        self.assertEqual(self.receipt_entry('.claude/skills/alpha/SKILL.md')['backup'], backup)
+        self.assertEqual(self.records(), [])
 
     def test_a_file_equal_to_the_plugins_is_left_and_not_claimed(self):
         mine = self.home / '.claude/skills/alpha/SKILL.md'
@@ -161,17 +226,19 @@ class FirstRun(Folders):
         self.assertNotIn('.claude/skills/alpha/SKILL.md', files)
         self.assertEqual(self.records(), [])
 
-    def test_a_placed_file_changed_on_this_machine_is_not_replaced(self):
+    def test_a_placed_file_changed_on_this_machine_waits_and_is_backed_up(self):
         self.apply()
         placed = self.home / '.claude/skills/alpha/SKILL.md'
         placed.write_text('edited here\n')
         (self.fetched / 'kit/skills/alpha/SKILL.md').write_text(SKILL_A + 'More.\n')
 
-        self.assertIn('changed on this machine since the last run',
-                      [r.detail for r in self.records() if r.path == '.claude/skills/alpha/SKILL.md'])
-        with self.assertRaises(RuntimeError):
-            self.apply()
-        self.assertEqual(placed.read_text(), 'edited here\n')
+        plan = self.plan()
+        [record] = [r for r in plan.records if r.path == '.claude/skills/alpha/SKILL.md']
+        self.assertEqual(record.detail, 'changed on this machine since the last run')
+        self.assertTrue(plan.waits)
+        run.apply(plan, ask=None)
+        self.assertEqual(placed.read_text(), SKILL_A + 'More.\n')
+        self.assertEqual((self.home / record.backup).read_text(), 'edited here\n')
 
     def test_a_placed_file_the_plugin_changed_is_updated(self):
         self.apply()
@@ -189,10 +256,12 @@ class FirstRun(Folders):
         (self.home / '.claude').mkdir()
         (self.home / '.claude/skills').symlink_to(elsewhere)
 
-        self.assertIn('not ours', [r.detail for r in self.records() if r.path.startswith('.claude/skills/alpha/')])
+        self.assertIn('a link or a folder in the way',
+                      [r.detail for r in self.records() if r.path.startswith('.claude/skills/alpha/')])
         with self.assertRaises(RuntimeError):
             self.apply()
         self.assertEqual(tree(elsewhere), {})
+        self.assertFalse((self.home / '.local/state').exists())
 
     def test_a_linked_folder_inside_a_plugin_is_not_followed(self):
         outside = self.fetched.parent / 'outside'
@@ -206,6 +275,7 @@ class FirstRun(Folders):
         self.assertFalse([path for path in placed if 'evil' in path or 'linked' in path], placed)
 
     def test_a_failed_write_puts_every_written_file_back(self):
+        mine = self.mine_at_alpha()
         blocked = self.home / '.claude/skills/beta'
         blocked.mkdir(parents=True)
         blocked.chmod(0o555)
@@ -213,8 +283,9 @@ class FirstRun(Folders):
 
         with self.assertRaises(OSError):
             self.apply()
-        self.assertFalse((self.home / '.claude/skills/alpha').exists() and
-                         any((self.home / '.claude/skills/alpha').iterdir()))
+        self.assertEqual(mine.read_text(), 'my own alpha\n')
+        self.assertEqual(list((self.home / '.local/state/ai-dotfiles/helper/backups').iterdir()), [],
+                         "the run's backup folder is removed")
         self.assertFalse((self.person / 'config.lock.json').exists())
         self.assertFalse((self.person / '.local/installed.json').exists())
 
@@ -337,7 +408,7 @@ class Apps(Folders):
         self.assertEqual([app.id for app in plan.left_alone], ['claude-desktop'])
         self.assertEqual([line for line in run.render(plan).splitlines() if 'left alone' in line],
                          ["apps     Claude desktop: left alone; its Code tab reads Claude Code's files"])
-        run.apply(plan)
+        run.apply(plan, ask=None)
         config.chmod(0o600)
         self.assertEqual(config.read_text(), '{"secret": "x"}')
 
