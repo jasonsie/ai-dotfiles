@@ -1023,10 +1023,10 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
   user on 2026-12-07 ("all go with your recommend"). The user first chose to rename everything at
   once ("b"); the agent then found that `lib/installer/` cannot sit beside `lib/install/installer.py`,
   which every old step imports as `installer`, and the user took the agent's option a instead.
-  Until #208, `lib/helper/`, `docs/helper-folder.md` and the tests keep their names; at #208, when
+  Until #213, `lib/helper/`, `docs/helper-folder.md` and the tests keep their names; at #213, when
   `lib/install/` goes, they become `lib/installer/`, `docs/installer-folder.md` and
   `test_installer_run.py`, and the backups move to `~/.local/state/ai-dotfiles/installer/backups/`.
-  Rejected: renaming `lib/install/installer.py` first (work thrown away at #208); another name for
+  Rejected: renaming `lib/install/installer.py` first (work thrown away at #213); another name for
   the code folder.
 
 - **D58. The repo's layout after the switch.** Chosen by the user on 2026-12-07 ("all go with your
@@ -1048,10 +1048,10 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
         global-agents.md (D53)
   ```
 
-  Every move and rename is made at #208, in one step; until then only the config format of D56
+  Every move and rename is made at #213, in one step; until then only the config format of D56
   is settled and built, on top of the stack. The old installer and `config/` are left alone.
   The user asked to remove the old way once the new one is done, and chose on 2026-12-07 ("a"),
-  the agent's recommendation, when: as the last step of #208, after the stack has landed and the
+  the agent's recommendation, when: as the last step of #213, the switch on the owner's Mac, after the stack has landed and the
   new installer has run on the owner's Mac. Rejected: removing it now, which leaves the Mac with
   nothing to install hooks, the status line or plugins until #208 exists.
 
