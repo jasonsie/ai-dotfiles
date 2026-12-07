@@ -30,6 +30,8 @@ After `capture`, for each journey:
    anything that types a secret or spends money: a password, a card, a code from a phone, and any
    step the owner asks to do. Then tell the owner what to do in the window, wait until they say
    it is done, and run `step end`. Owner steps need a run started with `--headed`.
+   A step that uploads a file (`ab upload`) sends only a file the owner named for it: `ab`
+   lets any local file through, since the run's rules limit what it writes, not what it sends.
 4. Stop a journey before it would place an order, send a message to someone, or change account
    settings, unless the owner says to go on; name where it stopped as an open point.
 
