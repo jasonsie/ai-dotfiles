@@ -86,8 +86,8 @@ needs every plugin, and the files already placed are not the helper's: backed up
 
 ## The security check
 
-Each plugin that is new, or whose version or checksum differs from the lock, is checked before anything of it
-is placed. The check reads the plugin's files; it never runs one, opens no connection and follows no link. One
+Each plugin a run installs is checked before anything of it is placed, unless this machine checked these files
+already (below). The check reads the plugin's files; it never runs one, opens no connection and follows no link. One
 of these blocks the plugin, which is skipped with its reasons while the other plugins go on:
 
 - Its checksum differs from the one the fetch recorded, in `checksums.json` beside the fetched items
@@ -100,8 +100,9 @@ of these blocks the plugin, which is skipped with its reasons while the other pl
   a file is allowed.
 
 The plan also shows, and blocks nothing on, the count of the plugin's scripts, hook files and extension files,
-and each line that pipes a download, or decoded text, into a shell. A plugin whose version and checksum match the
-lock was checked when it came in and is not checked again; a new adapter revision alone adapts it unchecked.
+and each line that pipes a download, or decoded text, into a shell. A plugin this machine's receipt shows checked,
+with the same files through the same steps up to the check, is not checked again: a new adapter revision alone
+adapts it unchecked. A new machine, the check put back in `pipe`, or a script added before it checks it again.
 
 ## Your own pipe steps
 
@@ -117,8 +118,9 @@ A step that is neither a core step nor an executable file under `nodes/`, one th
 (through `..` or a link), or a list without `adapter` last, is refused with one line before anything runs. The plan
 names each of your scripts and the plugins it ran on; you may take `security-check` out, and the plan then says the
 check is off. The security check cannot vet your scripts, and a plugin never brings a step: a `nodes/` folder or a
-pipe list inside a plugin is only its content. A plugin that exists does not go through the pipe; changing a script
-installs every plugin again.
+pipe list inside a plugin is only its content. A script that takes the copy away, or leaves in it a link out of the
+plugin or a file it cannot read, skips the plugin too; one still running after five minutes is stopped and skips
+it. A plugin that exists does not go through the pipe; changing a script installs every plugin again.
 
 ## The apps
 

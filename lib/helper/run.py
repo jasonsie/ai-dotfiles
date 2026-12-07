@@ -1,7 +1,9 @@
 """The run: a person's folder, the fetched items and a home folder in; the plan as records out, and written on apply.
 
-Stages, in order: read config.json, the lock and the receipt; adapt each plugin; work out the placements; build the
-plan; write the files, then the lock, then the receipt. A plan over folders that already match is empty.
+Stages, in order: read config.json, the lock and the receipt; skip each plugin that exists; take each other one
+through the pipe on a temporary copy (the security check, the person's scripts, the adapter); work out the
+placements; build the plan; write the files, then the lock, then the receipt. A plan over folders that already match
+is empty.
 
 The fetched items are a folder holding, per plugin, its unpacked package in a folder of the plugin's name, as
 the fetch (or an unpacked bundle) leaves them. Paths in records and in the receipt are relative to the home
@@ -10,6 +12,7 @@ folder.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import partial
 from datetime import datetime, timezone
 import hashlib
 import os
@@ -132,14 +135,29 @@ def placed_for(plugin_reads):
     return sorted([*where, sorted(owners)] for where, owners in plugin_reads.items())
 
 
-def existing(config, lock, receipt, plugin_reads, steps):
+def pipe_signature(person, steps):
+    """The pipe as the receipt keeps it: each step, a script with the checksum of its file, so a changed script
+    adapts every plugin again."""
+    return [f'{step} {file_checksum((Path(person) / step).read_bytes())}' if pipe.is_script(step) else step
+            for step in steps]
+
+
+def checked_here(was, checksum, signature):
+    """Whether this machine's receipt shows these fetched files through the same steps up to the security check:
+    the check then has nothing new to see (D25)."""
+    if pipe.CHECK not in signature:
+        return False
+    upto = signature[:signature.index(pipe.CHECK) + 1]
+    return was.get('checksum') == checksum and was.get('pipe', [])[:len(upto)] == upto
+
+
+def existing(config, lock, receipt, plugin_reads, signature):
     """The names of the plugins that exist (D25, D36): skipped, neither fetched, checked nor adapted again.
 
     One exists when config.json's version, the lock's checksum and the adapter revision match the receipt, it went
-    to the same folders for the same apps after the same plugins through the same pipe `steps` (its signature),
-    and the core's features are the same. Each before
-    it must exist too, so a name an earlier plugin takes up or gives up (D28) always reaches the later ones; one
-    blocked or not fetched makes every later one needed until it installs.
+    to the same folders for the same apps after the same plugins through the same pipe (its `signature`), and the
+    core's features are the same. Each before it must exist too, so a name an earlier plugin takes up or gives up
+    (D28) always reaches the later ones; one blocked or not fetched makes every later one needed until it installs.
     """
     if sorted(config.features) != receipt.get('core', {}).get('features', []):
         return []
@@ -147,7 +165,7 @@ def existing(config, lock, receipt, plugin_reads, steps):
     for index, plugin in enumerate(config.plugins):
         was = receipt['plugins'].get(plugin.name, {})
         wanted = {'version': plugin.version, 'checksum': was.get('checksum'), 'adapter': ADAPTER_REVISION,
-                  'reads': folders_now, 'after': [each.name for each in config.plugins[:index]], 'pipe': steps}
+                  'reads': folders_now, 'after': [each.name for each in config.plugins[:index]], 'pipe': signature}
         as_installed = {key: was.get(key) for key in wanted}
         as_locked = {key: lock['plugins'].get(plugin.name, {}).get(key) for key in ('version', 'checksum', 'adapter')}
         if as_installed != wanted or as_locked != {key: wanted[key] for key in as_locked}:
@@ -162,7 +180,7 @@ def needed(person):
     config = read_config(person, tuple(declared))
     plugin_reads = plugin_folders([declared[app] for app in config.apps])
     skipped = existing(config, read_lock(person), read_receipt(person), plugin_reads,
-                       pipe.signature(person, config.pipe))
+                       pipe_signature(person, config.pipe))
     return [plugin for plugin in config.plugins if plugin.name not in skipped]
 
 
@@ -192,10 +210,10 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     the_core = core.plan(home, config, declared, named, receipt, source)
     # A core skill's link holds its name in that skill folder: a plugin's skill of the name gives way (D28's rule).
     checks, places, owner_of_item = [], [], {tuple(path.rsplit('/', 1)): 'core' for path in the_core.skills}
-    steps = pipe.signature(person, config.pipe)
-    existing_names, existing_plugins = existing(config, lock, receipt, plugin_reads, steps), []
-    went_through = []  # the plugins the pipe ran on, in order
-    scratch = tempfile.TemporaryDirectory(prefix='ai-dotfiles-pipe-')  # each plugin's copy, gone with the plan
+    signature = pipe_signature(person, config.pipe)
+    existing_names, existing_plugins = existing(config, lock, receipt, plugin_reads, signature), []
+    went_through, ran_on = [], {}  # the plugins the pipe took, and each script's, in order
+    scratch = tempfile.TemporaryDirectory(prefix='ai-dotfiles-pipe-')  # each plugin's copy
 
     def place(target, data, mode, source, owners, files):
         """Plan writing `data` to `target` from `source` (a plugin's name, or rules.md) for the apps `owners`, and
@@ -242,33 +260,28 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         entry = {'version': plugin.version, 'checksum': tree_checksum(item), 'adapter': ADAPTER_REVISION}
         went_through.append(plugin.name)
         copy = Path(scratch.name) / plugin.name
-        shutil.copytree(item, copy, symlinks=True)
-        blocks = []
-        for step in config.pipe[:-1]:  # the last is the adapter, below
-            if step != pipe.CHECK:
-                reason = pipe.run_script(person, step, copy)
-                blocks = [reason] if reason else []
-            # Checked once, when it came in: a new adapter revision alone adapts it again unchecked (D25).
-            elif locked is None or (locked['version'], locked['checksum']) != (entry['version'], entry['checksum']):
-                blocks, notes = security.check(copy, plugin.version, entry['checksum'], recorded.get(plugin.name),
-                                               locked)
-                checks += [Record('check', plugin.name, plugin.name, note) for note in notes]
-            if blocks:
-                break
+        pipe.copy_of(item, copy)
+        # Checked once here: a new adapter revision alone adapts it again unchecked (D25).
+        check = None if checked_here(receipt['plugins'].get(plugin.name, {}), entry['checksum'], signature) else \
+            partial(security.check, version=plugin.version, checksum=entry['checksum'],
+                    recorded=recorded.get(plugin.name), locked=locked)
+        blocks, notes, ran = pipe.through(person, config.pipe, copy, check)
+        checks += [Record('check', plugin.name, plugin.name, note) for note in notes]
+        for step in ran:
+            ran_on.setdefault(step, []).append(plugin.name)
         if blocks:
             checks.append(Record('blocked', plugin.name, plugin.name,
                                  '; '.join([*blocks, f'{plugin.version} not installed', still_installed(plugin)])))
             keep_installed(plugin)
             continue
-        item = copy
         new_lock['plugins'][plugin.name] = entry
-        held = {kind: adapt.held(item, kind) for kind in adapt.FORMATS}
+        held = {kind: adapt.held(copy, kind) for kind in adapt.FORMATS}
         if locked != entry:  # shown when the plugin is adapted, so a plan over a matching machine stays empty
-            checks += findings(plugin.name, item, named, held)
+            checks += findings(plugin.name, copy, named, held)
         files, items = {}, []
         after = [each.name for each in config.plugins[:config.plugins.index(plugin)]]
         new_receipt['plugins'][plugin.name] = {**entry, 'reads': placed_for(plugin_reads), 'after': after,
-                                               'pipe': steps, 'items': items, 'files': files}
+                                               'pipe': signature, 'items': items, 'files': files}
         for (kind, folder, form), owners in plugin_reads.items():
             for name, sources in held[kind].items():
                 # An item is the earlier plugin's, whole, when two hold one name (D28).
@@ -278,7 +291,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 for inside, data, mode in adapt.adapted(form, name, sources):
                     place(f'{folder}/{inside}', data, mode, plugin.name, owners, files)
     scratch.cleanup()
-    checks = pipe_records(config.pipe, went_through) + checks
+    checks = pipe_records(config.pipe, went_through, ran_on) + checks
     rules = Path(person) / RULES
     rule_reads = {where: owners for where, owners in reads.items() if where.kind == 'rules'}
     if rules.is_file():
@@ -327,17 +340,17 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                                     and 'rules' not in {where.kind for where in app.reads}))
 
 
-def pipe_records(steps, went_through):
+def pipe_records(steps, went_through, ran_on):
     """A record per script of the person's, and one when the security check is left out, once a plugin went
     through the pipe."""
     if not went_through:
         return []
-    names = ', '.join(went_through)
-    records = [Record('step', step, 'pipe', f'your script, which the security check cannot vet; ran on {names}')
+    records = [Record('step', step, 'pipe', 'your script, which the security check cannot vet; ran on '
+                      + (', '.join(ran_on[step]) if step in ran_on else 'no plugin, each was blocked before it'))
                for step in steps if pipe.is_script(step)]
     if pipe.CHECK not in steps:
-        records.append(Record('step', pipe.CHECK, 'pipe', f'off: config.json\'s pipe leaves it out; {names} not '
-                              'checked'))
+        records.append(Record('step', pipe.CHECK, 'pipe', f'off: config.json\'s pipe leaves it out; '
+                              f'{", ".join(went_through)} not checked'))
     return records
 
 

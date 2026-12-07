@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import tempfile
 
-from .pipe import ADAPTER, CHECK, DEFAULT, NODES
+from .pipe import ADAPTER, CHECK, DEFAULT, NODES, is_script
 
 CONFIG = 'config.json'
 LOCK = 'config.lock.json'
@@ -95,13 +95,13 @@ def read_config(person, known_apps):
 def checked_pipe(person, steps):
     """The pipe's steps: the core's, and executable files under nodes/ in the person's folder that lead nowhere
     outside it, with `adapter` last, as it turns the copy into each app's files."""
-    nodes = os.path.realpath(Path(person) / NODES)
+    nodes = os.path.join(os.path.realpath(person), NODES)  # a nodes/ that is a link leads elsewhere
     for index, step in enumerate(steps):
         where = f'{CONFIG}: pipe[{index}]: {json.dumps(step)}'
-        if step in DEFAULT:
-            continue
-        if not isinstance(step, str) or not step.startswith(f'{NODES}/'):
+        if not isinstance(step, str) or (is_script(step) and not step.startswith(f'{NODES}/')):
             raise ConfigError(f'{where} is neither {CHECK}, {ADAPTER} nor a script under {NODES}/')
+        if not is_script(step):
+            continue
         script = Path(person) / step
         if not Path(os.path.realpath(script)).is_relative_to(nodes) or script.is_symlink():
             raise ConfigError(f'{where} leads outside {NODES}/ in the folder')
