@@ -4,7 +4,8 @@ reads things. Adding an app is adding its file.
 A declaration holds `name`, the app's own name; `command`, the command on PATH that tells the app is installed;
 and, per kind of thing it reads (`skills`, `commands`, `agents`), where it reads it: a path from the home folder,
 or `{"path": ..., "format": ...}` when the app wants a format other than the plugin's own (the formats are in
-adapt.py). `rules` is the path of its global rules file, which gets the person's rules.md. A kind the app does
+adapt.py). `rules` is the path of its global rules file, which gets the person's rules.md; `settings`, of
+its settings file (format json, the default, or toml), which gets config.json's settings keys. A kind the app does
 not declare is one it cannot load. An app the helper never writes to holds `left_alone` instead: what the plan
 says about it. Today's installer keeps its own copy of these paths in
 config/ai-clis.json until the switch.
@@ -20,14 +21,14 @@ from typing import NamedTuple
 from .adapt import FORMATS
 
 DECLARATIONS = Path(__file__).with_name('apps')
-KINDS = {**FORMATS, 'rules': ('markdown',)}
+KINDS = {**FORMATS, 'rules': ('markdown',), 'settings': ('json', 'toml')}
 FIELDS = {'name', 'command', 'left_alone', *KINDS}
 
 
 class Read(NamedTuple):
     """Where an app reads one kind of thing, and in which format."""
     kind: str
-    path: str  # from the home folder, without the leading ~/: a folder, or for rules the file
+    path: str  # from the home folder, without the leading ~/: a folder, or for rules and settings the file
     format: str
 
 
@@ -57,7 +58,7 @@ def declared():
 
 
 def where_it_reads(path, kind, where):
-    folder, form = (where, 'markdown') if isinstance(where, str) else (where.get('path', ''), where.get('format'))
+    folder, form = (where, KINDS[kind][0]) if isinstance(where, str) else (where.get('path', ''), where.get('format'))
     if not folder.startswith('~/'):
         raise ValueError(f'{path}: the path of "{kind}" must start with ~/')
     if form not in KINDS[kind]:

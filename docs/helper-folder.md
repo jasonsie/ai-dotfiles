@@ -6,7 +6,8 @@ person commits; and `.local/installed.json`, the receipt, which the helper write
 names every field of the three. The helper's code that reads them is `lib/helper/folder.py`.
 
 The helper is being built (spec #191). Today it places three kinds of thing from each plugin, its skills,
-commands and personas, and the person's `rules.md`, for four apps: Claude Code, Codex, Pi and Antigravity. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
+commands and personas, the person's `rules.md` and the settings keys, for four apps: Claude Code, Codex, Pi
+and Antigravity. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
 working as later tickets give them their effect.
 
 ## `config.json`
@@ -32,7 +33,7 @@ An example:
 | `features` | The core features that are on, by name. | read, no effect yet |
 | `plugins` | The plugins, in order. Each entry is described below. | acts |
 | `pipe` | The steps each plugin goes through, in order. | read, no effect yet |
-| `settings` | Settings keys per app id, merged into the app's own settings file. | read, no effect yet |
+| `settings` | Settings keys per app id, merged into the app's own settings file (below, under the apps). | acts |
 | `mcp` | MCP servers by name. | read, no effect yet |
 
 A plugin entry:
@@ -118,6 +119,19 @@ replaced after the wait, and comes back when its app leaves `config.json`. With 
 written or removed, and the plan says so; the receipt keeps the rules files it had, so even an app that
 leaves keeps its rules file until `rules.md` is back. An app with no global rules file is named in the plan.
 
+`settings` holds, per app id, the keys merged into that app's settings file: Claude Code `~/.claude/settings.json`,
+Codex `~/.codex/config.toml`, Pi `~/.pi/agent/settings.json`, Antigravity `~/.gemini/antigravity-cli/settings.json`.
+Only a named app's keys are merged. A key is a dotted path, `statusLine` or `permissions.defaultMode`; in Codex's
+TOML it is a top-level key or `table.key`, and its value is not an object. Each key is written in the file's own
+format and every other key stays as it was; a missing file is created with the named keys only, and a file that
+does not parse is never written, and the plan says so. A key holds its value when the file's equals it or, for an
+object, holds each field named: a field the app adds on its own, as Antigravity adds `"enabled": true` to its
+status line, is no difference, so it makes no plan, and a write keeps it. A merge does not wait. A key taken out
+of `settings`, or whose app leaves `apps`, is taken out of the file while it still holds the value the helper
+wrote; one changed since, by the app or the person, is left and listed. A value the file held before the helper
+is the person's and is never taken out. The helper names no model: none of its defaults sets one, and the keys
+that record consent to a permission dialog are left to the apps.
+
 A kind an app cannot load, such as Pi's personas, is named in the plan and nothing is written for it. Codex
 marks its prompts deprecated, and Antigravity its workflows; both still load them. Hooks, MCP servers,
 extensions and commands for PATH are not carried yet: the plan names each one. What a plugin ships for one tool
@@ -145,6 +159,7 @@ out of git, because one machine's paths mean nothing on another. An example:
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
 | `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex and Pi read one skill folder, so a file there has both. |
 | `plugins.<name>.files.<path>.backup` | Only when the helper replaced a file that was there: where the old file is kept, from the home folder. It stays while the file is the helper's, and holds the first file replaced, the one from before the helper. |
+| `settings.<app>` | The settings file (`path`, `format`) and, under `keys`, each key the helper wrote with the value it wrote. |
 | `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 
 A file the receipt names, still holding what the helper wrote, is replaced with no question. Two other kinds of

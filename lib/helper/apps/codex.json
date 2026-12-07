@@ -1,1 +1,1 @@
-{"name": "Codex", "command": "codex", "skills": "~/.agents/skills", "commands": {"path": "~/.codex/prompts", "format": "prompt"}, "agents": {"path": "~/.codex/agents", "format": "toml"}, "rules": "~/.codex/AGENTS.md"}
+{"name": "Codex", "command": "codex", "skills": "~/.agents/skills", "commands": {"path": "~/.codex/prompts", "format": "prompt"}, "agents": {"path": "~/.codex/agents", "format": "toml"}, "rules": "~/.codex/AGENTS.md", "settings": {"path": "~/.codex/config.toml", "format": "toml"}}
