@@ -160,6 +160,47 @@ class CardCountTest(Depth):
         self.assertNotIn('cards', {k for k, v in step['flags'].items() if v})
 
 
+class ImageFactsTest(Depth):
+    """Per page: the body's <img> attributes, each image response's content type and the LCP element."""
+
+    def facts(self, **env):
+        self.env.update(STUB_HAR=str(DEPTH / 'images.har'), STUB_HTML=str(DEPTH / 'images.html'),
+                        STUB_URL='https://shop.example/', **env)
+        self.run_folder = self.start(url='https://shop.example/')
+        self.do('capture')
+        return {i['kind']: i for i in self.analyzed('rendering') if i['kind'] in ('images', 'image-types', 'lcp-element')}
+
+    def test_the_body_images_attributes_are_counted(self):
+        images = self.facts()['images']
+        self.assertEqual(images['value'], '5 <img> in the rendered body (those in noscript or template left out)')
+        self.assertEqual(images['flags'], {
+            'loading': ['eager 1', 'lazy 2', 'other 1', 'unset 1'], 'decoding': ['async 2', 'unset 3'],
+            'fetchpriority': ['high 1', 'unset 4'], 'srcset': 2, 'srcset widths': 1, 'srcset densities': 1,
+            'sizes': 1, 'width and height': 1, 'width or height only': 1, 'inline placeholder colour': 2,
+            'in picture': 1})
+
+    def test_each_image_response_is_listed_with_its_content_type(self):
+        types = self.facts()['image-types']
+        self.assertEqual(types['value'], '6 image responses: image/jpeg 2, image/avif 1, image/gif 1, image/webp 1, text/html 1')
+        report = Path(self.notes(self.run_folder)['report_dir'])
+        listed = (report / 'anatomy/p01/images.md').read_text()
+        self.assertIn('| https://img.shop.example/hero.webp?token=<redacted> | image/webp | 200 | 52000 |', listed)
+        self.assertIn('| https://shop.example/missing.png | text/html | 404 | 200 |', listed)
+        self.assertIn('data: URL', listed)  # the inline placeholder image, named but never quoted
+        self.assertNotIn('SECRETDATAURL', listed)
+
+    def test_the_largest_contentful_paint_element_is_named(self):
+        lcp = self.facts(STUB_PAGE_LOG=str(DEPTH / 'images-log.json'))['lcp-element']
+        self.assertEqual(lcp['value'], 'img.hero, painted at 612 ms on the first load')
+        self.assertEqual(lcp['flags'], {'address': 'https://img.shop.example/hero.webp?token=<redacted>',
+                                        'loading': 'eager', 'fetchpriority': 'high', 'area': 320000})
+
+    def test_a_page_without_images_or_a_reading_says_nothing(self):
+        self.captured()
+        kinds = {i['kind'] for i in self.analyzed('rendering')}
+        self.assertFalse(kinds & {'images', 'image-types', 'lcp-element'})
+
+
 class QuietFiles(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -198,6 +239,16 @@ class RealWallTest(RealBrowser):
         self.assertEqual([(i['name'], i['flags']['container'], i['flags']['scroll locked'],
                            i['flags']['clicks intercepted']) for i in walls],
                          [('j01/s01 wall', 'role=dialog', True, True), ('j01/s04 modal', 'dialog', False, True)])
+
+
+class RealPaintTest(RealBrowser):
+    def test_the_pages_largest_paint_and_its_image_are_recorded(self):
+        self.opened('paint.html')
+        items = {i['kind']: i for i in self.analyzed('rendering')}
+        self.assertRegex(items['lcp-element']['value'], r'^img#big, painted at \d+ ms on the first load$')
+        self.assertEqual(items['lcp-element']['flags']['address'], f'{self.url}/big.png')
+        self.assertEqual(items['lcp-element']['flags']['fetchpriority'], 'high')
+        self.assertIn('image/png 1', items['image-types']['value'])
 
 
 class SocketLinkTest(unittest.TestCase):

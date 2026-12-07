@@ -2,7 +2,7 @@
 // It logs History API navigations and WebSocket and EventSource traffic, which the HAR does not hold,
 // and where in the code each fetch, XHR, beacon, socket and event stream was asked for, into
 // window.__wt; the capture reads that log, with a snapshot of what the page keeps in the browser,
-// before the next full load replaces the document. A stored value never leaves the page: the snapshot
+// before the next full load replaces the document. It also keeps the largest-contentful-paint element. A stored value never leaves the page: the snapshot
 // holds key names, lengths and the shape of a JSON value with every value replaced by a type stand-in.
 (() => {
   if (window.__wt) return;
@@ -126,10 +126,25 @@
     value: async () => {
       let databases = [];
       try { databases = (await indexedDB.databases()).map(({ name, version }) => ({ name, version })); } catch (e) { /* none, or blocked */ }
-      return { nav: log.nav, ws: log.ws, sse: log.sse, calls: log.calls,
+      return { nav: log.nav, ws: log.ws, sse: log.sse, calls: log.calls, lcp: painted,
                storage: { local: stored(() => localStorage), session: stored(() => sessionStorage), databases } };
     },
   });
+
+  // The largest contentful paint: the last candidate wins. Its element is named by tag, id and first class.
+  let painted = null;
+  const paint = (list) => {
+    for (const entry of list.getEntries()) {
+      const element = entry.element;
+      const attribute = (name) => (element && element.getAttribute(name)) || '';
+      painted = { at: Math.round(entry.startTime), size: Math.round(entry.size), url: entry.url || '',
+                  tag: element ? element.localName : '', id: attribute('id'), class: attribute('class').trim().split(/\s+/)[0],
+                  loading: attribute('loading'), fetchpriority: attribute('fetchpriority') };
+    }
+  };
+  try {
+    new PerformanceObserver(paint).observe({ type: 'largest-contentful-paint', buffered: true });
+  } catch (e) { /* an engine without the entry type */ }
 
   const NativeWebSocket = window.WebSocket;
   if (NativeWebSocket) {

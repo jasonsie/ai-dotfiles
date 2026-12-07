@@ -100,6 +100,12 @@ names what to open and what to write down. Every fact you write gets its anchor
 7. **Timing.** The waterfall's milestones (first load) and the `vitals` item (reload): when the first paint happened
    relative to the first script, and how long until the main script had run. A first paint before
    any app script is proof the HTML alone painted the page.
+8. **The largest paint and the images.** `lcp-element` names what painted largest on the first load:
+   say whether it is text or an image, and for an image whether the server HTML names it (`inspect
+   code <page> --find <file name>`) and how it asks for it (`loading`, `fetchpriority`). `images`
+   counts the body's `<img>` attributes (`loading`, `decoding`, `fetchpriority`, `srcset`, `sizes`,
+   `width`/`height`, an inline placeholder colour); `image-types` and `anatomy/<page>/images.md`
+   give the formats served.
 
 Close each step only when its facts have anchors; a step you cannot anchor moves to open points.
 

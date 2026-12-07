@@ -192,7 +192,10 @@ is unknown; say so.
 
 ### Image loading
 
-**Look in:** `inspect timeline <page>` (image requests: start, size, type, priority, trigger);
+**Look in:** the `images` item (the body's `<img>` attributes, counted), `image-types` and
+`anatomy/<page>/images.md` (each image response's content type, status and size), `lcp-element`
+(what painted largest on the first load, with its address, `loading` and `fetchpriority`);
+`inspect timeline <page>` (image requests: start, size, type, priority, trigger);
 `timeline.md` "Bytes" (images by party); `document.md` loading table (`preload` links with
 `as=image`, `imagesrcset`); `vitals` (largest contentful paint); the `image-cdn` and `srcset`
 markers; entity fields for dimensions and placeholder colours.
@@ -204,9 +207,9 @@ the earliest image starts; `fetchpriority="high"` as a `High` priority on one im
 **What it means:** name the bytes per first screen, the format savings, and whether the largest
 contentful paint waits on an image that was discoverable in the HTML.
 
-**When the run cannot show it:** the analyzer records no body `<img>` attributes (`loading`,
-`decoding`, `sizes`, `width`/`height`); infer them from request counts and priorities, and mark
-them inferred.
+**When the run cannot show it:** the attributes are those of the rendered `<img>` elements after
+the first load, so cards that arrive on scroll are not counted, and CSS background images are no
+`<img>`. A `srcset` choice per screen width needs a second run (`--mobile`); else mark it inferred.
 
 ### Infinite scroll and pagination
 

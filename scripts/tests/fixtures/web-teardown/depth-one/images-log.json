@@ -1,0 +1,16 @@
+{
+ "nav": [],
+ "ws": [],
+ "sse": [],
+ "calls": [],
+ "lcp": {
+  "at": 612,
+  "size": 320000,
+  "url": "https://img.shop.example/hero.webp?token=SECRET-IMG-TOKEN",
+  "tag": "img",
+  "id": "",
+  "class": "hero",
+  "loading": "eager",
+  "fetchpriority": "high"
+ }
+}
