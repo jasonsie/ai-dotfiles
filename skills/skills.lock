@@ -30,18 +30,6 @@
       "license": "MIT",
       "local_edits": "renamed from code-review (Claude Code bundles a /code-review); setup pointer names setup-agent-skills; the two axes run in turn where the CLI has no sub-agents; the tracker doc named"
     },
-    "domain-modeling": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/domain-modeling/ADR-FORMAT.md",
-        "skills/engineering/domain-modeling/GLOSSARY-FORMAT.md",
-        "skills/engineering/domain-modeling/SKILL.md",
-        "skills/engineering/domain-modeling/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "the ADR tests and the context inference stated once, in SKILL.md"
-    },
     "implement-spec": {
       "repo": "mattpocock/skills",
       "path": [
@@ -72,16 +60,6 @@
       "license": "MIT",
       "local_edits": "setup pointer names setup-agent-skills; the seam check named as the one question beside \"do not interview\""
     },
-    "wayfinder": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/engineering/wayfinder/SKILL.md",
-        "skills/engineering/wayfinder/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "setup pointer and Skill-tool calls reworded; research tickets resolved in-session where the CLI has no sub-agents; one instruction when no tracker is provided (local-markdown, with its file named); ticket size given without a token count; the out-of-scope rule stated once"
-    },
     "to-questionnaire": {
       "repo": "mattpocock/skills",
       "path": [
@@ -91,17 +69,6 @@
       "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "license": "MIT",
       "local_edits": "step 2 asks the deadline and how the answers will be used, which the template needs"
-    },
-    "writing-for-agents": {
-      "repo": "mattpocock/skills",
-      "path": [
-        "skills/productivity/writing-for-agents/SKILL-MECHANICS.md",
-        "skills/productivity/writing-for-agents/SKILL.md",
-        "skills/productivity/writing-for-agents/agents/openai.yaml"
-      ],
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
-      "license": "MIT",
-      "local_edits": "\"Match the form to the failure\" table and no-nuance/exemption rules in SKILL.md, plus 20k size cap, layout hygiene, and optional RED->GREEN pressure-testing note in SKILL-MECHANICS.md (adapted from obra/superpowers@22f0b46 skills/writing-skills/SKILL.md, MIT); a sentence ties the table's prohibition row to Negation; the pressure test falls back to a fresh session where the CLI has no subagents; both pointers to SKILL-MECHANICS.md name its sections; frontmatter limits, body under 500 lines, one-level-deep references, contents lists, instruction patterns, script rules and scenario testing in SKILL-MECHANICS.md (restated from Anthropic's Skill authoring best practices, platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices), with the pressure test under its own optional heading; description says what the skill gives and covers a doc reached by pointer"
     },
     "setup-pre-commit": {
       "repo": "mattpocock/skills",
