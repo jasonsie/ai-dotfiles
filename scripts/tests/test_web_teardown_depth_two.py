@@ -92,13 +92,20 @@ class PersistedGraphqlTest(DepthTwo):
         found = self.operations(
             posted(self.GRAPHQL, {'operationName': 'Cart', 'queryID': 'a' * 16, 'variables': {}}, {'data': {'cart': {}}}),
             posted(self.GRAPHQL, {'queryID': 'b' * 16, 'variables': {}}, {'errors': [{'message': 'SECRET-DEPTH-BODY'}]}, at=2))
-        self.assertEqual(sorted(found), ['Cart', 'anonymous persisted'])
+        self.assertEqual(sorted(found), ['Cart', 'anonymous persisted bbbbbbbbbbbb'])
         self.assertNotIn('named_from', found['Cart']['flags'])
 
     def test_a_response_keyed_by_data_names_nothing(self):
         ids = {f'user{number}@example.test': {} for number in range(3)}
         found = self.operations(posted(self.GRAPHQL, {'queryID': 'c' * 16, 'variables': {}}, {'data': ids}))
-        self.assertEqual(list(found), ['anonymous persisted'])
+        self.assertEqual(list(found), ['anonymous persisted cccccccccccc'])
+
+    def test_unnamed_queries_of_different_ids_stay_apart(self):
+        refused = {'message': 'SECRET-DEPTH-BODY', 'status': 429}
+        found = self.operations(*(posted(self.GRAPHQL, {'queryHash': letter * 32, 'variables': {}}, refused, at=number)
+                                  for number, letter in enumerate('eef', 1)))
+        self.assertEqual({name: item['flags']['calls'] for name, item in found.items()},
+                         {'anonymous persisted eeeeeeeeeeee': 2, 'anonymous persisted ffffffffffff': 1})
 
     def test_a_query_id_without_variables_is_no_graphql(self):
         self.load(posted(SHOP + '/events', {'queryID': 'd' * 32, 'event': 'click'}, {'status': 'ok'}))

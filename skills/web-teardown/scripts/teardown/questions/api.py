@@ -328,7 +328,8 @@ class Calls:
             name = op.get('operationName') or (head.group(2) if head and head.group(2) else None)
             reply = answers[index] if index < len(answers) else None
             from_root = None if name or head else root_name(reply)
-            name = name or from_root or f'anonymous {kind}'
+            unnamed = f'anonymous {kind} {persisted[:12]}' if persisted else f'anonymous {kind}'  # each id is its own query
+            name = name or from_root or unnamed
             found = self.record(self.operations, str(name), page, source(entry), value=kind, calls=0, endpoint=endpoint,
                                 variables=None, persisted=None, batch=False, response=None, errors=False, pagination=None,
                                 named_from='response root' if from_root else None)
