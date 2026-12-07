@@ -1,0 +1,167 @@
+{
+ "about": "The adapter over one fixture plugin (spec #191, ticket #199): `plugin` is the fetched package, file by file; per app, `home` is the whole tree a run naming only that app writes, and `notes` the skipped and not-carried records of its plan. Each format is from the app's mirrored docs: Claude Code claude/claude-directory.md and claude/sub-agents.md; Codex codex/custom-prompts.md and codex/agent-configuration/subagents.md; Pi pi/prompt-templates.md (no personas); Antigravity antigravity/migration/workflows-to-skills.md and antigravity/subagents.md.",
+ "plugin": {
+  "package.json": "{\"name\": \"kit\", \"version\": \"1.3.1\"}\n",
+  "skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
+  "skills/alpha/scripts/run.py": "print(1)\n",
+  "commands/review.md": "---\ndescription: \"Review a change against a base\"\nargument-hint: <file> [base]\nallowed-tools: Bash(git diff:*)\nmodel: sonnet\n---\nReview $0 against $1, then $ARGUMENTS[2]. Everything typed: $ARGUMENTS.\n",
+  "agents/critic.md": "---\nname: critic\ndescription: \"Finds the weakest point of a plan: one per answer.\"\ntools: Read, Grep\nmodel: sonnet\n---\nYou are a critic. Name the weakest point and why.\n",
+  "hooks/hooks.json": "{\"hooks\": {\"PreToolUse\": [], \"Stop\": []}}\n",
+  ".mcp.json": "{\"mcpServers\": {\"docs\": {\"command\": \"docs-server\"}}}\n",
+  "extensions/kit.ts": "export default function () {}\n",
+  "bin/kit": "#!/bin/sh\necho kit\n",
+  ".claude-plugin/plugin.json": "{\"name\": \"kit\", \"version\": \"1.3.1\"}\n",
+  ".antigravity-plugin/plugin.json": "{\"name\": \"kit\", \"version\": \"1.3.1\"}\n",
+  "commands/review.toml": "description = \"Review\"\nprompt = \"Review {{args}}\"\n",
+  "prompts/review.md": "Review $1\n",
+  "rules/style.md": "Write short.\n",
+  "hooks.json": "{\"groups\": {}}\n",
+  "mcp_config.json": "{\"mcpServers\": {}}\n"
+ },
+ "apps": {
+  "claude-code": {
+   "home": {
+    ".claude/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
+    ".claude/skills/alpha/scripts/run.py": "print(1)\n",
+    ".claude/commands/review.md": "---\ndescription: \"Review a change against a base\"\nargument-hint: <file> [base]\nallowed-tools: Bash(git diff:*)\nmodel: sonnet\n---\nReview $0 against $1, then $ARGUMENTS[2]. Everything typed: $ARGUMENTS.\n",
+    ".claude/agents/critic.md": "---\nname: critic\ndescription: \"Finds the weakest point of a plan: one per answer.\"\ntools: Read, Grep\nmodel: sonnet\n---\nYou are a critic. Name the weakest point and why.\n"
+   },
+   "notes": [
+    [
+     "not carried",
+     "kit",
+     "hook PreToolUse"
+    ],
+    [
+     "not carried",
+     "kit",
+     "hook Stop"
+    ],
+    [
+     "not carried",
+     "kit",
+     "MCP server docs"
+    ],
+    [
+     "not carried",
+     "kit",
+     "extension kit.ts"
+    ],
+    [
+     "not carried",
+     "kit",
+     "command for PATH kit"
+    ]
+   ]
+  },
+  "codex": {
+   "home": {
+    ".agents/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
+    ".agents/skills/alpha/scripts/run.py": "print(1)\n",
+    ".codex/prompts/review.md": "---\ndescription: \"Review a change against a base\"\nargument-hint: \"<file> [base]\"\n---\nReview $1 against $2, then $3. Everything typed: $ARGUMENTS.\n",
+    ".codex/agents/critic.toml": "name = \"critic\"\ndescription = \"Finds the weakest point of a plan: one per answer.\"\ndeveloper_instructions = \"You are a critic. Name the weakest point and why.\\n\"\n"
+   },
+   "notes": [
+    [
+     "not carried",
+     "kit",
+     "hook PreToolUse"
+    ],
+    [
+     "not carried",
+     "kit",
+     "hook Stop"
+    ],
+    [
+     "not carried",
+     "kit",
+     "MCP server docs"
+    ],
+    [
+     "not carried",
+     "kit",
+     "extension kit.ts"
+    ],
+    [
+     "not carried",
+     "kit",
+     "command for PATH kit"
+    ]
+   ]
+  },
+  "pi": {
+   "home": {
+    ".agents/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
+    ".agents/skills/alpha/scripts/run.py": "print(1)\n",
+    ".pi/agent/prompts/review.md": "---\ndescription: \"Review a change against a base\"\nargument-hint: \"<file> [base]\"\n---\nReview $1 against $2, then $3. Everything typed: $ARGUMENTS.\n"
+   },
+   "notes": [
+    [
+     "skipped",
+     "pi",
+     "Pi loads no personas"
+    ],
+    [
+     "not carried",
+     "kit",
+     "hook PreToolUse"
+    ],
+    [
+     "not carried",
+     "kit",
+     "hook Stop"
+    ],
+    [
+     "not carried",
+     "kit",
+     "MCP server docs"
+    ],
+    [
+     "not carried",
+     "kit",
+     "extension kit.ts"
+    ],
+    [
+     "not carried",
+     "kit",
+     "command for PATH kit"
+    ]
+   ]
+  },
+  "antigravity": {
+   "home": {
+    ".gemini/config/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
+    ".gemini/config/skills/alpha/scripts/run.py": "print(1)\n",
+    ".gemini/config/global_workflows/review.md": "---\ndescription: \"Review a change against a base\"\n---\nReview $0 against $1, then $ARGUMENTS[2]. Everything typed: $ARGUMENTS.\n",
+    ".gemini/config/agents/critic.md": "---\nname: \"critic\"\ndescription: \"Finds the weakest point of a plan: one per answer.\"\n---\nYou are a critic. Name the weakest point and why.\n"
+   },
+   "notes": [
+    [
+     "not carried",
+     "kit",
+     "hook PreToolUse"
+    ],
+    [
+     "not carried",
+     "kit",
+     "hook Stop"
+    ],
+    [
+     "not carried",
+     "kit",
+     "MCP server docs"
+    ],
+    [
+     "not carried",
+     "kit",
+     "extension kit.ts"
+    ],
+    [
+     "not carried",
+     "kit",
+     "command for PATH kit"
+    ]
+   ]
+  }
+ }
+}

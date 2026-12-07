@@ -5,8 +5,8 @@ files with fields: `config.json`, which the person writes; `config.lock.json`, w
 person commits; and `.local/installed.json`, the receipt, which the helper writes and git leaves out. This page
 names every field of the three. The helper's code that reads them is `lib/helper/folder.py`.
 
-The helper is being built (spec #191). Today it places one kind of thing, each plugin's skills, for four apps:
-Claude Code, Codex, Pi and Antigravity. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
+The helper is being built (spec #191). Today it places three kinds of thing from each plugin, its skills,
+commands and personas, for four apps: Claude Code, Codex, Pi and Antigravity. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
 working as later tickets give them their effect.
 
 ## `config.json`
@@ -99,6 +99,22 @@ and which command shows it is installed. An app named in `apps` gets its files w
 the plan has one note that names the named apps whose command it did not find. An app not named is never
 touched. The Claude desktop app gets no files: its own config file holds credentials, and its Code tab reads
 Claude Code's files, which the plan says in one note.
+
+A plugin is in Claude Code's format: `skills/<name>/`, `commands/<name>.md` and `agents/<name>.md`, the
+personas. Each app gets each kind in its own place and format, from its mirrored docs:
+
+| App | Skills | Commands | Personas |
+|---|---|---|---|
+| Claude Code | `~/.claude/skills/` | `~/.claude/commands/`, as they are | `~/.claude/agents/`, as they are |
+| Codex | `~/.agents/skills/` | `~/.codex/prompts/`; arguments counted from `$1` | `~/.codex/agents/<name>.toml` |
+| Pi | `~/.agents/skills/` | `~/.pi/agent/prompts/`; arguments counted from `$1` | none |
+| Antigravity | `~/.gemini/config/skills/` | `~/.gemini/config/global_workflows/` | `~/.gemini/config/agents/`, name and description |
+
+A kind an app cannot load, such as Pi's personas, is named in the plan and nothing is written for it. Codex
+marks its prompts deprecated, and Antigravity its workflows; both still load them. Hooks, MCP servers,
+extensions and commands for PATH are not carried yet: the plan names each one. What a plugin ships for one tool
+only, such as `.claude-plugin/`, `prompts/`, `rules/` or a root `hooks.json`, is not read. When two plugins hold
+a command or a persona of one name, the earlier plugin in `config.json` places it, as with skills.
 
 ## `.local/installed.json`, the receipt
 

@@ -17,11 +17,12 @@ from pathlib import Path
 import shutil
 import sys
 
-from . import apps, security
+from . import adapt, apps, security
+from .adapt import through_link
 from .folder import LOCK, RECEIPT, read_config, read_lock, read_receipt, write_bytes, write_json
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
-ADAPTER_REVISION = 1
+ADAPTER_REVISION = 2
 
 # The helper's own state, under the home folder and never in the person's folder: backups hold a person's files.
 STATE = '.local/state/ai-dotfiles/helper'
@@ -37,13 +38,14 @@ REPLACED = (NOT_OURS, CHANGED_HERE)  # backed up first, and the run waits for a 
 @dataclass(frozen=True)
 class Record:
     """One change the run will make, or one finding. `action` is place (a file), lock (an entry of the lock),
-    receipt, blocked (a plugin skipped, `detail` says why) or check (what the security check shows, blocking
-    nothing)."""
+    receipt, blocked (a plugin skipped, `detail` says why), check (what the security check shows, blocking
+    nothing), skipped (a kind an app cannot load) or not carried (a part of a plugin the adapter leaves)."""
     action: str
     path: str
     plugin: str = ''
     detail: str = ''
-    source: Path | None = field(default=None, compare=False, repr=False)
+    data: bytes = field(default=b'', compare=False, repr=False)  # place: what is written, and its mode
+    mode: int = field(default=0o644, compare=False, repr=False)
     apps: tuple[str, ...] = ()  # place: the apps that read the file
     backup: str = ''            # place: where the file it replaces is kept, from the home folder
 
@@ -68,27 +70,6 @@ def tree_checksum(folder):
         digest.update(path.relative_to(folder).as_posix().encode() + b'\0')
         digest.update(hashlib.sha256(content).digest())
     return 'sha256-tree:' + digest.hexdigest()
-
-
-def through_link(root, path):
-    """Whether `path`, or a folder between `root` and it, is a link."""
-    relative = Path(path).relative_to(root)
-    return any((Path(root) / Path(*relative.parts[:depth])).is_symlink() for depth in range(1, len(relative.parts) + 1))
-
-
-def skill_files(item):
-    """(path inside the skill folder, source file) for every file of every skill the plugin holds.
-
-    A link is never followed, so nothing outside the plugin is placed; the security check (#196) blocks a plugin
-    that holds one.
-    """
-    skills = item / 'skills'
-    if skills.is_symlink():
-        return []
-    return [(source.relative_to(skills).as_posix(), source)
-            for skill_md in sorted(skills.glob('*/SKILL.md')) if not through_link(skills, skill_md)
-            for source in sorted(skill_md.parent.rglob('*'))
-            if source.is_file() and not through_link(skills, source)]
 
 
 def placement(home, path, data, ours):
@@ -131,12 +112,14 @@ class Plan:
         return any(record.detail in REPLACED for record in self.records)
 
 
-def skill_folders(named):
-    """{skill folder: the ids of the named apps that read it}, in the order config.json names the apps."""
+def folders(named):
+    """{(kind, folder, format): the ids of the named apps that read it}, in the order config.json names the apps.
+
+    Codex and Pi read one skill folder, so its files are written once, for both."""
     owners = {}
     for app in named:
-        if app.skills:
-            owners.setdefault(app.skills, []).append(app.id)
+        for read in app.reads:
+            owners.setdefault(read, []).append(app.id)
     return owners
 
 
@@ -146,7 +129,7 @@ def plan(person, fetched, home, path=None):
     declared = apps.declared()
     config = read_config(person, tuple(declared))
     named = [declared[app] for app in config.apps]
-    folders = skill_folders(named)
+    reads = folders(named)
     lock, receipt = read_lock(person), read_receipt(person)
     previous = {target: entry for plugin in receipt['plugins'].values() for target, entry in plugin['files'].items()}
     ours = {target: entry['checksum'] for target, entry in previous.items()}
@@ -155,7 +138,7 @@ def plan(person, fetched, home, path=None):
     new_lock = {'plugins': dict(lock['plugins'])}
     new_receipt = {'plugins': {name: {'files': dict(entry['files'])} for name, entry in receipt['plugins'].items()}}
     recorded = security.recorded_checksums(fetched)
-    checks, places, owner_of_skill, owner_of_path = [], [], {}, {}
+    checks, places, owner_of_item, owner_of_path = [], [], {}, {}
     for plugin in config.plugins:
         item = Path(fetched) / plugin.name
         if not item.is_dir():
@@ -171,26 +154,31 @@ def plan(person, fetched, home, path=None):
                 checks.append(Record('blocked', plugin.name, plugin.name, '; '.join(blocks)))
                 continue
         new_lock['plugins'][plugin.name] = entry
+        held = {kind: adapt.items(item, kind) for kind in adapt.FORMATS}
+        if locked != entry:
+            checks += [Record('skipped', app.id, plugin.name, f'{app.name} loads no {adapt.KIND_NAMES[kind]}')
+                       for app in named if not app.left_alone
+                       for kind in adapt.FORMATS if held[kind] and kind not in {read[0] for read in app.reads}]
+            checks += [Record('not carried', plugin.name, plugin.name, line) for line in adapt.not_carried(item)]
         files = new_receipt['plugins'].setdefault(plugin.name, {'files': {}})['files']
-        for folder, owners in folders.items():
-            for inside, source in skill_files(item):
-                skill = f'{folder}/{inside.split("/")[0]}'
-                # A skill is the earlier plugin's, whole, when two hold one name (D28).
-                if owner_of_skill.setdefault(skill, plugin.name) != plugin.name:
+        for (kind, folder, form), owners in reads.items():
+            for name, sources in held[kind].items():
+                # An item is the earlier plugin's, whole, when two hold one name (D28).
+                if owner_of_item.setdefault((folder, name), plugin.name) != plugin.name:
                     continue
-                target = f'{folder}/{inside}'
-                owner_of_path[target] = plugin.name
-                data = source.read_bytes()
-                state = placement(home, target, data, ours)
-                backup = f'{backups}/{target}' if state in REPLACED else ''
-                if state is not None:
-                    places.append(Record('place', target, plugin.name, state, source, tuple(owners), backup))
-                if state in (NEW, UPDATE, *REPLACED) or (state is None and target in ours):
-                    files[target] = {'checksum': file_checksum(data), 'apps': owners}
-                    # The first backup is the person's own file from before the helper; removal (#195) restores it.
-                    kept = previous.get(target, {}).get('backup') or backup
-                    if kept:
-                        files[target]['backup'] = kept
+                for inside, data, mode in adapt.adapted(kind, form, name, sources):
+                    target = f'{folder}/{inside}'
+                    owner_of_path[target] = plugin.name
+                    state = placement(home, target, data, ours)
+                    backup = f'{backups}/{target}' if state in REPLACED else ''
+                    if state is not None:
+                        places.append(Record('place', target, plugin.name, state, data, mode, tuple(owners), backup))
+                    if state in (NEW, UPDATE, *REPLACED) or (state is None and target in ours):
+                        files[target] = {'checksum': file_checksum(data), 'apps': owners}
+                        # The first backup is the person's own file from before the helper; removal (#195) restores it.
+                        kept = previous.get(target, {}).get('backup') or backup
+                        if kept:
+                            files[target]['backup'] = kept
     for name, entry in new_receipt['plugins'].items():
         for target in [target for target in entry['files'] if owner_of_path.get(target, name) != name]:
             del entry['files'][target]  # another plugin places it now
@@ -229,9 +217,9 @@ def apply(plan, ask=key_at_terminal):
         raise RuntimeError(f'{BLOCKED}; nothing written: {", ".join(blocked)}')
     if plan.waits and ask is not None:
         ask()
-    places = [record for record in plan.records if record.action == 'place' and record.source is not None]
+    places = [record for record in plan.records if record.action == 'place']
     kept = [(plan.home / record.backup, *contents(plan.home / record.path)) for record in places if record.backup]
-    writes = [(plan.home / record.path, *contents(record.source)) for record in places]
+    writes = [(plan.home / record.path, record.data, record.mode) for record in places]
     undo = []
     try:
         for target, data, mode in kept:
@@ -272,7 +260,9 @@ def render(plan):
             backup = f'; backup ~/{record.backup}' if record.backup else ''
             lines.append(f'place    ~/{record.path}    {record.plugin} for {", ".join(record.apps)} '
                          f'({record.detail}{backup})')
-        elif record.action in ('lock', 'blocked', 'check'):
+        elif record.action == 'skipped':
+            lines.append(f'skipped  {record.plugin} for {record.path}: {record.detail}')
+        elif record.action in ('lock', 'blocked', 'check', 'not carried'):
             lines.append(f'{record.action:<8} {record.plugin}: {record.detail}')
         else:
             lines.append(f'receipt  {record.path}')

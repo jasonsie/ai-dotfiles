@@ -1,1 +1,1 @@
-{"name": "Claude Code", "command": "claude", "skills": "~/.claude/skills"}
+{"name": "Claude Code", "command": "claude", "skills": "~/.claude/skills", "commands": "~/.claude/commands", "agents": "~/.claude/agents"}
