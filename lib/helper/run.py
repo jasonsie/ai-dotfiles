@@ -17,7 +17,7 @@ from pathlib import Path
 import shutil
 import sys
 
-from . import apps
+from . import apps, security
 from .folder import LOCK, RECEIPT, read_config, read_lock, read_receipt, write_bytes, write_json
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
@@ -36,7 +36,9 @@ REPLACED = (NOT_OURS, CHANGED_HERE)  # backed up first, and the run waits for a 
 
 @dataclass(frozen=True)
 class Record:
-    """One change the run will make. `action` is place (a file), lock (an entry of the lock) or receipt."""
+    """One change the run will make, or one finding. `action` is place (a file), lock (an entry of the lock),
+    receipt, blocked (a plugin skipped, `detail` says why) or check (what the security check shows, blocking
+    nothing)."""
     action: str
     path: str
     plugin: str = ''
@@ -152,13 +154,23 @@ def plan(person, fetched, home, path=None):
     # A plugin no longer named keeps its entries, as its files are still on the machine: removal is #195's.
     new_lock = {'plugins': dict(lock['plugins'])}
     new_receipt = {'plugins': {name: {'files': dict(entry['files'])} for name, entry in receipt['plugins'].items()}}
-    places, owner_of_skill, owner_of_path = [], {}, {}
+    recorded = security.recorded_checksums(fetched)
+    checks, places, owner_of_skill, owner_of_path = [], [], {}, {}
     for plugin in config.plugins:
         item = Path(fetched) / plugin.name
         if not item.is_dir():
             raise ValueError(f'{plugin.name} {plugin.version} is not among the fetched items in {fetched}')
-        new_lock['plugins'][plugin.name] = {'version': plugin.version, 'checksum': tree_checksum(item),
-                                            'adapter': ADAPTER_REVISION}
+        entry = {'version': plugin.version, 'checksum': tree_checksum(item), 'adapter': ADAPTER_REVISION}
+        locked = lock['plugins'].get(plugin.name)
+        # Checked once, when it came in: a new adapter revision alone adapts it again unchecked (D25).
+        if locked is None or (locked['version'], locked['checksum']) != (entry['version'], entry['checksum']):
+            blocks, notes = security.check(item, plugin.version, entry['checksum'], recorded.get(plugin.name), locked)
+            checks += [Record('check', plugin.name, plugin.name, note) for note in notes]
+            if blocks:
+                # The lock says what was installed: a blocked plugin keeps its old entry, and its files stay.
+                checks.append(Record('blocked', plugin.name, plugin.name, '; '.join(blocks)))
+                continue
+        new_lock['plugins'][plugin.name] = entry
         files = new_receipt['plugins'].setdefault(plugin.name, {'files': {}})['files']
         for folder, owners in folders.items():
             for inside, source in skill_files(item):
@@ -182,7 +194,7 @@ def plan(person, fetched, home, path=None):
     for name, entry in new_receipt['plugins'].items():
         for target in [target for target in entry['files'] if owner_of_path.get(target, name) != name]:
             del entry['files'][target]  # another plugin places it now
-    records = sorted(places, key=lambda record: record.path)
+    records = checks + sorted(places, key=lambda record: record.path)
     for name, entry in sorted(new_lock['plugins'].items()):
         before = lock['plugins'].get(name)
         if before != entry:
@@ -262,6 +274,8 @@ def render(plan):
                          f'({record.detail}{backup})')
         elif record.action == 'lock':
             lines.append(f'lock     {record.plugin}: {record.detail}')
+        elif record.action in ('blocked', 'check'):
+            lines.append(f'{record.action:<8} {record.plugin}: {record.detail}')
         else:
             lines.append(f'receipt  {record.path}')
     if plan.absent:
