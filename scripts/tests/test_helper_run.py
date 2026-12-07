@@ -494,6 +494,11 @@ class SecurityCheck(Folders):
         (self.fetched / 'checksums.json').write_text(json.dumps({'kit': 'sha256-tree:' + '0' * 64}))
         self.assert_blocked('not the ones the fetch recorded')
 
+    def test_a_fetch_record_that_is_no_record_is_named(self):
+        (self.fetched / 'checksums.json').write_text('["kit"]')
+        with self.assertRaisesRegex(ValueError, 'checksums.json is not a record of checksums'):
+            self.plan()
+
     def test_files_like_the_fetch_record_pass(self):
         (self.fetched / 'checksums.json').write_text(json.dumps({'kit': run.tree_checksum(self.fetched / 'kit')}))
         self.assertEqual(self.blocked(), {})

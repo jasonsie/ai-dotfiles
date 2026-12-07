@@ -32,7 +32,15 @@ PATTERNS = (
 def recorded_checksums(fetched):
     """{plugin name: checksum} the fetch recorded; empty when there is no record (items placed by hand)."""
     record = Path(fetched) / FETCH_RECORD
-    return json.loads(record.read_text()) if record.is_file() else {}
+    if not record.is_file():
+        return {}
+    try:
+        checksums = json.loads(record.read_text())
+    except ValueError:
+        checksums = None
+    if not isinstance(checksums, dict):
+        raise ValueError(f'{record} is not a record of checksums: {{"<plugin name>": "sha256-tree:…"}}')
+    return checksums
 
 
 def check(item, version, checksum, recorded=None, locked=None):
