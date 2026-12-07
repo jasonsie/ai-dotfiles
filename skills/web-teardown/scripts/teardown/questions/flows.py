@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .. import redact, step_triggers, walls
+from .. import cards, redact, step_triggers, walls
 from ..files import read_json
 from . import api
 
@@ -104,7 +104,12 @@ def change(step: dict, own: str) -> dict:
     parts.append(f"{len(labels)} API call{'s' if len(labels) != 1 else ''}, {len(requests)} requests")
     if gained('cookies') or stored:
         parts.append(f"+{len(gained('cookies'))} cookies, +{len(stored)} storage keys")
-    return {'summary': '; '.join(parts), 'by': step['record'].get('by'), 'navigation': moved,
+    counts = cards.changes(before.get('cards'), after.get('cards'))
+    grew = [f'{name} {was} → {now}' for name, was, now in counts if was != now]
+    if grew:
+        parts.append(f"cards: {', '.join(grew[:3])}")
+    return {'cards': [f'{name} {was} → {now}' for name, was, now in counts] or None,
+            'summary': '; '.join(parts), 'by': step['record'].get('by'), 'navigation': moved,
             'from': short(url_before, own), 'to': short(url_after, own), 'title': title, 'requests': len(requests),
             'documents': sum(1 for e in entries if e['_resourceType'] == 'Document'), 'api': labels,
             'telemetry': beacons or None, 'cookies added': gained('cookies') or None,

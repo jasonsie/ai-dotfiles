@@ -119,6 +119,47 @@ class SignInWallTest(Depth):
         return str(path)
 
 
+def feed(cards, rows=0, secret_class=False):
+    """A page's HTML holding cards with images, and plain table-like rows."""
+    card = '<li class="card"><img src="/i/SECRET-CARD-{n}.jpg"><p>SECRET-CARD-TEXT</p></li>'
+    row = '<div class="row"><b>a</b><i>b</i></div>'
+    extra = '<section class="u-user@SECRET-MAIL.example"><h2>x</h2><p>y</p></section>' * 6 if secret_class else ''
+    return {'result': f'<html><body><ul>{"".join(card.format(n=n) for n in range(cards))}</ul>'
+                      f'<div>{row * rows}</div>{extra}</body></html>'}
+
+
+SNAPSHOT = 'eval document.documentElement.outerHTML'
+
+
+class CardCountTest(Depth):
+    """Each step carries the count of every repeated structure before and after it."""
+
+    def test_a_feed_that_grows_and_a_list_that_stays_flat(self):
+        self.captured()
+        self.scripted({SNAPSHOT: [feed(24, rows=20), feed(48, rows=20), feed(48, rows=20), feed(48, rows=20)]})
+        self.walked('scroll', 'scroll again')
+        first, second = [i for i in self.analyzed('flows') if i['kind'] == 'step']
+        self.assertEqual(first['flags']['cards'], ['li.card 24 → 48', 'div.row 20 → 20'])
+        self.assertIn('li.card 24 → 48', first['value'])
+        self.assertEqual(second['flags']['cards'], ['li.card 48 → 48', 'div.row 20 → 20'])
+        self.assertNotIn('li.card', second['value'])
+
+    def test_a_structure_that_first_appears_counts_from_what_stood_there(self):
+        self.captured()
+        self.scripted({SNAPSHOT: [feed(1), feed(6, secret_class=True)]})
+        self.walked('load more')
+        step, = [i for i in self.analyzed('flows') if i['kind'] == 'step']
+        self.assertEqual(step['flags']['cards'], ['li.card 1 → 6', 'section.<redacted> 0 → 6'])
+        self.assertNotIn('SECRET', (self.run_folder / 'capture/journeys/j01/s01/after.json').read_text())
+
+    def test_a_step_without_a_snapshot_says_nothing_of_cards(self):
+        self.captured()
+        self.scripted({SNAPSHOT: [{'result': None}, {'result': None}]})
+        self.walked('look')
+        step, = [i for i in self.analyzed('flows') if i['kind'] == 'step']
+        self.assertNotIn('cards', {k for k, v in step['flags'].items() if v})
+
+
 class QuietFiles(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass

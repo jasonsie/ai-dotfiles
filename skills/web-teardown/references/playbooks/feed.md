@@ -216,7 +216,8 @@ IntersectionObserver`; a journey: `web-teardown journey "scroll the feed"`, then
 "scroll"`, `web-teardown ab scroll down 3000`, `step end`, twice ([flows.md](../flows.md)).
 
 **Tell the options apart:** the table under "How does the next page arrive?". The journey's
-`step-flow` items show the call and the cards added per step; the call's parameters show the
+`step-flow` items show the call, the `step` items' `cards` flag the cards before and after
+(`li.card 24 → 48`), and a `wall` item a feed that stops at sign-in; the call's parameters show the
 cursor's name, never its value.
 
 **What it means:** how early the next page loads (the observer's root margin, when the code
@@ -227,7 +228,7 @@ all; the mechanism stays inferred from code.
 
 ### List virtualization
 
-**Look in:** card counts in `inspect diff` against a scroll journey's page after two steps; a
+**Look in:** the `cards` flag of a scroll journey's `step` items (count at the start and end of each step); a
 library in `library` or `technology` items (`react-window`, `react-virtualized`,
 `@tanstack/virtual`, `react-virtuoso`, Gestalt); `inspect code <script> --find virtual`.
 

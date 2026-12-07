@@ -45,6 +45,10 @@ Each step keeps the requests it caused (from the browser's request log, cleared 
   (History API calls, named), `address change` or `none`; the address and title before and after;
   the API calls it caused, labelled as in the API answer; telemetry beacons; documents loaded;
   cookies and storage keys added or removed (names only); the text the page gained or lost.
+- `step`, flag `cards`: each repeated structure (the design draft's, named by tag and first class)
+  with its count at `step begin` and `step end`: `li.card 24 → 48` is a list that grew; the same
+  count after a scroll that brought new items is a list that keeps its DOM small. A count says
+  nothing of which items are shown, so confirm virtualization with the text change or the requests.
 - `wall`: a sign-in wall, a dialog or overlay with a sign-in form that blocks the page (`scroll
   locked`, `clicks intercepted`): up after a page's first load, or at the end of a step (the value
   says whether it appeared during it). The journey then carries `blocked by sign-in` with those

@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import datetime
 import json
 
-from . import Refusal, browser, redact, runs, walls
+from . import Refusal, browser, cards, redact, runs, walls
 from .paths import private_folder
 
 STATE = ('/* web-teardown state */ (() => { let local = [], session = []; '
@@ -59,6 +59,7 @@ def begin(label: str, by: str) -> int:
         'began': datetime.now().isoformat(timespec='seconds')}, indent=1, ensure_ascii=False) + '\n')
     before = state(run)[0]
     before['calls'] = len(before.get('calls') or [])  # where the step's own calls start in the recorder's log
+    before['cards'] = cards.snapshot(run)
     (folder / 'before.json').write_text(json.dumps(before, indent=1, ensure_ascii=False) + '\n')
     browser.run(run, ['network', 'requests', '--clear'])
     notes['open_step'] = step
@@ -80,6 +81,7 @@ def end() -> int:
     folder = run / 'capture/journeys' / step
     browser.run(run, ['wait', '--load', 'networkidle'], timeout=30)
     after, jar = state(run)
+    after['cards'] = cards.snapshot(run)
     before = json.loads((folder / 'before.json').read_text())
     calls = after.pop('calls', None) or []
     if before.get('origin') == after.get('origin'):  # else a new document, whose log holds only its own calls

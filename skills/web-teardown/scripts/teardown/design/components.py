@@ -131,11 +131,11 @@ def structure(node: dom.Node) -> tuple:
     return (*signature(node), tuple(sorted({c.tag for c in node.children if isinstance(c, dom.Node)})))
 
 
-def repeated_rows(site: Site, page: Page, found_regions: list[dict]) -> list[dict]:
-    """Alike siblings with some content, outermost first; a structure inside another is part of it."""
-    server_counts = Counter(signature(node) for node in walk(page.server))
+def repeated_groups(root: dom.Node) -> list[tuple[list[dom.Node], bool]]:
+    """(alike siblings with some content, whether they hold an image), outermost first; a structure inside
+    another is part of it."""
     groups, inside = [], set()
-    for parent in [page.rendered, *walk(page.rendered)]:
+    for parent in [root, *walk(root)]:
         if id(parent) in inside:
             continue
         alike_children: dict[tuple, list[dom.Node]] = {}
@@ -150,13 +150,22 @@ def repeated_rows(site: Site, page: Page, found_regions: list[dict]) -> list[dic
                 for member in members:
                     inside.update(map(id, member.elements()))
                     inside.add(id(member))
-    groups = together(groups)
+    return together(groups)
+
+
+def structure_name(node: dom.Node) -> str:
+    tag, first_class = signature(node)
+    return f'{tag}.{regions.public_words(first_class[:40])}' if first_class else tag
+
+
+def repeated_rows(site: Site, page: Page, found_regions: list[dict]) -> list[dict]:
+    server_counts = Counter(signature(node) for node in walk(page.server))
+    groups = repeated_groups(page.rendered)
     known = {r['name'] for r in found_regions}
     out = []
     for members, image in groups[:REPEATED]:
         first = members[0]
-        tag, first_class = signature(first)
-        name = f'{tag}.{regions.public_words(first_class[:40])}' if first_class else tag
+        tag, name = first.tag, structure_name(first)
         parent = enclosing(first, known)
         links = any(n.tag == 'a' for n in (first, *first.elements()))
         markers = [m for m, on in (('holds an image', image), ('holds a link', links)) if on]
