@@ -66,12 +66,12 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
     unknown = [name for name in names if name not in CORE['features']]
     if unknown:
         raise ConfigError(f'{CONFIG}: features: unknown {", ".join(unknown)}; they are {", ".join(CORE["features"])}')
-    if names and not config.helper_version:
-        raise ConfigError(f'{CONFIG}: features are named, so `helper` must name the helper\'s version')
+    if names and not config.installer_version:
+        raise ConfigError(f'{CONFIG}: features are named, so `installer` must name the installer\'s version')
     if not names and not before:
         return CorePlan([], None, None, {}, [], frozenset())
     copies, left_out, skills = what_to_copy(names)
-    folder = f'{SHARE}/{config.helper_version}' if names else ''
+    folder = f'{SHARE}/{config.installer_version}' if names else ''
     checksum = tree_checksum(source, copies, left_out) if names else ''
     records = []
     if folder and (before.get('folder'), before.get('checksum')) != (folder, checksum):

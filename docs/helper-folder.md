@@ -1,11 +1,14 @@
 # A person's folder: the fields
 
-The helper is the command that sets up a person's AI tools from a folder they own. That folder holds three
-files with fields: `config.json`, which the person writes; `config.lock.json`, which the helper writes and the
-person commits; and `.local/installed.json`, the receipt, which the helper writes and git leaves out. This page
-names every field of the three. The helper's code that reads them is `lib/helper/folder.py`.
+The installer's code is in `lib/helper/` until the switch (#208), when the old installer in `lib/install/`
+goes and the folder becomes `lib/installer/`.
 
-The helper is being built (spec #191). Today it places three kinds of thing from each plugin, its skills,
+The installer is the command that sets up a person's AI tools from a folder they own. That folder holds three
+files with fields: `config.json`, which the person writes; `config.lock.json`, which the installer writes and the
+person commits; and `.local/installed.json`, the receipt, which the installer writes and git leaves out. This page
+names every field of the three. The installer's code that reads them is `lib/helper/folder.py`.
+
+The installer is being built (spec #191). Today it places three kinds of thing from each plugin, its skills,
 commands and personas, the person's `rules.md`, the settings keys and the MCP servers, for four apps: Claude Code, Codex, Pi
 and Antigravity. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
 working as later tickets give them their effect.
@@ -16,25 +19,29 @@ An example:
 
 ```json
 {
-  "helper":   {"source": "github:jasonsie/ai-dotfiles", "version": "1.4.0"},
-  "apps":     ["claude-code"],
+  "installer": {"source": "github:jasonsie/ai-dotfiles", "version": "1.4.0"},
+  "apps": {
+    "claude-code": {"settings": {"model": {"default": "opus"}}},
+    "codex":       {"settings": {"sandbox_mode": {"enforce": "workspace-write"}}},
+    "pi":          {},
+    "antigravity": {"off": true}
+  },
   "features": ["small-commits", "worktree-guard"],
-  "plugins":  [{"name": "skill", "source": "github:sieener/skill", "version": "1.3.1"}],
+  "plugins":  [{"name": "skill", "source": "github:sieener/skill", "version": "1.3.1"},
+               {"name": "kit", "source": "github:someone/kit", "version": "0.2.0", "apps": ["claude-code"]}],
   "pipe":     ["security-check", "adapter"],
-  "settings": {"claude-code": {"effortLevel": "high"}},
   "mcp":      {"context7": {"command": "npx", "args": ["-y", "@upstash/context7-mcp"]}}
 }
 ```
 
 | Field | Holds | Today |
 |---|---|---|
-| `helper` | The helper's own entry: `source` and `version`, as a plugin entry has, without `name`. Its version names the core's folder. | acts when a feature is named |
-| `apps` | The apps to set up, by id: `claude-code`, `codex`, `pi`, `antigravity`, `claude-desktop`. | acts |
+| `installer` | The installer's own entry: `source` and `version`, as a plugin entry has, without `name`. Its version names the core's folder. It is not a plugin: it runs first, and its version decides which fields are valid. | acts when a feature is named |
+| `apps` | The apps to set up, by id: `claude-code`, `codex`, `pi`, `antigravity`, `claude-desktop`. An app is on when its key is present; its block is described below. | acts |
 | `features` | The core features that are on, by name: `small-commits`, `worktree-guard`, `git`, `herdr-title`, `statusline`, `upstream-docs` (below, under the apps). | acts |
 | `plugins` | The plugins, in order. Each entry is described below. | acts |
 | `pipe` | The steps each plugin goes through, in order: `security-check`, your scripts under `nodes/` (below), `adapter` last. Without it, `["security-check", "adapter"]`. | acts |
-| `settings` | Settings keys per app id, merged into the app's own settings file (below, under the apps). | acts |
-| `mcp` | MCP servers by name, each a `command` and its `args`, added to every named app (below, under the apps). | acts |
+| `mcp` | MCP servers by name, each a `command`, its `args` and optionally `apps`, added to every app that is on or to the apps named (below, under the apps). | acts |
 
 A plugin entry:
 
@@ -44,8 +51,18 @@ A plugin entry:
 | `source` | Where it is fetched from: an npm spec, such as `github:owner/repo` or a registry name. |
 | `version` | An exact version, such as `1.3.1`. |
 | `tag` | Optional. The tag of a repo source to fetch; without it, the tag is `v<version>`. |
+| `apps` | Optional. The app ids the plugin goes to; without it, every app that is on. Codex and Pi read one skill folder, so a plugin named for one of them is read by both. |
 
-The helper refuses a `config.json` with any other field, or with a version that is not exact, and names the
+An app's block:
+
+| Field | Holds |
+|---|---|
+| `off` | Optional, `true` or `false`. `true` keeps the block in `config.json` and treats the app as absent: its files, keys and servers go. |
+| `settings` | Optional. Settings keys merged into the app's own settings file (below, under the apps). Each key's value is wrapped in its mode: `{"enforce": value}` is put back on each run, `{"default": value}` is written only when the file lacks the key. |
+
+An app with nothing to set is `{}`.
+
+The installer refuses a `config.json` with any other field, or with a version that is not exact, and names the
 field in one line. An exact version has three numbers, such as `1.3.1` or `2.0.0-rc.1`. So `latest`, `^1.2.0`,
 `~1.2.0`, `1.2` and `1.2.x` are refused. Only the person's edit moves a version.
 
@@ -82,7 +99,7 @@ adapted again, and the plan says `exists, skipped`. A plugin exists only when ev
 reaches the later ones; changing the first plugin fetches all of them, and one blocked or not fetched makes the
 later ones needed until it installs. A plugin kept that way keeps the names it holds. `run.needed` lists the plugins a run has to
 fetch, before any fetch. A folder with a lock and no receipt (a new machine, or a folder deleted and remade)
-needs every plugin, and the files already placed are not the helper's: backed up, then replaced.
+needs every plugin, and the files already placed are not the installer's: backed up, then replaced.
 
 ## The security check
 
@@ -124,7 +141,7 @@ it. A plugin that exists does not go through the pipe; changing a script install
 
 ## The apps
 
-Each app the helper knows has one file in `lib/helper/apps/` that says where the app reads each kind of thing
+Each app the installer knows has one file in `lib/helper/apps/` that says where the app reads each kind of thing
 and which command shows it is installed. An app named in `apps` gets its files whether or not it is installed;
 the plan has one note that names the named apps whose command it did not find. An app not named is never
 touched. The Claude desktop app gets no files: its own config file holds credentials, and its Code tab reads
@@ -143,44 +160,48 @@ personas. Each app gets each kind in its own place and format, from its mirrored
 The person's global rules are one file, `rules.md`, beside `config.json`. Each named app gets a copy, a real
 file and not a link, at its rules path; an edit of `rules.md` lands on the next run with no wait. Gemini CLI
 reads `~/.gemini/GEMINI.md` too, so that one file has every app that reads it as an owner and goes only when
-the last leaves (Antigravity is the one declared so far). A rules file the helper did not write is backed up and
+the last leaves (Antigravity is the one declared so far). A rules file the installer did not write is backed up and
 replaced after the wait, and comes back when its app leaves `config.json`. With no `rules.md`, no rules file is
 written or removed, and the plan says so; the receipt keeps the rules files it had, so even an app that
 leaves keeps its rules file until `rules.md` is back. An app with no global rules file is named in the plan.
 
-`settings` holds, per app id, the keys merged into that app's settings file: Claude Code `~/.claude/settings.json`,
+An app's `settings` holds the keys merged into that app's settings file: Claude Code `~/.claude/settings.json`,
 Codex `~/.codex/config.toml`, Pi `~/.pi/agent/settings.json`, Antigravity `~/.gemini/antigravity-cli/settings.json`.
-Only a named app's keys are merged. A key is a dotted path, `statusLine` or `permissions.defaultMode`; in Codex's
+Only the keys of an app that is on are merged. A key is a dotted path, `statusLine` or `permissions.defaultMode`; in Codex's
 TOML it is a top-level key or `table.key`, and its value is a plain value or a list of them. Each key is written in the file's own
 format and every other key stays as it was; a missing file is created with the named keys only. A file that does
-not parse, or holds a value the helper cannot take out (TOML written across lines), is never written, and the plan
-says so. A key named in `settings` is put back on each run, whatever the file holds. A key holds its value when the file's equals it or, for an
+not parse, or holds a value the installer cannot take out (TOML written across lines), is never written, and the plan
+says so. An `enforce` key is put back on each run, whatever the file holds. A `default` key is written only while the
+file lacks it and is never claimed: from then on it is the app's, so `/model` changes it for good, and taking it
+out of `config.json`, or turning an `enforce` key into a `default` one, leaves the file as it is. A key holds its value when the file's equals it or, for an
 object, holds each field named: a field the app adds on its own, as Antigravity adds `"enabled": true` to its
-status line, is no difference, so it makes no plan, and a write keeps it. A merge does not wait. A key taken out
-of `settings`, or whose app leaves `apps`, is taken out of the file while it still holds the value the helper
-wrote; one changed since, by the app or the person, is left and listed. A value of the person's that the helper
-replaced comes back when its key leaves; one the file already held is never claimed, so never taken out. The helper names no model: none of its defaults sets one, and the keys
-that record consent to a permission dialog are left to the apps.
+status line, is no difference, so it makes no plan, and a write keeps it. A merge does not wait. An `enforce` key
+taken out of `settings`, or whose app leaves `apps`, is taken out of the file while it still holds the value the installer
+wrote; one changed since, by the app or the person, is left and listed. A value of the person's that the installer
+replaced comes back when its key leaves; one the file already held is never claimed, so never taken out. The installer names no model: none of its own keys sets one, and the keys
+that record consent to a permission dialog are left to the apps. A key's value is always wrapped, so a value
+that is itself an object, such as a status line, is never mistaken for the wrapper; a bare value, both modes or
+another mode is refused, and the error names the key.
 
-`mcp` names each server once: a name of letters, digits, `-` and `_`, its `command` and its `args`. Every named
-app gets it: through the app's own `mcp add` when the app is on PATH (Claude Code, Codex, Pi), and written into
+`mcp` names each server once: a name of letters, digits, `-` and `_`, its `command`, its `args` and optionally
+`apps`, the app ids it goes to. Every app that is on, or each one `apps` names, gets it: through the app's own `mcp add` when the app is on PATH (Claude Code, Codex, Pi), and written into
 the app's file when it is missing, since a missing app has no running session that could rewrite that file:
 Claude Code `~/.claude.json`, Codex `~/.codex/config.toml` (`[mcp_servers.<name>]`), Pi `~/.pi/agent/mcp.json`,
 Antigravity `~/.gemini/config/mcp_config.json`. Antigravity has no such command, so it always gets its file.
-After a command the helper reads the app's file back, not `mcp list` or `mcp get`, which connect to every
-server; the helper never fetches a server's package and never starts one. A server started through `npx -y`
+After a command the installer reads the app's file back, not `mcp list` or `mcp get`, which connect to every
+server; the installer never fetches a server's package and never starts one. A server started through `npx -y`
 fetches its package at each start, so the plan marks it as needing the network. An entry that holds each field
 named is no difference, whatever fields the app adds. A server taken out of `mcp`, or whose app leaves `apps`, is
-removed while its entry still holds what the helper wrote, through `mcp remove` when the app is on PATH; one
-changed since, or an entry of that name the helper did not write, is left and listed. So is a Codex server
+removed while its entry still holds what the installer wrote, through `mcp remove` when the app is on PATH; one
+changed since, or an entry of that name the installer did not write, is left and listed. So is a Codex server
 whose table gained a table of its own, such as `[mcp_servers.<name>.env]`, while Codex is missing. A failed run takes back
 each command it ran with the opposite command.
 
 `features` turns on the core's features: the commit gate (`small-commits`), the worktree guard, the git steps
 (`git`), the Herdr label (`herdr-title`), the status line and the docs skills (`upstream-docs`). The tools call
-them long after a run, so the helper copies its own running code (the door, the adapters, the named features
+them long after a run, so the installer copies its own running code (the door, the adapters, the named features
 and, for `upstream-docs`, the 24 MB docs mirror) into `~/.local/share/ai-dotfiles/<version>/`, the version
-`helper` names, and points `~/.local/bin/ai-dotfiles` at it. Your folder can then move without breaking a
+`installer` names, and points `~/.local/bin/ai-dotfiles` at it. Your folder can then move without breaking a
 hook. Each named app with a hook file (Claude Code `~/.claude/settings.json`, Codex `~/.codex/hooks.json`,
 Antigravity `~/.gemini/config/hooks.json`) gets one door entry per event a named feature wants; Codex runs no new
 or changed entry until you approve it once in `/hooks`. Each feature's skills are links in every named app's
@@ -189,7 +210,7 @@ skill folder into that folder, as they run code beside them, and the plan marks 
 run; one that another needs (the git steps and the guard use each other's code) is copied without its
 declaration. A new version replaces the folder; naming no feature takes out the folder, the command, the links
 and every door entry, and the backups stay. Pi has no hook file and takes its status line from an extension, so
-it gets only the skills. `ai-dotfiles install`, `update`, `uninstall` and `check` are today's installer's and do
+it gets only the skills. `ai-dotfiles install`, `update`, `uninstall` and `check` belong to the old installer, `lib/install/`, and do
 not run from the copied folder.
 
 A kind an app cannot load, such as Pi's personas, is named in the plan and nothing is written for it. Codex
@@ -200,7 +221,7 @@ a command or a persona of one name, the earlier plugin in `config.json` places i
 
 ## `.local/installed.json`, the receipt
 
-The receipt says what this machine got: every file the helper placed and a checksum of what it wrote. It stays
+The receipt says what this machine got: every file the installer placed and a checksum of what it wrote. It stays
 out of git, because one machine's paths mean nothing on another. An example:
 
 ```json
@@ -225,32 +246,32 @@ out of git, because one machine's paths mean nothing on another. An example:
 | Field | Holds |
 |---|---|
 | `plugins.<name>.version`, `.checksum`, `.adapter` | What this machine installed, as the lock says it; the plugin exists while they match the lock and `config.json`. |
-| `plugins.<name>.reads` | The folders it was adapted for: kind, folder, format and the apps reading it. |
+| `plugins.<name>.reads` | The folders it was adapted for: kind, folder, format and the apps reading it, among those the plugin goes to. |
 | `plugins.<name>.after` | The plugins `config.json` named before it then; the order decides who holds a name. |
 | `plugins.<name>.pipe` | The pipe it went through, each script with a checksum of its file. |
 | `plugins.<name>.items` | The names it holds in each folder (a skill folder, a command, a persona), which a later plugin gives way to. |
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
 | `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex and Pi read one skill folder, so a file there has both. |
-| `plugins.<name>.files.<path>.backup` | Only when the helper replaced a file that was there: where the old file is kept, from the home folder. It stays while the file is the helper's, and holds the first file replaced, the one from before the helper. |
-| `settings.<app>` | The settings file (`path`, `format`); under `keys`, each key the helper wrote with the value it wrote; under `was`, the person's value a key replaced, put back when the key leaves. |
-| `mcp.<app>` | The app's MCP file (`path`) and, under `servers`, each server the helper added with the entry it added. |
-| `core` | The `features` named, the core's `folder` and its `checksum`, the `links` the helper made into it (path: target), and the apps whose hook file holds door entries (`hooks`). |
+| `plugins.<name>.files.<path>.backup` | Only when the installer replaced a file that was there: where the old file is kept, from the home folder. It stays while the file is the installer's, and holds the first file replaced, the one from before the installer. |
+| `settings.<app>` | The settings file (`path`, `format`); under `keys`, each key the installer wrote with the value it wrote; under `was`, the person's value a key replaced, put back when the key leaves. |
+| `mcp.<app>` | The app's MCP file (`path`) and, under `servers`, each server the installer added with the entry it added. |
+| `core` | The `features` named, the core's `folder` and its `checksum`, the `links` the installer made into it (path: target), and the apps whose hook file holds door entries (`hooks`). |
 | `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 
-A file the receipt names, still holding what the helper wrote, is replaced with no question. Two other kinds of
+A file the receipt names, still holding what the installer wrote, is replaced with no question. Two other kinds of
 file in the way are replaced too, after a backup: one the receipt does not name, and one changed on this machine
 since the last run. The plan names each with its backup. When a terminal is attached, the run then waits for one
 key after the whole plan: Enter goes on, Ctrl-C stops and nothing is written, not even a backup. With no
 terminal it never waits, and no flag changes any of this. Backups go in `~/.local/state/ai-dotfiles/helper/backups/<time>/`,
 path for path, never in the person's folder. A link, or a folder where a file goes, stops the run, and nothing
-is written: the helper never writes through a link. A file that already holds what the helper would write is
-left as it is, and the receipt names it only if the helper wrote it before. When two plugins hold a skill of
+is written: the installer never writes through a link. A file that already holds what the installer would write is
+left as it is, and the receipt names it only if the installer wrote it before. When two plugins hold a skill of
 one name, the earlier plugin in `config.json` places the whole skill.
 
 The machine follows the folder. A file the receipt lists that this run does not place, because its plugin or
 its app left `config.json` or a new release dropped it, is removed, and the lock loses a plugin no longer
 named. A file that had replaced one of the person's gives that file back from its backup. A file changed on this
-machine since the helper wrote it is backed up first, and the plan names the backup. A file the receipt does
+machine since the installer wrote it is backed up first, and the plan names the backup. A file the receipt does
 not list is never touched, and a file several apps read goes only when the last of them leaves. A run that
 removes anything waits for one key when a terminal is attached, as a replacement does. A skill's folder left
 empty goes too; an app's own folder, such as `~/.claude/skills`, stays even when empty. A file whose backup was

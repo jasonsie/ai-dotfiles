@@ -34,8 +34,8 @@ def argv(template, name, entry):
 
 def plan(home, apps, named, wanted, receipt, present, pending, backups):
     """(records, the receipt's new mcp section) for the MCP files of the named apps, and of the apps whose servers
-    the receipt still lists. `apps` is every declared app by id; `present`, the ids of those on PATH; `pending`, a
-    file's text as an earlier record of this run leaves it."""
+    the receipt still lists. `apps` is every declared app by id; `wanted`, each named app's servers by its id;
+    `present`, the ids of those on PATH; `pending`, a file's text as an earlier record of this run leaves it."""
     before = receipt.get('mcp', {})
     named_ids = [app.id for app in named]
     records, after = [], {}
@@ -43,7 +43,7 @@ def plan(home, apps, named, wanted, receipt, present, pending, backups):
         declared = apps[app].mcp if app in apps else None
         if declared is None:
             continue
-        app_records, servers = app_plan(Path(home), app, declared, wanted if app in named_ids else {},
+        app_records, servers = app_plan(Path(home), app, declared, wanted.get(app, {}),
                                         before.get(app, {}).get('servers', {}), app in present, pending, backups)
         records += app_records
         if servers:

@@ -130,6 +130,13 @@ def plugin_folders(named):
     return {where: owners for where, owners in folders(named).items() if where.kind in adapt.FORMATS}
 
 
+def own_reads(config, plugin, plugin_reads):
+    """{Read: owners} of `plugin_reads` narrowed to the apps `plugin` goes to; a folder none of them reads drops."""
+    mine = config.plugin_apps(plugin)
+    narrowed = {where: [app for app in owners if app in mine] for where, owners in plugin_reads.items()}
+    return {where: owners for where, owners in narrowed.items() if owners}
+
+
 def placed_for(plugin_reads):
     """The folders a plugin was adapted for and the apps reading each, as the receipt keeps them."""
     return sorted([*where, sorted(owners)] for where, owners in plugin_reads.items())
@@ -161,11 +168,11 @@ def existing(config, lock, receipt, plugin_reads, signature):
     """
     if sorted(config.features) != receipt.get('core', {}).get('features', []):
         return []
-    found, folders_now = [], placed_for(plugin_reads)
+    found = []
     for index, plugin in enumerate(config.plugins):
         was = receipt['plugins'].get(plugin.name, {})
         wanted = {'version': plugin.version, 'checksum': was.get('checksum'), 'adapter': ADAPTER_REVISION,
-                  'reads': folders_now, 'after': [each.name for each in config.plugins[:index]], 'pipe': signature}
+                  'reads': placed_for(own_reads(config, plugin, plugin_reads)), 'after': [each.name for each in config.plugins[:index]], 'pipe': signature}
         as_installed = {key: was.get(key) for key in wanted}
         as_locked = {key: lock['plugins'].get(plugin.name, {}).get(key) for key in ('version', 'checksum', 'adapter')}
         if as_installed != wanted or as_locked != {key: wanted[key] for key in as_locked}:
@@ -277,12 +284,16 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         new_lock['plugins'][plugin.name] = entry
         held = {kind: adapt.held(copy, kind) for kind in adapt.FORMATS}
         if locked != entry:  # shown when the plugin is adapted, so a plan over a matching machine stays empty
-            checks += findings(plugin.name, copy, named, held)
+            checks += findings(plugin.name, copy, [app for app in named if app.id in config.plugin_apps(plugin)],
+                               held)
         files, items = {}, []
         after = [each.name for each in config.plugins[:config.plugins.index(plugin)]]
-        new_receipt['plugins'][plugin.name] = {**entry, 'reads': placed_for(plugin_reads), 'after': after,
+        # A folder two apps read (Codex and Pi: ~/.agents/skills) is still read by both; the receipt names only the
+        # plugin's own.
+        mine = own_reads(config, plugin, plugin_reads)
+        new_receipt['plugins'][plugin.name] = {**entry, 'reads': placed_for(mine), 'after': after,
                                                'pipe': signature, 'items': items, 'files': files}
-        for (kind, folder, form), owners in plugin_reads.items():
+        for (kind, folder, form), owners in mine.items():
             for name, sources in held[kind].items():
                 # An item is the earlier plugin's, whole, when two hold one name (D28).
                 if owner_of_item.setdefault((folder, name), plugin.name) != plugin.name:
@@ -309,7 +320,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 removals.append(record)
     wanted = {app: {**the_core.settings.get(app, {}), **config.settings.get(app, {})}
               for app in {*the_core.settings, *config.settings}}
-    merges, merged = settings.plan(home, named, wanted, receipt, backups)
+    merges, merged = settings.plan(home, named, wanted, config.defaults, receipt, backups)
     if merged:
         new_receipt['settings'] = merged
     pending = {record.path: record.data.decode() for record in merges if record.data}
@@ -321,7 +332,8 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     gone = [declared[app] for app in receipt.get('mcp', {}) if app in declared and declared[app] not in named]
     present = apps.present(named + gone, search_path)  # an app left out of apps still takes its servers back
     absent = [app.id for app in named if app.command and app.id not in present]
-    servers, kept = mcp.plan(home, declared, named, config.mcp, receipt, present, pending, backups)
+    wanted_servers = {app.id: config.servers_for(app.id) for app in named}
+    servers, kept = mcp.plan(home, declared, named, wanted_servers, receipt, present, pending, backups)
     if kept:
         new_receipt['mcp'] = kept
     records = (checks + the_core.records + sorted(places, key=lambda record: record.path)
