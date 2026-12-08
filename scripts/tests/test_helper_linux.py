@@ -65,6 +65,8 @@ class WholeRun(unittest.TestCase):
         (tools / 'python3').symlink_to(sys.executable)
         env = {'PATH': str(tools), 'HOME': str(home), 'npm_config_offline': 'true',
                'npm_config_cache': str(root / 'npm-cache'), 'npm_config_update_notifier': 'false'}
+        if 'LD_LIBRARY_PATH' in os.environ:  # CI's Python on Linux loads its own library through it
+            env['LD_LIBRARY_PATH'] = os.environ['LD_LIBRARY_PATH']
 
         def npx(*argv):
             return subprocess.run([str(tools / 'npx'), '--yes', f'--package={ROOT}', '--', 'ai-dotfiles', *argv],
