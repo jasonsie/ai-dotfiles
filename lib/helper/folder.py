@@ -34,13 +34,15 @@ class Config:
     apps: tuple[str, ...]
     plugins: tuple[Plugin, ...]
     settings: dict = field(default_factory=dict)  # {app id: {key: value}}, checked against the file's format later
+    mcp: dict = field(default_factory=dict)  # {server name: {command, args}}
 
 
-# Every field config.json may hold. Only apps, plugins and settings act yet; the rest are read so a folder written
+# Every field config.json may hold. Only apps, plugins, settings and mcp act yet; the rest are read so a folder written
 # to the spec's sample is accepted now and keeps working as later tickets give each its effect.
 FIELDS = {'helper': dict, 'apps': list, 'features': list, 'plugins': list, 'pipe': list, 'settings': dict,
           'mcp': dict}
 ENTRY = {'name', 'source', 'version', 'tag'}
+SERVER_NAME = re.compile(r'[A-Za-z0-9_-]+')
 # An exact semantic version (semver.org): no `latest`, no range, no wildcard.
 EXACT = re.compile(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)'
                    r'(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?')
@@ -70,13 +72,27 @@ def read_config(person, known_apps):
         if app not in known_apps:
             raise ConfigError(f'{CONFIG}: settings: unknown app {json.dumps(app)}; '
                               f'the apps are {", ".join(known_apps)}')
+    for name, server in data.get('mcp', {}).items():
+        checked_server(name, server)
     plugins = [Plugin(**checked_entry(each, f'plugins[{index}]', ENTRY))
                for index, each in enumerate(data.get('plugins', []))]
     names = [plugin.name for plugin in plugins]
     for index, name in enumerate(names):
         if name in names[:index]:
             raise ConfigError(f'{CONFIG}: plugins[{index}].name: "{name}" is named twice')
-    return Config(apps=tuple(data.get('apps', [])), plugins=tuple(plugins), settings=data.get('settings', {}))
+    return Config(apps=tuple(data.get('apps', [])), plugins=tuple(plugins), settings=data.get('settings', {}),
+                  mcp=data.get('mcp', {}))
+
+
+def checked_server(name, server):
+    """An MCP server: a name of letters, digits, - and _ (it becomes a TOML table's name), a command, its args."""
+    if not SERVER_NAME.fullmatch(name):
+        raise ConfigError(f'{CONFIG}: mcp: {json.dumps(name)} is not a server name (letters, digits, - and _)')
+    command, args = (server.get('command'), server.get('args', [])) if isinstance(server, dict) else (None, None)
+    known = isinstance(server, dict) and not set(server) - {'command', 'args'}
+    if not (known and isinstance(command, str) and command and isinstance(args, list)
+            and all(isinstance(each, str) for each in args)):
+        raise ConfigError(f'{CONFIG}: mcp.{name}: an object of `command` (a string) and `args` (a list of strings)')
 
 
 def checked_entry(value, where, fields):

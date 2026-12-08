@@ -2,6 +2,21 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import NamedTuple
+
+
+class Step(NamedTuple):
+    """A command an mcp record runs, and the command that takes it back when the run fails later."""
+    run: tuple[str, ...]
+    undo: tuple[str, ...]
+
+
+class Check(NamedTuple):
+    """What an app's MCP file holds once its command ran: the server's entry, or None for a removal."""
+    format: str
+    key: str
+    name: str
+    entry: dict | None
 
 
 @dataclass(frozen=True)
@@ -10,8 +25,8 @@ class Record:
     receipt, remove (a file config.json no longer names: deleted, or restored from `restore`), left (a path the
     receipt lists that is no longer a file the helper wrote, dropped from the receipt and not touched), blocked (a
     plugin skipped, `detail` says why), check (what the security check shows, blocking nothing), skipped (a kind
-    an app cannot load), not carried (a part of a plugin the adapter leaves) or settings (an app's settings file,
-    its keys merged)."""
+    an app cannot load), not carried (a part of a plugin the adapter leaves) settings (an app's settings file,
+    its keys merged) or mcp (an app's MCP servers, through its commands or its file)."""
     action: str
     path: str
     plugin: str = ''
@@ -21,3 +36,5 @@ class Record:
     apps: tuple[str, ...] = ()  # place: the apps that read the file
     backup: str = ''            # place, settings, remove: where the file there now is kept first, from the home folder
     restore: str = ''           # remove: the backup of the person's own file, put back in its place
+    steps: tuple[Step, ...] = ()  # mcp: the app's commands, in order
+    read_back: Check | None = field(default=None, compare=False, repr=False)  # mcp: checked after the commands

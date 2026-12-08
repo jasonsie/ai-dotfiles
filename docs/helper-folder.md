@@ -6,7 +6,7 @@ person commits; and `.local/installed.json`, the receipt, which the helper write
 names every field of the three. The helper's code that reads them is `lib/helper/folder.py`.
 
 The helper is being built (spec #191). Today it places three kinds of thing from each plugin, its skills,
-commands and personas, the person's `rules.md` and the settings keys, for four apps: Claude Code, Codex, Pi
+commands and personas, the person's `rules.md`, the settings keys and the MCP servers, for four apps: Claude Code, Codex, Pi
 and Antigravity. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
 working as later tickets give them their effect.
 
@@ -34,7 +34,7 @@ An example:
 | `plugins` | The plugins, in order. Each entry is described below. | acts |
 | `pipe` | The steps each plugin goes through, in order. | read, no effect yet |
 | `settings` | Settings keys per app id, merged into the app's own settings file (below, under the apps). | acts |
-| `mcp` | MCP servers by name. | read, no effect yet |
+| `mcp` | MCP servers by name, each a `command` and its `args`, added to every named app (below, under the apps). | acts |
 
 A plugin entry:
 
@@ -133,6 +133,20 @@ wrote; one changed since, by the app or the person, is left and listed. A value 
 replaced comes back when its key leaves; one the file already held is never claimed, so never taken out. The helper names no model: none of its defaults sets one, and the keys
 that record consent to a permission dialog are left to the apps.
 
+`mcp` names each server once: a name of letters, digits, `-` and `_`, its `command` and its `args`. Every named
+app gets it: through the app's own `mcp add` when the app is on PATH (Claude Code, Codex, Pi), and written into
+the app's file when it is missing, since a missing app has no running session that could rewrite that file:
+Claude Code `~/.claude.json`, Codex `~/.codex/config.toml` (`[mcp_servers.<name>]`), Pi `~/.pi/agent/mcp.json`,
+Antigravity `~/.gemini/config/mcp_config.json`. Antigravity has no such command, so it always gets its file.
+After a command the helper reads the app's file back, not `mcp list` or `mcp get`, which connect to every
+server; the helper never fetches a server's package and never starts one. A server started through `npx -y`
+fetches its package at each start, so the plan marks it as needing the network. An entry that holds each field
+named is no difference, whatever fields the app adds. A server taken out of `mcp`, or whose app leaves `apps`, is
+removed while its entry still holds what the helper wrote, through `mcp remove` when the app is on PATH; one
+changed since, or an entry of that name the helper did not write, is left and listed. So is a Codex server
+whose table gained a table of its own, such as `[mcp_servers.<name>.env]`, while Codex is missing. A failed run takes back
+each command it ran with the opposite command.
+
 A kind an app cannot load, such as Pi's personas, is named in the plan and nothing is written for it. Codex
 marks its prompts deprecated, and Antigravity its workflows; both still load them. Hooks, MCP servers,
 extensions and commands for PATH are not carried yet: the plan names each one. What a plugin ships for one tool
@@ -161,6 +175,7 @@ out of git, because one machine's paths mean nothing on another. An example:
 | `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex and Pi read one skill folder, so a file there has both. |
 | `plugins.<name>.files.<path>.backup` | Only when the helper replaced a file that was there: where the old file is kept, from the home folder. It stays while the file is the helper's, and holds the first file replaced, the one from before the helper. |
 | `settings.<app>` | The settings file (`path`, `format`); under `keys`, each key the helper wrote with the value it wrote; under `was`, the person's value a key replaced, put back when the key leaves. |
+| `mcp.<app>` | The app's MCP file (`path`) and, under `servers`, each server the helper added with the entry it added. |
 | `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 
 A file the receipt names, still holding what the helper wrote, is replaced with no question. Two other kinds of

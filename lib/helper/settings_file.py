@@ -122,3 +122,32 @@ def drop_toml(text, keys):
         if get_dotted(parsed, key) is not MISSING:
             raise ValueError(f'TOML key could not be removed: {key}')
     return result
+
+
+def set_toml_table(text, table, entry):
+    """The TOML with `[table]` holding exactly `entry`: the table taken out where it was, then added at the end."""
+    lines = without_table(text.splitlines(keepends=True), table)
+    if lines and not lines[-1].endswith('\n'):
+        lines[-1] += '\n'
+    lines += ['\n'] if lines else []
+    lines += [f'[{table}]\n', *(f'{key} = {toml_value(value)}\n' for key, value in entry.items())]
+    result = ''.join(lines)
+    if get_dotted(tomllib.loads(result), table) != entry:
+        raise ValueError(f'TOML table did not round-trip: {table}')
+    return result
+
+
+def drop_toml_table(text, table):
+    """The TOML without `[table]`; a table holding one of its own fails the round trip and is refused."""
+    result = ''.join(without_table(text.splitlines(keepends=True), table))
+    if get_dotted(tomllib.loads(result), table) is not MISSING:
+        raise ValueError(f'TOML table could not be removed: {table}')
+    return result
+
+
+def without_table(lines, table):
+    section = toml_section(lines, table)
+    if section is None:
+        return lines
+    start, end = section
+    return lines[:start - 1] + lines[end:]

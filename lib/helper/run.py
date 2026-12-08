@@ -15,9 +15,10 @@ import hashlib
 import os
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 
-from . import adapt, apps, security, settings
+from . import adapt, apps, mcp, security, settings
 from .folder import LOCK, RECEIPT, RULES, read_config, read_lock, read_receipt, through_link, write_bytes, write_json
 from .record import Record
 
@@ -91,6 +92,7 @@ class Plan:
     receipt: dict
     backups: str = ''  # this run's backup folder, from the home folder; unique to the run
     app_paths: frozenset[str] = frozenset()  # every path an app reads from: a removal never takes one away
+    search_path: str = ''  # the PATH presence was asked of; an app's command runs from it
     rules_missing: bool = False  # no rules.md in the person's folder: rules files are neither written nor removed
     no_rules_file: tuple[str, ...] = ()  # the named apps that read no global rules file
 
@@ -203,16 +205,24 @@ def plan(person, fetched, home, path=None):
     merges, merged = settings.plan(home, named, config.settings, receipt, backups)
     if merged:
         new_receipt['settings'] = merged
-    records = checks + sorted(places, key=lambda record: record.path) + merges + removals
+    search_path = os.environ.get('PATH', os.defpath) if path is None else path
+    gone = [declared[app] for app in receipt.get('mcp', {}) if app in declared and declared[app] not in named]
+    present = apps.present(named + gone, search_path)  # an app left out of apps still takes its servers back
+    absent = [app.id for app in named if app.command and app.id not in present]
+    servers, kept = mcp.plan(home, declared, named, config.mcp, receipt, present,
+                             {record.path: record.data.decode() for record in merges if record.data}, backups)
+    if kept:
+        new_receipt['mcp'] = kept
+    records = checks + sorted(places, key=lambda record: record.path) + merges + servers + removals
     for name in sorted({*lock['plugins'], *new_lock['plugins']}):
         before, entry = lock['plugins'].get(name), new_lock['plugins'].get(name)
         if before != entry:
             records.append(Record('lock', LOCK, name, lock_change(before, entry)))
     if not records and receipt != new_receipt:
         records.append(Record('receipt', RECEIPT))
-    absent = [app.id for app in apps.missing(named, os.environ.get('PATH', os.defpath) if path is None else path)]
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
                 new_receipt, backups, frozenset(where.path for app in declared.values() for where in app.reads),
+                search_path,
                 rules_missing=bool(rule_reads) and not rules.is_file(),
                 no_rules_file=tuple(app.name for app in named if not app.left_alone
                                     and 'rules' not in {where.kind for where in app.reads}))
@@ -262,12 +272,13 @@ def apply(plan, ask=key_at_terminal):
         raise RuntimeError(f'{BLOCKED}; nothing written: {", ".join(blocked)}')
     if plan.waits and ask is not None:
         ask()
-    places = [record for record in plan.records if record.action in ('place', 'settings')]
+    places = [record for record in plan.records if record.action in ('place', 'settings', 'mcp') and record.data]
+    commands = [record for record in plan.records if record.steps]
     removals = [record for record in plan.records if record.action == 'remove']
     kept = [(plan.home / record.backup, *contents(plan.home / record.path))
             for record in places + removals if record.backup]
     writes = [(plan.home / record.path, record.data, record.mode) for record in places]
-    undo = []
+    undo, taken_back = [], []
     try:
         for target, data, mode in kept:
             write_bytes(target, data, mode)
@@ -282,12 +293,19 @@ def apply(plan, ask=key_at_terminal):
             else:
                 target.unlink(missing_ok=True)
                 remove_empty_folders(plan.home, target.parent, plan.app_paths)
+        for record in commands:
+            for step in record.steps:
+                run_command(plan, step.run)
+                taken_back.append(step.undo)
+            if record.read_back:
+                mcp.read_back(plan.home, record.path, record.read_back)
         for target, data in ((plan.person / LOCK, plan.lock), (plan.person / RECEIPT, plan.receipt)):
             undo.append(before_writing(target))
             write_json(target, data)
     except BaseException as error:
-        # Every path is tried: one that cannot be put back must not keep the others from it.
-        stuck = [str(target) for target, before in reversed(undo) if not put_back(target, before)]
+        # Every path and command is tried: one that cannot be put back must not keep the others from it.
+        stuck = [' '.join(back) for back in reversed(taken_back) if not ran(plan, back)]
+        stuck += [str(target) for target, before in reversed(undo) if not put_back(target, before)]
         if stuck:
             error.add_note(f'not put back: {", ".join(stuck)}')
         if kept:
@@ -307,6 +325,20 @@ def remove_empty_folders(home, folder, kept):
     while folder != home and folder.relative_to(home).as_posix() not in kept and not any(folder.iterdir()):
         folder.rmdir()
         folder = folder.parent
+
+
+def run_command(plan, command):
+    """An app's own command, run against the planned home folder and PATH."""
+    subprocess.run(command, env={**os.environ, 'HOME': str(plan.home), 'PATH': plan.search_path}, check=True,
+                   stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+
+def ran(plan, command):
+    try:
+        run_command(plan, command)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return True
 
 
 def put_back(target, before):
@@ -343,7 +375,7 @@ def render(plan):
         if record.action == 'place':
             lines.append(f'place    ~/{record.path}    {record.plugin} for {", ".join(record.apps)} '
                          f'({record.detail}{backup})')
-        elif record.action in ('remove', 'settings'):
+        elif record.action in ('remove', 'settings', 'mcp'):
             lines.append(f'{record.action:<8} ~/{record.path}    {record.plugin} ({record.detail}{backup})')
         elif record.action == 'skipped':
             lines.append(f'skipped  {record.plugin} for {record.path}: {record.detail}')
