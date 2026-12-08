@@ -203,7 +203,7 @@ class Readiness(Case):
         self.page(1, trace_summary=traced(), page_log=log(
             marks=[('Next.js-before-hydration', 200), ('Next.js-hydration', 900), ('hydrate-start', 2000),
                    ('query-dehydrate', 3000)], removed=18, last=850))
-        item = self.one('hydration')
+        item = self.one('hydration-end')
         self.assertEqual(item['flags'], {'measured': True, 'end_ms': 900})
         self.assertEqual(item['value'], "900 ms: the page's own Next.js-hydration ends at 900 ms; "
                          'the last of 18 ngh annotations removed left the DOM at 850 ms')
@@ -222,8 +222,8 @@ class Readiness(Case):
         self.page(1, trace_summary=traced(), page_log=log())
         questions = self.analyze()
         found = {item['kind']: item for item in questions['rendering']}
-        self.assertEqual(found['hydration']['flags'], {'measured': False})
-        self.assertIn('not seen', found['hydration']['value'])
+        self.assertEqual(found['hydration-end']['flags'], {'measured': False})
+        self.assertIn('not seen', found['hydration-end']['value'])
         self.assertIn('no long task from first contentful paint (300 ms) on', found['input-delay']['value'])
         self.assertNotIn('looks_ready_ms', found['input-delay']['flags'])
 
@@ -234,7 +234,7 @@ class Readiness(Case):
         for page, hydration, delay in (('p01', 'the page recorder kept no log', 'no load trace (the trace did not start)'),
                                        ('p02', 'recorded no hydration signals', 'no first contentful paint')):
             found = {item['kind']: item for item in questions if item['page'] == page}
-            self.assertIn(hydration, found['hydration']['value'])
+            self.assertIn(hydration, found['hydration-end']['value'])
             self.assertIn(delay, found['input-delay']['value'])
             self.assertEqual(found['input-delay']['flags'], {'measured': False})
 

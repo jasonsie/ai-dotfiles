@@ -36,8 +36,8 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   milestones; `loads` says whether the two `agree` or `disagree` (more than 50 ms and a quarter
   apart). Quote the first load for what an arriving visitor waited, and name the load with any
   paint time. Its hydration time is the reload's, and production builds report none: take hydration
-  from the `hydration` item.
-- `hydration`: per page, when the first load's hydration ended, from what the page itself showed: its
+  from the `hydration-end` item.
+- `hydration-end`: per page (data-flow's `hydration` is another thing, the payloads), when the first load's hydration ended, from what the page itself showed: its
   own hydration mark or measure (`Next.js-hydration`), or the last server `ngh` annotation leaving the
   DOM (`end_ms`). `not seen` or `not measured` (the flag `measured` is false) is an open point, with
   its reason: never fill it from long tasks or paint times.
@@ -120,7 +120,7 @@ names what to open and what to write down. Every fact you write gets its anchor
 7. **Timing.** The waterfall's milestones (first load) and the `vitals` item (reload): when the first paint happened
    relative to the first script, and how long until the main script had run. A first paint before
    any app script is proof the HTML alone painted the page. For a server-rendered page, say how long
-   it looks ready but is not (`hydration`, `input-delay`), and what covers the gap (event replay).
+   it looks ready but is not (`hydration-end`, `input-delay`), and what covers the gap (event replay).
 
 Close each step only when its facts have anchors; a step you cannot anchor moves to open points.
 

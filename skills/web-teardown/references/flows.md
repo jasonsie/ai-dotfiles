@@ -53,7 +53,7 @@ Each step keeps the requests it caused (from the browser's request log, cleared 
   behind a known library). `not seen` means the recorder logged no such call, as after a full
   load, which starts a new log: find the caller with `inspect code <script> --find <path segment>`
   and mark it inferred.
-- Under rendering, per loaded page: `input-delay` and `hydration` say how long a first action on the
+- Under rendering, per loaded page: `input-delay` and `hydration-end` say how long a first action on the
   page waits and when its handlers are attached; `trace` marks a page whose load was not traced, with
   the reason, so its triggers are inferred. A step's own delay is not measured.
 - No journey, no items: the evidence then has no `flows` entry at all.
@@ -80,7 +80,7 @@ step's anchor is its evidence id, and a request's is its method and path.
    only from a sign-in journey's `hop`, or from an `endpoint` item a page load made for the same call,
    and say it is that load's.
    For the first step after a load, say what an early action meets (that page's `input-delay` and
-   `hydration`).
+   `hydration-end`).
 4. **Per step, the state change.** Cookies and storage keys added or removed, the title, the text
    gained or lost, and `served by` from `step-flow`: a change with no request means the page's own
    state or cache served it (inferred; name the holder from the data-flow answer).

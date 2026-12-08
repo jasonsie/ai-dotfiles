@@ -28,7 +28,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         add('trace', 'load trace', 'pages.json', flags={'traced': False},
             value=f'not traced: {untraced}; its triggers are inferred, not measured')
     value, end = hydration(capture.get('page_log'))
-    add('hydration', 'hydration end', 'page-log.json', value=value,
+    add('hydration-end', 'hydration end', 'page-log.json', value=value,
         flags={'measured': False} if end is None else {'measured': True, 'end_ms': end})
     value, flags = input_delay(summary, untraced, end)
     add('input-delay', 'early input', 'trace-summary.json', value=value, flags=flags)
