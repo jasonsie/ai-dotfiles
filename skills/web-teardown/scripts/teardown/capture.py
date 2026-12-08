@@ -45,9 +45,8 @@ CACHE_STATE = (  # what the browser kept after the second load: how each resourc
     'return {resources, workers, caches: stores}; })()')
 
 
-def capture(given: list[str], announce: bool = True, revisit: bool = True, tabbed: bool = False) -> int:
-    """`revisit` loads each page a second time, as a returning visitor would; the crawl skips it.
-    `tabbed` adds the keyboard pass."""
+def capture(given: list[str], announce: bool = True, tabbed: bool = False) -> int:
+    """`tabbed` adds the keyboard pass."""
     run = runs.require_current()
     data = runs.notes(run)
     for url in given:
@@ -64,7 +63,7 @@ def capture(given: list[str], announce: bool = True, revisit: bool = True, tabbe
         page = f"p{data['pages'].index(url) + 1:02d}"
         warm = loaded_before(index, url)
         record = {'page': page, 'url': url, **({'warm_after': warm} if warm else {}), **first_load(run, private_folder(folder / page), url,
-                                                          data.get('mobile', False), revisit,
+                                                          data.get('mobile', False),
                                                           traced=starts_a_template(data['pages'], url),
                                                           tabbed=tabbed,
                                                           signed_in=data.get('sign_in') or data.get('signed_in'))}
@@ -95,7 +94,7 @@ def starts_a_template(pages: list[str], url: str) -> bool:
         (str(number), address) for number, address in enumerate(earlier)).values())
 
 
-def first_load(run: Path, folder: Path, url: str, mobile: bool, revisit: bool, traced: bool, tabbed: bool = False,
+def first_load(run: Path, folder: Path, url: str, mobile: bool, traced: bool, tabbed: bool = False,
                signed_in: bool = False) -> dict:
     """A page's first load with its traffic recorded, then its rendered HTML, cookies, storage, React tree and speed."""
     problems = []
@@ -165,11 +164,10 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, revisit: bool, t
     final = last_line(browser.run(run, ['get', 'url']).stdout)
     if tabbed:
         problems += keyboard.walk(run, folder, url, signed_in)
-    if revisit:
-        problems += second_load(run, folder, url)
+    problems += second_load(run, folder, url)
     files = sorted(p.name for p in folder.iterdir())
     return {'final_url': final or url, 'loads': ['first'] + (['second'] if 'second.har' in files else []), 'device': DEVICE if mobile else 'desktop',
-            'files': files, 'problems': problems, **({} if revisit else {'revisit': False})}
+            'files': files, 'problems': problems}
 
 
 def page_log(run: Path, folder: Path) -> list[str]:
