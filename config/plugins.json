@@ -3,7 +3,7 @@
   "plugins": {
     "daily-log": {
       "source": "jasonsie/daily-log-plugin",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targets": ["claude", "codex", "pi", "agy"]
     },
     "mattpocock-skills": {
