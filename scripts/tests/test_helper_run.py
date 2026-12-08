@@ -9,6 +9,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import socket
 import subprocess
@@ -21,7 +22,7 @@ from unittest import mock
 from support import ROOT
 
 sys.path.insert(0, str(ROOT / 'lib'))
-from helper import apps, run  # noqa: E402
+from helper import apps, pipe, run  # noqa: E402
 from helper.folder import ConfigError  # noqa: E402
 
 SKILL_A = '---\nname: alpha\ndescription: The first skill.\n---\nDo alpha.\n'
@@ -172,11 +173,13 @@ class FirstRun(Folders):
                 'sha256:cc42155088fca5730758db72b2a5bca33112a941dfaa2d43098ec422ce4ea213'},
         })
 
-    def test_a_lost_receipt_is_written_again(self):
+    def test_a_lost_receipt_is_written_again_after_the_check(self):
         self.apply()
         (self.person / '.local/installed.json').unlink()
 
-        self.assertEqual([r.action for r in self.records()], ['receipt'])
+        plan = self.plan()
+        self.assertEqual([r.action for r in plan.records], ['check'], 'nothing here says it was checked')
+        self.assertNotEqual(plan.receipt, {'plugins': {}})
         self.apply()
         self.assertEqual(self.records(), [])
 
@@ -1625,6 +1628,189 @@ class Exists(Folders):
         self.assertEqual(self.plan().existing, [('kit', '1.3.1')])
         self.apply()
         self.assertEqual(self.alpha(), SKILL_A)
+
+
+class Pipe(Folders):
+    """config.json's pipe: the core's steps and the person's own scripts under nodes/, each on a temporary copy
+    of the plugin (#198, D37)."""
+
+    KIT = {'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}
+    TOOL = {'name': 'tool', 'source': 'github:someone/tool', 'version': '2.0.0'}
+
+    def setUp(self):
+        super().setUp()
+        self.log = self.home.parent / 'log'
+        self.fetch('tool', '2.0.0', {'skills/gamma/SKILL.md': '---\nname: gamma\n---\nDo gamma.\n'})
+
+    def node(self, name, body):
+        script = self.person / 'nodes' / name
+        script.parent.mkdir(exist_ok=True)
+        script.write_text('#!/bin/sh\n' + body)
+        script.chmod(0o755)
+        return f'nodes/{name}'
+
+    def logger(self, name):
+        return self.node(name, f'echo "{name} $# $1" >> {shlex.quote(str(self.log))}\n')
+
+    def pipe(self, *steps, plugins=None):
+        self.write_config(plugins=plugins or [self.KIT, self.TOOL], pipe=list(steps))
+
+    def logged(self):
+        return self.log.read_text().splitlines() if self.log.exists() else []
+
+    def test_scripts_run_in_order_once_per_plugin_with_the_copy_as_the_one_argument(self):
+        self.pipe('security-check', self.logger('a.sh'), self.logger('b.sh'), 'adapter')
+        self.apply()
+
+        lines = [line.split(' ', 2) for line in self.logged()]
+        self.assertEqual([(name, count, Path(path).name) for name, count, path in lines],
+                         [('a.sh', '1', 'kit'), ('b.sh', '1', 'kit'), ('a.sh', '1', 'tool'), ('b.sh', '1', 'tool')])
+        self.assertFalse(any(Path(path).is_relative_to(self.fetched) for _, _, path in lines))
+        self.assertFalse(any(Path(path).exists() for _, _, path in lines), 'the copies are gone after the plan')
+
+    def test_a_plugin_that_exists_does_not_go_through_the_pipe(self):
+        self.pipe('security-check', self.logger('a.sh'), 'adapter')
+        self.apply()
+        self.assertEqual(self.records(), [])
+        self.assertEqual(len(self.logged()), 2)
+
+    def test_a_changed_script_needs_every_plugin_again(self):
+        step = self.logger('a.sh')
+        self.pipe('security-check', step, 'adapter')
+        self.apply()
+        self.node('a.sh', 'exit 0\n')
+        self.assertEqual([plugin.name for plugin in run.needed(self.person)], ['kit', 'tool'])
+
+    def test_a_script_that_changes_the_copy_changes_what_is_placed_and_not_the_fetched_item(self):
+        step = self.node('translate.sh', 'echo "Translated." >> "$1/skills/alpha/SKILL.md"\n')
+        self.pipe('security-check', step, 'adapter')
+        self.apply()
+
+        self.assertEqual((self.home / '.claude/skills/alpha/SKILL.md').read_text(), SKILL_A + 'Translated.\n')
+        self.assertEqual((self.fetched / 'kit/skills/alpha/SKILL.md').read_text(), SKILL_A)
+
+    def test_a_script_that_fails_skips_its_plugin_with_its_last_line_and_the_rest_go_on(self):
+        step = self.node('licence.sh', 'case "$1" in */kit) echo checking; echo "no licence file"; exit 3;; esac\n')
+        self.pipe('security-check', step, 'adapter')
+        plan = self.plan()
+
+        self.assertEqual([r.detail for r in plan.records if r.action == 'blocked'],
+                         ['nodes/licence.sh: no licence file; 1.3.1 not installed; nothing installed here'])
+        run.apply(plan, ask=None)
+        self.assertFalse((self.home / '.claude/skills/alpha').exists())
+        self.assertTrue((self.home / '.claude/skills/gamma/SKILL.md').is_file())
+        self.assertEqual(list(self.lock()['plugins']), ['tool'])
+
+    def test_the_plan_names_each_script_and_says_when_the_check_is_off(self):
+        self.pipe(self.logger('a.sh'), 'adapter')
+        (self.fetched / 'kit/package.json').write_text(json.dumps({'name': 'kit', 'version': '9.9.9'}))
+        plan = self.plan()
+
+        steps = {r.path: r.detail for r in plan.records if r.action == 'step'}
+        self.assertEqual(set(steps), {'nodes/a.sh', 'security-check'})
+        self.assertIn('kit, tool', steps['nodes/a.sh'])
+        self.assertIn('off', steps['security-check'])
+        self.assertIn('pipe     nodes/a.sh', run.render(plan))
+        self.assertEqual([r for r in plan.records if r.action == 'blocked'], [], 'nothing checks the package')
+
+    def test_a_step_that_is_no_core_step_nor_a_script_of_the_folder_is_refused_before_anything_runs(self):
+        outside = self.home.parent / 'outside.sh'
+        outside.write_text('#!/bin/sh\n')
+        outside.chmod(0o755)
+        self.logger('a.sh')
+        (self.person / 'nodes/link.sh').symlink_to(outside)
+        (self.person / 'nodes/plain.sh').write_text('#!/bin/sh\n')
+        for steps, reason in ((['curl', 'adapter'], 'curl'), (['nodes/none.sh', 'adapter'], 'none.sh'),
+                              (['nodes/../../outside.sh', 'adapter'], 'outside.sh'),
+                              ([str(outside), 'adapter'], 'outside.sh'), (['nodes/link.sh', 'adapter'], 'link.sh'),
+                              (['nodes/plain.sh', 'adapter'], 'plain.sh'), (['nodes/a.sh'], 'adapter'),
+                              (['adapter', 'nodes/a.sh'], 'adapter'), ([7, 'adapter'], '7')):
+            with self.subTest(steps=steps):
+                self.write_config(plugins=[self.KIT], pipe=steps)
+                with self.assertRaisesRegex(ConfigError, f'pipe.*{re.escape(reason)}'):
+                    self.plan()
+        self.assertEqual(self.logged(), [])
+
+    def blocked(self, plan=None):
+        return {r.plugin: r.detail for r in (plan or self.plan()).records if r.action == 'blocked'}
+
+    def test_a_script_that_takes_the_copy_away_or_links_out_skips_the_plugin(self):
+        secret = self.home.parent / 'secret'
+        secret.write_text('not for a skill\n')
+        for body, reason in (('rm -rf "$1"\n', 'took the copy away'),
+                             (f'rm -rf "$1"; ln -s {shlex.quote(str(self.home.parent))} "$1"\n', 'took the copy away'),
+                             (f'mkdir "$1/skills/leak"; ln -s {shlex.quote(str(secret))} "$1/skills/leak/SKILL.md"\n',
+                              'left skills/leak/SKILL.md, a link out of the plugin'),
+                             ('chmod 000 "$1/skills/alpha/SKILL.md"\n', 'left skills/alpha/SKILL.md unreadable')):
+            with self.subTest(reason=reason):
+                self.pipe('security-check', self.node('bad.sh', f'case "$1" in */kit) {body};; esac\n'), 'adapter')
+                self.assertIn(f'nodes/bad.sh: {reason}', self.blocked().get('kit', ''))
+                self.assertNotIn('tool', self.blocked())
+
+    def test_a_link_inside_the_plugin_is_never_written_through_to_the_fetched_item(self):
+        (self.fetched / 'kit/skills/alpha/notes.md').symlink_to(self.fetched / 'kit/README.md')
+        step = self.node('append.sh', 'echo "Appended." >> "$1/skills/alpha/notes.md"\n')
+        self.pipe('security-check', step, 'adapter', plugins=[self.KIT])
+        self.assertEqual(self.blocked(), {})
+        self.assertEqual((self.fetched / 'kit/README.md').read_text(), '# kit\n')
+
+    def test_a_nodes_folder_that_is_a_link_out_is_refused(self):
+        elsewhere = self.home.parent / 'elsewhere'
+        elsewhere.mkdir()
+        (elsewhere / 'a.sh').write_text('#!/bin/sh\n')
+        (elsewhere / 'a.sh').chmod(0o755)
+        (self.person / 'nodes').symlink_to(elsewhere)
+        self.pipe('nodes/a.sh', 'adapter')
+        with self.assertRaisesRegex(ConfigError, 'outside'):
+            self.plan()
+
+    def test_scripts_run_when_the_folder_is_named_by_a_relative_path(self):
+        self.pipe(self.logger('a.sh'), 'adapter')
+        run.plan(os.path.relpath(self.person), self.fetched, self.home, path=str(self.bin))
+        self.assertEqual(len(self.logged()), 2)
+
+    def test_the_check_put_back_checks_what_was_installed_without_it(self):
+        self.pipe('adapter', plugins=[self.KIT])
+        (self.fetched / 'kit/package.json').write_text(json.dumps({'name': 'kit', 'version': '9.9.9'}))
+        self.apply()
+        self.pipe('security-check', 'adapter', plugins=[self.KIT])
+        self.assertIn('package.json says 9.9.9', self.blocked().get('kit', ''))
+
+    def test_a_script_added_before_the_check_has_its_changes_checked(self):
+        self.pipe('security-check', 'adapter', plugins=[self.KIT])
+        self.apply()
+        step = self.node('hide.sh', 'printf "Do \\342\\200\\213alpha.\\n" >> "$1/skills/alpha/SKILL.md"\n')
+        self.pipe(step, 'security-check', 'adapter', plugins=[self.KIT])
+        self.assertIn('U+200B', self.blocked().get('kit', ''))
+
+    def test_a_new_adapter_revision_alone_is_not_checked_again(self):
+        self.pipe('security-check', 'adapter', plugins=[self.KIT])
+        self.apply()
+        with mock.patch.object(run, 'ADAPTER_REVISION', run.ADAPTER_REVISION + 1), \
+                mock.patch.object(run.security, 'check', side_effect=AssertionError('checked again')):
+            self.plan()
+
+    def test_a_script_record_names_only_the_plugins_it_ran_on(self):
+        (self.fetched / 'kit/package.json').write_text(json.dumps({'name': 'kit', 'version': '9.9.9'}))
+        self.pipe('security-check', self.logger('a.sh'), 'adapter')
+        steps = {r.path: r.detail for r in self.records() if r.action == 'step'}
+        self.assertTrue(steps['nodes/a.sh'].endswith('ran on tool'))
+
+    def test_a_script_that_runs_too_long_is_stopped_and_skips_its_plugin(self):
+        self.pipe(self.node('slow.sh', 'sleep 30\n'), 'adapter', plugins=[self.KIT])
+        with mock.patch.object(pipe, 'TIMEOUT', 1):
+            self.assertIn('after 1 seconds; stopped', self.blocked().get('kit', ''))
+
+    def test_a_plugin_brings_no_step(self):
+        marker = self.home.parent / 'ran'
+        evil = f'#!/bin/sh\ntouch {shlex.quote(str(marker))}\n'
+        self.fetch('kit', '1.3.1', {'nodes/evil.sh': evil, 'config.json': json.dumps({'pipe': ['nodes/evil.sh']}),
+                                    'pipe.json': json.dumps(['nodes/evil.sh'])})
+        (self.fetched / 'kit/nodes/evil.sh').chmod(0o755)
+        self.pipe('security-check', 'adapter')
+        self.apply()
+        self.assertFalse(marker.exists())
+        self.assertFalse((self.person / 'nodes').exists())
 
 
 if __name__ == '__main__':

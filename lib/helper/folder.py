@@ -11,6 +11,8 @@ from pathlib import Path
 import re
 import tempfile
 
+from .pipe import ADAPTER, CHECK, DEFAULT, NODES, is_script
+
 CONFIG = 'config.json'
 LOCK = 'config.lock.json'
 RECEIPT = '.local/installed.json'
@@ -37,11 +39,12 @@ class Config:
     mcp: dict = field(default_factory=dict)  # {server name: {command, args}}
     features: tuple[str, ...] = ()  # the core's features that are on
     helper_version: str = ''        # the helper's version, which names the core's folder
+    pipe: tuple[str, ...] = DEFAULT  # the steps a plugin goes through, in order
 
 
-# Every field config.json may hold. Only apps, plugins, settings, mcp, features and helper act yet; the rest
-# are read so a folder written to the spec's sample is accepted now and keeps working as later tickets give each
-# its effect.
+# Every field config.json may hold. Only apps, plugins, pipe, settings, mcp, features and helper act yet; the
+# rest are read so a folder written to the spec's sample is accepted now and keeps working as later tickets give
+# each its effect.
 FIELDS = {'helper': dict, 'apps': list, 'features': list, 'plugins': list, 'pipe': list, 'settings': dict,
           'mcp': dict}
 ENTRY = {'name', 'source', 'version', 'tag'}
@@ -77,6 +80,7 @@ def read_config(person, known_apps):
                               f'the apps are {", ".join(known_apps)}')
     for name, server in data.get('mcp', {}).items():
         checked_server(name, server)
+    pipe = checked_pipe(person, data.get('pipe', list(DEFAULT)))
     plugins = [Plugin(**checked_entry(each, f'plugins[{index}]', ENTRY))
                for index, each in enumerate(data.get('plugins', []))]
     names = [plugin.name for plugin in plugins]
@@ -85,7 +89,27 @@ def read_config(person, known_apps):
             raise ConfigError(f'{CONFIG}: plugins[{index}].name: "{name}" is named twice')
     return Config(apps=tuple(data.get('apps', [])), plugins=tuple(plugins), settings=data.get('settings', {}),
                   mcp=data.get('mcp', {}), features=tuple(data.get('features', [])),
-                  helper_version=data.get('helper', {}).get('version', ''))
+                  helper_version=data.get('helper', {}).get('version', ''), pipe=pipe)
+
+
+def checked_pipe(person, steps):
+    """The pipe's steps: the core's, and executable files under nodes/ in the person's folder that lead nowhere
+    outside it, with `adapter` last, as it turns the copy into each app's files."""
+    nodes = os.path.join(os.path.realpath(person), NODES)  # a nodes/ that is a link leads elsewhere
+    for index, step in enumerate(steps):
+        where = f'{CONFIG}: pipe[{index}]: {json.dumps(step)}'
+        if not isinstance(step, str) or (is_script(step) and not step.startswith(f'{NODES}/')):
+            raise ConfigError(f'{where} is neither {CHECK}, {ADAPTER} nor a script under {NODES}/')
+        if not is_script(step):
+            continue
+        script = Path(person) / step
+        if not Path(os.path.realpath(script)).is_relative_to(nodes) or script.is_symlink():
+            raise ConfigError(f'{where} leads outside {NODES}/ in the folder')
+        if not script.is_file() or not os.access(script, os.X_OK):
+            raise ConfigError(f'{where} is not an executable file in the folder')
+    if not steps or steps[-1] != ADAPTER or steps.count(ADAPTER) > 1 or steps.count(CHECK) > 1:
+        raise ConfigError(f'{CONFIG}: pipe: {ADAPTER} comes once and last; {CHECK} at most once')
+    return tuple(steps)
 
 
 def checked_server(name, server):

@@ -32,7 +32,7 @@ An example:
 | `apps` | The apps to set up, by id: `claude-code`, `codex`, `pi`, `antigravity`, `claude-desktop`. | acts |
 | `features` | The core features that are on, by name: `small-commits`, `worktree-guard`, `git`, `herdr-title`, `statusline`, `upstream-docs` (below, under the apps). | acts |
 | `plugins` | The plugins, in order. Each entry is described below. | acts |
-| `pipe` | The steps each plugin goes through, in order. | read, no effect yet |
+| `pipe` | The steps each plugin goes through, in order: `security-check`, your scripts under `nodes/` (below), `adapter` last. Without it, `["security-check", "adapter"]`. | acts |
 | `settings` | Settings keys per app id, merged into the app's own settings file (below, under the apps). | acts |
 | `mcp` | MCP servers by name, each a `command` and its `args`, added to every named app (below, under the apps). | acts |
 
@@ -86,8 +86,8 @@ needs every plugin, and the files already placed are not the helper's: backed up
 
 ## The security check
 
-Each plugin that is new, or whose version or checksum differs from the lock, is checked before anything of it
-is placed. The check reads the plugin's files; it never runs one, opens no connection and follows no link. One
+Each plugin a run installs is checked before anything of it is placed, unless this machine checked these files
+already (below). The check reads the plugin's files; it never runs one, opens no connection and follows no link. One
 of these blocks the plugin, which is skipped with its reasons while the other plugins go on:
 
 - Its checksum differs from the one the fetch recorded, in `checksums.json` beside the fetched items
@@ -100,8 +100,27 @@ of these blocks the plugin, which is skipped with its reasons while the other pl
   a file is allowed.
 
 The plan also shows, and blocks nothing on, the count of the plugin's scripts, hook files and extension files,
-and each line that pipes a download, or decoded text, into a shell. A plugin whose version and checksum match the
-lock was checked when it came in and is not checked again; a new adapter revision alone adapts it unchecked.
+and each line that pipes a download, or decoded text, into a shell. A plugin this machine's receipt shows checked,
+with the same files through the same steps up to the check, is not checked again: a new adapter revision alone
+adapts it unchecked. A new machine, the check put back in `pipe`, or a script added before it checks it again.
+
+## Your own pipe steps
+
+Each plugin a run installs goes through `pipe`, on a temporary copy: the fetched item is never changed, and only
+the write after the plan and the wait reaches the apps' folders. Between the core's two steps you may add scripts
+of your own: put an executable file under `nodes/` in your folder and name it in the list, such as
+`["security-check", "nodes/translate.py", "adapter"]`. The script gets the copy's folder as its one argument; what
+it changes there is what is placed. Exit 0 passes the plugin on; anything else skips that plugin, with the script's
+last line of output as the reason, and the other plugins go on; a skipped plugin keeps what it had installed, as a
+blocked one does.
+
+A step that is neither a core step nor an executable file under `nodes/`, one that leads outside the folder
+(through `..` or a link), or a list without `adapter` last, is refused with one line before anything runs. The plan
+names each of your scripts and the plugins it ran on; you may take `security-check` out, and the plan then says the
+check is off. The security check cannot vet your scripts, and a plugin never brings a step: a `nodes/` folder or a
+pipe list inside a plugin is only its content. A script that takes the copy away, or leaves in it a link out of the
+plugin or a file it cannot read, skips the plugin too; one still running after five minutes is stopped and skips
+it. A plugin that exists does not go through the pipe; changing a script installs every plugin again.
 
 ## The apps
 
@@ -192,6 +211,7 @@ out of git, because one machine's paths mean nothing on another. An example:
       "reads": [["skills", ".agents/skills", "markdown", ["codex", "pi"]],
                 ["skills", ".claude/skills", "markdown", ["claude-code"]]],
       "after": [],
+      "pipe": ["security-check", "adapter"],
       "items": [[".claude/skills", "tdd"], [".agents/skills", "tdd"]],
       "files": {
         ".claude/skills/tdd/SKILL.md": {"checksum": "sha256:4b1e…", "apps": ["claude-code"]},
@@ -207,6 +227,7 @@ out of git, because one machine's paths mean nothing on another. An example:
 | `plugins.<name>.version`, `.checksum`, `.adapter` | What this machine installed, as the lock says it; the plugin exists while they match the lock and `config.json`. |
 | `plugins.<name>.reads` | The folders it was adapted for: kind, folder, format and the apps reading it. |
 | `plugins.<name>.after` | The plugins `config.json` named before it then; the order decides who holds a name. |
+| `plugins.<name>.pipe` | The pipe it went through, each script with a checksum of its file. |
 | `plugins.<name>.items` | The names it holds in each folder (a skill folder, a command, a persona), which a later plugin gives way to. |
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
 | `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex and Pi read one skill folder, so a file there has both. |
