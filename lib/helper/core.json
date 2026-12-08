@@ -1,0 +1,15 @@
+{
+  "base": ["lib/door.py", "lib/features.py", "lib/commands.py", "lib/hook_entries.py", "lib/shell_reader.py", "lib/adapters",
+           "scripts/ai-dotfiles", "scripts/agent_hooks.py", "scripts/statusline.py"],
+  "features": {
+    "small-commits": {"copy": ["features/small-commits"], "skills": ["features/small-commits"]},
+    "worktree-guard": {"copy": ["skills/worktree-guard", "skills/worktree-flow"], "needs": ["skills/git"],
+                       "skills": ["skills/worktree-guard", "skills/worktree-flow"]},
+    "git": {"copy": ["skills/git"], "needs": ["skills/worktree-guard"],
+            "skills": ["skills/git/approve", "skills/git/approve-pr", "skills/git/archive-tag", "skills/git/merge-pr",
+                       "skills/git/open-pr", "skills/git/prune-branch", "skills/git/push-branch", "skills/git/ship-pr"]},
+    "herdr-title": {"copy": ["features/herdr-title"], "skills": ["features/herdr-title"]},
+    "statusline": {"copy": []},
+    "upstream-docs": {"copy": ["skills/upstream-docs", "docs/upstream"], "skills": ["skills/upstream-docs"]}
+  }
+}

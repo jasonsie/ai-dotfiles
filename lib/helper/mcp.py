@@ -13,9 +13,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from .folder import through_link
 from .record import Check, Record, Step
-from .settings import holds, merged_into, parsed
+from .settings import current_text, holds, merged_into, parsed
 from .settings_file import MISSING, drop_toml_table, parse_json, set_toml_table
 
 
@@ -56,10 +55,7 @@ def app_plan(home, app, declared, wanted, written, present, pending, backups):
     """(records, the servers the helper now owns) for one app's MCP file."""
     target = home / declared.path
     try:
-        if through_link(home, target) or (target.exists() and not target.is_file()):
-            raise ValueError('a link or a folder')
-        existed = target.is_file()
-        text = pending.get(declared.path) or (target.read_text() if existed else '')
+        existed, text = current_text(home, declared.path, pending)
         live = parsed(text, declared.format).get(declared.key, {})
     except ValueError as error:
         return [blocked(declared.path, app, error)], written

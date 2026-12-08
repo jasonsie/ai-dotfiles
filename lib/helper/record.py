@@ -26,7 +26,8 @@ class Record:
     receipt lists that is no longer a file the helper wrote, dropped from the receipt and not touched), blocked (a
     plugin skipped, `detail` says why), check (what the security check shows, blocking nothing), skipped (a kind
     an app cannot load), not carried (a part of a plugin the adapter leaves) settings (an app's settings file,
-    its keys merged) or mcp (an app's MCP servers, through its commands or its file)."""
+    its keys merged), mcp (an app's MCP servers, through its commands or its file), core
+    (the core's folder), link (a link into it) or hooks (an app's hook file, its door entries)."""
     action: str
     path: str
     plugin: str = ''
