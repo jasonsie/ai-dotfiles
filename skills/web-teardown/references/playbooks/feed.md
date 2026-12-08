@@ -56,10 +56,10 @@ constraints").
    and decoded image memory. After a few hundred cards, scrolling stutters unless off-screen cards
    leave the DOM. *Measure:* cards in the server HTML against after scripts (`inspect diff`), the
    page size of the paged call, long tasks (`timeline.md` "Long tasks"), and a scroll journey's
-   card count before and after.
+   `cards` flag.
 3. **The first screen is images.** The largest contentful paint is usually a card image, so the
    first screen's images compete with scripts and fonts. *Measure:* `vitals` (largest contentful
-   paint, layout shift) per template; the priority and start time of the first image requests in
+   paint, layout shift) and `lcp-element` per template; the priority and start time of the first image requests in
    `inspect timeline`; image preloads in `document.md`'s loading table.
 
 ## Non-functional demands
@@ -194,7 +194,9 @@ is unknown; say so.
 
 **Look in:** `inspect timeline <page>` (image requests: start, size, type, priority, trigger);
 `timeline.md` "Bytes" (images by party); `document.md` loading table (`preload` links with
-`as=image`, `imagesrcset`); `vitals` (largest contentful paint); the `image-cdn` and `srcset`
+`as=image`, `imagesrcset`); `vitals` (largest contentful paint); the rendering items `images`
+(`loading`, `decoding`, `fetchpriority`, `sizes`, `srcset`, `width and height`, `placeholder colour`
+counts), `image-types` (content types answered) and `lcp-element`; the `image-cdn` and `srcset`
 markers; entity fields for dimensions and placeholder colours.
 
 **Tell the options apart:** the table under "How are images delivered?". Lazy loading shows as
@@ -204,9 +206,8 @@ the earliest image starts; `fetchpriority="high"` as a `High` priority on one im
 **What it means:** name the bytes per first screen, the format savings, and whether the largest
 contentful paint waits on an image that was discoverable in the HTML.
 
-**When the run cannot show it:** the analyzer records no body `<img>` attributes (`loading`,
-`decoding`, `sizes`, `width`/`height`); infer them from request counts and priorities, and mark
-them inferred.
+**When the run cannot show it:** the attributes are counts over the rendered page, not per image;
+which card has which is inferred, or read in the server HTML with `inspect code <page> --find fetchpriority`.
 
 ### Infinite scroll and pagination
 
@@ -216,18 +217,19 @@ IntersectionObserver`; a journey: `web-teardown journey "scroll the feed"`, then
 "scroll"`, `web-teardown ab scroll down 3000`, `step end`, twice ([flows.md](../flows.md)).
 
 **Tell the options apart:** the table under "How does the next page arrive?". The journey's
-`step-flow` items show the call and the cards added per step; the call's parameters show the
+`step-flow` items show the call, and its `step` items' `cards` flag the count before and after; the call's parameters show the
 cursor's name, never its value.
 
 **What it means:** how early the next page loads (the observer's root margin, when the code
 shows it), the page size against the column count, and what a refresh does to the cursor.
 
 **When the run cannot show it:** with no scroll journey, the paged call is seen once or not at
-all; the mechanism stays inferred from code.
+all; the mechanism stays inferred from code. A `sign-in-wall` item means the journey was blocked by
+sign-in: say so and cite it.
 
 ### List virtualization
 
-**Look in:** card counts in `inspect diff` against a scroll journey's page after two steps; a
+**Look in:** the `cards` flag of a scroll journey's `step` items, two steps or more; a
 library in `library` or `technology` items (`react-window`, `react-virtualized`,
 `@tanstack/virtual`, `react-virtuoso`, Gestalt); `inspect code <script> --find virtual`.
 
