@@ -1,7 +1,6 @@
 {
   "base": ["lib/door.py", "lib/features.py", "lib/commands.py", "lib/hook_entries.py", "lib/shell_reader.py", "lib/adapters",
-           "scripts/ai-dotfiles", "scripts/agent_hooks.py", "scripts/agent_sessions.py",
-           "scripts/statusline.py"],
+           "scripts/ai-dotfiles", "scripts/agent_hooks.py", "scripts/statusline.py"],
   "features": {
     "small-commits": {"copy": ["features/small-commits"], "skills": ["features/small-commits"]},
     "worktree-guard": {"copy": ["skills/worktree-guard", "skills/worktree-flow"], "needs": ["skills/git"],
