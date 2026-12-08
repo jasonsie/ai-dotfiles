@@ -5,8 +5,12 @@ Run: python3 -m unittest discover -s scripts/tests -p 'test_helper_command.py' -
 import contextlib
 import io
 import json
+import os
+import shutil
+import subprocess
 import unittest
 
+from support import ROOT
 from test_helper_run import Folders, tree
 from helper import command, run  # noqa: E402  (test_helper_run puts lib/ on the path)
 
@@ -70,6 +74,52 @@ class Command(Folders):
         self.assertEqual((1, ''), (status, out))
         self.assertEqual(1, len(err.splitlines()))
         self.assertIn('unknown field "unknown"', err)
+
+
+class InstallScript(Folders):
+    """install.sh as a person runs it: from their folder, the fetched items beside it in plugins/."""
+
+    def setUp(self):
+        super().setUp()
+        self.bundle = self.home.parent / 'bundle'
+        self.bundle.mkdir()
+        shutil.copy2(ROOT / 'install.sh', self.bundle / 'install.sh')
+        (self.bundle / 'lib').symlink_to(ROOT / 'lib')
+        shutil.copytree(self.fetched, self.bundle / 'plugins')
+        self.fakes = self.home.parent / 'fakes'
+        self.fakes.mkdir()
+
+    def fake(self, name, script):
+        (self.fakes / name).write_text(f'#!/bin/sh\n{script}\n')
+        (self.fakes / name).chmod(0o755)
+
+    def install(self, *argv):
+        env = {**os.environ, 'HOME': str(self.home), 'PATH': f'{self.fakes}{os.pathsep}{os.environ["PATH"]}'}
+        return subprocess.run(['sh', str(self.bundle / 'install.sh'), *argv], cwd=self.person, env=env,
+                              capture_output=True, text=True)
+
+    def test_it_runs_the_plan_over_the_items_beside_it(self):
+        checked = self.install('check')
+        self.assertEqual(1, checked.returncode, checked.stderr)
+        self.assertIn('skills/alpha/SKILL.md', checked.stdout)
+        self.assertEqual({}, tree(self.home))
+        self.assertEqual(0, self.install().returncode)
+        self.assertTrue((self.home / '.claude/skills/alpha/SKILL.md').is_file())
+        self.assertEqual(0, self.install('check').returncode)
+
+    def test_without_python_3_11_it_says_so_in_one_line_and_writes_nothing(self):
+        self.fake('python3', 'exit 1')
+        result = self.install()
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual(['ai-dotfiles: needs Python 3.11 or newer as python3; nothing was installed'],
+                         result.stderr.splitlines())
+        self.assertEqual(({}, False), (tree(self.home), (self.person / 'config.lock.json').exists()))
+
+    def test_on_windows_it_says_so_in_one_line(self):
+        self.fake('uname', 'echo MINGW64_NT-10.0')
+        result = self.install()
+        self.assertEqual((1, ['ai-dotfiles: Windows is not supported; run it in WSL']),
+                         (result.returncode, result.stderr.splitlines()))
 
 
 if __name__ == '__main__':
