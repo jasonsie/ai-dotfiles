@@ -1,4 +1,0 @@
-[
- {"name": "crumb_sid", "value": "SECRET-CRUMB-VALUE", "domain": "shop.example", "path": "/", "secure": true, "httpOnly": true, "session": true},
- {"name": "_gx_123", "value": "SECRET-GA-VALUE", "domain": ".shop.example", "path": "/", "secure": false, "httpOnly": false, "session": false}
-]

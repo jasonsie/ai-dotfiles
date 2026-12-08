@@ -1,4 +1,0 @@
-[
-{"name": "session", "value": "SECRET-SESSION-VALUE-123", "domain": "shop.example", "path": "/", "expires": -1, "httpOnly": true, "secure": true, "sameSite": "Lax", "session": true},
-{"name": "_ga", "value": "SECRET-GA-VALUE", "domain": ".shop.example", "path": "/", "expires": 1830000000, "httpOnly": false, "secure": false, "sameSite": "Lax", "session": false}
-]
