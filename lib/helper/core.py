@@ -91,7 +91,7 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
     settings = {app.id: keys for app in named for feature, keys in app.feature_settings.items() if feature in names}
     chosen = [feature for feature in declared_features.find(source) if feature.name in names]
     left = {record.path for record in link_records if record.action == 'left'}
-    entry = {'folder': folder, 'checksum': checksum,
+    entry = {'features': sorted(names), 'folder': folder, 'checksum': checksum,
              'links': {path: target for path, target in wanted.items() if path not in left}} if names else None
     change = Change(source, folder, copies, left_out, links, retired) if records else None
     return CorePlan(records, entry, change, settings, chosen, frozenset(wanted) - {COMMAND} - left)
