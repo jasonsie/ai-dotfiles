@@ -33,6 +33,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import shutil
 import signal
 import subprocess
 import sys
@@ -154,7 +155,10 @@ def set_up(url, folder, log):
     with log.open('w') as out:
         if not (folder / '.git').is_dir():
             clone = ['git', 'clone', '--quiet', '--depth', '1', '--', url, str(folder)]
+            there = folder.exists()
             if not finished(clone, out, CLONE_TIMEOUT, env=env):
+                if not there:  # a half clone would be used again at the next start
+                    shutil.rmtree(folder, ignore_errors=True)
                 return f'could not clone {url}: {why(log)}'
         # The checkout, not the name: this runs as root, and the registry's `ai-dotfiles` is not ours until released.
         if not finished(['npx', '--yes', str(CHECKOUT)], out, RUN_TIMEOUT, env=env, cwd=folder):

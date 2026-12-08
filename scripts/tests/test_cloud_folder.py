@@ -149,6 +149,19 @@ class CloudFolder(unittest.TestCase):
         self.assertFalse(self.clone.exists())
         self.usable()
 
+    def test_a_clone_stopped_half_way_is_not_used_again(self):
+        self.setup_vm()
+        half = self.temp / 'tools/git'
+        real = os.readlink(half)
+        half.unlink()
+        half.write_text('#!/bin/sh\nfor last; do :; done\nmkdir -p "$last/.git"\nexit 128\n')
+        half.chmod(0o755)
+        self.assertIn('could not clone', self.start_session(self.folder)['systemMessage'])
+        self.assertFalse(self.clone.exists())
+        half.unlink()
+        half.symlink_to(real)
+        self.assertNotIn('systemMessage', self.start_session(self.folder))
+
     def test_a_plugin_that_cannot_be_fetched_is_said_and_the_session_stays_usable(self):
         self.setup_vm()
         shutil.rmtree(self.folder / 'kit')
