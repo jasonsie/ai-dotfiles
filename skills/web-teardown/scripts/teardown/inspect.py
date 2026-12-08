@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 from urllib.parse import urldefrag, urlsplit
 
-from . import Refusal, a11y_inspect, addresses, anatomy, code_window, hars, payloads, redact, runs, script_roles, timeline_report
+from . import Refusal, a11y_inspect, addresses, anatomy, code_window, hars, layouts, payloads, redact, runs, script_roles, timeline_report
 from .design import show
 from .files import read_json
 from .paths import state_root
@@ -113,7 +113,9 @@ class Analyzed:
         if pages is None:
             raise Refusal('nothing captured in this run')
         self.pages = pages
-        self.templates = addresses.page_templates(pages)
+        grouped = layouts.grouped(run, pages)
+        self.templates = [(found['template'], found['pages']) for found in grouped]
+        self.kinds = {found['template']: tuple(found['kinds']) for found in grouped}
 
     def view(self, first: str, name: str) -> dict:
         found = read_json(self.run / 'anatomy' / first / f'{name}.json')
@@ -133,7 +135,7 @@ class Analyzed:
         for template, members in self.templates:
             for page in members:
                 known = {redact.url(address) for address in (page['url'], page.get('final_url') or page['url'])}
-                if argument in (page['page'], template) or wanted in known \
+                if argument in (page['page'], template, *self.kinds[template]) or wanted in known \
                         or argument.startswith('/') and wanted in {urlsplit(address).path for address in known}:
                     return template, members[0]
         listed = '; '.join(f"{template} ({', '.join(p['page'] for p in members)})" for template, members in self.templates)

@@ -1,7 +1,7 @@
 """The load timeline of each page template: every request of its first page's first load, in order,
 with its times, size, cache status, priority and trigger.
 
-A template is a kind of address among the captured pages; its artifacts sit under anatomy/<the id of
+A template is a layout among the captured pages (see layouts); its artifacts sit under anatomy/<the id of
 its first page>/: timeline.md, with its graphs, in the report folder, and timeline.json for the agent
 in the run's private folder. Every address written has passed redaction.
 """
@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import addresses, hars, redact, runs, timeline_report
+from . import addresses, hars, layouts, redact, runs, timeline_report
 from .files import read_json
 from .paths import private_folder
 from .questions.caching import TIMED, arrivals, edge_words, entries_of
@@ -27,7 +27,7 @@ FIRST_PARTY = 'first party'
 def analyze_run(run: Path, evidence) -> None:
     pages = read_json(run / 'capture/pages.json') or []
     report = Path(runs.notes(run)['report_dir'])
-    for template, members in templates(pages):
+    for template, members in layouts.page_templates(run, pages):
         first = members[0]
         folder = run / 'capture' / first['page']
         found = build(first, har=read_json(folder / 'first.har'), summary=read_json(folder / 'trace-summary.json'),
@@ -44,10 +44,6 @@ def analyze_run(run: Path, evidence) -> None:
         target.write_text(timeline_report.markdown(found))
         add_evidence(evidence, found, f'{where}.md')
         print(f'load timeline of {template}: {target}')
-
-
-def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
-    return addresses.page_templates(pages)
 
 
 def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, state: dict | None,

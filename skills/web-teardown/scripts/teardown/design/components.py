@@ -44,7 +44,7 @@ def build(site: Site) -> dict:
                 item['server'] = UNKNOWN
         for item in found[:ROWS]:
             item.update(item.pop('cited').data())
-        drafted.append({'templates': [template], 'page': page.id, 'pages': [m['page'] for m in members],
+        drafted.append({'templates': [template], 'kinds': list(site.kinds[template]), 'page': page.id, 'pages': [m['page'] for m in members],
                         'components': found[:ROWS], 'left_out': max(len(found) - ROWS, 0), 'notes': notes})
     return {'templates': alike(drafted)}
 
@@ -56,6 +56,7 @@ def alike(drafted: list[dict]) -> list[dict]:
         key = tuple((row['name'], row['kind'], row['server']) for row in found['components'])
         if key and key in merged:
             merged[key]['templates'] += found['templates']
+            merged[key]['kinds'] += found['kinds']
             merged[key]['pages'] += found['pages']
         else:
             merged[key or (found['page'],)] = found

@@ -1,6 +1,6 @@
 """Anatomy: per page template, how the document is built, for the report and for the agent.
 
-A page template is a kind of address among the captured pages; its first page stands for it. The
+A page template is a layout among the captured pages (see layouts); its first page stands for it. The
 Markdown goes to anatomy/<page>/ in the report folder, the same facts as JSON to anatomy/<page>/
 in the run's private folder. Both hold names, shapes, counts and flags: no script text, no
 attribute values that carry data, no body values.
@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from urllib.parse import urljoin
 
-from . import additions, addresses, dom, hars, loading, payloads, redact, regions, runs, script_roles
+from . import additions, dom, hars, layouts, loading, payloads, redact, regions, runs, script_roles
 from .markdown import table
 from .paths import private_folder
 from .questions.security_headers import header_map, main_document, source, unloaded_view
@@ -30,7 +30,7 @@ def analyze_run(run: Path, evidence) -> None:
     notes = runs.notes(run)
     report = Path(notes['report_dir'])
     quote = not (notes.get('sign_in') or notes.get('signed_in'))
-    for template, members in templates(json.loads(pages_path.read_text())):
+    for template, members in layouts.page_templates(run, json.loads(pages_path.read_text())):
         first = load(run, members[0])
         if first is None:
             continue
@@ -43,10 +43,6 @@ def analyze_run(run: Path, evidence) -> None:
         diff = {**head, **server_against_rendered(first, quote)}
         write(run, report, head['page'], 'diff', diff, diff_markdown(diff, quote))
         file_evidence(evidence, document, roles, diff, first)
-
-
-def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
-    return addresses.page_templates(pages)
 
 
 class Page:
