@@ -9,7 +9,7 @@ folder.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 import os
@@ -17,8 +17,9 @@ from pathlib import Path
 import shutil
 import sys
 
-from . import adapt, apps, security
+from . import adapt, apps, security, settings
 from .folder import LOCK, RECEIPT, RULES, read_config, read_lock, read_receipt, through_link, write_bytes, write_json
+from .record import Record
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
 ADAPTER_REVISION = 2
@@ -32,24 +33,6 @@ NOT_OURS = 'not ours'
 CHANGED_HERE = 'changed on this machine since the last run'
 BLOCKED = 'a link or a folder in the way'
 REPLACED = (NOT_OURS, CHANGED_HERE)  # backed up first, and the run waits for a key when a terminal is attached
-
-
-@dataclass(frozen=True)
-class Record:
-    """One change the run will make, or one finding. `action` is place (a file), lock (an entry of the lock),
-    receipt, remove (a file config.json no longer names: deleted, or restored from `restore`), left (a path the
-    receipt lists that is no longer a file the helper wrote, dropped from the receipt and not touched), blocked (a
-    plugin skipped, `detail` says why), check (what the security check shows, blocking nothing), skipped (a kind
-    an app cannot load) or not carried (a part of a plugin the adapter leaves)."""
-    action: str
-    path: str
-    plugin: str = ''
-    detail: str = ''
-    data: bytes = field(default=b'', compare=False, repr=False)  # place: what is written, and its mode
-    mode: int = field(default=0o644, compare=False, repr=False)
-    apps: tuple[str, ...] = ()  # place: the apps that read the file
-    backup: str = ''            # place, remove: where the file there now is kept first, from the home folder
-    restore: str = ''           # remove: the backup of the person's own file, put back in its place
 
 
 def file_checksum(data):
@@ -217,7 +200,10 @@ def plan(person, fetched, home, path=None):
             record = None if target in placed else removal(home, target, was, name, backups)
             if record:
                 removals.append(record)
-    records = checks + sorted(places, key=lambda record: record.path) + removals
+    merges, merged = settings.plan(home, named, config.settings, receipt, backups)
+    if merged:
+        new_receipt['settings'] = merged
+    records = checks + sorted(places, key=lambda record: record.path) + merges + removals
     for name in sorted({*lock['plugins'], *new_lock['plugins']}):
         before, entry = lock['plugins'].get(name), new_lock['plugins'].get(name)
         if before != entry:
@@ -268,15 +254,15 @@ def key_at_terminal():
 
 
 def apply(plan, ask=key_at_terminal):
-    """Write the plan: the backups, every placement, then the lock and the receipt; on a failure everything written
-    goes back. When the plan waits, `ask` is called once first (None: no terminal, no wait); an interrupt there
-    writes nothing."""
+    """Write the plan: the backups, every placement and settings file, then the lock and the receipt; on a failure
+    everything written goes back. When the plan waits, `ask` is called once first (None: no terminal, no wait); an
+    interrupt there writes nothing."""
     blocked = [record.path for record in plan.records if record.detail == BLOCKED]
     if blocked:
         raise RuntimeError(f'{BLOCKED}; nothing written: {", ".join(blocked)}')
     if plan.waits and ask is not None:
         ask()
-    places = [record for record in plan.records if record.action == 'place']
+    places = [record for record in plan.records if record.action in ('place', 'settings')]
     removals = [record for record in plan.records if record.action == 'remove']
     kept = [(plan.home / record.backup, *contents(plan.home / record.path))
             for record in places + removals if record.backup]
@@ -357,8 +343,8 @@ def render(plan):
         if record.action == 'place':
             lines.append(f'place    ~/{record.path}    {record.plugin} for {", ".join(record.apps)} '
                          f'({record.detail}{backup})')
-        elif record.action == 'remove':
-            lines.append(f'remove   ~/{record.path}    {record.plugin} ({record.detail}{backup})')
+        elif record.action in ('remove', 'settings'):
+            lines.append(f'{record.action:<8} ~/{record.path}    {record.plugin} ({record.detail}{backup})')
         elif record.action == 'skipped':
             lines.append(f'skipped  {record.plugin} for {record.path}: {record.detail}')
         elif record.action == 'left':

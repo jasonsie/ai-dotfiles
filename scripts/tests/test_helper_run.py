@@ -8,11 +8,13 @@ Run: python3 -m unittest discover -s scripts/tests -p 'test_helper_run.py' -v
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import socket
 import subprocess
 import sys
 import tempfile
+import tomllib
 import unittest
 from unittest import mock
 
@@ -933,6 +935,179 @@ class Rules(Folders):
         self.apply()
         self.assertFalse((self.home / '.claude/CLAUDE.md').exists())
         self.assertTrue((self.home / '.claude').is_dir())
+
+
+
+class Settings(Folders):
+    """config.json's settings keys, merged into each named app's own settings file, key by key (#203)."""
+
+    FILES = {'claude-code': '.claude/settings.json', 'codex': '.codex/config.toml', 'pi': '.pi/agent/settings.json',
+             'antigravity': '.gemini/antigravity-cli/settings.json'}
+    STATUS = {'type': 'command', 'command': 'status'}
+
+    def want(self, settings, *names):
+        self.write_config(apps=list(names or settings), settings=settings)
+
+    def settings_file(self, app):
+        return self.home / self.FILES[app]
+
+    def test_keys_land_in_each_apps_format_and_the_other_keys_stay(self):
+        for app, text in (('claude-code', '{"theme": "dark"}'), ('pi', '{"theme": "light"}'),
+                          ('antigravity', '{"telemetry": false}'), ('codex', '# mine\nmodel = "m"\n')):
+            self.settings_file(app).parent.mkdir(parents=True, exist_ok=True)
+            self.settings_file(app).write_text(text)
+        self.want({'claude-code': {'effortLevel': 'high'}, 'pi': {'quietStartup': True},
+                   'antigravity': {'statusLine': self.STATUS}, 'codex': {'tui.status_line': ['model']}})
+
+        self.assertFalse(self.plan().waits)
+        self.apply(ask=never)
+        self.assertEqual(json.loads(self.settings_file('claude-code').read_text()),
+                         {'theme': 'dark', 'effortLevel': 'high'})
+        self.assertEqual(json.loads(self.settings_file('pi').read_text()), {'theme': 'light', 'quietStartup': True})
+        self.assertEqual(json.loads(self.settings_file('antigravity').read_text()),
+                         {'telemetry': False, 'statusLine': self.STATUS})
+        codex = self.settings_file('codex').read_text()
+        self.assertTrue(codex.startswith('# mine\nmodel = "m"\n'), 'comments and layout stay')
+        self.assertEqual(tomllib.loads(codex)['tui'], {'status_line': ['model']})
+        self.assertEqual(self.receipt()['settings']['codex']['keys'], {'tui.status_line': ['model']})
+        self.assertEqual(self.records(), [])
+
+    def test_a_missing_settings_file_is_created_with_the_named_keys_only(self):
+        self.want({'claude-code': {'effortLevel': 'high'}})
+        self.apply()
+        self.assertEqual(json.loads(self.settings_file('claude-code').read_text()), {'effortLevel': 'high'})
+
+    def test_a_key_already_holding_its_value_gives_no_record_and_is_not_claimed(self):
+        self.settings_file('claude-code').parent.mkdir(parents=True)
+        self.settings_file('claude-code').write_text('{"effortLevel": "high"}')
+        self.want({'claude-code': {'effortLevel': 'high'}})
+
+        self.assertEqual([r for r in self.records() if r.action != 'receipt'], [])
+        self.apply()
+        self.want({})
+        self.apply()
+        self.assertEqual(json.loads(self.settings_file('claude-code').read_text()), {'effortLevel': 'high'},
+                         'a value the person set before the helper is theirs')
+
+    def test_fields_an_app_adds_inside_a_key_do_not_make_a_plan(self):
+        self.want({'antigravity': {'statusLine': self.STATUS}})
+        self.apply()
+        written = self.settings_file('antigravity')
+        written.write_text(json.dumps({'statusLine': {**self.STATUS, 'enabled': True}}))
+
+        self.assertEqual(self.records(), [])
+        self.want({'antigravity': {'statusLine': {**self.STATUS, 'command': 'other'}}})
+        self.apply()
+        self.assertEqual(json.loads(written.read_text())['statusLine'],
+                         {'type': 'command', 'command': 'other', 'enabled': True}, "the app's own field stays")
+
+    def test_a_key_taken_out_is_removed_while_unchanged(self):
+        self.settings_file('claude-code').parent.mkdir(parents=True)
+        self.settings_file('claude-code').write_text('{"theme": "dark"}')
+        self.want({'claude-code': {'effortLevel': 'high', 'statusLine': self.STATUS}})
+        self.apply()
+        self.want({'claude-code': {'statusLine': self.STATUS}})
+
+        self.assertFalse(self.plan().waits)
+        self.apply(ask=never)
+        self.assertEqual(json.loads(self.settings_file('claude-code').read_text()),
+                         {'theme': 'dark', 'statusLine': self.STATUS})
+
+    def test_a_key_changed_since_is_left_and_listed(self):
+        self.want({'claude-code': {'effortLevel': 'high'}})
+        self.apply()
+        self.settings_file('claude-code').write_text('{"effortLevel": "low"}')
+        self.want({})
+
+        [record] = self.records()
+        self.assertEqual((record.action, record.path), ('left', '.claude/settings.json'))
+        self.assertIn('effortLevel', run.render(self.plan()))
+        self.apply()
+        self.assertEqual(json.loads(self.settings_file('claude-code').read_text()), {'effortLevel': 'low'})
+        self.assertNotIn('settings', self.receipt())
+
+    def test_an_app_taken_out_takes_its_keys_with_it(self):
+        self.want({'codex': {'tui.status_line': ['model']}}, 'claude-code', 'codex')
+        self.apply()
+        self.want({'codex': {'tui.status_line': ['model']}}, 'claude-code')
+
+        self.apply()
+        self.assertNotIn('status_line', tomllib.loads(self.settings_file('codex').read_text()).get('tui', {}))
+
+    def test_a_settings_file_not_readable_is_never_overwritten(self):
+        self.settings_file('claude-code').parent.mkdir(parents=True)
+        self.settings_file('claude-code').write_text('{"theme": ')
+        self.want({'claude-code': {'effortLevel': 'high'}})
+
+        [record] = self.records()
+        self.assertEqual(record.action, 'blocked')
+        self.apply()
+        self.assertEqual(self.settings_file('claude-code').read_text(), '{"theme": ')
+
+    def test_a_failed_run_puts_the_settings_file_back(self):
+        self.settings_file('claude-code').parent.mkdir(parents=True)
+        self.settings_file('claude-code').write_text('{"theme": "dark"}')
+        self.want({'claude-code': {'effortLevel': 'high'}})
+        (self.person / '.local').mkdir()
+        (self.person / '.local').chmod(0o555)
+        self.addCleanup((self.person / '.local').chmod, 0o755)
+
+        with self.assertRaises(OSError):
+            self.apply()
+        self.assertEqual(self.settings_file('claude-code').read_text(), '{"theme": "dark"}')
+
+    def test_a_value_of_the_persons_comes_back_when_its_key_leaves(self):
+        self.settings_file('claude-code').parent.mkdir(parents=True)
+        self.settings_file('claude-code').write_text('{"effortLevel": "low"}')
+        self.want({'claude-code': {'effortLevel': 'high'}})
+        self.apply()
+        self.want({})
+
+        self.apply()
+        self.assertEqual(json.loads(self.settings_file('claude-code').read_text()), {'effortLevel': 'low'})
+
+    def test_a_json_settings_file_that_is_not_an_object_is_blocked(self):
+        self.settings_file('claude-code').parent.mkdir(parents=True)
+        self.settings_file('claude-code').write_text('[]')
+        self.want({'claude-code': {'effortLevel': 'high'}})
+
+        self.assertEqual([record.action for record in self.records()], ['blocked'])
+
+    def test_a_toml_value_across_lines_that_cannot_be_taken_out_is_blocked(self):
+        self.want({'codex': {'tui.status_line': ['model']}})
+        self.apply()
+        self.settings_file('codex').write_text('[tui]\nstatus_line = [\n  "model",\n]\n')
+        self.want({}, 'codex')
+
+        self.assertEqual([record.action for record in self.records()], ['blocked'])
+        self.apply()
+        self.assertIn('"model"', self.settings_file('codex').read_text())
+
+    def test_a_toml_list_of_objects_is_refused(self):
+        self.want({'codex': {'mcp': [{'a': 1}]}})
+        with self.assertRaisesRegex(ConfigError, 'plain value'):
+            self.plan()
+
+    def test_a_toml_key_deeper_than_one_table_is_refused(self):
+        self.want({'codex': {'a.b.c': True}})
+        with self.assertRaisesRegex(ConfigError, 'one table deep'):
+            self.plan()
+
+    def test_settings_for_an_unknown_app_are_refused(self):
+        self.write_config(settings={'emacs': {'x': 1}})
+        with self.assertRaisesRegex(ConfigError, 'emacs'):
+            self.plan()
+
+    def test_nothing_the_helper_ships_names_a_model(self):
+        shipped = [json.loads(path.read_text()) for path in (Path(run.__file__).parent / 'apps').glob('*.json')]
+
+        def words(value):
+            if isinstance(value, dict):
+                return [word for key, inner in value.items() for word in (key, *words(inner))]
+            return [str(value)]
+        named = [word for word in words(shipped)
+                 if re.search(r'model|opus|sonnet|haiku|gpt-|gemini-\d|claude-\d', word, re.I)]
+        self.assertEqual(named, [])
 
 
 if __name__ == '__main__':

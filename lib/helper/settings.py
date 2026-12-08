@@ -1,0 +1,118 @@
+"""config.json's settings keys, merged into each named app's own settings file, key by key (#203).
+
+Every key not named stays as it was, and the file is never linked or written from the helper's keys alone. A key
+holds its value when the file's equals the wanted one or, for an object, holds each wanted field: a field an app
+adds on its own (Antigravity puts `enabled` in its status line) is no difference, so it never makes a plan, and a
+write keeps it. A key that leaves config.json, or whose app leaves, is taken out only while it still holds what
+the helper wrote; one changed since is left and listed. A key named in config.json is put back on each run,
+whatever the file holds. The receipt keeps each app's file, the value written for each key and, under `was`,
+the person's value the helper replaced, which comes back when the key leaves; a value the file held already is
+never claimed, so never taken out.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import tomllib
+
+from .folder import CONFIG, ConfigError, through_link
+from .record import Record
+from .settings_file import MISSING, del_dotted, drop_toml, get_dotted, merge_toml, parse_json, set_dotted
+
+
+def holds(live, wanted):
+    if isinstance(wanted, dict):
+        return isinstance(live, dict) and all(key in live and holds(live[key], value) for key, value in wanted.items())
+    return live == wanted and isinstance(live, bool) == isinstance(wanted, bool)  # True == 1 in Python
+
+
+def merged_into(live, wanted):
+    """`wanted` over `live`: an object keeps the fields the app added."""
+    if isinstance(wanted, dict) and isinstance(live, dict):
+        return {**live, **{key: merged_into(live.get(key), value) for key, value in wanted.items()}}
+    return wanted
+
+
+def parsed(text, form):
+    data = tomllib.loads(text) if form == 'toml' else parse_json(text)
+    if not isinstance(data, dict):
+        raise ValueError('not an object of keys')
+    return data
+
+
+def edited(text, form, sets, unsets):
+    if form == 'toml':
+        return drop_toml(merge_toml(text, sets), unsets)
+    data = parse_json(text)
+    for key, value in sets.items():
+        set_dotted(data, key, value)
+    for key in unsets:
+        del_dotted(data, key)
+    return json.dumps(data, indent=2, ensure_ascii=False) + '\n'
+
+
+def checked(app, form, keys):
+    """The app's wanted keys; ConfigError for one its file's format cannot hold."""
+    if not isinstance(keys, dict):
+        raise ConfigError(f'{CONFIG}: settings.{app} must be an object of keys')
+    for key, value in keys.items():
+        nested = isinstance(value, dict) or (isinstance(value, list) and any(isinstance(each, (dict, list))
+                                                                             for each in value))
+        if form == 'toml' and (key.count('.') > 1 or nested):
+            raise ConfigError(f'{CONFIG}: settings.{app}.{key}: a TOML key is top-level or one table deep '
+                              '(`table.key`), and its value is a plain value or a list of them')
+    return keys
+
+
+def plan(home, named, wanted, receipt, backups):
+    """(records, the receipt's new settings section) for the settings files of the named apps, and of the apps
+    whose keys the receipt still lists."""
+    files = {app.id: where for app in named for where in app.reads if where.kind == 'settings'}
+    before = receipt.get('settings', {})
+    records, after = [], {}
+    for app in [*files, *sorted(set(before) - set(files))]:
+        where = files.get(app)
+        path, form = (where.path, where.format) if where else (before[app]['path'], before[app]['format'])
+        keys = checked(app, form, wanted.get(app, {})) if where else {}
+        app_records, entry = app_plan(Path(home), path, form, app, keys, before.get(app), backups)
+        records += app_records
+        if entry:
+            after[app] = entry
+    return records, after
+
+
+def app_plan(home, path, form, app, keys, before, backups):
+    """(records, the app's receipt entry or None) for one settings file: `keys` are wanted, `before` is the app's
+    receipt entry. A key leaving goes back to the person's value from before the helper (`was`), or out."""
+    written, was = (before or {}).get('keys', {}), (before or {}).get('was', {})
+    target = home / path
+    try:
+        if through_link(home, target) or (target.exists() and not target.is_file()):
+            raise ValueError('a link or a folder')
+        existed = target.is_file()
+        text = target.read_text() if existed else ''
+        current = parsed(text, form)
+        sets = {key: merged_into(get_dotted(current, key), value) for key, value in keys.items()
+                if not holds(get_dotted(current, key), value)}
+        leaving = [key for key in written if key not in keys]
+        unchanged = [key for key in leaving if holds(get_dotted(current, key), written[key])]
+        restores = {key: was[key] for key in unchanged if key in was}
+        unsets = [key for key in unchanged if key not in was]
+        result = edited(text, form, {**sets, **restores}, unsets) if sets or unchanged else text
+    except ValueError as error:  # a value written across lines, too, which the line edits cannot take out
+        return [Record('blocked', path, app, f'settings file not merged: {error}'.replace('\n', ' '))], before
+    records = [Record('left', path, app, f'{key}: changed since the helper wrote it; left as it is')
+               for key in leaving if key not in unchanged and get_dotted(current, key) is not MISSING]
+    if sets or unchanged:
+        parts = [f'{verb} {", ".join(names)}' for verb, names in (('set', sets), ('restore', restores),
+                                                                  ('unset', unsets)) if names]
+        records.append(Record('settings', path, app, '; '.join(parts), result.encode(),
+                              target.stat().st_mode & 0o777 if existed else 0o644,
+                              backup=f'{backups}/{path}' if existed else ''))
+    claimed = {key: value for key, value in keys.items() if key in sets or key in written}
+    kept = {key: was[key] for key in claimed if key in was}
+    kept |= {key: get_dotted(current, key) for key in sets
+             if key not in written and get_dotted(current, key) is not MISSING}
+    if not claimed:
+        return records, None
+    return records, {'path': path, 'format': form, 'keys': claimed, **({'was': kept} if kept else {})}

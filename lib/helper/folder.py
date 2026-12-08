@@ -4,7 +4,7 @@ docs/helper-folder.md is the person's description of these fields; keep the two 
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
@@ -33,10 +33,11 @@ class Plugin:
 class Config:
     apps: tuple[str, ...]
     plugins: tuple[Plugin, ...]
+    settings: dict = field(default_factory=dict)  # {app id: {key: value}}, checked against the file's format later
 
 
-# Every field config.json may hold. Only apps and plugins act yet; the rest are read so a folder written to the
-# spec's sample is accepted now and keeps working as later tickets give each its effect.
+# Every field config.json may hold. Only apps, plugins and settings act yet; the rest are read so a folder written
+# to the spec's sample is accepted now and keeps working as later tickets give each its effect.
 FIELDS = {'helper': dict, 'apps': list, 'features': list, 'plugins': list, 'pipe': list, 'settings': dict,
           'mcp': dict}
 ENTRY = {'name', 'source', 'version', 'tag'}
@@ -65,13 +66,17 @@ def read_config(person, known_apps):
         if app not in known_apps:
             raise ConfigError(f'{CONFIG}: apps[{index}]: unknown app {json.dumps(app)}; '
                               f'the apps are {", ".join(known_apps)}')
+    for app in data.get('settings', {}):
+        if app not in known_apps:
+            raise ConfigError(f'{CONFIG}: settings: unknown app {json.dumps(app)}; '
+                              f'the apps are {", ".join(known_apps)}')
     plugins = [Plugin(**checked_entry(each, f'plugins[{index}]', ENTRY))
                for index, each in enumerate(data.get('plugins', []))]
     names = [plugin.name for plugin in plugins]
     for index, name in enumerate(names):
         if name in names[:index]:
             raise ConfigError(f'{CONFIG}: plugins[{index}].name: "{name}" is named twice')
-    return Config(apps=tuple(data.get('apps', [])), plugins=tuple(plugins))
+    return Config(apps=tuple(data.get('apps', [])), plugins=tuple(plugins), settings=data.get('settings', {}))
 
 
 def checked_entry(value, where, fields):

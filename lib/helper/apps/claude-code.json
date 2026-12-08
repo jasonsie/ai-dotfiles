@@ -1,1 +1,1 @@
-{"name": "Claude Code", "command": "claude", "skills": "~/.claude/skills", "commands": "~/.claude/commands", "agents": "~/.claude/agents", "rules": "~/.claude/CLAUDE.md"}
+{"name": "Claude Code", "command": "claude", "skills": "~/.claude/skills", "commands": "~/.claude/commands", "agents": "~/.claude/agents", "rules": "~/.claude/CLAUDE.md", "settings": "~/.claude/settings.json"}
