@@ -223,7 +223,8 @@ reader. Reason: constraint 1.
 
 - **Sources.** No D-number appears above because none was looked up for this skeleton. A real
   report searches first (report.md, "Observed, inferred, documented"); angular.dev's source is
-  public, so a documented basis would likely back 4.2's reason. Cite it only after fetching it.
+  public, so a documented basis would likely back 4.2's reason. Cite it only after
+  `web-teardown source add` records it.
 - **Parts 5 to 10.** The component diagram and entity table follow [graphs.md](graphs.md); the
   deep dives follow each question's reference, [rendering.md](rendering.md) "Worked example"
   among them.

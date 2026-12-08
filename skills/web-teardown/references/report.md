@@ -280,10 +280,13 @@ from parts 3 and 4; it adds no fact those parts do not hold.
 
 ## 10. References
 
-**Holds.** The documented sources, numbered D1, D2 … in the order first cited, grouped by topic
+**Holds.** The documented sources the report cites, each by the D-number `web-teardown source add`
+gave it (so numbers may skip), grouped by topic
 under `###` headings (the site's engineering, its open source, the framework's docs), each with a
 one-line lead-in saying what the group backs. Each entry: title, publisher, date, address,
-retrieved date, and "for …": what it supports and which parts cite it. Then the files: `evidence.md`,
+retrieved date, and "for …": what it supports and which parts cite it. Take every field but the
+parts from the run's `sources.json`; a field it leaves empty is written as "undated" or "untitled",
+not filled from memory. Then the files: `evidence.md`,
 `design/`, `anatomy/`, `openapi.yaml`.
 
 **Sources.** The search described under "Observed, inferred, documented". With no source found,
@@ -365,8 +368,17 @@ about this site, with the web search and fetch tools the CLI has, or `curl -sL <
 by the site's public name and its framework; send no value from the run. Look in this order: the
 site's own engineering blog and talks; a source repository it links (footer, `github.com` in
 `api-path` or `third-party` items, source-map paths); the framework's showcase or case study; the
-primary type's playbook ([playbooks/README.md](playbooks/README.md)) list of where makers publish. Record each source as a D-number with its
-date and what it supports.
+primary type's playbook ([playbooks/README.md](playbooks/README.md)) list of where makers publish.
+
+**Recording a source.** `web-teardown source add <url> --supports <text>` (`--run <name>` after
+`end`) fetches the page and records its title, publisher, publication date, retrieval time and what
+it supports in the run's `sources.json`, and prints its D-number. Check the printed title: a
+sign-in or error page is not the source. Adding an address again keeps its number and adds the new
+text. A fetch that fails records nothing and says why; what could not be recorded is not cited.
+
+**Never fetch the site under study.** No search, writer or subagent loads a page, asset or API of
+it; the run holds what it showed. `source add` refuses the hosts of the run's own addresses, so a
+post published on one of them cannot be cited: note it as an open point.
 
 **Rules for a documented claim.**
 
