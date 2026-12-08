@@ -2,9 +2,10 @@
 
 `journey <name>` opens a journey. `step begin <label>` notes the page's state and clears the
 browser's request log; the agent (through `web-teardown ab`) or the owner (in the visible window)
-then acts; `step end` waits for the network to settle and reads the requests the step caused and
-the page's state after it. agent-browser's flow capture cannot run beside HAR recording (spike,
-#145), so the request log stands in for it and no flow file is written. Each step's files stay in
+then acts; `step end` waits for the network to settle and reads the requests the step caused, the
+step's own recording (step.har, bodies included), what it sent over sockets and the page's state
+after it. agent-browser's flow capture cannot run beside HAR recording (spike, #145), so no flow
+file is written. Each step's files stay in
 the private folder, under capture/journeys/<journey>/<step>/.
 """
 from __future__ import annotations
@@ -19,7 +20,7 @@ STATE = ('/* web-teardown state */ (() => { let local = [], session = []; '
          'try { local = Object.keys(localStorage); session = Object.keys(sessionStorage); } catch (e) {} '
          'return {url: location.href, title: document.title, origin: performance.timeOrigin, '
          'text: document.body ? document.body.innerText.length : 0, nav: window.__wt ? window.__wt.nav : [], '
-         'calls: window.__wt ? window.__wt.calls : [], '
+         'calls: window.__wt ? window.__wt.calls : [], sends: window.__wt ? window.__wt.sends : [], '
          'local: local, session: session}; })()')
 
 
@@ -58,9 +59,11 @@ def begin(label: str, by: str) -> int:
         'journey': current['id'], 'name': current['name'], 'step': step, 'label': label, 'by': by,
         'began': datetime.now().isoformat(timespec='seconds')}, indent=1, ensure_ascii=False) + '\n')
     before = state(run)[0]
-    before['calls'] = len(before.get('calls') or [])  # where the step's own calls start in the recorder's log
+    for log in ('calls', 'sends'):
+        before[log] = len(before.get(log) or [])  # where the step's own start in the recorder's log
     (folder / 'before.json').write_text(json.dumps(before, indent=1, ensure_ascii=False) + '\n')
     browser.run(run, ['network', 'requests', '--clear'])
+    browser.run(run, ['network', 'har', 'start'])
     notes['open_step'] = step
     runs.save_notes(run, notes)
     print(f"step {step} '{label}' begun")
@@ -79,13 +82,19 @@ def end() -> int:
         raise Refusal('no step is open: run `web-teardown step begin <label>` first')
     folder = run / 'capture/journeys' / step
     browser.run(run, ['wait', '--load', 'networkidle'], timeout=30)
+    har = folder / 'step.har'
+    browser.run(run, ['network', 'har', 'stop', str(har)])
+    unreadable = har.is_file() and not redact.scrub_har(har)  # as a load's recording: never rest unscrubbed
+    if unreadable:
+        har.unlink()
     after, jar = state(run)
     before = json.loads((folder / 'before.json').read_text())
-    calls = after.pop('calls', None) or []
-    if before.get('origin') == after.get('origin'):  # else a new document, whose log holds only its own calls
-        calls = calls[before.get('calls') or 0:]
-    for call in calls:
-        call['url'] = redact.scrub_address(str(call.get('url', '')))
+    calls, sends = own(before, after, 'calls'), own(before, after, 'sends')
+    for logged in [*calls, *sends]:
+        logged['url'] = redact.scrub_address(str(logged.get('url', '')))
+    for send in sends:
+        send['data'] = redact.scrub_body(str(send.get('data', '')))
+    (folder / 'sends.json').write_text(json.dumps(sends, indent=1, ensure_ascii=False) + '\n')  # messages: private
     (folder / 'calls.json').write_text(json.dumps(calls, indent=1, ensure_ascii=False) + '\n')  # call stacks: private
     (folder / 'after.json').write_text(json.dumps(after, indent=1, ensure_ascii=False) + '\n')
     (folder / 'cookies.json').write_text(json.dumps(jar, indent=1, ensure_ascii=False) + '\n')  # values: private
@@ -108,8 +117,17 @@ def end() -> int:
     notes['open_step'] = None
     runs.save_notes(run, notes)
     print(f"step {step} '{record['label']}' ended: {len(requests)} requests")
+    if unreadable or not har.is_file():
+        print('no recording of the step was kept, so its bodies and scripts cannot be read')
     print("next: web-teardown step begin '<the next step>', web-teardown journey <another>, or web-teardown analyze")
     return 0
+
+
+def own(before: dict, after: dict, log: str) -> list:
+    """What the step added to one of the recorder's logs, which is taken out of the state."""
+    found = after.pop(log, None) or []
+    # else a new document, whose log holds only its own
+    return found[before.get(log) or 0:] if before.get('origin') == after.get('origin') else found
 
 
 def state(run) -> tuple[dict, list]:
