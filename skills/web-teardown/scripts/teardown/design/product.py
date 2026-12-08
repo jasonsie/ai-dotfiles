@@ -115,8 +115,8 @@ class Seen:
 
     def live(self, shapes=None) -> Cited | None:
         for kind in ('websocket', 'event-stream'):
-            found = self.items('api', kind, lambda item: shapes is None
-                               or bool(shapes.search(' '.join((item.get('flags') or {}).get('shapes') or []))))
+            found = self.items('api', kind, lambda item: shapes is None or bool(shapes.search(' '.join(
+                shape for key in ('shapes', 'step shapes') for shape in (item.get('flags') or {}).get(key) or []))))
             if found:
                 return found
         return None
@@ -180,7 +180,8 @@ def prices(seen: Seen) -> Cited | None:
 
 def many_calls(seen: Seen) -> Cited | None:
     calls = seen.site.items('api', 'endpoint')
-    total = sum((item.get('flags') or {}).get('calls', 0) for item in calls)
+    total = sum((item.get('flags') or {}).get('calls', 0) - (item.get('flags') or {}).get('in-steps', 0)
+                for item in calls)  # a page's own calls, not what a person's steps added
     return cited([item['id'] for item in calls]) if total >= 10 * len(seen.site.pages) else None
 
 

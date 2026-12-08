@@ -1,0 +1,47 @@
+"""Calls a journey step made: shapes and product markers, through `web-teardown analyze`."""
+import json
+import unittest
+
+from web_teardown_run import SITE, Run, document, entry, script
+
+SECRET = 'Fixture-Value-9x7'
+
+
+class StepCalls(unittest.TestCase):
+    def setUp(self):
+        self.teardown = Run(self)
+        self.teardown.page('/', [document(f'{SITE}/', '<html><body>Shop</body></html>'),
+                                 script(f'{SITE}/main.js', 'boot()')])
+        socket = f'wss://shop.invalid/live?token={SECRET}'
+        self.step = self.teardown.step('save the draft', [
+            entry(f'{SITE}/api/drafts/41', method='PUT', sent=json.dumps({'title': SECRET}),
+                  text=json.dumps({'revision': 3})),
+            entry(f'{SITE}/api/profile', method='PATCH', sent=json.dumps({'nickname': SECRET}), text='{"ok": true}')],
+            sends=[{'url': socket, 'data': json.dumps({'op': 'insert', 'revision': 4, 'text': SECRET})},
+                   {'url': socket, 'data': json.dumps({'op': 'delete', 'revision': 5})}])
+
+    def test_writes_and_socket_sends_get_shapes(self):
+        api = {item['name']: item for item in self.teardown.analyze()['api']}
+        put = api['PUT /api/drafts/{id}']
+        self.assertIn('title', put['flags']['request'])
+        self.assertIn('revision', put['value'])
+        self.assertEqual(put['flags']['in-steps'], 1)
+        self.assertEqual(put['source']['load'], f'journey step {self.step}')
+        self.assertIn('nickname', api['PATCH /api/profile']['flags']['request'])
+        socket = next(item for item in api.values() if item['kind'] == 'websocket')
+        self.assertEqual(socket['flags']['sent in steps'], 2)
+        self.assertIn('op', ' '.join(socket['flags']['step shapes']))
+
+    def test_step_calls_score_the_product_markers(self):
+        self.teardown.analyze()
+        editor = next(row for row in self.teardown.product()['product']['ranking'] if row['type'] == 'editor')
+        seen = {marker['marker'] for marker in editor['markers']}
+        self.assertLessEqual({'autosave', 'operations-socket'}, seen)
+
+    def test_no_value_a_step_sent_reaches_the_output(self):
+        self.teardown.analyze()
+        self.assertNotIn(SECRET, self.teardown.written())
+
+
+if __name__ == '__main__':
+    unittest.main()

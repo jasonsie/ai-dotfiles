@@ -25,10 +25,18 @@ class Steps:
             document = main_document(entries, page)
             for entry in [*scripts(entries), *([document] if document else [])]:
                 served.setdefault(entry['request']['url'], body(entry))
+        for step in sorted((run / 'capture/journeys').glob('j*/s*')):  # chunks a step loaded
+            for entry in scripts(hars.entries(read_json(step / 'step.har'))):
+                served.setdefault(entry['request']['url'], body(entry))
         self.callers = Callers(served)
 
     def triggers(self, folder: Path, page_address: str):
         """A function that gives each request-log item of the step, asked in order, its trigger in words."""
+        asked = self.found(folder)
+        return lambda entry: described(asked(entry), origin(page_address))
+
+    def found(self, folder: Path):
+        """The same, as the recorded trigger itself; None when the recorder logged no such call."""
         queues = defaultdict(list)
         for call in read_json(folder / 'calls.json') or []:
             queues[(call.get('type'), *key(call.get('method') or 'GET', str(call.get('url'))))].append(call)
@@ -37,6 +45,6 @@ class Steps:
             request = entry['request']
             kind = CALLS.get(str(entry.get('_resourceType', '')).lower())
             queue = queues.get((kind, *key(request['method'], request['url'])))
-            return described(recorded(queue.pop(0), self.callers) if queue else None, origin(page_address))
+            return recorded(queue.pop(0), self.callers) if queue else None
 
         return asked

@@ -220,11 +220,11 @@ class Calls:
         self.named: set[str] = set()
         self.own: dict | None = None  # the first first-party endpoint: conventions describe the site's own API
 
-    def add(self, page: dict, capture: dict) -> None:
+    def add(self, page: dict, capture: dict, load: endpoint_facts.Load | None = None) -> None:
         own = urlsplit(page.get('final_url') or page['url']).hostname or ''
         handlers = {'GraphQL': self.graphql, 'tRPC': self.trpc, 'gRPC-web': self.grpc,
                     'server-sent events': self.stream_call}
-        load = endpoint_facts.Load(page, capture)
+        load = load or endpoint_facts.Load(page, capture)
         for entry in hars.entries(capture.get('har')):
             if not is_call(entry):
                 continue
@@ -254,6 +254,8 @@ class Calls:
     @staticmethod
     def record(table: dict, name: str, page: dict, where: dict | None, **fields) -> dict:
         if name not in table:
+            if where and page.get('load'):  # a journey step's call, not the first load's
+                where = {**where, 'load': page['load']}
             table[name] = {'page': page['page'], 'source': where, **fields}
         return table[name]
 
@@ -270,6 +272,8 @@ class Calls:
         found = self.record(self.endpoints, label, page, source(entry), calls=0, statuses=set(), query=set(),
                             value=None, request=None, pagination=None, facts={})
         found['calls'] += 1
+        if page.get('load'):
+            found['step_calls'] = found.get('step_calls', 0) + 1
         status = response.get('status') or 0
         found['statuses'].add(status)
         params = parse_qsl(parts.query, keep_blank_values=True)
@@ -406,7 +410,8 @@ class Calls:
         for name, found in sorted(self.endpoints.items(), key=lambda pair: pair[0].split(' ', 1)[::-1]):
             add('endpoint', name, found, found['value'] or '(no JSON body)', calls=found['calls'],
                 statuses=sorted(found['statuses']), query=sorted(found['query']) or None, pagination=found['pagination'],
-                request=found['request'], **endpoint_facts.flags(found['facts']))
+                request=found['request'], **endpoint_facts.flags(found['facts']),
+                **({'in-steps': found['step_calls']} if found.get('step_calls') else {}))
         for name, found in sorted(self.errors.items()):
             add('error-shape', name, found, found['value'], **{'problem+json': found['problem'] or None})
         if self.own:
@@ -432,7 +437,10 @@ class Calls:
             value = ', '.join(spoken) or 'unknown protocol'
             if found['protocols']:
                 value += f" (subprotocol {', '.join(found['protocols'])})"
-            add('websocket', name, found, value, sent=found['sent'], received=found['received'], shapes=found['shapes'])
+            in_steps = {'sent in steps': found['step_sent'], 'step shapes': found['step_shapes']} \
+                if found.get('step_sent') else {}
+            add('websocket', name, found, value, sent=found['sent'], received=found['received'], shapes=found['shapes'],
+                **in_steps)
         for name, found in sorted(self.streams.items()):
             events = ', '.join(f'{event} {count}' for event, count in found['events'].most_common()) or 'no events seen'
             add('event-stream', name, found, events, shapes=found['shapes'] or None)
