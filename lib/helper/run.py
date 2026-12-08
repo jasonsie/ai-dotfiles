@@ -23,7 +23,8 @@ import sys
 import tempfile
 
 from . import adapt, apps, core, mcp, pipe, security, settings
-from .folder import LOCK, RECEIPT, RULES, read_config, read_lock, read_receipt, through_link, write_bytes, write_json
+from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, read_config, read_lock, read_receipt, through_link,
+                     write_bytes, write_json)
 from .record import Record
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
@@ -38,7 +39,7 @@ NEW = 'new'
 UPDATE = 'update'
 NOT_OURS = 'not ours'
 CHANGED_HERE = 'changed on this machine since the last run'
-BLOCKED = 'a link or a folder in the way'
+BLOCKED = 'a link, a file or a folder in the way'
 REPLACED = (NOT_OURS, CHANGED_HERE)  # backed up first, and the run waits for a key when a terminal is attached
 
 
@@ -69,6 +70,11 @@ def placement(home, path, data, ours):
     there. A link is never written through or backed up, so it blocks."""
     target = Path(home) / path
     if through_link(home, target.parent):
+        return BLOCKED
+    parent = target.parent
+    while parent != Path(home) and not parent.exists():
+        parent = parent.parent
+    if not parent.is_dir():
         return BLOCKED
     if not target.exists() and not target.is_symlink():
         return NEW
@@ -112,10 +118,10 @@ class Plan:
 
 
 def receipt_owners(receipt):
-    """(owner, {'files': ...}) for each plugin of the receipt, then for rules.md and the generated which-skill when
-    it has their sections."""
+    """(owner, {'files': ...}) for each plugin of the receipt, then for rules.md, the generated which-skill and
+    home/ when it has their sections."""
     return (sorted(receipt['plugins'].items()) + ([(RULES, receipt['rules'])] if 'rules' in receipt else [])
-            + ([(WHICH, receipt[WHICH])] if WHICH in receipt else []))
+            + [(owner, receipt[owner]) for owner in (WHICH, HOME) if owner in receipt])
 
 
 def folders(named):
@@ -229,15 +235,14 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     went_through, ran_on = [], {}  # the plugins the pipe took, and each script's, in order
     scratch = tempfile.TemporaryDirectory(prefix='ai-dotfiles-pipe-')  # each plugin's copy
 
-    def place(target, data, mode, source, owners, files):
-        """Plan writing `data` to `target` from `source` (a plugin's name, rules.md or which-skill) for the apps
-        `owners`, and
-        claim it in `files`."""
+    def place(target, data, mode, source, owners, files, claim_equal=False):
+        """Plan writing `data` to `target` from `source` (a plugin's name, rules.md, which-skill or home/) for the
+        apps `owners`, and claim it in `files`; with `claim_equal`, a file already holding `data` is claimed too."""
         state = placement(home, target, data, ours)
         backup = f'{backups}/{target}' if state in REPLACED else ''
         if state is not None:
             places.append(Record('place', target, source, state, data, mode, tuple(owners), backup))
-        if state in (NEW, UPDATE, *REPLACED) or (state is None and target in ours):
+        if state in (NEW, UPDATE, *REPLACED) or (state is None and (target in ours or claim_equal)):
             # The first backup is the person's own file from before the helper; a removal restores it.
             kept = previous.get(target, {}).get('backup') or backup
             files[target] = {'checksum': file_checksum(data), 'apps': owners, **({'backup': kept} if kept else {})}
@@ -331,6 +336,16 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
             place(where.path, rules.read_bytes(), 0o644, RULES, owners, new_receipt['rules']['files'])
     elif 'rules' in receipt:
         new_receipt['rules'] = receipt['rules']  # nothing to write from, so nothing is taken away either
+    tree = Path(person) / HOME
+    if tree.is_dir():
+        copied, was_copied = new_receipt.setdefault(HOME, {'files': {}})['files'], receipt.get(HOME, {'files': {}})
+        for target, file, left in home_copies(tree, reserved_paths(declared, home, person)):
+            if left:
+                places.append(Record('left', target, HOME, left))
+                if target in was_copied['files']:
+                    copied[target] = was_copied['files'][target]  # left, so not taken away either
+            else:
+                place(target, file.read_bytes(), file.stat().st_mode & 0o777, HOME, [], copied, claim_equal=True)
     placed = {target for _, owned in receipt_owners(new_receipt) for target in owned['files']}
     removals = []
     for name, entry in receipt_owners(receipt):
@@ -402,6 +417,52 @@ def pipe_records(steps, went_through, ran_on):
         records.append(Record('step', pipe.CHECK, 'pipe', f'off: config.json\'s pipe leaves it out; '
                               f'{", ".join(went_through)} not checked'))
     return records
+
+
+IGNORED = {'.DS_Store'}  # Finder writes one into any folder it shows
+
+
+def home_copies(tree, reserved):
+    """(path from the home folder, source file, why it is left or '') of each file and link in the person's home/,
+    in path order. A linked folder is listed, never entered. A folder that cannot be read stops the plan: its files
+    would otherwise read as taken out of home/, and be removed."""
+    def unreadable(error):
+        raise ConfigError(f'{HOME}/: cannot read {error.filename}: {error.strerror}')
+
+    for folder, subfolders, names in os.walk(tree, onerror=unreadable):
+        for name in sorted(names + [each for each in subfolders if Path(folder, each).is_symlink()]):
+            if name not in IGNORED:
+                file = Path(folder, name)
+                target = file.relative_to(tree).as_posix()
+                yield target, file, why_left(file, target, reserved)
+
+
+def why_left(file, target, reserved):
+    """Why the home/ file `file` is not copied to `target`, or '' when it is."""
+    if file.is_symlink():
+        return 'a link in home/; links are not copied'
+    folded = target.casefold()
+    for path, why in reserved.items():
+        if folded == path or folded.startswith(f'{path}/'):
+            return why
+    return '' if os.access(file, os.R_OK) else 'cannot be read'
+
+
+def reserved_paths(declared, home, person):
+    """{path from the home folder, case folded as a Mac's disk compares them: why home/ leaves it}.
+
+    Each path the helper writes for an app, named or not (so naming it later clashes with nothing), each it keeps
+    for itself, and the person's folder when it sits under the home folder.
+    """
+    own = "the helper's own"
+    reserved = {STATE: own, core.SHARE: own, core.COMMAND: own}
+    for app in declared.values():
+        for path in [where.path for where in app.reads] + [each.path for each in (app.mcp, app.hooks) if each]:
+            reserved.setdefault(path, f'a path the helper writes for {app.name}; set it through config.json')
+    folder, under = Path(person).resolve(), Path(home).resolve()
+    if folder != under and folder.is_relative_to(under):
+        reserved[folder.relative_to(under).as_posix()] = 'your folder itself'
+    return {path.casefold(): why for path, why in reserved.items()}
 
 
 def removal(home, target, was, plugin, backups):
@@ -556,8 +617,8 @@ def render(plan):
     for record in plan.records:
         backup = f'; backup ~/{record.backup}' if record.backup else ''
         if record.action == 'place':
-            lines.append(f'place    ~/{record.path}    {record.plugin} for {", ".join(record.apps)} '
-                         f'({record.detail}{backup})')
+            apps = f' for {", ".join(record.apps)}' if record.apps else ''
+            lines.append(f'place    ~/{record.path}    {record.plugin}{apps} ({record.detail}{backup})')
         elif record.action in ('remove', 'settings', 'hooks', 'mcp', 'core', 'link'):
             lines.append(f'{record.action:<8} ~/{record.path}    {record.plugin} ({record.detail}{backup})')
         elif record.action == 'skipped':

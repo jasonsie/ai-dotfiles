@@ -9,8 +9,8 @@ person commits; and `.local/installed.json`, the receipt, which the installer wr
 names every field of the three. The installer's code that reads them is `lib/helper/folder.py`.
 
 The installer is being built (spec #191). Today it places three kinds of thing from each plugin, its skills,
-commands and personas, the person's `rules.md`, the settings keys and the MCP servers, for four apps: Claude Code, Codex, Pi
-and Antigravity. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
+commands and personas, the person's `rules.md` and `home/` files, the settings keys and the MCP servers, for
+four apps: Claude Code, Codex, Pi and Antigravity. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
 working as later tickets give them their effect.
 
 ## `config.json`
@@ -218,6 +218,24 @@ marks its prompts deprecated, and Antigravity its workflows; both still load the
 extensions and commands for PATH are not carried yet: the plan names each one. What a plugin ships for one tool
 only, such as `.claude-plugin/`, `prompts/`, `rules/` or a root `hooks.json`, is not read.
 
+## `home/`, files copied path for path
+
+`home/` in your folder mirrors your home folder path for path: `home/.config/ghostty/config` becomes
+`~/.config/ghostty/config`. Each file is copied, a real file with its own mode and never a link; nothing is
+renamed or generated, and what is not in the tree, such as the logs and sockets beside a config file, is never
+touched. A file that already equals its source is left as it is, and the receipt records it. Files go to their
+paths whether or not the app is installed.
+
+Your folder wins. A copy that differs from what the last run wrote was changed on this machine: the plan says
+"changed on this machine since the last run", and the run waits for one key, backs the file up and replaces it.
+To keep the machine's version, copy it into `home/` first. A file you edited in `home/`, while the machine's copy
+still holds what was last written, is written with no wait. A file taken out of `home/` is removed on the next
+run, and a file of yours it had replaced comes back. Some files are left and named in the plan, and what an
+earlier run copied there stays: a link in `home/`, a file that cannot be read, a path the installer writes for an
+app (a folder it reads, its settings, MCP or hook file, `rules.md`'s copies; compared without case, as a Mac's
+disk does), and your folder itself when it sits under your home folder. Finder's `.DS_Store` files are skipped.
+A folder in `home/` that cannot be read stops the run.
+
 ## Name clashes and `which-skill`
 
 When two plugins hold a skill, a command or a persona of one name, the earlier plugin in `config.json` places it,
@@ -272,6 +290,7 @@ out of git, because one machine's paths mean nothing on another. An example:
 | `mcp.<app>` | The app's MCP file (`path`) and, under `servers`, each server the installer added with the entry it added. |
 | `core` | The `features` named, the core's `folder` and its `checksum`, the `links` the installer made into it (path: target), and the apps whose hook file holds door entries (`hooks`). |
 | `which-skill.files.<path>` | The generated `which-skill` in each skill folder, with the same `checksum`, `apps` and `backup` as a plugin's files. |
+| `home.files.<path>` | The files copied from `home/`, with the same `checksum` and `backup` as a plugin's files (`apps` is empty). |
 | `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 
 A file the receipt names, still holding what the installer wrote, is replaced with no question. Two other kinds of
