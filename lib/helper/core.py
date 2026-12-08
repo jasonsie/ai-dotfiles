@@ -56,7 +56,9 @@ class CorePlan(NamedTuple):
     change: Change | None  # what apply does to the folder and the links
     settings: dict         # {app id: {key: value}}: the settings keys the named features add
     chosen: list           # the named features the door runs (features.Feature)
-    skills: frozenset      # the core skills' paths in the apps' skill folders: a plugin's of that name gives way
+    skills: frozenset      # the core skills' paths in the apps' skill folders, linked or left: a plugin's of
+                           # that name gives way either way
+    skill_files: dict      # {a linked core skill's path in a skill folder: its SKILL.md in the helper's code}
 
 
 def plan(home, config, apps, named, receipt, source=SOURCE):
@@ -69,7 +71,7 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
     if names and not config.installer_version:
         raise ConfigError(f'{CONFIG}: features are named, so `installer` must name the installer\'s version')
     if not names and not before:
-        return CorePlan([], None, None, {}, [], frozenset())
+        return CorePlan([], None, None, {}, [], frozenset(), {})
     copies, left_out, skills = what_to_copy(names)
     folder = f'{SHARE}/{config.installer_version}' if names else ''
     checksum = tree_checksum(source, copies, left_out) if names else ''
@@ -81,11 +83,10 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
     retired = tuple(was for was in [before.get('folder', '')] if was and was != folder)
     records += [Record('core', was, 'core', 'removed: config.json names no feature' if not names else
                        'removed: an earlier version') for was in retired]
+    skill_md = {f'{where.path}/{Path(skill).name}': (skill, Path(source) / skill / 'SKILL.md')
+                for app in named for where in app.reads if where.kind == 'skills' for skill in skills}
     wanted = {COMMAND: f'{folder}/scripts/ai-dotfiles'} if names else {}
-    for app in named:
-        for where in app.reads:
-            if where.kind == 'skills':
-                wanted |= {f'{where.path}/{Path(skill).name}': f'{folder}/{skill}' for skill in skills}
+    wanted |= {path: f'{folder}/{skill}' for path, (skill, _) in skill_md.items()}
     links, link_records = link_changes(home, wanted, before.get('links', {}))
     records += link_records
     settings = {app.id: keys for app in named for feature, keys in app.feature_settings.items() if feature in names}
@@ -94,7 +95,8 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
     entry = {'features': sorted(names), 'folder': folder, 'checksum': checksum,
              'links': {path: target for path, target in wanted.items() if path not in left}} if names else None
     change = Change(source, folder, copies, left_out, links, retired) if records else None
-    return CorePlan(records, entry, change, settings, chosen, frozenset(wanted) - {COMMAND} - left)
+    return CorePlan(records, entry, change, settings, chosen, frozenset(skill_md),
+                    {path: file for path, (_, file) in skill_md.items() if path not in left})
 
 
 def what_to_copy(names):

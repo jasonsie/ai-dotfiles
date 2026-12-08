@@ -216,8 +216,21 @@ not run from the copied folder.
 A kind an app cannot load, such as Pi's personas, is named in the plan and nothing is written for it. Codex
 marks its prompts deprecated, and Antigravity its workflows; both still load them. Hooks, MCP servers,
 extensions and commands for PATH are not carried yet: the plan names each one. What a plugin ships for one tool
-only, such as `.claude-plugin/`, `prompts/`, `rules/` or a root `hooks.json`, is not read. When two plugins hold
-a command or a persona of one name, the earlier plugin in `config.json` places it, as with skills.
+only, such as `.claude-plugin/`, `prompts/`, `rules/` or a root `hooks.json`, is not read.
+
+## Name clashes and `which-skill`
+
+When two plugins hold a skill, a command or a persona of one name, the earlier plugin in `config.json` places it,
+whole; an item of the core's (a feature's skill, or the generated `which-skill`) wins over every plugin. The other
+is not placed, and the plan names it and the winner: `shadowed tool: its skill alpha gives way to kit, earlier in
+config.json`. A core skill keeps its name even where a folder of yours holds its place and its link is not made.
+Nothing is renamed or prefixed, and the run goes on; a plugin may not be named `core` or `which-skill`. Reorder `plugins` to change the winner; the
+files are then replaced with no wait, as they are the installer's.
+
+After the clashes, the run writes `which-skill/SKILL.md` into each skill folder: a table of the skills active
+there (the core's and the winning plugins'), each with its frontmatter `description` (one line, wrapped, or a
+`|` or `>` block), and *(you type)* on one whose
+frontmatter says `disable-model-invocation: true`. It changes as the plugin list does; with no skill left, it goes.
 
 ## `.local/installed.json`, the receipt
 
@@ -234,6 +247,7 @@ out of git, because one machine's paths mean nothing on another. An example:
       "after": [],
       "pipe": ["security-check", "adapter"],
       "items": [[".claude/skills", "tdd"], [".agents/skills", "tdd"]],
+      "skills": {"tdd": {"description": "Build or fix test-first.", "person_only": false}},
       "files": {
         ".claude/skills/tdd/SKILL.md": {"checksum": "sha256:4b1e…", "apps": ["claude-code"]},
         ".agents/skills/tdd/SKILL.md": {"checksum": "sha256:4b1e…", "apps": ["codex", "pi"]}
@@ -250,12 +264,14 @@ out of git, because one machine's paths mean nothing on another. An example:
 | `plugins.<name>.after` | The plugins `config.json` named before it then; the order decides who holds a name. |
 | `plugins.<name>.pipe` | The pipe it went through, each script with a checksum of its file. |
 | `plugins.<name>.items` | The names it holds in each folder (a skill folder, a command, a persona), which a later plugin gives way to. |
+| `plugins.<name>.skills` | Each of its skills' `description` and whether only a person starts it, for `which-skill`. |
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
 | `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex and Pi read one skill folder, so a file there has both. |
 | `plugins.<name>.files.<path>.backup` | Only when the installer replaced a file that was there: where the old file is kept, from the home folder. It stays while the file is the installer's, and holds the first file replaced, the one from before the installer. |
 | `settings.<app>` | The settings file (`path`, `format`); under `keys`, each key the installer wrote with the value it wrote; under `was`, the person's value a key replaced, put back when the key leaves. |
 | `mcp.<app>` | The app's MCP file (`path`) and, under `servers`, each server the installer added with the entry it added. |
 | `core` | The `features` named, the core's `folder` and its `checksum`, the `links` the installer made into it (path: target), and the apps whose hook file holds door entries (`hooks`). |
+| `which-skill.files.<path>` | The generated `which-skill` in each skill folder, with the same `checksum`, `apps` and `backup` as a plugin's files. |
 | `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 
 A file the receipt names, still holding what the installer wrote, is replaced with no question. Two other kinds of
@@ -266,7 +282,7 @@ terminal it never waits, and no flag changes any of this. Backups go in `~/.loca
 path for path, never in the person's folder. A link, or a folder where a file goes, stops the run, and nothing
 is written: the installer never writes through a link. A file that already holds what the installer would write is
 left as it is, and the receipt names it only if the installer wrote it before. When two plugins hold a skill of
-one name, the earlier plugin in `config.json` places the whole skill.
+one name, the earlier plugin in `config.json` places the whole skill (see Name clashes).
 
 The machine follows the folder. A file the receipt lists that this run does not place, because its plugin or
 its app left `config.json` or a new release dropped it, is removed, and the lock loses a plugin no longer

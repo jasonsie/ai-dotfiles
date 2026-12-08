@@ -24,7 +24,8 @@
     ".claude/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
     ".claude/skills/alpha/scripts/run.py": "print(1)\n",
     ".claude/commands/review.md": "---\ndescription: \"Review a change against a base\"\nargument-hint: <file> [base]\nallowed-tools: Bash(git diff:*)\nmodel: sonnet\n---\nReview $0 against $1, then $ARGUMENTS[2]. Everything typed: $ARGUMENTS.\n",
-    ".claude/agents/critic.md": "---\nname: critic\ndescription: \"Finds the weakest point of a plan: one per answer.\"\ntools: Read, Grep\nmodel: sonnet\n---\nYou are a critic. Name the weakest point and why.\n"
+    ".claude/agents/critic.md": "---\nname: critic\ndescription: \"Finds the weakest point of a plan: one per answer.\"\ntools: Read, Grep\nmodel: sonnet\n---\nYou are a critic. Name the weakest point and why.\n",
+    ".claude/skills/which-skill/SKILL.md": "---\nname: which-skill\ndescription: Pick the skill for a task from the skills installed here; marks the ones only the person can start. Use when unsure which skill fits.\n---\n\n# Which skill\n\nai-dotfiles writes this list from the skills installed here, and rewrites it on each run. Read a skill's\n`SKILL.md` before you rely on what it does. A skill marked *(you type)* is one only the person starts: ask\nthem to type `/<name>` and say why in one line.\n\n| Skill | What it is for |\n|---|---|\n| `alpha` | The first skill. |\n"
    },
    "notes": [
     [
@@ -59,7 +60,8 @@
     ".agents/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
     ".agents/skills/alpha/scripts/run.py": "print(1)\n",
     ".codex/prompts/review.md": "---\ndescription: \"Review a change against a base\"\nargument-hint: \"<file> [base]\"\n---\nReview $1 against $2, then $3. Everything typed: $ARGUMENTS.\n",
-    ".codex/agents/critic.toml": "name = \"critic\"\ndescription = \"Finds the weakest point of a plan: one per answer.\"\ndeveloper_instructions = \"You are a critic. Name the weakest point and why.\\n\"\n"
+    ".codex/agents/critic.toml": "name = \"critic\"\ndescription = \"Finds the weakest point of a plan: one per answer.\"\ndeveloper_instructions = \"You are a critic. Name the weakest point and why.\\n\"\n",
+    ".agents/skills/which-skill/SKILL.md": "---\nname: which-skill\ndescription: Pick the skill for a task from the skills installed here; marks the ones only the person can start. Use when unsure which skill fits.\n---\n\n# Which skill\n\nai-dotfiles writes this list from the skills installed here, and rewrites it on each run. Read a skill's\n`SKILL.md` before you rely on what it does. A skill marked *(you type)* is one only the person starts: ask\nthem to type `/<name>` and say why in one line.\n\n| Skill | What it is for |\n|---|---|\n| `alpha` | The first skill. |\n"
    },
    "notes": [
     [
@@ -93,7 +95,8 @@
    "home": {
     ".agents/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
     ".agents/skills/alpha/scripts/run.py": "print(1)\n",
-    ".pi/agent/prompts/review.md": "---\ndescription: \"Review a change against a base\"\nargument-hint: \"<file> [base]\"\n---\nReview $1 against $2, then $3. Everything typed: $ARGUMENTS.\n"
+    ".pi/agent/prompts/review.md": "---\ndescription: \"Review a change against a base\"\nargument-hint: \"<file> [base]\"\n---\nReview $1 against $2, then $3. Everything typed: $ARGUMENTS.\n",
+    ".agents/skills/which-skill/SKILL.md": "---\nname: which-skill\ndescription: Pick the skill for a task from the skills installed here; marks the ones only the person can start. Use when unsure which skill fits.\n---\n\n# Which skill\n\nai-dotfiles writes this list from the skills installed here, and rewrites it on each run. Read a skill's\n`SKILL.md` before you rely on what it does. A skill marked *(you type)* is one only the person starts: ask\nthem to type `/<name>` and say why in one line.\n\n| Skill | What it is for |\n|---|---|\n| `alpha` | The first skill. |\n"
    },
    "notes": [
     [
@@ -133,7 +136,8 @@
     ".gemini/config/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
     ".gemini/config/skills/alpha/scripts/run.py": "print(1)\n",
     ".gemini/config/global_workflows/review.md": "---\ndescription: \"Review a change against a base\"\n---\nReview $0 against $1, then $ARGUMENTS[2]. Everything typed: $ARGUMENTS.\n",
-    ".gemini/config/agents/critic.md": "---\nname: \"critic\"\ndescription: \"Finds the weakest point of a plan: one per answer.\"\n---\nYou are a critic. Name the weakest point and why.\n"
+    ".gemini/config/agents/critic.md": "---\nname: \"critic\"\ndescription: \"Finds the weakest point of a plan: one per answer.\"\n---\nYou are a critic. Name the weakest point and why.\n",
+    ".gemini/config/skills/which-skill/SKILL.md": "---\nname: which-skill\ndescription: Pick the skill for a task from the skills installed here; marks the ones only the person can start. Use when unsure which skill fits.\n---\n\n# Which skill\n\nai-dotfiles writes this list from the skills installed here, and rewrites it on each run. Read a skill's\n`SKILL.md` before you rely on what it does. A skill marked *(you type)* is one only the person starts: ask\nthem to type `/<name>` and say why in one line.\n\n| Skill | What it is for |\n|---|---|\n| `alpha` | The first skill. |\n"
    },
    "notes": [
     [

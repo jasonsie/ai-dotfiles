@@ -27,7 +27,9 @@ from .folder import LOCK, RECEIPT, RULES, read_config, read_lock, read_receipt, 
 from .record import Record
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
-ADAPTER_REVISION = 2
+ADAPTER_REVISION = 3
+
+WHICH = adapt.WHICH_SKILL  # the generated index: an item of the core's, in each skill folder
 
 # The helper's own state, under the home folder and never in the person's folder: backups hold a person's files.
 STATE = '.local/state/ai-dotfiles/helper'
@@ -110,8 +112,10 @@ class Plan:
 
 
 def receipt_owners(receipt):
-    """(owner, {'files': ...}) for each plugin of the receipt, then for rules.md when it has a rules section."""
-    return sorted(receipt['plugins'].items()) + ([(RULES, receipt['rules'])] if 'rules' in receipt else [])
+    """(owner, {'files': ...}) for each plugin of the receipt, then for rules.md and the generated which-skill when
+    it has their sections."""
+    return (sorted(receipt['plugins'].items()) + ([(RULES, receipt['rules'])] if 'rules' in receipt else [])
+            + ([(WHICH, receipt[WHICH])] if WHICH in receipt else []))
 
 
 def folders(named):
@@ -217,13 +221,17 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     the_core = core.plan(home, config, declared, named, receipt, source)
     # A core skill's link holds its name in that skill folder: a plugin's skill of the name gives way (D28's rule).
     checks, places, owner_of_item = [], [], {tuple(path.rsplit('/', 1)): 'core' for path in the_core.skills}
+    skill_folders = {where: owners for where, owners in reads.items() if where.kind == 'skills'}
+    owner_of_item |= {(where.path, WHICH): WHICH for where in skill_folders}
+    shadowed = {}  # {(plugin, kind, name): the winner}
     signature = pipe_signature(person, config.pipe)
     existing_names, existing_plugins = existing(config, lock, receipt, plugin_reads, signature), []
     went_through, ran_on = [], {}  # the plugins the pipe took, and each script's, in order
     scratch = tempfile.TemporaryDirectory(prefix='ai-dotfiles-pipe-')  # each plugin's copy
 
     def place(target, data, mode, source, owners, files):
-        """Plan writing `data` to `target` from `source` (a plugin's name, or rules.md) for the apps `owners`, and
+        """Plan writing `data` to `target` from `source` (a plugin's name, rules.md or which-skill) for the apps
+        `owners`, and
         claim it in `files`."""
         state = placement(home, target, data, ours)
         backup = f'{backups}/{target}' if state in REPLACED else ''
@@ -283,6 +291,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
             continue
         new_lock['plugins'][plugin.name] = entry
         held = {kind: adapt.held(copy, kind) for kind in adapt.FORMATS}
+        cards = {name: adapt.skill_card(copy / 'skills' / name / 'SKILL.md') for name in held['skills']}
         if locked != entry:  # shown when the plugin is adapted, so a plan over a matching machine stays empty
             checks += findings(plugin.name, copy, [app for app in named if app.id in config.plugin_apps(plugin)],
                                held)
@@ -292,17 +301,28 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         # plugin's own.
         mine = own_reads(config, plugin, plugin_reads)
         new_receipt['plugins'][plugin.name] = {**entry, 'reads': placed_for(mine), 'after': after,
-                                               'pipe': signature, 'items': items, 'files': files}
+                                               'pipe': signature, 'items': items, 'skills': cards,
+                                               'files': files}
         for (kind, folder, form), owners in mine.items():
             for name, sources in held[kind].items():
                 # An item is the earlier plugin's, whole, when two hold one name (D28).
-                if owner_of_item.setdefault((folder, name), plugin.name) != plugin.name:
+                winner = owner_of_item.setdefault((folder, name), plugin.name)
+                if winner != plugin.name:
+                    shadowed.setdefault((plugin.name, kind, name), winner)
                     continue
                 items.append([folder, name])
                 for inside, data, mode in adapt.adapted(form, name, sources):
                     place(f'{folder}/{inside}', data, mode, plugin.name, owners, files)
     scratch.cleanup()
-    checks = pipe_records(config.pipe, went_through, ran_on) + checks
+    checks = pipe_records(config.pipe, went_through, ran_on) + checks + [
+        Record('shadowed', name, plugin, f'its {adapt.KIND_SINGULAR[kind]} {name} gives way to {winner_name(winner)}')
+        for (plugin, kind, name), winner in shadowed.items()]
+    core_cards = {path: adapt.skill_card(skill_md) for path, skill_md in the_core.skill_files.items()}
+    for where, owners in skill_folders.items():
+        cards = active_skills(where.path, owner_of_item, core_cards, new_receipt['plugins'])
+        if cards:
+            files = new_receipt.setdefault(WHICH, {'files': {}})['files']
+            place(f'{where.path}/{WHICH}/SKILL.md', adapt.which_skill(cards).encode(), 0o644, WHICH, owners, files)
     rules = Path(person) / RULES
     rule_reads = {where: owners for where, owners in reads.items() if where.kind == 'rules'}
     if rules.is_file():
@@ -350,6 +370,24 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 rules_missing=bool(rule_reads) and not rules.is_file(),
                 no_rules_file=tuple(app.name for app in named if not app.left_alone
                                     and 'rules' not in {where.kind for where in app.reads}))
+
+
+def active_skills(folder, owner_of_item, core_cards, plugins):
+    """{name: card} of the skills placed in the skill `folder`: each core skill linked there, and each winning
+    plugin's (`plugins` is the new receipt's section, which keeps their cards)."""
+    cards = {}
+    for (where, name), owner in owner_of_item.items():
+        if where != folder or owner == WHICH:
+            continue
+        card = core_cards.get(f'{folder}/{name}') if owner == 'core' else \
+            plugins.get(owner, {}).get('skills', {}).get(name)
+        if card:
+            cards[name] = card
+    return cards
+
+
+def winner_name(winner):
+    return {'core': 'the core', WHICH: f'the generated {WHICH}'}.get(winner, f'{winner}, earlier in config.json')
 
 
 def pipe_records(steps, went_through, ran_on):
@@ -528,7 +566,7 @@ def render(plan):
             lines.append(f'pipe     {record.path}: {record.detail}')
         elif record.action == 'left':
             lines.append(f'left     ~/{record.path}    {record.plugin} ({record.detail})')
-        elif record.action in ('lock', 'blocked', 'not fetched', 'check', 'not carried'):
+        elif record.action in ('lock', 'blocked', 'not fetched', 'check', 'not carried', 'shadowed'):
             lines.append(f'{record.action:<8} {record.plugin}: {record.detail}')
         else:
             lines.append(f'receipt  {record.path}')
