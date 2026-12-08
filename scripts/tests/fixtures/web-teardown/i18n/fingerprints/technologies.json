@@ -1,8 +1,0 @@
-{
- "Locale Kit": {
-  "cats": [
-   61
-  ],
-  "scriptSrc": "locale-kit(?:\\.min)?\\.js(?:\\?v=([\\d.]+))?\\;version:\\1"
- }
-}

@@ -1,6 +1,0 @@
-{
- "nav": [],
- "sse": [{"url": "https://shop.example/events", "credentials": false, "events": {"message": 3, "price": 1}, "samples": ["{\"sku\":\"SECRET-SKU-2\",\"price\":10}"], "at": 900}],
- "ws": [{"url": "wss://shop.example/socket.io/?EIO=4&transport=websocket&token=SECRET-WS-TOKEN", "protocols": [], "protocol": "", "sent": 2, "received": 6, "at": 800, "samples": {"sent": ["40"], "received": ["42[\"stock\",{\"sku\":\"SECRET-SKU-1\",\"count\":3}]"]}}],
- "storage": {"local": [{"key": "persist:root", "chars": 812, "shape": {"auth": {"user": {"id": 0, "email": ""}, "status": ""}, "cart": {"items": [{"sku": "", "qty": 0}]}, "_persist": {"version": 0, "rehydrated": false}}}, {"key": "theme", "chars": 4, "shape": null}, {"key": "recent-12345678", "chars": 60, "shape": [""]}], "session": [{"key": "checkout", "chars": 40, "shape": {"step": "", "coupon": null}}], "databases": [{"name": "firebaseLocalStorageDb", "version": 1}]}
-}

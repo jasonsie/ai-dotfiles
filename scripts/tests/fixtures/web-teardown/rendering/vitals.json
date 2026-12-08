@@ -1,1 +1,0 @@
-{"success": true, "data": {"fcp": 228.0, "lcp": {"element": "p", "size": 28308, "startTime": 240}, "cls": {"score": 0.01, "entries": []}, "ttfb": 24.5, "inp": null, "hydration": null}}
