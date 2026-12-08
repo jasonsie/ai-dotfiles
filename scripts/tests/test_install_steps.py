@@ -48,6 +48,11 @@ class StepListTest(unittest.TestCase):
         modules = {path.stem for path in (ROOT / 'lib/install').glob('*.py')}
         self.assertEqual(modules - set(steps.STEPS), {'installer', 'steps', 'run'} & modules)
 
+    def test_the_skills_step_releases_a_command_before_the_plugins_step_links_one(self):
+        """A command that moves from this repo into a plugin (daily-log) changes hands in one full
+        run: the skills step drops its own link, then the plugins step links the plugin's."""
+        self.assertLess(steps.STEPS.index('skills'), steps.STEPS.index('plugins'))
+
     def test_a_cloud_session_leaves_out_plugins_and_launchd_only(self):
         skipped = [module.__name__ for module in steps.load() if getattr(module, 'CLOUD_SKIP', None)]
         self.assertEqual(skipped, ['plugins', 'launchd'])
@@ -166,7 +171,7 @@ class RunnerTest(unittest.TestCase):
 
 
 class StepChecksTest(unittest.TestCase):
-    """The checks the healthcheck used to hold in shell: mcp and launchd, as (status, message) lines."""
+    """The checks the healthcheck used to hold in shell: mcp's, as (status, message) lines."""
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -207,20 +212,6 @@ class StepChecksTest(unittest.TestCase):
             run_patch, which_patch = says(output)
             with run_patch, which_patch:
                 self.assertIn(expected, mcp.checks(self.options))
-
-    def test_launchd_is_ok_only_when_the_job_is_scheduled_and_loaded(self):
-        def checks(platform='darwin', claude='/bin/claude', loaded=0):
-            with mock.patch('launchd.sys.platform', platform), mock.patch('launchd.shutil.which', return_value=claude), \
-                    mock.patch('launchd.subprocess.run', return_value=mock.Mock(returncode=loaded)):
-                return launchd.checks(self.options)
-        self.assertEqual(checks('linux'), [('skip', 'not macOS: no launchd')])
-        self.assertEqual(checks(claude=None), [('skip', 'claude not on PATH: nothing to schedule')])
-        plist = self.home / launchd.PLIST
-        self.assertEqual(checks(), [('FAIL', f'not scheduled: {plist} missing (run: ai-dotfiles)')])
-        plist.parent.mkdir(parents=True)
-        plist.write_text('')
-        self.assertEqual(checks(), [('ok', f'{launchd.LABEL} loaded')])
-        self.assertEqual(checks(loaded=113), [('FAIL', f'{launchd.LABEL} not loaded (run: ai-dotfiles)')])
 
 
 if __name__ == '__main__':

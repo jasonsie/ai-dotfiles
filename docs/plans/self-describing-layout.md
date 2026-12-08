@@ -9,7 +9,7 @@ file is deleted (D6).
 
 A **feature** here is a program this repo runs, in a session, beside one, on a schedule or in
 CI: worktree-guard, small-commits, herdr-title, the git flow (ship, approve and the six git
-steps), daily-log, the status line, the cloud session and, by D7, the docs mirror. The code
+steps), the status line, the cloud session and, by D7, the docs mirror. The code
 already uses the word (`Feature` in `scripts/install/hooks.py`, `features` in
 `scripts/agent_hooks.ts`); the glossary in `docs/how-it-works.md` does not. A **unit** is one
 thing this repo sets up or tunes: a CLI, a plugin, a skill, a feature.
@@ -120,9 +120,10 @@ feature by being named in code (`features()` in `hooks.py`; for Pi, the array in
 
 What a move must not break:
 
-- `skills/daily-log/scripts/daily_log.py` imports nothing from the repo, so a copy is a
-  complete writer: learning-tutor vendors the file that `~/.local/bin/daily-log` resolves to.
-  Its config and a test fixture also name the writer by its path in this checkout.
+- daily-log is no feature of this repo any more: since December 2026 it is the
+  [daily-log plugin](https://github.com/jasonsie/daily-log-plugin) (issue #225), pinned in `config/plugins.json`, its command linked by
+  the plugins step. herdr-title reads transcripts through the plugin's `agent_sessions`, and
+  learning-tutor finds the writer by its command name, so no move here can break either.
 - `scripts/statusline.py` says it runs on any python3 (3.9+); it imports only the standard
   library, nothing from the repo.
 - A skill's own tool (`facts.py`, `query.py`, `survey.py`) is run by the skill's folder path.
@@ -184,8 +185,7 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
   ```
 
   Rule 2 has known exceptions (Constraints): the pasted cloud setup names
-  `scripts/cloud/setup.sh`, and a skill's own tool is run by its folder path. The `daily-log`
-  command stays a second door, a link straight to the writer (D7).
+  `scripts/cloud/setup.sh`, and a skill's own tool is run by its folder path.
   Why (agent), as the cost of a change, today then proposed: a feature with hooks, 10 files
   outside its own folder and tests (herdr-title's arrival, PR #86), then its folder, a line in
   the skill index and one in `config/cloud.json`; a hook's timeout, 2 files (3 for
@@ -281,8 +281,8 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
     folder down, as `skills/git/` does today (the agent's call).
   - PR #93 lands before step 1 too: it rewrites the guard's command reading, which the
     shell-reader ticket replaces (the agent's reading of D5).
-  - The `daily-log` command stays a second door, a link to the writer: learning-tutor copies
-    the file that link resolves to (the agent's call, from that constraint).
+  - The `daily-log` command left this repo for the daily-log plugin (issue #225), so it is no
+    second door: the plugins step links it like any plugin's command.
   - The worktree plans go with issue #70, as D6 says.
 
 ### Follows from D3 (chosen by the agent)

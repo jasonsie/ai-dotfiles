@@ -643,6 +643,17 @@ class Links:
             shutil.rmtree(self.gone)
 
 
+def given_up_by_skills(home):
+    """The links in ~/.local/bin the skills step still owns but no longer wants (its RETIRED_COMMANDS,
+    daily-log once). It runs first and removes them, so a name one of them holds is free to take;
+    a dry run, which removes nothing, plans to replace it."""
+    import skills  # here, not at the top: herdr-title imports this module for SHARE alone
+    receipt = home / skills.RECEIPT
+    owned = json.loads(receipt.read_text())['links'] if receipt.is_file() else {}
+    paths = (home / BIN / name for name in skills.RETIRED_COMMANDS)
+    return {path for path in paths if str(path) in owned and installer.state(path) == ('link', owned[str(path)])}
+
+
 def commands_plan(home, selected, listed, records, look, runner, which, full):
     """Actions (step or None, name, 'bin', record) that keep each listed plugin's commands, the
     executables in bin/ at its tag, linked from ~/.local/bin into its checkout, for plugins one
@@ -650,7 +661,7 @@ def commands_plan(home, selected, listed, records, look, runner, which, full):
     records: {name: {'tag': tag, 'files': [...]}}, so an unchanged pin needs no remote look."""
     entries = installer.clis()
     served = {cli for cli in selected if entries[cli]['on'] and which(cli)}
-    actions = []
+    actions, free = [], given_up_by_skills(home)
     for name, entry in sorted(listed.items()):
         if not served & set(entry['targets']):
             continue
@@ -660,7 +671,7 @@ def commands_plan(home, selected, listed, records, look, runner, which, full):
         mine = {home / BIN / f for f in record.get('files', [])}
         wanted = {home / BIN / f: str(folder / 'bin' / f) for f in files}
         for path, target in wanted.items():  # a recorded name counts as ours only while it holds our link
-            if installer.state(path) not in (('absent',), ('link', target)):
+            if installer.state(path) not in (('absent',), ('link', target)) and path not in free:
                 raise ValueError(f'Not created by the plugins step; refusing to replace: {path}')
         steps = [Checkout(folder, name, entry)] if files and current_tag(folder, runner) != want else []
         links = [(path, installer.state(path), ('link', target)) for path, target in wanted.items()

@@ -5,15 +5,16 @@ Every folder under skills/ or features/ that has a SKILL.md, or sits in a bundle
 one level down, is linked by name into the skill folder of each CLI that config/ai-clis.json switches on. A folder several CLIs read
 (~/.agents/skills, for Codex and Pi) stays linked while any of them is on; a folder only
 switched-off CLIs read loses its links. Each command in COMMANDS (scripts/ai-dotfiles, and the
-daily-log and web-teardown skills' scripts) is linked into ~/.local/bin under its name, so it
+web-teardown skill's script) is linked into ~/.local/bin under its name, so it
 works from any folder; shell files are never edited, and a hint is printed when that folder
 is not on PATH. While Pi is on and set up, each extension its adapter declares is linked into its
 extensions folder: scripts/agent_hooks.ts, which sends each event to the door (`ai-dotfiles hook`),
 since Pi has no hooks, and scripts/statusline.ts, its footer; the daily-log-only extension it used
-to link is removed.
+to link is removed. daily-log, a command it linked before, is the daily-log plugin's now: its link
+here goes, and the plugins step, which runs after this one, links the plugin's.
 
 With --cloud (a cloud session's VM, set up by scripts/cloud/setup.sh) it leaves out the skills
-config/cloud.json keeps local, and any command named after one (daily-log, web-teardown).
+config/cloud.json keeps local, and any command named after one (web-teardown).
 
 An existing entry this script did not create is refused, unless it already is the wanted
 link. A link it created that is no longer wanted is removed; a link the user changed is
@@ -36,9 +37,9 @@ RECEIPT = installer.STATE + '/skills.json'
 BIN = '.local/bin'
 COMMANDS = {  # name in BIN -> its target in this repo
     'ai-dotfiles': 'scripts/ai-dotfiles',
-    'daily-log': 'skills/daily-log/scripts/daily_log.py',
     'web-teardown': 'skills/web-teardown/scripts/web_teardown.py',
 }
+RETIRED_COMMANDS = ('daily-log',)  # once linked here; a plugin links it now, so only an owned link goes
 COMMAND_RECEIPT = installer.STATE + '/command.json'  # left by install-command.py, which this replaced
 CLOUD = 'config/cloud.json'  # local_only: the skills a cloud session's VM leaves out, each with why
 SKILL_FOLDERS = ('skills', 'features')  # where the repo's skills are: a feature's own sit in its folder
@@ -105,7 +106,8 @@ def plan(home, selected, workspace, owned, uninstall=False, live=None, cloud=Fal
     managed_roots = link_roots | (roots - keep)
     commands = {str(home / BIN / name): str(live / target) for name, target in COMMANDS.items()
                 if name not in local}
-    others = set(commands) if owns_commands(selected, uninstall) else set()
+    retired = {str(home / BIN / name) for name in RETIRED_COMMANDS}
+    others = set(commands) | retired if owns_commands(selected, uninstall) else set()
     extension_links = {}  # {link: (CLI, the file it links in this repo)} for each extension a selected CLI loads
     for cli in selected:
         extensions = adapters.get(cli).extensions
@@ -161,8 +163,8 @@ def install(home, selected, workspace=WORKSPACE, apply=False, uninstall=False, p
     return len(changes)
 
 
-SUMMARY = "skills/<name>/ → each CLI's skill folder (links); also the ai-dotfiles, daily-log and web-teardown commands → ~/.local/bin, and Pi's extensions (hooks, footer)"
-UNDO = "links in the receipt: skills, Pi's extensions, and the ai-dotfiles, daily-log and web-teardown commands (those with --target=all only)"
+SUMMARY = "skills/<name>/ → each CLI's skill folder (links); also the ai-dotfiles and web-teardown commands → ~/.local/bin, and Pi's extensions (hooks, footer)"
+UNDO = "links in the receipt: skills, Pi's extensions, and the ai-dotfiles and web-teardown commands (those with --target=all only)"
 
 
 def execute(options):

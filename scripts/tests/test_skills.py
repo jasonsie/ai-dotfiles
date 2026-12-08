@@ -247,7 +247,7 @@ class InstallSkillsTest(unittest.TestCase):
             (self.repo / 'skills' / name / 'SKILL.md').write_text(f'---\nname: {name}\n---\n')
         (self.repo / 'skills/notes').mkdir()  # no SKILL.md, so not a skill
         self.command = self.home / skills.BIN / 'ai-dotfiles'
-        self.daily_log = self.home / skills.BIN / 'daily-log'
+        self.teardown = self.home / skills.BIN / 'web-teardown'
         self.extension = self.home / where('pi', 'extensions') / PI_EXTENSION.name
 
     def tearDown(self):
@@ -274,12 +274,12 @@ class InstallSkillsTest(unittest.TestCase):
 
     def test_a_cloud_install_leaves_out_the_local_only_skills_and_their_commands(self):
         """A cloud session's VM gets every skill but config/cloud.json's local_only, and no command
-        named after one (daily-log)."""
-        (self.repo / 'skills/daily-log').mkdir()
-        (self.repo / 'skills/daily-log/SKILL.md').write_text('---\nname: daily-log\n---\n')
+        named after one (web-teardown)."""
+        (self.repo / 'skills/web-teardown').mkdir()
+        (self.repo / 'skills/web-teardown/SKILL.md').write_text('---\nname: web-teardown\n---\n')
         (self.repo / 'config').mkdir()
         (self.repo / 'config/cloud.json').write_text(json.dumps(
-            {'version': 1, 'local_only': {'beta': 'needs the Mac', 'daily-log': 'needs the Mac'}}))
+            {'version': 1, 'local_only': {'beta': 'needs the Mac', 'web-teardown': 'needs the Mac'}}))
         self.assertEqual(sorted(skills.cloud_skills(self.repo)), ['alpha'])
         out = io.StringIO()
         with redirect_stdout(out):
@@ -287,7 +287,7 @@ class InstallSkillsTest(unittest.TestCase):
         claude = where('claude', 'skills')
         self.assertEqual(sorted(p for p in self.links() if p.startswith(claude)), [f'{claude}/alpha'])
         self.assertTrue(self.command.is_symlink())
-        self.assertFalse(self.daily_log.exists())
+        self.assertFalse(self.teardown.exists())
 
     def test_the_repo_has_what_the_links_point_at(self):
         for target in (*skills.COMMANDS.values(), *(extension.target for extension in PI_EXTENSIONS)):
@@ -362,8 +362,8 @@ class InstallSkillsTest(unittest.TestCase):
             self.assertEqual((self.home / root / 'alpha').resolve(), self.repo / 'skills/alpha')
             self.assertFalse((self.home / root / 'notes').exists())
         self.assertEqual(os.readlink(self.command), str(self.repo / 'scripts/ai-dotfiles'))
-        # The test repo has no daily-log skill: a link does not need its target to exist.
-        self.assertEqual(os.readlink(self.daily_log), str(self.repo / 'skills/daily-log/scripts/daily_log.py'))
+        # The test repo has no web-teardown skill: a link does not need its target to exist.
+        self.assertEqual(os.readlink(self.teardown), str(self.repo / 'skills/web-teardown/scripts/web_teardown.py'))
         self.assertFalse(self.extension.is_symlink())  # Pi is not set up here
         self.assertEqual(self.install(), 0)
 
@@ -373,7 +373,7 @@ class InstallSkillsTest(unittest.TestCase):
             self.install(apply=True)
         self.assertEqual(self.links(), {})
         (self.home / '.agents/skills/beta').rmdir()
-        for command in (self.command, self.daily_log):
+        for command in (self.command, self.teardown):
             with self.subTest(command.name):
                 command.parent.mkdir(parents=True, exist_ok=True)
                 command.symlink_to(self.root / 'elsewhere')
@@ -424,7 +424,7 @@ class InstallSkillsTest(unittest.TestCase):
         self.assertEqual(len(self.skill_links()), 4)
         self.assertNotIn('.claude/skills/alpha', self.links())
         self.assertTrue(self.command.is_symlink())  # the commands serve the other CLIs
-        self.assertTrue(self.daily_log.is_symlink())
+        self.assertTrue(self.teardown.is_symlink())
         self.assertEqual(self.install(), 3)  # reinstall relinks claude and records them
         self.install(apply=True)
         self.install(apply=True, uninstall=True)
@@ -437,12 +437,12 @@ class InstallSkillsTest(unittest.TestCase):
         old = self.home / skills.COMMAND_RECEIPT
         old.parent.mkdir(parents=True)
         old.write_text(json.dumps({'version': 1, 'link': str(self.command), 'target': os.readlink(self.command)}))
-        self.daily_log.symlink_to(self.repo / 'skills/daily-log/scripts/daily_log.py')
+        self.teardown.symlink_to(self.repo / 'skills/web-teardown/scripts/web_teardown.py')
         # alpha, beta, both receipts, and each command beyond the two adopted
         self.assertEqual(self.install(('claude',), apply=True), 4 + len(skills.COMMANDS) - 2)
         owned = json.loads((self.home / skills.RECEIPT).read_text())['links']
         self.assertEqual(owned[str(self.command)], str(self.repo / 'scripts/ai-dotfiles'))
-        self.assertEqual(owned[str(self.daily_log)], str(self.repo / 'skills/daily-log/scripts/daily_log.py'))
+        self.assertEqual(owned[str(self.teardown)], str(self.repo / 'skills/web-teardown/scripts/web_teardown.py'))
         self.assertFalse(old.exists())
         self.install(apply=True, uninstall=True)
         self.assertEqual(self.links(), {})
@@ -465,7 +465,7 @@ class InstallSkillsTest(unittest.TestCase):
     def test_command_path_hint_and_moved_repo(self):
         self.install()
         self.assertIn('Hint: add', self.output)
-        self.assertIn('ai-dotfiles and daily-log', self.output)
+        self.assertIn('ai-dotfiles and web-teardown', self.output)
         self.install(path_env=f'/usr/bin{os.pathsep}{self.command.parent}/')
         self.assertNotIn('Hint', self.output)
         self.install(apply=True)
@@ -473,7 +473,22 @@ class InstallSkillsTest(unittest.TestCase):
         self.repo.rename(moved)
         self.assertEqual(self.install(('claude',), apply=True, repo=moved), 2 + len(skills.COMMANDS) + 1)  # alpha, beta, the commands, receipt
         self.assertEqual(os.readlink(self.command), str(moved / 'scripts/ai-dotfiles'))
-        self.assertEqual(os.readlink(self.daily_log), str(moved / 'skills/daily-log/scripts/daily_log.py'))
+        self.assertEqual(os.readlink(self.teardown), str(moved / 'skills/web-teardown/scripts/web_teardown.py'))
+
+    def test_the_daily_log_command_it_linked_goes_now_that_the_plugin_links_it(self):
+        """daily-log moved to its own plugin, whose step links the command after this one."""
+        self.assertNotIn('daily-log', skills.COMMANDS)
+        self.install(apply=True)
+        old = self.home / skills.BIN / 'daily-log'
+        target = str(self.repo / 'skills/daily-log/scripts/daily_log.py')
+        old.symlink_to(target)
+        receipt = self.home / skills.RECEIPT
+        data = json.loads(receipt.read_text())
+        data['links'][str(old)] = target
+        receipt.write_text(json.dumps(data))
+        self.assertEqual(self.install(apply=True), 2)  # the old link, the receipt
+        self.assertFalse(old.is_symlink())
+        self.assertEqual(self.install(), 0)
 
     def test_the_retired_daily_log_extension_is_removed(self):
         (self.home / '.pi/agent').mkdir(parents=True)
