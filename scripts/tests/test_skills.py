@@ -475,6 +475,22 @@ class InstallSkillsTest(unittest.TestCase):
         self.assertEqual(os.readlink(self.command), str(moved / 'scripts/ai-dotfiles'))
         self.assertEqual(os.readlink(self.teardown), str(moved / 'skills/web-teardown/scripts/web_teardown.py'))
 
+    def test_retired_links_are_the_retired_commands_it_still_owns_in_place(self):
+        self.install(apply=True)
+        old = self.home / skills.BIN / 'daily-log'
+        target = str(self.repo / 'skills/daily-log/scripts/daily_log.py')
+        self.assertEqual(skills.retired_links(self.home), set())
+        old.symlink_to(target)
+        self.assertEqual(skills.retired_links(self.home), set())  # not in the receipt: not ours
+        receipt = self.home / skills.RECEIPT
+        data = json.loads(receipt.read_text())
+        data['links'][str(old)] = target
+        receipt.write_text(json.dumps(data))
+        self.assertEqual(skills.retired_links(self.home), {old})
+        old.unlink()
+        old.symlink_to(self.root / 'elsewhere')
+        self.assertEqual(skills.retired_links(self.home), set())  # changed by hand: no longer ours
+
     def test_the_daily_log_command_it_linked_goes_now_that_the_plugin_links_it(self):
         """daily-log moved to its own plugin, whose step links the command after this one."""
         self.assertNotIn('daily-log', skills.COMMANDS)

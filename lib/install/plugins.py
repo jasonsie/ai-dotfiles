@@ -644,14 +644,10 @@ class Links:
 
 
 def given_up_by_skills(home):
-    """The links in ~/.local/bin the skills step still owns but no longer wants (its RETIRED_COMMANDS,
-    daily-log once). It runs first and removes them, so a name one of them holds is free to take;
-    a dry run, which removes nothing, plans to replace it."""
+    """The command links the skills step gives up (daily-log once). It runs first and removes them,
+    so a name one of them holds is free to take; a dry run, which removes nothing, plans to replace it."""
     import skills  # here, not at the top: herdr-title imports this module for SHARE alone
-    receipt = home / skills.RECEIPT
-    owned = json.loads(receipt.read_text())['links'] if receipt.is_file() else {}
-    paths = (home / BIN / name for name in skills.RETIRED_COMMANDS)
-    return {path for path in paths if str(path) in owned and installer.state(path) == ('link', owned[str(path)])}
+    return skills.retired_links(home)
 
 
 def commands_plan(home, selected, listed, records, look, runner, which, full):
