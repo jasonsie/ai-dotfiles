@@ -137,7 +137,7 @@ paragraph and the one above it into each one's brief.
 ## Looking closer
 
 Read-only and short; each takes `--run <name>`, before or after the view, for a kept run. A `<page>` is a page id, a page
-template or a captured address; it stands for its template.
+template, one of its kinds of address or a captured address; it stands for its template.
 
 | Command | Shows |
 |---|---|

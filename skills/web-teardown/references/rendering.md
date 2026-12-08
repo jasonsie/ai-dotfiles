@@ -47,7 +47,7 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   cache was warm: `timeline.md` "Bytes" then says, by type, which requests and bytes came from the
   cache (also the flags `from_cache`, `cached_bytes`). A load without `warm_after` is cold only as
   far as the run knows: a journey or `ab` visit before `capture` warms the cache too.
-- `anatomy`, `render-context`, `bootstrap`, `client-only`: per page template (a kind of address
+- `anatomy`, `render-context`, `bootstrap`, `client-only`: per page template (a layout
   among the captured pages; the item's page is its first). `anatomy` names the folder
   `anatomy/<page>/` beside the report: `document.md` (first response, loading order, render markers,
   region tree with server and rendered text, inline payloads), `scripts.md` (who loaded each
