@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from . import Refusal, analyze, browser, capture, checks, cleanup, crawl, inspect, journeys, keyboard, runs, tools, unpack
+from . import Refusal, analyze, browser, capture, checks, cleanup, crawl, inspect, journeys, keyboard, runs, sources, tools, unpack
 
 
 def parser() -> argparse.ArgumentParser:
@@ -50,6 +50,12 @@ def parser() -> argparse.ArgumentParser:
     unpacking = steps.add_parser('unpack', help='split one served bundle into modules with wakaru (private)')
     unpacking.add_argument('script', help="the script's address, as the evidence names it")
     unpacking.add_argument('--run', help='a kept run (default: the run in progress)')
+    source = steps.add_parser('source', help='the documented sources a report cites')
+    adding = source.add_subparsers(dest='action', required=True).add_parser(
+        'add', help="fetch a source and record its title, date and retrieval time in the run")
+    adding.add_argument('url', help='a page the makers published; never the site under study')
+    adding.add_argument('--supports', required=True, help='what it backs in the report')
+    adding.add_argument('--run', help='a kept run (default: the run in progress)')
     inspect.add_parser(steps)
     steps.add_parser('end', help="close the browser, delete its profile, end the run")
     steps.add_parser('sweep', help='delete runs older than 14 days and browsers left by ended runs')
@@ -82,6 +88,8 @@ def main(argv: list[str]) -> int:
             return analyze.analyze(args.run)
         if args.command == 'unpack':
             return unpack.unpack(args.script, args.run)
+        if args.command == 'source':
+            return sources.add(args.url, args.supports, args.run)
         if args.command == 'inspect':
             return inspect.inspect(args)
         if args.command == 'end':
