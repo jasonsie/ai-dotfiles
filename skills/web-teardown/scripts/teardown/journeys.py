@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import datetime
 import json
 
-from . import Refusal, browser, redact, runs
+from . import Refusal, browser, page_probes, redact, runs
 from .paths import private_folder
 
 STATE = ('/* web-teardown state */ (() => { let local = [], session = []; '
@@ -60,6 +60,7 @@ def begin(label: str, by: str) -> int:
     before = state(run)[0]
     before['calls'] = len(before.get('calls') or [])  # where the step's own calls start in the recorder's log
     (folder / 'before.json').write_text(json.dumps(before, indent=1, ensure_ascii=False) + '\n')
+    page_probes.save_markup(run, folder / 'before.html')
     browser.run(run, ['network', 'requests', '--clear'])
     notes['open_step'] = step
     runs.save_notes(run, notes)
@@ -88,6 +89,7 @@ def end() -> int:
         call['url'] = redact.scrub_address(str(call.get('url', '')))
     (folder / 'calls.json').write_text(json.dumps(calls, indent=1, ensure_ascii=False) + '\n')  # call stacks: private
     (folder / 'after.json').write_text(json.dumps(after, indent=1, ensure_ascii=False) + '\n')
+    page_probes.save_markup(run, folder / 'after.html')
     (folder / 'cookies.json').write_text(json.dumps(jar, indent=1, ensure_ascii=False) + '\n')  # values: private
     (folder / 'storage.json').write_text(json.dumps(browser.storage(run), indent=1, ensure_ascii=False) + '\n')
     try:

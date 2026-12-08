@@ -2,7 +2,8 @@
 
 A step's change: how the page moved (a full load, a client-side History API navigation, or none),
 its address and title before and after, the text the page gained or lost, the cookies and storage
-keys added or removed (names only), and the API calls and other requests it caused.
+keys added or removed (names only), the API calls and other requests it caused, and how many of each
+repeated structure (the design draft's, such as a card) stood before and after.
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .. import redact, step_triggers
+from .. import cards, redact, step_triggers
 from . import api
 
 QUESTION = 'flows'
@@ -45,7 +46,8 @@ def analyze_run(run: Path, evidence) -> None:
 def read(folder: Path) -> dict:
     load = lambda name: json.loads((folder / name).read_text()) if (folder / name).is_file() else {}  # noqa: E731
     return {'folder': folder, 'record': load('step.json'), 'before': load('before.json'), 'after': load('after.json'),
-            'requests': load('requests.json') or []}
+            'requests': load('requests.json') or [],
+            'cards': cards.counted(folder / 'before.html', folder / 'after.html')}
 
 
 def short(address: str, own: str) -> str:
@@ -90,7 +92,8 @@ def change(step: dict, own: str) -> dict:
             'telemetry': beacons or None, 'cookies added': gained('cookies') or None,
             'cookies removed': lost('cookies') or None, 'storage added': stored or None,
             'storage removed': unstored or None, 'text change': f'{text:+,} characters' if text else None,
-            'history': [f"{entry.get('type')} {short(str(entry.get('url', '')), own)}" for entry in history][:6] or None}
+            'history': [f"{entry.get('type')} {short(str(entry.get('url', '')), own)}" for entry in history][:6] or None,
+            'cards': step['cards'] or None}
 
 
 def triggers(step: dict, own: str, served) -> list[str] | None:
