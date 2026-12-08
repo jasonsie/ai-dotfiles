@@ -35,7 +35,17 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   `first_load_lcp_ms` are the first load's paints from its trace, the same as the timeline's
   milestones; `loads` says whether the two `agree` or `disagree` (more than 50 ms and a quarter
   apart). Quote the first load for what an arriving visitor waited, and name the load with any
-  paint time. Production builds report no hydration time; say so as an open point.
+  paint time. Its hydration time is the reload's, and production builds report none: take hydration
+  from the `hydration` item.
+- `hydration`: per page, when the first load's hydration ended, from what the page itself showed: its
+  own hydration mark or measure (`Next.js-hydration`), or the last server `ngh` annotation leaving the
+  DOM (`end_ms`). `not seen` or `not measured` (the flag `measured` is false) is an open point, with
+  its reason: never fill it from long tasks or paint times.
+- `input-delay`: per page, from the first load's trace: how long an input at first contentful paint
+  waits (`wait_ms`), and the long tasks from that paint on (`long_tasks`, `busy_ms`,
+  `longest_wait_ms`, `last_task_end_ms`). With a hydration end, `looks_ready_ms` is how long the page
+  looked ready before it was hydrated. Only tasks over 50 ms are counted, on the machine that ran the
+  capture, with the cache `warm_after` says it had.
 - `hint`: a candidate strategy computed from the rest. Confirm it or overrule it with your reasons.
 - `timeline`: one per page template. It names `anatomy/<page>/timeline.md` in the report folder
   (waterfall, request graph, bytes, every request with its trigger); the same as JSON is under
@@ -109,7 +119,8 @@ names what to open and what to write down. Every fact you write gets its anchor
    what a crawler or a visitor without JavaScript does not get.
 7. **Timing.** The waterfall's milestones (first load) and the `vitals` item (reload): when the first paint happened
    relative to the first script, and how long until the main script had run. A first paint before
-   any app script is proof the HTML alone painted the page.
+   any app script is proof the HTML alone painted the page. For a server-rendered page, say how long
+   it looks ready but is not (`hydration`, `input-delay`), and what covers the gap (event replay).
 
 Close each step only when its facts have anchors; a step you cannot anchor moves to open points.
 

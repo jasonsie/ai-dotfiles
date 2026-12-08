@@ -184,5 +184,64 @@ class Traces(Case):
         self.assertIn("no request for the page's document", found['p02'])
 
 
+def traced(fcp=300, tasks=()):
+    return {**TRACED, 'paint': {} if fcp is None else {'first_contentful_paint': fcp},
+            'long_tasks': [{'start_ms': start, 'ms': ms} for start, ms in tasks]}
+
+
+def log(marks=(), removed=0, last=None):
+    return {'calls': [], 'hydration': {'marks': [{'name': name, 'end': end} for name, end in marks],
+                                       'removed': removed, 'last': last}}
+
+
+class Readiness(Case):
+    def one(self, kind):
+        [item] = self.items('rendering', kind)
+        return item
+
+    def test_hydration_ends_at_the_pages_last_own_signal(self):
+        self.page(1, trace_summary=traced(), page_log=log(
+            marks=[('Next.js-before-hydration', 200), ('Next.js-hydration', 900), ('hydrate-start', 2000),
+                   ('query-dehydrate', 3000)], removed=18, last=850))
+        item = self.one('hydration')
+        self.assertEqual(item['flags'], {'measured': True, 'end_ms': 900})
+        self.assertEqual(item['value'], "900 ms: the page's own Next.js-hydration ends at 900 ms; "
+                         'the last of 18 ngh annotations removed left the DOM at 850 ms')
+
+    def test_an_early_input_waits_out_the_long_tasks_around_it(self):
+        self.page(1, trace_summary=traced(tasks=[(100, 60), (250, 200), (600, 300)]),
+                  page_log=log(removed=2, last=880))
+        item = self.one('input-delay')
+        self.assertEqual(item['flags'], {'measured': True, 'fcp_ms': 300, 'wait_ms': 150, 'long_tasks': 2,
+                                         'busy_ms': 450, 'longest_wait_ms': 300, 'last_task_end_ms': 900,
+                                         'looks_ready_ms': 580})
+        self.assertIn('an input at first contentful paint (300 ms) waits 150 ms', item['value'])
+        self.assertIn('hydration ends at 880 ms, 580 ms after that paint', item['value'])
+
+    def test_a_page_with_no_signal_and_no_long_task_claims_no_hydration(self):
+        self.page(1, trace_summary=traced(), page_log=log())
+        questions = self.analyze()
+        found = {item['kind']: item for item in questions['rendering']}
+        self.assertEqual(found['hydration']['flags'], {'measured': False})
+        self.assertIn('not seen', found['hydration']['value'])
+        self.assertIn('no long task from first contentful paint (300 ms) on', found['input-delay']['value'])
+        self.assertNotIn('looks_ready_ms', found['input-delay']['flags'])
+
+    def test_what_was_not_recorded_is_not_measured_and_says_why(self):
+        self.page(1, record={'untraced': 'the trace did not start'})
+        self.page(2, '/about', page_log={'calls': []}, trace_summary=traced(fcp=None))
+        questions = self.analyze()['rendering']
+        for page, hydration, delay in (('p01', 'the page recorder kept no log', 'no load trace (the trace did not start)'),
+                                       ('p02', 'recorded no hydration signals', 'no first contentful paint')):
+            found = {item['kind']: item for item in questions if item['page'] == page}
+            self.assertIn(hydration, found['hydration']['value'])
+            self.assertIn(delay, found['input-delay']['value'])
+            self.assertEqual(found['input-delay']['flags'], {'measured': False})
+
+    def test_a_mark_name_carrying_a_secret_is_not_quoted(self):
+        self.page(1, page_log=log(marks=[('hydrate https://fixture.invalid/?token=FAKE-TOKEN', 40)]))
+        self.assertNotIn('FAKE-TOKEN', json.dumps(self.analyze()))
+
+
 if __name__ == '__main__':
     unittest.main()
