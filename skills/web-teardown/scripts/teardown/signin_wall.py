@@ -1,0 +1,28 @@
+"""Sign-in walls: a dialog that asks the visitor to sign in and keeps them from the page behind it.
+
+The page probe answers counts and flags only, never the dialog's words. A dialog asks to sign in
+when it holds a password field, a "Continue with <provider>" button, or a name or email field beside
+sign-in words; it blocks the page when the page cannot scroll or clicks cannot reach it.
+"""
+from __future__ import annotations
+
+BLOCKED_SHARE = 0.8  # of the sampled points: a bar above the overlay may keep one
+
+
+def read(answer) -> dict | None:
+    """The first wall in a probe's answer, as an evidence item's value and flags; None when there is none."""
+    if not isinstance(answer, dict):
+        return None
+    locked = bool(answer.get('scroll_locked'))
+    for dialog in answer.get('dialogs') or []:
+        password, providers = bool(dialog.get('password')), dialog.get('providers') or 0
+        if not (password or providers or dialog.get('identifier') and dialog.get('asks_sign_in')):
+            continue
+        intercepted = (dialog.get('blocked_points') or 0) >= BLOCKED_SHARE * (dialog.get('points') or 1)
+        if not (locked or intercepted):
+            continue
+        how = [words for words, found in (('scroll locked', locked), ('clicks intercepted', intercepted)) if found]
+        return {'value': f"blocked by sign-in: a dialog with a sign-in form; {', '.join(how)}",
+                'flags': {'password field': password, 'provider buttons': providers, 'scroll locked': locked,
+                          'clicks intercepted': intercepted}}
+    return None

@@ -90,5 +90,51 @@ class CardCounts(Run):
         self.assertIsNone(step['flags'].get('cards'))
 
 
+def wall(**changes):
+    """What the page probe answers for one open dialog."""
+    dialog = {'kind': 'dialog', 'password': 1, 'identifier': 1, 'providers': 2, 'asks_sign_in': True,
+              'covers': 0.2, 'blocked_points': 5, 'points': 5, **changes}
+    return {'wall.json': {'scroll_locked': True, 'dialogs': [dialog]}}
+
+
+class SignInWall(Run):
+    def walls(self):
+        return self.evidence('flows', 'sign-in-wall')
+
+    def test_a_wall_that_appears_during_a_step_is_an_item_and_marks_the_step(self):
+        self.step(1, 'scroll', {'wall.json': {'scroll_locked': False, 'dialogs': []}}, wall())
+        [found] = self.walls()
+        self.assertEqual(found['name'], 'j01/s01 scroll')
+        self.assertEqual(found['value'], 'blocked by sign-in: a dialog with a sign-in form; scroll locked, '
+                                         'clicks intercepted')
+        self.assertEqual(found['flags'], {'password field': True, 'provider buttons': 2, 'scroll locked': True,
+                                          'clicks intercepted': True})
+        [step] = self.evidence('flows', 'step')
+        self.assertEqual(step['flags']['blocked'], 'blocked by sign-in')
+
+    def test_a_wall_already_there_when_the_step_began_is_not_the_steps_doing(self):
+        self.step(1, 'scroll', wall(), wall())
+        self.assertEqual(self.walls(), [])
+        [step] = self.evidence('flows', 'step')
+        self.assertEqual(step['flags']['blocked'], 'blocked by sign-in since before the step')
+
+    def test_a_wall_after_a_load_is_an_item_of_its_page(self):
+        self.write('capture/p01/wall.json', wall(password=0, identifier=0)['wall.json'])
+        [found] = self.walls()
+        self.assertEqual((found['page'], found['name']), ('p01', 'after the load'))
+        self.assertEqual(found['source'], {'load': 'first', 'file': 'wall.json'})
+
+    def test_what_does_not_ask_to_sign_in_or_does_not_block_is_no_wall(self):
+        for what, changes, locked in (
+                ('a newsletter box', {'password': 0, 'providers': 0, 'asks_sign_in': False}, True),
+                ('a sign-in popover the page works around', {'blocked_points': 0}, False),
+                ('a dialog without a form', {'password': 0, 'identifier': 0, 'providers': 0}, True)):
+            with self.subTest(what):
+                answer = wall(**changes)['wall.json']
+                answer['scroll_locked'] = locked
+                self.write('capture/p01/wall.json', answer)
+                self.assertEqual(self.walls(), [])
+
+
 if __name__ == '__main__':
     unittest.main()
