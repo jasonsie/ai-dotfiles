@@ -101,5 +101,6 @@ After `analyze`, before part 1 ([report.md](../report.md), "Observed, inferred, 
 - **Places, in order:** the company's engineering blog and talks; its GitHub organisation (a
   repository the footer or a source-map path names); the framework's showcase or case studies;
   conference talks (a search for `"<company>" <topic> talk`); the playbook's own list.
-- **Record each as a D-number** with its date. An old post describes the design of its year:
+- **Record each with `web-teardown source add <url> --supports <text>`**, which gives its D-number
+  and date; never the site under study. An old post describes the design of its year:
   compare it with the capture, and a clash becomes an open point.
