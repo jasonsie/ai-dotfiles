@@ -10,7 +10,7 @@ from . import browser
 # What was typed never leaves the page: some frameworks mirror it into the value attribute.
 MARKUP = ('/* web-teardown markup */ (() => { const copy = document.implementation.createHTMLDocument("")'
           '.importNode(document.documentElement, true); '
-          'for (const field of copy.querySelectorAll("input, textarea, [contenteditable]")) { '
+          'for (const field of copy.querySelectorAll("input, textarea, [contenteditable]:not([contenteditable=false])")) { '
           'if (field.tagName === "INPUT") field.removeAttribute("value"); else field.textContent = ""; } '
           'return copy.outerHTML; })()')
 

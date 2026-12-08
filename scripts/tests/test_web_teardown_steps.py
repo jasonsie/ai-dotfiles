@@ -93,7 +93,7 @@ class CardCounts(Run):
 def wall(**changes):
     """What the page probe answers for one open dialog."""
     dialog = {'kind': 'dialog', 'password': 1, 'identifier': 1, 'providers': 2, 'asks_sign_in': True,
-              'covers': 0.2, 'blocked_points': 5, 'points': 5, **changes}
+              'covers': 0.4, 'blocked_points': 5, 'points': 5, **changes}
     return {'wall.json': {'scroll_locked': True, 'dialogs': [dialog]}}
 
 
@@ -128,6 +128,7 @@ class SignInWall(Run):
         for what, changes, locked in (
                 ('a newsletter box', {'password': 0, 'providers': 0, 'asks_sign_in': False}, True),
                 ('a sign-in popover the page works around', {'blocked_points': 0}, False),
+                ('a small sign-up box beside a locked app shell', {'blocked_points': 0, 'covers': 0.05}, True),
                 ('a dialog without a form', {'password': 0, 'identifier': 0, 'providers': 0}, True)):
             with self.subTest(what):
                 answer = wall(**changes)['wall.json']
