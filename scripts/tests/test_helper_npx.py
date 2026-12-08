@@ -15,6 +15,7 @@ import unittest
 
 from support import ROOT
 from test_helper_run import SKILL_A, tree
+from helper import run  # noqa: E402  (test_helper_run puts lib/ on the path)
 
 NODE = shutil.which('node') and shutil.which('npm')
 VERSION = json.loads((ROOT / 'package.json').read_text())['version']
@@ -78,6 +79,17 @@ class Npx(unittest.TestCase):
         self.assertEqual(SKILL_A.encode(), (self.home / '.claude/skills/alpha/SKILL.md').read_bytes())
         self.assertIn('kit', json.loads((self.person / 'config.lock.json').read_text())['plugins'])
         self.assertEqual(0, self.npx('check').returncode)
+
+    def test_a_run_writes_what_the_run_called_directly_writes(self):
+        self.assertEqual(0, self.npx().returncode)
+        person, fetched, home = (self.root / name for name in ('direct-config', 'direct-fetched', 'direct-home'))
+        person.mkdir()
+        shutil.copy2(self.person / 'config.json', person / 'config.json')
+        shutil.copytree(self.kit, fetched / 'kit')
+        home.mkdir()
+        run.apply(run.plan(person, fetched, home), ask=None)
+        self.assertEqual(tree(home, index=True), tree(self.home, index=True))
+        self.assertEqual((person / 'config.lock.json').read_bytes(), (self.person / 'config.lock.json').read_bytes())
 
     def test_check_writes_nothing_and_fails_while_the_plan_is_not_empty(self):
         before = tree(self.home), tree(self.person)
