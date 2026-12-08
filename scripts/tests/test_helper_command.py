@@ -1,0 +1,126 @@
+"""The installer's command (#208): run, check, needed and record over the three folders.
+
+Run: python3 -m unittest discover -s scripts/tests -p 'test_helper_command.py' -v
+"""
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import unittest
+
+from support import ROOT
+from test_helper_run import Folders, tree
+from helper import command, run  # noqa: E402  (test_helper_run puts lib/ on the path)
+
+
+class Command(Folders):
+
+    def command(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            status = command.main([*argv, '--person', str(self.person), '--fetched', str(self.fetched),
+                                   '--home', str(self.home)])
+        return status, out.getvalue(), err.getvalue()
+
+    def state(self):
+        return tree(self.home, index=True), tree(self.person, index=True)
+
+    def test_check_writes_nothing_and_fails_while_the_plan_is_not_empty(self):
+        before = self.state()
+        status, out, _ = self.command('check')
+        self.assertEqual(1, status)
+        self.assertIn('skills/alpha/SKILL.md', out)
+        self.assertEqual(before, self.state())
+
+    def test_run_writes_the_plan_and_check_then_passes(self):
+        status, _, _ = self.command('run')
+        self.assertEqual(0, status)
+        self.assertTrue((self.home / '.claude/skills/alpha/SKILL.md').is_file())
+        before = self.state()
+        status, out, _ = self.command('check')
+        self.assertEqual((0, before), (status, self.state()))
+        self.assertTrue(out.startswith('nothing to do'))
+
+    def test_run_writes_what_the_run_called_directly_writes(self):
+        self.command('run')
+        written = self.state()
+        for folder in (self.home, self.person):
+            for path in sorted(folder.rglob('*'), reverse=True):
+                path.rmdir() if path.is_dir() else path.unlink()
+        self.write_config(plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        run.apply(self.plan(), ask=None)
+        self.assertEqual(written, self.state())
+
+    def test_needed_names_each_plugin_to_fetch_and_none_that_exists(self):
+        _, out, _ = self.command('needed')
+        self.assertEqual([{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1', 'tag': None}],
+                         [json.loads(line) for line in out.splitlines()])
+        self.command('run')
+        self.assertEqual((0, '', ''), self.command('needed'))
+
+    def test_record_writes_each_items_tree_checksum(self):
+        self.command('record')
+        self.assertEqual({'kit': run.tree_checksum(self.fetched / 'kit')},
+                         json.loads((self.fetched / 'checksums.json').read_text()))
+        status, out, _ = self.command('check')
+        self.assertEqual(1, status)
+        self.assertNotIn('blocked', out)
+
+    def test_a_bad_config_is_one_line_and_a_failure(self):
+        self.write_raw({'apps': {}, 'plugins': [], 'unknown': 1})
+        status, out, err = self.command('check')
+        self.assertEqual((1, ''), (status, out))
+        self.assertEqual(1, len(err.splitlines()))
+        self.assertIn('unknown field "unknown"', err)
+
+
+class InstallScript(Folders):
+    """install.sh as a person runs it: from their folder, the fetched items beside it in plugins/."""
+
+    def setUp(self):
+        super().setUp()
+        self.bundle = self.home.parent / 'bundle'
+        self.bundle.mkdir()
+        shutil.copy2(ROOT / 'install.sh', self.bundle / 'install.sh')
+        (self.bundle / 'lib').symlink_to(ROOT / 'lib')
+        shutil.copytree(self.fetched, self.bundle / 'plugins')
+        self.fakes = self.home.parent / 'fakes'
+        self.fakes.mkdir()
+
+    def fake(self, name, script):
+        (self.fakes / name).write_text(f'#!/bin/sh\n{script}\n')
+        (self.fakes / name).chmod(0o755)
+
+    def install(self, *argv):
+        env = {**os.environ, 'HOME': str(self.home), 'PATH': f'{self.fakes}{os.pathsep}{os.environ["PATH"]}'}
+        return subprocess.run(['sh', str(self.bundle / 'install.sh'), *argv], cwd=self.person, env=env,
+                              capture_output=True, text=True)
+
+    def test_it_runs_the_plan_over_the_items_beside_it(self):
+        checked = self.install('check')
+        self.assertEqual(1, checked.returncode, checked.stderr)
+        self.assertIn('skills/alpha/SKILL.md', checked.stdout)
+        self.assertEqual({}, tree(self.home))
+        self.assertEqual(0, self.install().returncode)
+        self.assertTrue((self.home / '.claude/skills/alpha/SKILL.md').is_file())
+        self.assertEqual(0, self.install('check').returncode)
+
+    def test_without_python_3_11_it_says_so_in_one_line_and_writes_nothing(self):
+        self.fake('python3', 'exit 1')
+        result = self.install()
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual(['ai-dotfiles: needs Python 3.11 or newer as python3; nothing was installed'],
+                         result.stderr.splitlines())
+        self.assertEqual(({}, False), (tree(self.home), (self.person / 'config.lock.json').exists()))
+
+    def test_on_windows_it_says_so_in_one_line(self):
+        self.fake('uname', 'echo MINGW64_NT-10.0')
+        result = self.install()
+        self.assertEqual((1, ['ai-dotfiles: Windows is not supported; run it in WSL']),
+                         (result.returncode, result.stderr.splitlines()))
+
+
+if __name__ == '__main__':
+    unittest.main()

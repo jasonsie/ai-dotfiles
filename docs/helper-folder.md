@@ -1,6 +1,6 @@
 # A person's folder: the fields
 
-The installer's code is in `lib/helper/` until the switch (#208), when the old installer in `lib/install/`
+The installer's code is in `lib/helper/` until the switch (#213), when the old installer in `lib/install/`
 goes and the folder becomes `lib/installer/`.
 
 The installer is the command that sets up a person's AI tools from a folder they own. That folder holds three
@@ -12,6 +12,28 @@ The installer is being built (spec #191). Today it places three kinds of thing f
 commands and personas, the person's `rules.md` and `home/` files, the settings keys and the MCP servers, for
 four apps: Claude Code, Codex, Pi and Antigravity. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
 working as later tickets give them their effect.
+
+## Running it
+
+In your folder, with Node and npm, Python 3.11 as `python3`, and `git` for a repo source (npm runs it to
+fetch one):
+
+```text
+npx ai-dotfiles          fetch, plan, wait when a file is replaced or removed, write
+npx ai-dotfiles check    fetch and plan; nothing written; exit 1 while the plan is not empty
+```
+
+The command reads `config.json`, fetches the installer `installer` names and each plugin that does not exist
+yet into one temporary folder, runs that installer's `install.sh` on your folder, and removes the temporary
+folder, whatever happened. Each fetch is `npm pack` with the package's scripts turned off; its checksum is
+recorded for the security check. A repo source is fetched at the tag `v<version>`, or at the entry's `tag`; a
+folder source as it is; a registry name at its exact version. A fetched installer of another version than the
+one named stops the run. Windows is refused in one line; so is a `python3` older than 3.11, before anything
+is written.
+
+`install.sh` is one file with two callers: the command, and a person who runs it from their folder with the
+fetched plugins beside it in `plugins/` (`<that folder>/install.sh [run|check]`). The installer's package is
+`ai-dotfiles` on npm, its version in `package.json`; a release is the tag `v<version>`.
 
 ## `config.json`
 
