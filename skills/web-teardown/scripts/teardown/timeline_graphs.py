@@ -8,12 +8,15 @@ from __future__ import annotations
 import re
 from urllib.parse import urlsplit
 
+from .questions import api
+
 BARS = 60
 NODES = 60
 LABEL = 40
 SLICES = 7
 GRAPHED = ('document', 'stylesheet', 'script', 'fetch', 'xhr', 'ping', 'websocket', 'eventsource')
 BLOCKING = ('blocking', 'in_body_parser_blocking')
+CALLS = ('fetch', 'xhr', 'websocket', 'eventsource')  # not pings: a beacon is telemetry
 MILESTONES = ('first_contentful_paint', 'largest_contentful_paint', 'dom_content_loaded', 'load')
 
 
@@ -35,6 +38,36 @@ def waterfall(found: dict) -> list[str]:
 def request_graph(found: dict) -> list[str]:
     """Documents, stylesheets, scripts and calls, each joined to what asked for it; dashed where inferred."""
     rows = [row for row in found['requests'] if row['type'] in GRAPHED and row['method'] != 'OPTIONS']
+    return flowchart(found, rows) + left_out(len(rows) - NODES, 'document, stylesheet, script or call')
+
+
+def trimmed_graph(found: dict) -> list[str]:
+    """The request graph cut to the document, what blocks rendering, the API calls and, through each
+    one's trigger, whatever they wait on."""
+    rows = [row for row in found['requests'] if row['method'] != 'OPTIONS']
+    first = {}
+    for row in rows:
+        first.setdefault(row['url'], row)
+    waiting = [row['url'] for row in rows
+               if row['url'] == found['document'] or row['render_blocking'] in BLOCKING or is_api_call(row)]
+    kept = set()
+    while waiting:
+        address = waiting.pop()
+        if address in first and address not in kept:
+            kept.add(address)
+            waiting.append(first[address]['trigger']['file'])
+    chosen = [row for row in rows if row['url'] in kept]
+    return flowchart(found, chosen, kept) + left_out(len(chosen) - NODES, 'request kept by the trim')
+
+
+def is_api_call(row: dict) -> bool:
+    entry = {'request': {'url': row['url']}, '_resourceType': 'EventSource' if row['type'] == 'eventsource' else None}
+    return row['type'] in CALLS and not api.is_telemetry(entry)
+
+
+def flowchart(found: dict, rows: list[dict], among: set[str] | None = None) -> list[str]:
+    """The rows as nodes with the edges that asked for them; `among` keeps where an address is written
+    from adding a node outside it."""
     nodes: dict[str, str] = {}
     lines, edges = ['flowchart LR'], []
 
@@ -55,9 +88,9 @@ def request_graph(found: dict) -> list[str]:
         if asked['how'] == 'inferred':
             words += ', inferred'
         edges.append(edge(node(asked['file']), target, words, dashed))
-        if row['named']:
+        if row['named'] and (among is None or row['named']['file'] in among):
             edges.append(edge(node(row['named']['file']), target, f"address written L{row['named']['line']}", True))
-    return fenced(lines + edges) + left_out(len(rows) - NODES, 'document, stylesheet, script or call')
+    return fenced(lines + list(dict.fromkeys(edges)))
 
 
 def edge(source: str, target: str, words: str, dashed: bool) -> str:

@@ -105,5 +105,44 @@ class Layouts(Run):
         self.assertEqual([t['pages'] for t in templates], [['p1'], ['p2'], ['p3'], ['p4']])
 
 
+def traced(address, resource, blocking='non_blocking', by=None, kind='parser', method='GET'):
+    return {'url': address, 'method': method, 'resource_type': resource, 'priority': 'High', 'render_blocking': blocking,
+            'preload': False, 'from_cache': False, 'from_service_worker': False, 'transfer': 100,
+            'initiator': {'type': kind, 'url': by, 'line': 3, 'column': 1} if by else None}
+
+
+class TrimmedGraph(Run):
+    def graphs(self, trace=True):
+        home, style, app, data = (SITE + path for path in ('/', '/base.css', '/app.js', '/data.js'))
+        lazy, logo, items, beacon = (SITE + path for path in ('/lazy.js', '/logo.png', '/api/items', '/collect'))
+        files = [(style, 'Stylesheet'), (app, 'Script'), (data, 'Script'), (lazy, 'Script'), (logo, 'Image'),
+                 (items, 'Fetch'), (beacon, 'Fetch')]
+        rows = [traced(home, 'Document', 'blocking'), traced(style, 'Stylesheet', 'blocking', home),
+                traced(app, 'Script', by=home), traced(data, 'Script', by=app, kind='script'),
+                traced(lazy, 'Script', by=app, kind='script'), traced(logo, 'Image', by=home)]
+        calls = [{'type': 'fetch', 'method': 'GET', 'url': url, 'at': 20,
+                  'stack': [{'file': script, 'line': 7, 'column': 2}]} for url, script in ((items, data), (beacon, lazy))]
+        self.page('/', GUIDE, entries=[entry(url, resource, at=n) for n, (url, resource) in enumerate(files, 1)],
+                  trace={'requests': rows} if trace else None, log={'calls': calls})
+        self.analyze()
+        text = (self.report / 'anatomy/p1/timeline.md').read_text()
+        trimmed = text.split('## Trimmed request graph')[1].split('## Request graph')[0]
+        return trimmed, text.split('## Request graph')[1].split('## Bytes')[0]
+
+    def test_holds_the_document_blocking_resources_calls_and_what_they_wait_on(self):
+        trimmed, full = self.graphs()
+        for name in ('["/"]', '"base.css"', '"app.js"', '"data.js"', '"items"', 'fetch L7', 'static import L3'):
+            self.assertIn(name, trimmed)
+        for name in ('lazy.js', 'logo.png', 'collect'):
+            self.assertNotIn(name, trimmed)
+        self.assertIn('"lazy.js"', full)
+        self.assertNotIn('Not traced', trimmed)
+
+    def test_says_when_render_blocking_is_unknown(self):
+        trimmed, _ = self.graphs(trace=False)
+        self.assertIn('Not traced', trimmed)
+        self.assertIn('"items"', trimmed)
+
+
 if __name__ == '__main__':
     unittest.main()
