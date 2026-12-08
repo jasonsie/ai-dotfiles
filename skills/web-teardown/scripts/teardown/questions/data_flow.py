@@ -1,6 +1,7 @@
 """Data flow: where a page's data comes from, where it is held and how it reaches the page.
 
-What the server embedded in its HTML (hydration payloads, by shape), the state and client-cache
+What the server embedded in its HTML (hydration payloads, by shape, and the requests a transfer cache
+replays), the state and client-cache
 libraries the code and fingerprints found, client storage by key names, endpoints polled on a timer,
 live channels, and each journey step as action, requests and change. Every value is cut to names
 and shapes: a payload's keys and types, a store's slice names, never a value. The analysis adds up
@@ -15,14 +16,14 @@ import json
 from pathlib import Path
 from statistics import median
 import re
-from urllib.parse import urlsplit
+from urllib.parse import urldefrag, urljoin, urlsplit
 
-from .. import dom, hars, loading, redact
+from .. import dom, hars, loading, redact, regions
 from . import api, flows
 from .security_headers import main_document, source
 
 QUESTION = 'data-flow'
-KINDS = {'hydration', 'state-library', 'client-cache', 'storage', 'polling'}
+KINDS = {'hydration', 'transfer-cache', 'state-library', 'client-cache', 'storage', 'polling'}
 ASSIGNMENT = re.compile(r'(?:window|self|globalThis)\.(__[A-Za-z0-9_]+)\s*=\s*')
 STATE_NAME = re.compile(r'STATE|DATA|STORE|PROPS|CONTEXT|CACHE|^__(?:NUXT|remixContext|staticRouterHydrationData)__?$', re.I)
 FLIGHT = re.compile(r'self\.__next_f\.push\(')
@@ -196,6 +197,26 @@ def hydration(html: str) -> list[tuple[str, str, dict]]:
     return found
 
 
+def transfer_entries(html: str) -> list[tuple[str, str, dict]]:
+    """(payload id, key, entry) of each HTTP response a state payload holds for the client to replay:
+    Angular's transfer cache keeps the body `b` and the address `u` it answered."""
+    parser = Scripts()
+    parser.feed(html)
+    found = []
+    for attributes, text in parser.found:
+        if (attributes.get('type') or '').lower() != 'application/json':
+            continue
+        value = parse(text)
+        for key, item in value.items() if isinstance(value, dict) else ():
+            if isinstance(item, dict) and 'b' in item and isinstance(item.get('u'), str):
+                found.append((attributes.get('id') or 'application/json', key, item))
+    return found
+
+
+def held_shape(body) -> str:
+    return redact.body_shape(body if isinstance(body, str) else json.dumps(body)) or 'string'
+
+
 def parse(text: str, start: int = 0):
     """The JSON object or list at `start`, or None when it is script code instead (a Nuxt 2 function call)."""
     try:
@@ -263,6 +284,7 @@ class Flow:
 
     def __init__(self):
         self.payloads: dict[str, dict] = {}
+        self.replays: dict[tuple[str, str], dict] = {}
         self.areas: dict[str, dict[str, dict]] = {'localStorage': {}, 'sessionStorage': {}}
         self.databases: dict[str, dict] = {}
         self.cookies: dict[str, dict] = {}
@@ -277,6 +299,7 @@ class Flow:
             for name, value, flags in hydration(html):
                 self.payloads.setdefault(name, {'page': page['page'], 'value': value, 'flags': flags,
                                                 'source': {'load': 'first', 'file': where}})
+        self.replayed(page, document, entries, server)
         for area, key, line in read_before_paint(server):
             self.reads[area].setdefault(key_name(key), {
                 'page': page['page'], 'source': {'load': 'first', 'file': 'server HTML (HAR)', 'line': line}})
@@ -293,6 +316,21 @@ class Flow:
                 'page': page['page'], 'httponly': bool(cookie.get('httpOnly')),
                 'source': {'load': 'first', 'file': 'cookies.json'}})
         self.polling(page, entries)
+
+    def replayed(self, page: dict, document: dict | None, entries: list[dict], server: str) -> None:
+        """Each transfer-cache entry with the request it replays, both as the server's HTML writes them,
+        and whether the load that carried it asked for that address all the same."""
+        base = document['request']['url'] if document else page['url']
+        asked = {urldefrag(entry['request']['url'])[0] for entry in entries}
+        for payload_id, key, item in transfer_entries(server):
+            address = urldefrag(urljoin(base, item['u']))[0]
+            name = regions.public_words(f'{payload_id}')[:60]
+            shown = key if key.isdigit() else regions.public_words(key)[:80]  # Angular's key is a hash of the request
+            found = self.replays.setdefault((f'{name} {shown}', redact.url(address)), {
+                'page': page['page'], 'pages': [], 'requested': False, 'key': shown, 'status': item.get('s'),
+                'body': held_shape(item['b']), 'source': {'load': 'first', 'file': f'server HTML (HAR) #{name}'}})
+            found['pages'] += [] if page['page'] in found['pages'] else [page['page']]
+            found['requested'] |= address in asked
 
     def polling(self, page: dict, entries: list[dict]) -> None:
         """Endpoints the page called again and again at an even pace: a timer, not a user."""
@@ -320,6 +358,12 @@ class Flow:
 
         for name, found in self.payloads.items():
             add('hydration', name, found, found['value'], found['flags'])
+        for (name, address), found in self.replays.items():
+            asked = 'asked for it too' if found['requested'] else 'made no request for it'
+            add('transfer-cache', name, found, f"replays {address}; body {found['body']}; the first load {asked}",
+                {'key': found['key'], 'replays': address,
+                 'status': found['status'] if isinstance(found['status'], int) else None,
+                 'requested by the first load': found['requested'], 'pages': found['pages']})
         for name, found in self.libraries(evidence):
             add(found['role'], name, found, found['value'], found['flags'])
         for label, found in self.areas.items():

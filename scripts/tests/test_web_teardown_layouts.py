@@ -144,5 +144,32 @@ class TrimmedGraph(Run):
         self.assertIn('"items"', trimmed)
 
 
+class TransferCache(Run):
+    STATE = {
+        '2815': {'b': '<h1>HELDBODY</h1>', 'h': {}, 's': 200, 'st': 'OK', 'u': '/assets/signals.md.html', 'rt': 'text'},
+        '9001': {'b': {'title': 'HELDVALUE'}, 'h': {}, 's': 200, 'u': SITE + '/api/items?token=HELDTOKEN'},
+        '__nghData__': [{}], 'own-key': {'u': 'not a cached response'}}
+
+    def test_each_entry_is_filed_with_its_key_and_the_request_it_replays(self):
+        server = f'<script id="ng-state" type="application/json">{json.dumps(self.STATE)}</script>' + GUIDE
+        again = entry(SITE + '/api/items?token=HELDTOKEN', 'Fetch', at=5)
+        for path in ('/guide/signals', '/api/core/signal'):
+            self.page(path, GUIDE, server=server, entries=[again])
+        found = self.analyze()
+        items = {item['name']: item for item in found['questions']['data-flow'] if item['kind'] == 'transfer-cache'}
+        self.assertEqual(sorted(items), ['ng-state 2815', 'ng-state 9001'])
+        held, fetched = items['ng-state 2815'], items['ng-state 9001']
+        self.assertEqual(held['flags'], {'key': '2815', 'replays': SITE + '/assets/signals.md.html', 'status': 200,
+                                         'requested by the first load': False, 'pages': ['p1', 'p2']})
+        self.assertEqual(held['value'], f'replays {SITE}/assets/signals.md.html; body string; '
+                                        'the first load made no request for it')
+        self.assertEqual(held['source'], {'load': 'first', 'file': 'server HTML (HAR) #ng-state'})
+        self.assertEqual(fetched['flags']['replays'], SITE + '/api/items?token=<redacted>')
+        self.assertTrue(fetched['flags']['requested by the first load'])
+        self.assertIn('body {title: string}', fetched['value'])
+        for value in ('HELDBODY', 'HELDVALUE', 'HELDTOKEN'):
+            self.assertNotIn(value, self.written())
+
+
 if __name__ == '__main__':
     unittest.main()
