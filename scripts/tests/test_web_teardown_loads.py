@@ -45,8 +45,9 @@ class Browser:
         code, out, err = 0, '', ''
         if args[0] == 'open':
             self.url = args[1]
-        elif args[:2] == ['trace', 'start'] and self.trace == 'no-start':
-            code, err = 1, f'cannot trace in {run}/browser for {SITE}/?token=FAKE-TOKEN'
+        elif args[:2] == ['trace', 'start']:
+            if self.trace == 'no-start':
+                code, err = 1, f'cannot trace in {run}/browser for {SITE}/?token=FAKE-TOKEN'
         elif args[:2] == ['trace', 'stop']:
             sent = {'name': 'ResourceSendRequest', 'ts': 1000, 'pid': 1, 'tid': 1,
                     'args': {'data': {'url': self.url, 'resourceType': 'Document', 'requestId': 'r'}}}
@@ -63,8 +64,6 @@ class Browser:
             elif 'outerHTML' in args[2]:
                 result = '<a href="/about">About</a>'
             out = json.dumps({'data': {'result': result}})
-        else:
-            code = 1
         return subprocess.CompletedProcess(args, code, out, err)
 
 
@@ -130,6 +129,59 @@ class SecondLoad(Case):
         found = self.items('caching', 'second-load', 'all')
         self.assertEqual([(item['page'], item['value']) for item in found],
                          [('p01', '1 from cache'), ('p02', '1 from cache')])
+
+
+TRACED = {'document': f'{SITE}/', 'requests': [
+    {'url': f'{SITE}/', 'method': 'GET', 'start_ms': 0, 'preload': False, 'initiator': None}],
+    'evaluations': [], 'long_tasks': [], 'paint': {}}
+NOTHING = {'document': None, 'requests': [], 'evaluations': [], 'long_tasks': [], 'paint': {}}
+
+
+class Traces(Case):
+    def test_every_page_is_traced_not_only_its_templates_first(self):
+        self.notes(pages=[f'{SITE}/item/1', f'{SITE}/item/2'])
+        self.capturing(lambda: capture.capture([]))
+        for page in self.pages():
+            self.assertIn('trace-summary.json', page['files'])
+            self.assertNotIn('untraced', page)
+
+    def test_the_capture_keeps_why_a_page_has_no_trace(self):
+        for trace, reason in (('no-start', 'the trace did not start'),
+                              ('empty', "the trace holds no request for the page's document")):
+            with self.subTest(trace=trace):
+                self.capturing(lambda: capture.capture([]), trace)
+                [page] = self.pages()
+                self.assertIn(reason, page['untraced'])
+                self.assertIn(f"{page['untraced']}, so triggers are only inferred", page['problems'])
+                self.assertNotIn(str(self.run_folder), page['untraced'])
+                self.assertNotIn('FAKE-TOKEN', page['untraced'])
+
+    def test_a_failed_trace_leaves_no_earlier_summary_behind(self):
+        self.capturing(lambda: capture.capture([]))
+        self.capturing(lambda: capture.capture([]), 'no-start')
+        self.assertNotIn('trace-summary.json', self.pages()[0]['files'])
+
+    def test_a_page_with_no_trace_says_so_in_its_evidence_with_the_reason(self):
+        self.page(1, '/', trace_summary=TRACED)
+        self.page(2, '/about', record={'untraced': f'the trace did not stop: {SITE}/?token=FAKE-TOKEN'})
+        questions = self.analyze()
+        [missing] = [item for item in questions['rendering'] if item['kind'] == 'trace']
+        self.assertEqual((missing['page'], missing['flags']), ('p02', {'traced': False}))
+        self.assertIn('not traced: the trace did not stop', missing['value'])
+        self.assertIn('inferred, not measured', missing['value'])
+        timelines = {item['page']: item['flags'] for item in questions['rendering'] if item['kind'] == 'timeline'}
+        self.assertNotIn('untraced', timelines['p01'])
+        self.assertIn('the trace did not stop', timelines['p02']['untraced'])
+        markdown = (self.report / 'anatomy/p02/timeline.md').read_text()
+        self.assertIn('Not traced (the trace did not stop', markdown)
+        self.assertNotIn('FAKE-TOKEN', json.dumps(questions) + markdown + (self.report / 'evidence.md').read_text())
+
+    def test_an_older_capture_without_a_reason_still_says_why_it_can(self):
+        self.page(1, '/')
+        self.page(2, '/about', trace_summary=NOTHING)
+        found = {item['page']: item['value'] for item in self.items('rendering', 'trace')}
+        self.assertIn('kept no trace of this load and no reason', found['p01'])
+        self.assertIn("no request for the page's document", found['p02'])
 
 
 if __name__ == '__main__':

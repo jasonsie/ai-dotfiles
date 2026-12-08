@@ -42,11 +42,17 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   `anatomy/<page>/` in the run's private folder. A trigger marked observed was seen by the
   recording, the trace or the page recorder; one marked inferred is where the address is written
   in served code, so cite it as inferred. Lines and columns count from 1. The item's `traced` flag
-  says whether a Chrome trace backs it; without one, the Blocking and Priority columns are empty.
+  says whether a Chrome trace backs it; without one, the Blocking and Priority columns are empty and
+  `untraced` says why.
   `warm_after` names pages of the same site the run's browser had loaded before this one, so its
   cache was warm: `timeline.md` "Bytes" then says, by type, which requests and bytes came from the
   cache (also the flags `from_cache`, `cached_bytes`). A load without `warm_after` is cold only as
   far as the run knows: a journey or `ab` visit before `capture` warms the cache too.
+- `trace`: only on a page with no Chrome trace of its first load, with the reason (it did not start,
+  did not stop, held no document request, or an older capture skipped the page). Every other page was
+  traced. On a page with this item, no trigger, blocking, priority or paint was measured by a trace:
+  write its triggers as inferred (a page recorder's call excepted) and the missing timing as an open
+  point with the reason.
 - `anatomy`, `render-context`, `bootstrap`, `client-only`: per page template (a kind of address
   among the captured pages; the item's page is its first). `anatomy` names the folder
   `anatomy/<page>/` beside the report: `document.md` (first response, loading order, render markers,

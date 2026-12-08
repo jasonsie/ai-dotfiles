@@ -267,7 +267,7 @@ def timeline_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
     shown = lambda address: timeline_report.short(address, found['document'])  # noqa: E731
     lines = [heading('timeline', analyzed, template, first),
              f"{len(found['requests'])} requests of the first load; "
-             + ('traced' if found['traced'] else 'not traced: every trigger but a recorded call is inferred')]
+             + ('traced' if found['traced'] else f"not traced ({found.get('untraced') or 'no reason kept'}): every trigger but a recorded call is inferred")]
     if found.get('warm_after'):
         total = found['weights']['total']
         lines.append(f"warm cache: {', '.join(found['warm_after'])} loaded before it; {total['cached']} requests, "
