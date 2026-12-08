@@ -145,9 +145,16 @@ key after the whole plan: Enter goes on, Ctrl-C stops and nothing is written, no
 terminal it never waits, and no flag changes any of this. Backups go in `~/.local/state/ai-dotfiles/helper/backups/<time>/`,
 path for path, never in the person's folder. A link, or a folder where a file goes, stops the run, and nothing
 is written: the helper never writes through a link. A file that already holds what the helper would write is
-left as it is, and the receipt names it only if the helper wrote it before. A file stays in the receipt after its plugin drops it,
-so a later run can remove it. When two plugins hold a skill of one name, the earlier plugin in `config.json`
-places the whole skill.
+left as it is, and the receipt names it only if the helper wrote it before. When two plugins hold a skill of
+one name, the earlier plugin in `config.json` places the whole skill.
 
-Removing is not built yet. Until it is, a plugin taken out of `config.json` keeps its entry in the lock and in
-the receipt, because its files are still on the machine.
+The machine follows the folder. A file the receipt lists that this run does not place, because its plugin or
+its app left `config.json` or a new release dropped it, is removed, and the lock loses a plugin no longer
+named. A file that had replaced one of the person's gives that file back from its backup. A file changed on this
+machine since the helper wrote it is backed up first, and the plan names the backup. A file the receipt does
+not list is never touched, and a file several apps read goes only when the last of them leaves. A run that
+removes anything waits for one key when a terminal is attached, as a replacement does. A skill's folder left
+empty goes too; an app's own folder, such as `~/.claude/skills`, stays even when empty. A file whose backup was
+deleted is removed, and the plan says the backup is gone. There is no uninstall: a `config.json` that names nothing leaves the
+home folder as it was before the first run, apart from the backups, which stay. A plugin the security check
+blocks keeps its files, its lock entry and its receipt entries.
