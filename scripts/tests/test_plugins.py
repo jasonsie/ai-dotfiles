@@ -881,6 +881,29 @@ class PluginsStepTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, f'refusing to replace: {self.link()}'):
                 self.step(write=False)
 
+    def test_one_full_run_hands_daily_log_from_the_skills_step_to_the_plugin(self):
+        """#229: the skills step, which runs first, removes the daily-log link it made; this step
+        then links the plugin's in its place, in one run that writes."""
+        import skills
+        self.listed({'daily-log': {'source': 'jasonsie/daily-log-plugin', 'version': '1.0.1', 'targets': ['pi']}})
+        self.git.bins['jasonsie/daily-log-plugin'] = ['daily-log']
+        self.git.manifests[('jasonsie/daily-log-plugin', 'daily-log--v1.0.1')] = {'name': 'daily-log', 'version': '1.0.1'}
+        self.fake.answers['git ls-remote --exit-code --tags https://github.com/jasonsie/daily-log-plugin'] = (0, 'abc\trefs/tags/x\n', '')
+        repo = Path(self.temp.name) / 'repo'
+        (repo / 'skills').mkdir(parents=True)
+        old = str(repo / 'skills/daily-log/scripts/daily_log.py')
+        link = self.link('daily-log')
+        link.parent.mkdir(parents=True)
+        os.symlink(old, link)
+        (self.home / skills.RECEIPT).parent.mkdir(parents=True, exist_ok=True)
+        (self.home / skills.RECEIPT).write_text(json.dumps({'version': 1, 'links': {str(link): old}}))
+        with redirect_stdout(io.StringIO()):
+            skills.install(self.home, ['pi'], repo, apply=True, path_env='')
+        self.assertFalse(link.is_symlink())
+        self.step()
+        self.assertEqual(os.readlink(link), str(self.checkout('daily-log') / 'bin/daily-log'))
+        self.assertNotIn(str(link), json.loads((self.home / skills.RECEIPT).read_text())['links'])
+
     def test_a_recorded_name_that_no_longer_holds_our_link_is_refused_too(self):
         self.git.bins['jasonsie/web-clipper'] = ['web-clipper']
         self.step()
