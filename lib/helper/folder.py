@@ -14,6 +14,7 @@ import tempfile
 CONFIG = 'config.json'
 LOCK = 'config.lock.json'
 RECEIPT = '.local/installed.json'
+RULES = 'rules.md'
 
 
 class ConfigError(ValueError):

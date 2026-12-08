@@ -19,7 +19,7 @@ from unittest import mock
 from support import ROOT
 
 sys.path.insert(0, str(ROOT / 'lib'))
-from helper import run  # noqa: E402
+from helper import apps, run  # noqa: E402
 from helper.folder import ConfigError  # noqa: E402
 
 SKILL_A = '---\nname: alpha\ndescription: The first skill.\n---\nDo alpha.\n'
@@ -836,6 +836,103 @@ class Removal(Folders):
         self.assertEqual(mine.read_text(), SKILL_A, 'the restore before the failure is undone')
         self.assertEqual((self.person / 'config.lock.json').read_bytes(), lock)
         self.assertTrue((blocked / 'SKILL.md').exists())
+
+
+class Rules(Folders):
+    """rules.md beside config.json is copied to every named app's global rules file (reading 14)."""
+
+    PATHS = {'claude-code': '.claude/CLAUDE.md', 'codex': '.codex/AGENTS.md', 'pi': '.pi/agent/AGENTS.md',
+             'antigravity': '.gemini/GEMINI.md'}
+
+    def name_apps(self, *names):
+        self.write_config(apps=list(names), plugins=[])
+
+    def write_rules(self, text='Write short.\n'):
+        (self.person / 'rules.md').write_text(text)
+
+    def test_every_named_app_gets_rules_md_as_a_file(self):
+        self.name_apps(*self.PATHS)
+        self.write_rules()
+
+        self.apply()
+        for app, path in self.PATHS.items():
+            with self.subTest(app):
+                self.assertFalse((self.home / path).is_symlink())
+                self.assertEqual((self.home / path).read_bytes(), b'Write short.\n')
+        self.assertEqual(self.receipt()['rules']['files']['.gemini/GEMINI.md']['apps'], ['antigravity'])
+        self.assertEqual(self.records(), [])
+
+    def test_an_edit_lands_on_the_next_run_without_a_wait(self):
+        self.write_rules()
+        self.apply()
+        self.write_rules('Write shorter.\n')
+
+        self.assertFalse(self.plan().waits)
+        self.apply(ask=never)
+        self.assertEqual((self.home / '.claude/CLAUDE.md').read_text(), 'Write shorter.\n')
+
+    def test_a_rules_file_there_before_is_backed_up_and_comes_back_when_its_app_leaves(self):
+        mine = self.home / '.codex/AGENTS.md'
+        mine.parent.mkdir(parents=True)
+        mine.write_text('my own rules\n')
+        self.name_apps('claude-code', 'codex')
+        self.write_rules()
+
+        self.assertTrue(self.plan().waits)
+        self.apply()
+        self.assertEqual(mine.read_text(), 'Write short.\n')
+        self.name_apps('claude-code')
+        self.apply()
+        self.assertEqual(mine.read_text(), 'my own rules\n')
+        self.assertTrue((self.home / '.claude/CLAUDE.md').exists())
+
+    def test_no_rules_md_writes_and_removes_nothing_and_says_so(self):
+        self.write_rules()
+        self.apply()
+        (self.person / 'rules.md').unlink()
+
+        plan = self.plan()
+        self.assertEqual(plan.records, [])
+        self.assertIn('no rules.md in the folder', run.render(plan))
+        run.apply(plan, ask=None)
+        self.assertEqual((self.home / '.claude/CLAUDE.md').read_text(), 'Write short.\n')
+
+    def test_rules_md_is_copied_byte_for_byte(self):
+        (self.person / 'rules.md').write_bytes(b'\xff\xfe not UTF-8\r\n')
+        self.apply()
+        self.assertEqual((self.home / '.claude/CLAUDE.md').read_bytes(), b'\xff\xfe not UTF-8\r\n')
+
+    def test_a_link_at_a_rules_path_stops_the_run(self):
+        elsewhere = self.home.parent / 'elsewhere.md'
+        elsewhere.write_text('theirs\n')
+        (self.home / '.claude').mkdir()
+        (self.home / '.claude/CLAUDE.md').symlink_to(elsewhere)
+        self.write_rules()
+
+        with self.assertRaises(RuntimeError):
+            self.apply()
+        self.assertEqual(elsewhere.read_text(), 'theirs\n')
+
+    def test_an_app_with_no_rules_file_is_named(self):
+        declarations = self.home.parent / 'apps'
+        declarations.mkdir()
+        (declarations / 'plain.json').write_text('{"name": "Plain", "skills": "~/.plain/skills"}')
+        self.name_apps('plain')
+        self.write_rules()
+
+        with mock.patch.object(apps, 'DECLARATIONS', declarations):
+            plan = self.plan()
+        self.assertIn('rules    Plain reads no global rules file', run.render(plan))
+
+    def test_removing_a_rules_file_leaves_its_folder(self):
+        (self.home / '.claude').mkdir()
+        self.write_rules()
+        self.apply()
+        self.name_apps()
+
+        self.apply()
+        self.assertFalse((self.home / '.claude/CLAUDE.md').exists())
+        self.assertTrue((self.home / '.claude').is_dir())
 
 
 if __name__ == '__main__':
