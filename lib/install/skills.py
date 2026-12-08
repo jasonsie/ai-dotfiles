@@ -86,6 +86,15 @@ def cloud_skills(workspace):
     return {name: folder for name, folder in repo_skills(workspace).items() if name not in local}
 
 
+def retired_links(home):
+    """The links in ~/.local/bin to RETIRED_COMMANDS that this step still owns, as its receipt
+    records them and unchanged: the next full run removes them, so a plugin may take the name."""
+    receipt = home / RECEIPT
+    owned = json.loads(receipt.read_text())['links'] if receipt.is_file() else {}
+    paths = (home / BIN / name for name in RETIRED_COMMANDS)
+    return {path for path in paths if str(path) in owned and installer.state(path) == ('link', owned[str(path)])}
+
+
 def owns_commands(selected, uninstall):
     """The commands serve every CLI: each install links them; only a full uninstall removes them."""
     return not uninstall or set(selected) == set(installer.clis())
