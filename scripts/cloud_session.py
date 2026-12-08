@@ -1,5 +1,14 @@
 #!/usr/bin/env python3
-"""What a cloud session on this repo gets at start: `cloud_session.py start`, a SessionStart hook.
+"""What a cloud session gets at start, from two SessionStart hooks.
+
+`cloud_session.py start` is this repo's own, for a session on it. `cloud_session.py folder` serves every
+repo: scripts/cloud/setup.sh puts it in the VM's ~/.claude/settings.json (`cloud_session.py register`).
+It is a hook, not a step of the setup script, because the setup script does not see the environment's
+variables. With AI_DOTFILES_FOLDER set to the git URL of a person's folder, it clones that to
+$AI_DOTFILES_FOLDER_DIR (/opt/ai-dotfiles-folder; a clone already there is used again) and runs
+`npx` on this checkout in it, the command `npx ai-dotfiles` names, with no terminal. The session gets
+the folder's rules.md as context and reloadSkills; a failure is said to the person and to Claude, and
+leaves what today's installer set up. The output is in <folder dir>.log.
 
 A cloud session runs on a fresh VM that reads only the clone, so what a Mac gets from
 `ai-dotfiles install` never reaches it. In a cloud session (CLAUDE_CODE_REMOTE=true), `start`:
@@ -10,7 +19,7 @@ A cloud session runs on a fresh VM that reads only the clone, so what a Mac gets
   since skill discovery ran before the hook;
 - puts the repo's scripts/ first on the PATH of the commands Claude runs, through the file
   CLAUDE_ENV_FILE names, once, so `ai-dotfiles` runs.
-Anywhere else it does nothing: on a Mac the user-level setup already does all three, and links
+Anywhere else `start` and `folder` do nothing: on a Mac the user-level setup already does all three, and links
 committed or made there would list every skill again in each linked worktree. The repo is the
 session's project folder, CLAUDE_PROJECT_DIR (this script's repo when that is unset).
 
@@ -24,7 +33,15 @@ import json
 import os
 from pathlib import Path
 import shlex
+import signal
+import subprocess
 import sys
+
+CHECKOUT = Path(__file__).resolve().parents[1]
+FOLDER, FOLDER_DIR = 'AI_DOTFILES_FOLDER', 'AI_DOTFILES_FOLDER_DIR'
+HOOK_TIMEOUT = 600  # seconds the hook may take; the clone and the command stop short of it
+CLONE_TIMEOUT, RUN_TIMEOUT = 120, 420
+CONTEXT_LIMIT = 8000  # a hook's context is cut at 10,000 characters
 
 
 def project():
@@ -94,17 +111,109 @@ def start():
     return reply
 
 
+def register():
+    """Put the `folder` hook in the VM's user settings, once, keeping what is there."""
+    settings = Path.home() / '.claude/settings.json'
+    data = json.loads(settings.read_text()) if settings.is_file() else {}
+    command = f'python3 {shlex.quote(str(CHECKOUT / "scripts/cloud_session.py"))} folder'
+    groups = data.setdefault('hooks', {}).setdefault('SessionStart', [])
+    if any(hook.get('command') == command for group in groups for hook in group.get('hooks', [])):
+        return
+    groups.append({'matcher': 'startup|resume',
+                   'hooks': [{'type': 'command', 'command': command, 'timeout': HOOK_TIMEOUT}]})
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    settings.write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n')
+
+
+def finished(command, log, timeout, **options):
+    """Whether `command` ended with 0 in time. It gets no terminal and no input, so nothing in it can wait for a
+    person, and its output goes to `log`."""
+    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True,
+                               **options)
+    try:
+        return process.wait(timeout) == 0
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        process.wait()
+        print(f'ai-dotfiles: stopped after {timeout} seconds', file=log, flush=True)
+        return False
+
+
+def why(log):
+    """The line of the log that says what failed: the command's own, else the last."""
+    lines = [line for line in log.read_text(errors='replace').splitlines() if line.strip()]
+    own = [line for line in lines if line.startswith(('ai-dotfiles:', 'fatal:'))]
+    return (own or lines or ['no output'])[-1]
+
+
+def set_up(url, folder, log):
+    """Clone the person's folder and run the command in it; the one line of what failed, or '' and the plan."""
+    env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0', 'AI_DOTFILES_CLOUD': '1',
+           'AI_DOTFILES_REPLACE_LINKS': str(CHECKOUT)}
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    with log.open('w') as out:
+        if not (folder / '.git').is_dir():
+            clone = ['git', 'clone', '--quiet', '--depth', '1', '--', url, str(folder)]
+            if not finished(clone, out, CLONE_TIMEOUT, env=env):
+                return f'could not clone {url}: {why(log)}'
+        # The checkout, not the name: this runs as root, and the registry's `ai-dotfiles` is not ours until released.
+        if not finished(['npx', '--yes', str(CHECKOUT)], out, RUN_TIMEOUT, env=env, cwd=folder):
+            return why(log)
+    return ''
+
+
+def folder_setup():
+    """The `folder` hook's output; None off the cloud or with no folder named."""
+    url = os.environ.get(FOLDER, '').strip()
+    if os.environ.get('CLAUDE_CODE_REMOTE') != 'true' or not url:
+        return None
+    folder = Path(os.environ.get(FOLDER_DIR) or '/opt/ai-dotfiles-folder')
+    log = Path(f'{folder}.log')
+    try:
+        failed = set_up(url, folder, log)
+    except OSError as error:
+        failed = str(error)
+    context = {'hookEventName': 'SessionStart'}
+    if failed:
+        message = (f"ai-dotfiles: your folder's setup failed: {failed}. The session works with what the cloud "
+                   f'setup installed. Log: {log}')
+        return {'systemMessage': message, 'hookSpecificOutput': {**context, 'additionalContext': message}}
+    skipped = [line for line in log.read_text(errors='replace').splitlines()
+               if line.startswith(('blocked ', 'not fetched'))]
+    text = f"ai-dotfiles set up this session from the person's folder, {folder}. Log: {log}"
+    rules = folder / 'rules.md'
+    if rules.is_file():
+        text += ('\n\nThese are their global rules (rules.md), now ~/.claude/CLAUDE.md. Follow them in this '
+                 f'session.\n\n{rules.read_text(errors="replace").strip()[:CONTEXT_LIMIT]}')
+    output = {'hookSpecificOutput': {**context, 'additionalContext': text, 'reloadSkills': True}}
+    if skipped:
+        output['systemMessage'] = 'ai-dotfiles: ' + '; '.join(skipped)
+    return output
+
+
+def start_output():
+    reply = start()
+    return {'hookSpecificOutput': reply} if reply else None
+
+
+HOOKS = {'start': start_output, 'folder': folder_setup}
+
+
 def main(argv):
-    if argv[1:] != ['start']:
-        print('usage: cloud_session.py start', file=sys.stderr)
+    if argv[1:] == ['register']:  # a setup step, not a hook: it fails when it cannot write
+        register()
+        return 0
+    if len(argv) != 2 or argv[1] not in HOOKS:
+        print('usage: cloud_session.py start|folder|register', file=sys.stderr)
         return 0
     try:
-        reply = start()
+        output = HOOKS[argv[1]]()
     except Exception as error:  # never fail a session over its context; say what broke
-        reply = {'hookEventName': 'SessionStart', 'additionalContext': f'scripts/cloud_session.py failed: {error!r}'}
-    if reply:
+        output = {'hookSpecificOutput': {'hookEventName': 'SessionStart',
+                                         'additionalContext': f'scripts/cloud_session.py failed: {error!r}'}}
+    if output:
         try:
-            print(json.dumps({'hookSpecificOutput': reply}))
+            print(json.dumps(output))
         except Exception:
             pass
     return 0
