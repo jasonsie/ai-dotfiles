@@ -14,9 +14,11 @@ from .evidence import Evidence
 from .files import read_json
 from .paths import state_root
 from .questions import (accessibility, api, authentication, caching, code, data_flow, design_system, flows,
-                        internationalization, rendering, routing, security_headers, seo, stack, subresources)
+                        images, internationalization, readiness, rendering, routing, security_headers, seo, stack,
+                        subresources)
 
-ANALYZERS = (rendering, security_headers, subresources, accessibility, stack, api, code, data_flow, caching, seo,
+ANALYZERS = (rendering, readiness, images, security_headers, subresources, accessibility, stack, api, code, data_flow,
+             caching, seo,
              internationalization, design_system, authentication)  # the last four read stack and code items
 RUN_ANALYZERS = (step_traffic, page_extras, flows, routing, checks, data_flow, caching, seo, authentication, accessibility,
                  timeline, step_timeline, anatomy)

@@ -72,6 +72,9 @@ Every row cites evidence ids or an anchor; the draft holds names, shapes and cou
 | `design/components.md` | the page's parts per template: custom elements, framework component hosts, landmarks, repeated sibling structures; server-sent or not; hydration and defer markers; a component tree in Mermaid | part 5 |
 | `design/entities.md` | the data the site moves: name, source, fields with types, where it is held, relationships, observed or inferred; an `erDiagram` | part 6 |
 
+A repeated structure's count in `components.md` is one load's; how it changes is the `cards` flag of a
+journey's `step` items. A `sign-in-wall` item limits coverage: name it in the coverage table.
+
 The draft is a draft: confirm each row against its evidence, merge rows that name one thing,
 drop rows its anchors do not hold, and say in the part what you changed. A run analyzed before the
 draft existed has no `design/` folder: build the part from the evidence kinds its section names,

@@ -47,6 +47,16 @@ folder.
   (History API calls, named), `address change` or `none`; the address and title before and after;
   the API calls it caused, labelled as in the API answer; telemetry beacons; documents loaded;
   cookies and storage keys added or removed (names only); the text the page gained or lost.
+- `step`, flag `cards`: each repeated structure with its count before and after (`div.card 24 → 48`),
+  found as the design draft finds them. A growing count is infinite scroll or "load more"; a count that
+  stays flat while a scroll brings new content points to virtualization. Custom-element cards are not
+  counted: read those from `ab snapshot`.
+- `sign-in-wall`: a dialog that asks the visitor to sign in and blocks the page, `after the load` of a
+  page or appearing during a step (`scroll locked`, `clicks intercepted`, `password field`,
+  `provider buttons`). The `step` item then says `blocked`: `blocked by sign-in`, or `… since before
+  the step`. Write the journey as blocked by sign-in and cite the item in the coverage table. Name and
+  email forms are recognised by English "log in" or "sign in"; "sign up" beside an email field is taken
+  for a newsletter box, so a sign-up-only wall is missed. None found is no proof of no wall.
 - The same step seen by the other questions: `step-flow` (data flow: writes, `repeated` calls,
   `served by`), `navigation` and `chunks` (routing: History API calls, the route chunks a
   client-side step loaded), `hop` (authentication, for a sign-in journey).
@@ -70,6 +80,9 @@ folder.
   frames a step left on the page, such as a payment form, and `media-manifest` items
   ([api.md](api.md)) for a playlist fetched after a play click.
 - A run captured before steps kept recordings has none of these for its steps.
+- Under rendering, per loaded page: `input-delay` and `hydration-end` say how long a first action on the
+  page waits and when its handlers are attached; `trace` marks a page whose load was not traced, with
+  the reason, so its triggers are inferred. A step's own delay is not measured.
 - No journey, no items: the evidence then has no `flows` entry at all.
 
 ## Walkthrough
@@ -93,6 +106,8 @@ step's anchor is its evidence id, and a request's is its method and path.
    request shape from the API answer, a write marked as one. A `step` item holds no status: cite one
    only from a sign-in journey's `hop`, or from an `endpoint` item a page load made for the same call,
    and say it is that load's.
+   For the first step after a load, say what an early action meets (that page's `input-delay` and
+   `hydration-end`).
 4. **Per step, the state change.** Cookies and storage keys added or removed, the title, the text
    gained or lost, and `served by` from `step-flow`: a change with no request means the page's own
    state or cache served it (inferred; name the holder from the data-flow answer).
@@ -105,7 +120,7 @@ step's anchor is its evidence id, and a request's is its method and path.
    between them.
 7. **Where it stopped.** The step before an order, a message or a settings change, and what the
    next step would send, from the code (`inspect code --find` the endpoint the button posts to),
-   marked inferred.
+   marked inferred. A journey a `sign-in-wall` stopped says "blocked by sign-in" and cites it.
 
 ## Journey shapes and their markers
 

@@ -1,4 +1,4 @@
-"""One Chrome trace of a page's first load, kept only as a summary.
+"""One Chrome trace of each page's first load, kept only as a summary.
 
 A trace runs to tens of megabytes. What the load timeline needs from it, each request's trigger, how
 it blocked rendering, how long each script took to evaluate, the long tasks and the paint times, is
@@ -9,6 +9,11 @@ dies before it can.
 Times are milliseconds from the start of the navigation, which is where the recording's first request
 starts too: the renderer reports the document's own request only once the answer has arrived. The
 trace counts lines and columns from 0; the summary counts them from 1.
+
+A load left without a usable trace has a reason, kept with the page so that no inferred trigger is read
+as measured. The reason is one of REASONS, chosen from the kind of failure. What the tool itself said can
+hold anything (a home path, an address, a typed value), so it stays in the private pages.json and no
+report or evidence quotes it.
 """
 from __future__ import annotations
 
@@ -23,24 +28,62 @@ EVALUATIONS = ('EvaluateScript', 'v8.evaluateModule')
 PAINT = {'firstPaint': 'first_paint', 'firstContentfulPaint': 'first_contentful_paint',
          'largestContentfulPaint::Candidate': 'largest_contentful_paint',
          'domContentLoadedEventEnd': 'dom_content_loaded', 'loadEventEnd': 'load'}
+TIMED_OUT = 124  # what browser.run answers for a call it gave up on
+REASONS = {  # the only words about a missing trace that leave the private folder
+    'no-start': 'the tool could not start the trace',
+    'timed-out': 'the trace timed out',
+    'no-stop': 'the tool could not stop the trace',
+    'unreadable': 'the trace file was unreadable',
+    'no-document': "the trace holds no request for the page's document",
+    'summary-unreadable': "the page's trace summary was unreadable",
+    'older': 'the capture kept no trace of this load and no reason (an older capture traced only some pages)',
+    'unknown': 'the capture kept a reason this version does not know',
+}
 
 
-def start(run: Path) -> bool:
-    return browser.run(run, ['trace', 'start']).returncode == 0
+def start(run: Path, folder: Path) -> dict | None:
+    """Start tracing the load `folder` keeps; why not, when no trace started."""
+    (folder / 'trace-summary.json').unlink(missing_ok=True)  # an earlier capture's would pass for this load's
+    done = browser.run(run, ['trace', 'start'])
+    return None if done.returncode == 0 else failed('no-start', done)
 
 
-def keep_summary(run: Path, folder: Path) -> list[str]:
-    """Stop the trace, write the page's trace-summary.json and delete the trace; the problems met."""
+def keep_summary(run: Path, folder: Path) -> dict | None:
+    """Stop the trace, write the page's trace-summary.json and delete the trace; why the load has no
+    usable trace, when it has none."""
     raw = run / 'browser/profile/web-teardown-trace.json'
+    done = None
     try:
-        browser.run(run, ['trace', 'stop', str(raw)], timeout=120)
+        done = browser.run(run, ['trace', 'stop', str(raw)], timeout=120)
         summary = summarize(json.loads(raw.read_text())['traceEvents'])
         (folder / 'trace-summary.json').write_text(json.dumps(summary, indent=1, ensure_ascii=False) + '\n')
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return ['the load trace could not be read, so triggers are only inferred']
+        if done is not None and done.returncode != 0:
+            return failed('no-stop', done)
+        return {'untraced': 'unreadable'}
     finally:
         raw.unlink(missing_ok=True)
-    return []
+    return None if summary['requests'] else {'untraced': 'no-document'}
+
+
+def failed(kind: str, done) -> dict:
+    """The page's record of a failed trace call: the reason's key and, private, the tool's last line."""
+    lines = [line.strip() for line in (done.stderr or done.stdout or '').splitlines() if line.strip()]
+    return {'untraced': 'timed-out' if done.returncode == TIMED_OUT else kind,
+            **({'untraced_said': lines[-1][:500]} if lines else {})}
+
+
+def why_missing(page: dict, summary: dict | None) -> str | None:
+    """Why a captured page's first load has no trace to read triggers from, in REASONS' words; None when
+    it has one."""
+    if isinstance(summary, dict) and summary.get('requests'):
+        return None
+    kept = page.get('untraced')
+    if kept:
+        return REASONS.get(kept if isinstance(kept, str) else '', REASONS['unknown'])  # never the kept text itself
+    if isinstance(summary, dict):
+        return REASONS['no-document']
+    return REASONS['summary-unreadable' if 'trace-summary.json' in (page.get('files') or []) else 'older']
 
 
 def summarize(events: list[dict]) -> dict:

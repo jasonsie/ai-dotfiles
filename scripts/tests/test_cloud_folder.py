@@ -1,0 +1,256 @@
+"""A cloud session runs the one command on a person's folder (#212), simulated: scripts/cloud/setup.sh over a copy
+of the repo, then the SessionStart hook it left in the VM's settings, as the session runs it. The folder is a local
+git repository and every source in it a local folder, so no network.
+
+Run: python3 -m unittest discover -s scripts/tests -p 'test_cloud_folder.py' -v
+"""
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+from support import ROOT
+
+sys.path.insert(0, str(ROOT / 'scripts'))
+import cloud_session
+
+NODE = shutil.which('node') and shutil.which('npm') and shutil.which('npx')
+VERSION = json.loads((ROOT / 'package.json').read_text())['version']
+LOCAL_ONLY = set(json.loads((ROOT / 'config/cloud.json').read_text())['local_only'])
+RULES = 'These are the rules of my own folder.\n'
+
+
+def skill(name):
+    return f'---\nname: {name}\ndescription: The {name} skill.\n---\nDo {name}.\n'
+
+
+@unittest.skipUnless(NODE, 'needs node, npm and npx')
+class CloudFolder(unittest.TestCase):
+
+    def setUp(self):
+        self.temp = Path(tempfile.mkdtemp(prefix='cloud folder '))
+        self.addCleanup(shutil.rmtree, self.temp, ignore_errors=True)
+        self.checkout = self.temp / 'ai-dotfiles'
+        for folder in ('bin', 'scripts', 'lib', 'config', 'skills', 'features', 'docs/upstream'):
+            shutil.copytree(ROOT / folder, self.checkout / folder, ignore=shutil.ignore_patterns('__pycache__'))
+        for file in ('package.json', 'install.sh'):
+            shutil.copy2(ROOT / file, self.checkout / file)
+        self.home, self.clone = self.temp / 'root', self.temp / 'my-folder'
+        self.home.mkdir()
+        stubs = self.temp / 'stubs'  # no plugin of the old installer's is cloned: its git fails
+        stubs.mkdir()
+        (stubs / 'git').write_text('#!/bin/sh\nexit 128\n')
+        (stubs / 'git').chmod(0o755)
+        tools = self.temp / 'tools'
+        tools.mkdir()
+        (tools / 'python3').symlink_to(sys.executable)
+        for name in ('node', 'npm', 'npx', 'git'):
+            (tools / name).symlink_to(shutil.which(name))
+        base = {key: value for key, value in os.environ.items() if not key.startswith(('AI_', 'CLAUDE', 'GIT_'))}
+        base |= {'HOME': str(self.home), 'npm_config_offline': 'true'}
+        self.setup_env = {**base, 'PATH': f'{stubs}:{tools}:/usr/bin:/bin', 'PYTHON': sys.executable,
+                          'AI_PLUGINS_DIR': str(self.temp / 'plugins'), 'AI_DOTFILES_BIN': str(self.temp / 'bin'),
+                          'AI_DOTFILES_REPORT': str(self.temp / 'setup.txt'), 'CLAUDE_CODE_REMOTE': 'true'}
+        self.session_env = {**base, 'PATH': f'{tools}:/usr/bin:/bin', 'CLAUDE_CODE_REMOTE': 'true',
+                            'AI_DOTFILES_FOLDER_DIR': str(self.clone)}
+        self.folder = self.person_folder()
+
+    def person_folder(self):
+        """A person's folder as a git repository: rules, one plugin inside it, the core's features."""
+        folder = self.temp / 'their repo'
+        kit = folder / 'kit'
+        for name in ('alpha', 'approve'):
+            (kit / 'skills' / name).mkdir(parents=True)
+            (kit / 'skills' / name / 'SKILL.md').write_text(skill(name))
+        (kit / 'package.json').write_text(json.dumps({'name': 'kit', 'version': '1.0.0'}))
+        (folder / 'rules.md').write_text(RULES)
+        (folder / 'config.json').write_text(json.dumps({
+            'installer': {'source': str(self.checkout), 'version': VERSION}, 'apps': {'claude-code': {}},
+            'features': ['small-commits', 'worktree-guard', 'git', 'herdr-title'],
+            'plugins': [{'name': 'kit', 'source': './kit', 'version': '1.0.0'}]}))
+        git = ['git', '-C', str(folder), '-c', 'user.name=t', '-c', 'user.email=t@example.com',
+               '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null']
+        for step in (['init', '--quiet'], ['add', '-A'], ['commit', '--quiet', '-m', 'folder']):
+            subprocess.run(git + step, check=True, capture_output=True)
+        return folder
+
+    def setup_vm(self):
+        run = subprocess.run(['bash', str(self.checkout / 'scripts/cloud/setup.sh')], env=self.setup_env,
+                             capture_output=True, text=True, timeout=300)
+        self.assertEqual(0, run.returncode, run.stdout + run.stderr)
+        return (self.temp / 'setup.txt').read_text()
+
+    def settings(self):
+        return json.loads((self.home / '.claude/settings.json').read_text())
+
+    def folder_hooks(self):
+        return [hook for group in self.settings()['hooks'].get('SessionStart', []) for hook in group['hooks']
+                if 'cloud_session.py' in hook['command']]
+
+    def start_session(self, folder=None, **extra):
+        """The hook as the session runs it. Its stdin stays open, so a command that waited for a key would hang."""
+        [hook] = self.folder_hooks()
+        env = {**self.session_env, **({'AI_DOTFILES_FOLDER': str(folder)} if folder else {}), **extra}
+        read, write = os.pipe()
+        try:
+            run = subprocess.run(['bash', '-c', hook['command']], env=env, stdin=read, capture_output=True,
+                                 text=True, timeout=hook['timeout'], cwd=self.temp)
+        finally:
+            os.close(read)
+            os.close(write)
+        self.assertEqual(0, run.returncode, run.stderr)
+        return json.loads(run.stdout) if run.stdout else None
+
+    def gate_entries(self):
+        return [hook['command'] for group in self.settings()['hooks'].get('PreToolUse', []) for hook in group['hooks']
+                if 'ai-dotfiles hook pre' in hook['command']]
+
+    def skills(self):
+        return {path.name for path in (self.home / '.claude/skills').iterdir()}
+
+    def usable(self):
+        """What today's installer left is all there."""
+        self.assertEqual(1, len(self.gate_entries()))
+        self.assertTrue((self.home / '.claude/CLAUDE.md').is_symlink())
+        self.assertIn('small-commits', self.skills())
+
+    def test_the_setup_leaves_one_session_start_hook_and_names_the_variable(self):
+        report = self.setup_vm()
+        self.assertIn('ok   folder', report)
+        self.assertIn('AI_DOTFILES_FOLDER', report)
+        self.assertTrue(report.splitlines()[-1].startswith('info env        CLAUDE_CODE_PLUGIN_DIRS='), report)
+        self.setup_vm()
+        self.assertEqual(1, len(self.folder_hooks()))
+
+    def test_the_folder_is_cloned_and_the_command_runs_to_its_end(self):
+        self.setup_vm()
+        reply = self.start_session(self.folder)['hookSpecificOutput']
+        log = Path(f'{self.clone}.log').read_text()
+        self.assertTrue((self.clone / 'config.json').is_file(), log)
+        self.assertTrue((self.clone / '.local/installed.json').is_file(), log)
+        self.assertEqual(('SessionStart', True), (reply['hookEventName'], reply.get('reloadSkills')), reply)
+        self.assertIn(RULES.strip(), reply['additionalContext'])
+        self.assertEqual(RULES, (self.home / '.claude/CLAUDE.md').read_text(), log)
+        self.assertEqual(skill('alpha'), (self.home / '.claude/skills/alpha/SKILL.md').read_text())
+        self.assertEqual(1, len(self.gate_entries()), "the commit gate's door entry")
+        self.assertEqual(set(), self.skills() & LOCAL_ONLY, 'skills a cloud session cannot run')
+        self.assertEqual(1, len(self.folder_hooks()), 'the run keeps the hook that started it')
+        # A restored or rebuilt VM starts Claude Code again.
+        again = self.start_session(self.folder)['hookSpecificOutput']
+        self.assertNotIn('failed', again['additionalContext'])
+
+    def test_a_folder_that_cannot_be_cloned_is_said_and_the_session_stays_usable(self):
+        self.setup_vm()
+        missing = self.temp / 'no such repo'
+        reply = self.start_session(missing)
+        self.assertIn(f'could not clone {missing}', reply['systemMessage'])
+        self.assertIn(f'could not clone {missing}', reply['hookSpecificOutput']['additionalContext'])
+        self.assertFalse(self.clone.exists())
+        self.usable()
+
+    def test_a_clone_stopped_half_way_is_not_used_again(self):
+        self.setup_vm()
+        half = self.temp / 'tools/git'
+        real = os.readlink(half)
+        half.unlink()
+        half.write_text('#!/bin/sh\nfor last; do :; done\nmkdir -p "$last/.git"\nexit 128\n')
+        half.chmod(0o755)
+        self.assertIn('could not clone', self.start_session(self.folder)['systemMessage'])
+        self.assertFalse(self.clone.exists())
+        half.unlink()
+        half.symlink_to(real)
+        self.assertNotIn('systemMessage', self.start_session(self.folder))
+
+    def test_a_password_in_the_address_reaches_neither_the_reply_nor_the_log(self):
+        self.setup_vm()
+        git = self.temp / 'tools/git'
+        git.unlink()
+        git.write_text('#!/bin/sh\nshift 5\necho "fatal: unable to access \'$1/\'" >&2\nexit 128\n')
+        git.chmod(0o755)
+        for address in ('https://user:SECRETTOKEN@host.invalid/x/y', 'https://SECRETTOKEN@host.invalid/x/y',
+                        'https://user:SECRET@TOKEN@host.invalid/x/y', 'SECRETTOKEN@host.invalid:x/y'):
+            with self.subTest(address=address):
+                reply = self.start_session(address)
+                log = Path(f'{self.clone}.log').read_text()
+                self.assertNotIn('SECRET', json.dumps(reply) + log)
+                self.assertNotIn('TOKEN@', json.dumps(reply) + log)
+                self.assertIn('could not clone', reply['systemMessage'])
+                self.assertIn('host.invalid', reply['systemMessage'])
+                self.assertIn('fatal: unable to access', log)
+
+    def test_a_plugin_that_cannot_be_fetched_is_said_and_the_session_stays_usable(self):
+        self.setup_vm()
+        shutil.rmtree(self.folder / 'kit')
+        subprocess.run(['git', '-C', str(self.folder), '-c', 'user.name=t', '-c', 'user.email=t@example.com',
+                        '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', 'commit', '--quiet', '-am',
+                        'no kit'], check=True, capture_output=True)
+        reply = self.start_session(self.folder)
+        self.assertIn('could not fetch', reply['systemMessage'])
+        self.assertIn('kit', reply['systemMessage'])
+        self.usable()
+
+    def test_without_the_variable_or_off_the_cloud_the_hook_does_nothing(self):
+        self.setup_vm()
+        self.assertIsNone(self.start_session())
+        self.assertIsNone(self.start_session(self.folder, CLAUDE_CODE_REMOTE='false'))
+        self.assertFalse(self.clone.exists())
+
+
+class TimeoutStop(unittest.TestCase):
+    """The kill at a timeout, with stand-in commands and short waits."""
+
+    def setUp(self):
+        self.temp = Path(tempfile.mkdtemp(prefix='cloud stop '))
+        self.addCleanup(shutil.rmtree, self.temp, ignore_errors=True)
+        self.log = self.temp / 'log'
+
+    def test_a_command_gone_at_the_timeout_leaves_no_half_clone_and_says_the_timeout(self):
+        stub = self.temp / 'git'
+        stub.write_text('#!/bin/sh\nfor last; do :; done\nmkdir -p "$last/.git"\nexec sleep 30\n')
+        stub.chmod(0o755)
+        clone, real = self.temp / 'clone', os.killpg
+
+        def gone(group, number):
+            real(group, signal.SIGKILL)
+            raise ProcessLookupError(3, 'No such process')
+
+        with mock.patch.dict(os.environ, {'PATH': f'{self.temp}:/usr/bin:/bin'}), \
+                mock.patch.object(cloud_session, 'CLONE_TIMEOUT', 1), mock.patch.object(os, 'killpg', gone):
+            failed = cloud_session.set_up('the address', clone, self.log)
+        self.assertEqual('could not clone the address: ai-dotfiles: stopped after 1 seconds', failed)
+        self.assertFalse(clone.exists())
+
+    def test_term_is_sent_first_and_kill_only_after_a_wait(self):
+        sent, real = [], os.killpg
+
+        def record(group, number):
+            sent.append(number)
+            real(group, number)
+
+        with self.log.open('w') as out, mock.patch.object(cloud_session, 'STOP_WAIT', 0.2, create=True), \
+                mock.patch.object(os, 'killpg', record):
+            self.assertFalse(cloud_session.finished(['/bin/sh', '-c', 'trap "" TERM; sleep 30'], out, 0.5))
+        self.assertEqual([signal.SIGTERM, signal.SIGKILL], sent)
+
+
+class Register(unittest.TestCase):
+
+    def test_off_the_cloud_it_writes_nothing_and_says_why(self):
+        with tempfile.TemporaryDirectory() as home:
+            env = {key: value for key, value in os.environ.items() if key != 'CLAUDE_CODE_REMOTE'}
+            run = subprocess.run([sys.executable, str(ROOT / 'scripts/cloud_session.py'), 'register'],
+                                 env={**env, 'HOME': home}, capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(0, run.returncode)
+            self.assertEqual(1, len(run.stderr.splitlines()), run.stderr)
+            self.assertIn('CLAUDE_CODE_REMOTE', run.stderr)
+            self.assertFalse((Path(home) / '.claude').exists())
+
+
+if __name__ == '__main__':
+    unittest.main()

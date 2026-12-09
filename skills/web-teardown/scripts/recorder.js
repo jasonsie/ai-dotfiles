@@ -86,6 +86,34 @@
   }
   addEventListener('popstate', () => log.nav.push({ type: 'popstate', url: location.href, at: now() }));
 
+  // Hydration's own signals: Angular removes each server `ngh` annotation as it hydrates that view, and
+  // some frameworks name a hydration mark or measure (Next.js-hydration).
+  const annotations = { removed: 0, last: null };
+  if (window.MutationObserver) {
+    new MutationObserver((records) => {
+      for (const { target } of records) {
+        if (!target.hasAttribute('ngh')) { annotations.removed++; annotations.last = now(); }
+      }
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['ngh'] });
+  }
+  const hydrationMarks = () => ['measure', 'mark'].flatMap((type) => performance.getEntriesByType(type)
+    .filter((entry) => /hydrat/i.test(entry.name))
+    .map((entry) => ({ type, name: entry.name.slice(0, 120), end: Math.round(entry.startTime + entry.duration) }))
+    .sort((one, other) => one.end - other.end).slice(-25));  // latest ends, capped per kind so marks never drop measures
+
+  // The largest contentful paint's element: the browser names it only to an observer in the page.
+  let largest = null;
+  try {
+    new PerformanceObserver((list) => {
+      for (const { element, url, startTime, size } of list.getEntries()) {
+        if (!element) continue;
+        largest = { tag: element.localName, id: element.id, class: String(element.getAttribute('class') ?? ''),
+                    url: url ? absolute(url) : '', at: Math.round(startTime), area: size,
+                    loading: element.getAttribute('loading') ?? '', fetchpriority: element.getAttribute('fetchpriority') ?? '' };
+      }
+    }).observe({ type: 'largest-contentful-paint', buffered: true });
+  } catch (e) { /* a browser without the entry type */ }
+
   const SKELETON_DEPTH = 5;
   const SKELETON_KEYS = 50;
   const STORED_KEYS = 200;
@@ -127,7 +155,8 @@
     value: async () => {
       let databases = [];
       try { databases = (await indexedDB.databases()).map(({ name, version }) => ({ name, version })); } catch (e) { /* none, or blocked */ }
-      return { nav: log.nav, ws: log.ws, sse: log.sse, calls: log.calls,
+      return { nav: log.nav, ws: log.ws, sse: log.sse, calls: log.calls, lcp: largest,
+               hydration: { marks: hydrationMarks(), ...annotations },
                storage: { local: stored(() => localStorage), session: stored(() => sessionStorage), databases } };
     },
   });

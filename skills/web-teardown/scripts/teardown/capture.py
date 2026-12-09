@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse, urlsplit
 
-from . import Refusal, addresses, browser, discovery, fingerprints, hars, keyboard, redact, runs, trace
+from . import Refusal, browser, discovery, fingerprints, hars, keyboard, page_probes, redact, runs, trace
 from .paths import private_folder
 from .questions.auth_signals import bot_checks
 from .questions.code import map_reference, scripts
@@ -45,9 +45,8 @@ CACHE_STATE = (  # what the browser kept after the second load: how each resourc
     'return {resources, workers, caches: stores}; })()')
 
 
-def capture(given: list[str], announce: bool = True, revisit: bool = True, tabbed: bool = False) -> int:
-    """`revisit` loads each page a second time, as a returning visitor would; the crawl skips it.
-    `tabbed` adds the keyboard pass."""
+def capture(given: list[str], announce: bool = True, tabbed: bool = False) -> int:
+    """`tabbed` adds the keyboard pass."""
     run = runs.require_current()
     data = runs.notes(run)
     for url in given:
@@ -64,8 +63,7 @@ def capture(given: list[str], announce: bool = True, revisit: bool = True, tabbe
         page = f"p{data['pages'].index(url) + 1:02d}"
         warm = loaded_before(index, url)
         record = {'page': page, 'url': url, **({'warm_after': warm} if warm else {}), **first_load(run, private_folder(folder / page), url,
-                                                          data.get('mobile', False), revisit,
-                                                          traced=starts_a_template(data['pages'], url),
+                                                          data.get('mobile', False),
                                                           tabbed=tabbed,
                                                           signed_in=data.get('sign_in') or data.get('signed_in'))}
         index[page] = record
@@ -87,15 +85,7 @@ def loaded_before(index: dict, url: str) -> list[str]:
                   and site(urlsplit(record.get('final_url') or record['url']).hostname or '') == own)
 
 
-def starts_a_template(pages: list[str], url: str) -> bool:
-    """Whether no page listed before this one has its template (addresses.templates, as analyze uses)."""
-    earlier = pages[:pages.index(url) + 1]
-    position = str(len(earlier) - 1)
-    return any(members[0] == position for members in addresses.templates(
-        (str(number), address) for number, address in enumerate(earlier)).values())
-
-
-def first_load(run: Path, folder: Path, url: str, mobile: bool, revisit: bool, traced: bool, tabbed: bool = False,
+def first_load(run: Path, folder: Path, url: str, mobile: bool, tabbed: bool = False,
                signed_in: bool = False) -> dict:
     """A page's first load with its traffic recorded, then its rendered HTML, cookies, storage, React tree and speed."""
     problems = []
@@ -103,9 +93,7 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, revisit: bool, t
     if mobile:
         browser.run(run, ['set', 'device', DEVICE])
     browser.run(run, ['network', 'har', 'start'])
-    tracing = traced and trace.start(run)
-    if traced and not tracing:
-        problems.append('no load trace was started, so triggers are only inferred')
+    untraced = trace.start(run, folder)
     try:
         opened = browser.run(run, ['open', url], timeout=120)
         if opened.returncode != 0:
@@ -113,8 +101,9 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, revisit: bool, t
         if browser.run(run, ['wait', '--load', 'networkidle'], timeout=45).returncode != 0:
             problems.append('the network never went quiet; the recording holds what had loaded')
     finally:
-        if tracing:
-            problems += trace.keep_summary(run, folder)
+        untraced = untraced or trace.keep_summary(run, folder)
+    if untraced:
+        problems.append(f"{trace.REASONS[untraced['untraced']]}, so triggers are only inferred")
     har = folder / 'first.har'
     browser.run(run, ['network', 'har', 'stop', str(har)])
     if har.is_file() and not redact.scrub_har(har):  # a sign-in typed during the load must not rest on disk
@@ -128,6 +117,7 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, revisit: bool, t
     except (ValueError, KeyError, TypeError):
         problems.append('no rendered snapshot')
     problems += page_log(run, folder)  # before vitals loads the page again and its recorder starts over
+    page_probes.save_wall(run, folder / 'wall.json')
     jar = browser.run(run, ['--json', 'cookies'])
     try:
         cookies = json.loads(jar.stdout)['data']['cookies']
@@ -165,11 +155,10 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, revisit: bool, t
     final = last_line(browser.run(run, ['get', 'url']).stdout)
     if tabbed:
         problems += keyboard.walk(run, folder, url, signed_in)
-    if revisit:
-        problems += second_load(run, folder, url)
+    problems += second_load(run, folder, url)
     files = sorted(p.name for p in folder.iterdir())
     return {'final_url': final or url, 'loads': ['first'] + (['second'] if 'second.har' in files else []), 'device': DEVICE if mobile else 'desktop',
-            'files': files, 'problems': problems, **({} if revisit else {'revisit': False})}
+            'files': files, 'problems': problems, **(untraced or {})}
 
 
 def page_log(run: Path, folder: Path) -> list[str]:
