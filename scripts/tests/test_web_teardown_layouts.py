@@ -335,7 +335,7 @@ class TransferCache(Run):
             f'{host}/v1/files/0f8fad5b-d9cb-469f-a165-70867728950e/content/signals.md.html?owner=jane%40corp.invalid&page=2',
             f'{host}/v1/keys/{access}'])
         self.assertEqual([item['flags']['replays'] for item in found.values()], [
-            f'{host}/v1/users/<redacted>/<redacted>', f'{host}/v1/users/<redacted>/orders/<redacted>',
+            f'{host}/v1/users/<redacted>/<token>', f'{host}/v1/users/<redacted>/orders/<redacted>',
             f'{host}/v1/files/<redacted>/content/signals.md.html?owner=<redacted>&page=2', f'{host}/v1/keys/<redacted>'])
         for value in ('jane', key, access, '4815162342', '0f8fad5b'):
             self.assertNotIn(value, self.written())

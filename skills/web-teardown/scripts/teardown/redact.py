@@ -6,6 +6,11 @@ import re
 from urllib.parse import parse_qsl, unquote_plus, urlencode, urlsplit, urlunsplit
 
 SECRET = '<redacted>'
+TOKEN_MARK = '<token>'  # in a path, where the rest stays readable
+JWT = re.compile(r'eyJ[\w-]{4,}(?:\.[\w-]*){1,4}')  # a JWS has three parts, a JWE five; the first is base64 of '{"'
+OPAQUE = re.compile(r'[\w-]{24,}')
+HEX = re.compile(r'[0-9a-fA-F]{32,}')
+UUID = re.compile(r'[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}')
 SECRET_HEADERS = {'authorization', 'proxy-authorization', 'cookie', 'set-cookie', 'api-key', 'x-api-key',
                   'x-auth-token', 'x-csrf-token', 'x-xsrf-token', 'csrf-token', 'x-amz-security-token',
                   'x-goog-api-key'}
@@ -13,7 +18,7 @@ SECRET_HEADER_WORDS = re.compile(r'token|secret|api-?key|csrf|xsrf|session|signa
 NAMES_NOT_VALUES = {'www-authenticate', 'access-control-allow-headers', 'access-control-expose-headers',
                     'access-control-request-headers', 'vary'}  # their values name headers; they hold none
 URL_IN_TEXT = re.compile(r'https?://[^\s\'"<>]+')
-SECRET_PARAMS = re.compile(r'(access_|id_|refresh_)?token|code|state|nonce|_?csrf|xsrf|api_?key|key|signature|sig'
+SECRET_PARAMS = re.compile(r'(access_|id_|refresh_)?token|code|state|sid|nonce|_?csrf|xsrf|api_?key|key|signature|sig'
                            r'|password|passwd|pass|secret|session(id)?|auth|jwt|ticket'
                            r'|client_id|client[-_]request[-_]id|code_(?:challenge|verifier)|login_hint|id_token_hint|assertion|client_assertion'
                            r'|saml(?:request|response)|relaystate', re.I)  # an OAuth or SAML sign-in address's own values
@@ -37,11 +42,23 @@ def url(address: str) -> str:
     except ValueError:
         return SECRET
     query = redact_params(parts.query)
-    fragment = redact_params(parts.fragment) if '=' in parts.fragment else parts.fragment
+    fragment = redact_params(parts.fragment) if '=' in parts.fragment else \
+        TOKEN_MARK if credential_like(parts.fragment) else parts.fragment
     netloc = parts.hostname or ''
     if port:
         netloc += f':{port}'
-    return urlunsplit((parts.scheme, netloc, parts.path, query, fragment))  # user:password@ dropped
+    path = '/'.join(TOKEN_MARK if credential_like(segment) else segment for segment in parts.path.split('/'))
+    return urlunsplit((parts.scheme, netloc, path, query, fragment))  # user:password@ dropped
+
+
+def credential_like(value: str) -> bool:
+    """A JWT, or a long opaque token: 24 or more URL-safe characters mixing letters and digits in both
+    cases, or 32 or more hex digits. A UUID, a slug or a hashed file name is an id, not a secret."""
+    if JWT.search(value):
+        return True
+    if UUID.fullmatch(value) or not OPAQUE.fullmatch(value) or not re.search(r'\d', value):
+        return False
+    return bool(HEX.fullmatch(value)) or (bool(re.search(r'[a-z]', value)) and bool(re.search(r'[A-Z]', value)))
 
 
 def text(words: str) -> str:
@@ -53,7 +70,8 @@ def redact_params(text: str) -> str:
     if not text:
         return text
     pairs = parse_qsl(text, keep_blank_values=True)
-    return urlencode([(k, SECRET if secret_param(k) or structured(v) else v) for k, v in pairs], safe='<>')
+    return urlencode([(k, SECRET if secret_param(k) or structured(v) or credential_like(v) else v) for k, v in pairs],
+                     safe='<>')
 
 
 def secret_param(name: str) -> bool:
