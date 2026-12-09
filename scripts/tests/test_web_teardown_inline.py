@@ -17,6 +17,11 @@ DOCUMENT = '''<!doctype html>
 <input type="hidden" name="nonce" value="FIXTURE-HIDDEN">
 <div data-page='{"props": {"email": "FIXTURE-PROPS"}}' nonce="FIXTURE-NONCE"></div>
 <a href="/next?a=1&amp;token=FIXTURE-QUERY">next</a>
+<textarea name="bio" rows="3">FIXTURE-TEXTAREA
+FIXTURE-SECOND-LINE</textarea>
+<select name="account"><option value="FIXTURE-OPTION-VALUE" selected>FIXTURE-OPTION</option>
+<option>FIXTURE-OTHER</select>
+<p class="after-the-fields">kept</p>
 </body></html>'''
 
 
@@ -44,11 +49,19 @@ class InlineSearch(Run):
         self.assertIn('server HTML: line 11', out)
 
     def test_values_the_markup_carries_are_never_quoted(self):
-        for text in ('csrf-token', 'type="hidden"', 'data-page', '/next?'):
+        for text in ('csrf-token', 'type="hidden"', 'data-page', '/next?', 'name="bio"', 'name="account"'):
             with self.subTest(text):
                 status, out, err = self.find(text, '--context', '10')
                 self.assertEqual(status, 0, err)
                 self.assertNotIn('FIXTURE', out)
+
+    def test_a_blanked_field_keeps_the_lines_after_it_numbered(self):
+        status, out, err = self.find('after-the-fields', '--context', '4')
+        self.assertEqual(status, 0, err)
+        self.assertIn('server HTML: line 19', out)
+        self.assertIn('> 19 | <p class="after-the-fields">kept</p>', out)
+        self.assertIn('<textarea name="bio" rows="3">', out)
+        self.assertNotIn('FIXTURE', out)
 
     def test_data_blocks_and_page_state_stay_unread(self):
         status, _, err = self.find('FIXTURE-STATE')
