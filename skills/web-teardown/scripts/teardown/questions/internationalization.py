@@ -301,7 +301,7 @@ def next_config(html: str) -> dict | None:
 
 def bundle(entry: dict, own: str) -> dict | None:
     """A translation bundle: a JSON response from a locale folder or named for a locale. Counts and names, no text."""
-    mime = entry['response'].get('content', {}).get('mimeType', '')
+    mime = hars.response_mime(entry)
     request = urlsplit(entry['request']['url'])
     segments = [s for s in request.path.split('/') if s]
     stem = segments[-1].rsplit('.', 1)[0] if segments else ''

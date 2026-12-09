@@ -244,9 +244,9 @@ class Design:
         entries = hars.entries(capture.get('har'))
         self.own_site = self.own_site or site(urlsplit(page.get('final_url') or page['url']).hostname or '')
         for entry in entries:
-            content = entry['response'].get('content', {})
+            content = entry['response'].get('content') or {}
             address = entry['request']['url']
-            if entry.get('_resourceType') == 'Stylesheet' or content.get('mimeType', '').startswith('text/css'):
+            if entry.get('_resourceType') == 'Stylesheet' or hars.mime(content).startswith('text/css'):
                 self.add_sheet(stylesheet_text(content), source(entry), address, address)
                 self.style_files[address] = content.get('size') or len(content.get('text') or '')
             elif is_font(entry):
@@ -532,7 +532,7 @@ def item(kind: str, name: str, value, where: dict | None, flags: dict | None = N
 
 
 def is_font(entry: dict) -> bool:
-    mime = entry['response'].get('content', {}).get('mimeType', '').lower()
+    mime = hars.response_mime(entry).lower()
     return (entry.get('_resourceType') == 'Font' or mime.startswith(FONT_MIME)
             or bool(FONT_FILE.search(urlsplit(entry['request']['url']).path)))
 

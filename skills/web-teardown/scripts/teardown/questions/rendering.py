@@ -65,7 +65,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         found.add('empty-shell')
         add('marker', 'empty-shell', value='the server sends an empty shell; scripts build the page',
             source={'load': 'first', 'file': 'server HTML (HAR) and rendered.html'})
-    rsc = next((e for e in entries if 'x-component' in e['response'].get('content', {}).get('mimeType', '')
+    rsc = next((e for e in entries if 'x-component' in hars.response_mime(e)
                 or '_rsc=' in e['request']['url']), None)
     if rsc is not None:
         found.add('rsc-request')

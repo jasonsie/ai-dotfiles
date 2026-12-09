@@ -81,7 +81,7 @@ SAMPLE = 100  # route strings and API paths kept per question, per run
 
 def scripts(entries: list[dict]) -> list[dict]:
     return [e for e in entries if e.get('_resourceType') == 'Script'
-            or 'javascript' in e['response'].get('content', {}).get('mimeType', '')]
+            or 'javascript' in hars.response_mime(e)]
 
 
 def map_reference(entry: dict) -> str | None:

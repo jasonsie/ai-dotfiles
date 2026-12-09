@@ -76,7 +76,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
 def is_call(entry: dict) -> bool:
     """A request the page's code made: fetch, XHR or EventSource (or JSON from elsewhere), not a CORS preflight."""
     kind = str(entry.get('_resourceType', '')).lower()
-    mime = entry['response'].get('content', {}).get('mimeType', '').lower()
+    mime = hars.response_mime(entry).lower()
     return entry['request']['method'] != 'OPTIONS' and (kind in CALL_TYPES or (kind == 'other' and 'json' in mime))
 
 
@@ -90,7 +90,7 @@ def style(entry: dict) -> str:
     request = entry['request']
     path = urlsplit(request['url']).path
     sent = header_map(request.get('headers', [])).get('content-type', [''])[0].lower()
-    mime = entry['response'].get('content', {}).get('mimeType', '').lower()
+    mime = hars.response_mime(entry).lower()
     if 'grpc-web' in sent or 'grpc-web' in mime:
         return 'gRPC-web'
     if entry.get('_resourceType') == 'EventSource' or 'text/event-stream' in mime:
@@ -280,7 +280,7 @@ class Calls:
         text = response.get('content', {}).get('text')
         body = parsed(text)
         if status >= 400 and body is not None:
-            mime = response.get('content', {}).get('mimeType', '')
+            mime = hars.mime(response.get('content'))
             self.record(self.errors, f'{status} {label}', page, source(entry), value=redact.body_shape(text),
                         problem='problem+json' in mime)
         elif body is not None and found['value'] is None:
@@ -375,7 +375,7 @@ class Calls:
     def grpc(self, entry: dict, page: dict, host: str) -> None:
         path = urlsplit(entry['request']['url']).path.rstrip('/')
         found = self.record(self.methods, '/'.join(path.split('/')[-2:]), page, source(entry), calls=0,
-                            value=entry['response'].get('content', {}).get('mimeType', ''), endpoint=host + path)
+                            value=hars.response_mime(entry), endpoint=host + path)
         found['calls'] += 1
         from_step(found, page)
 

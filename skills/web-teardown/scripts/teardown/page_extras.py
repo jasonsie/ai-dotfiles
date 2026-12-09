@@ -234,7 +234,7 @@ def add_manifests(evidence, entries: list[dict], page: str, load: str) -> None:
     for entry in entries:
         address = redact.url(entry['request']['url']).split('?', 1)[0].split('#', 1)[0]
         content = entry['response'].get('content', {})
-        mime = str(content.get('mimeType') or '').lower()
+        mime = hars.response_mime(entry).lower()
         ending = MANIFEST.search(urlsplit(address).path)
         hls = any(word in mime for word in HLS_TYPES) or bool(ending and ending.group(1).lower() == 'm3u8')
         if not (hls or DASH_TYPE in mime or ending) or address in known:

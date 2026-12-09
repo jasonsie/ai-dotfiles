@@ -28,7 +28,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
             'rendered page', 'rendered.html', **attribute_counts(images))
     types = {}
     for entry in hars.entries(capture.get('har')):
-        mime = (entry['response'].get('content', {}).get('mimeType') or '').split(';')[0].strip().lower()
+        mime = hars.response_mime(entry).split(';')[0].strip().lower()
         if entry.get('_resourceType') == 'Image' or mime.startswith('image/'):
             types[entry['request']['url']] = redact.text(mime) or 'no content type'
     if types:

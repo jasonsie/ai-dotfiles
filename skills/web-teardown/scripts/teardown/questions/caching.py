@@ -79,7 +79,7 @@ def resource_type(entry: dict) -> str:
     kind = str(entry.get('_resourceType') or '').lower()
     if kind:
         return kind
-    mime = entry['response'].get('content', {}).get('mimeType', '').lower()
+    mime = hars.response_mime(entry).lower()
     for word, name in (('html', 'document'), ('css', 'stylesheet'), ('javascript', 'script'), ('image/', 'image'),
                        ('font', 'font'), ('json', 'fetch')):
         if word in mime:

@@ -63,7 +63,7 @@ def from_har(entry: dict) -> Request:
     answer = lower(response.get('headers', []))
     return Request(request['method'], request['url'], lower(request.get('headers', [])),
                 (request.get('postData') or {}).get('text') or '', response.get('status'), answer.get('location'),
-                response.get('content', {}).get('mimeType', ''), str(entry.get('_resourceType', '')), 'first',
+                hars.mime(response.get('content')), str(entry.get('_resourceType', '')), 'first',
                 response.get('content', {}).get('text'))
 
 
