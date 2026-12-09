@@ -29,7 +29,8 @@ evidence. It is the recipe for this deep dive and its verdict line ([report.md](
   `initialReduxState`), `chars`, and for script code that is not plain JSON, only its size.
 - `transfer-cache`: each HTTP response a state payload holds for the client to replay (Angular's
   transfer cache), named by the payload's id and the entry's key. Flags: `key`, `replays` (the
-  address the entry says it answered, secrets removed), `status`, `pages` and `requested by the
+  address the entry says it answered; secret parameters, and path segments and query values that look
+  like an email, a token or key, or a long id, show as `<redacted>`), `status`, `pages` and `requested by the
   first load`, the closest request among the first loads that carried the entry: `matched exactly`;
   `matched without its query` (the entry's address has none, and a request for its origin and path
   had one); `no request for this exact address` (the entry's address has a query, and its path was

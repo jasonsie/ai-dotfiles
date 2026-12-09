@@ -16,7 +16,7 @@ import json
 from pathlib import Path
 from statistics import median
 import re
-from urllib.parse import urldefrag, urljoin, urlsplit
+from urllib.parse import parse_qsl, unquote, urldefrag, urlencode, urljoin, urlsplit, urlunsplit
 
 from .. import dom, hars, loading, redact, regions
 from . import api, flows
@@ -215,6 +215,27 @@ def transfer_entries(html: str) -> list[tuple[str, str, dict]]:
     return found
 
 
+def private_words(text: str) -> bool:
+    """Whether a path segment or query value holds an email, a token or key, or a long id."""
+    words = unquote(text)
+    return bool(ID_PART.search(words)) or regions.public_words(words) != words
+
+
+def replayed_address(address: str) -> str:
+    """A replayed address as it may be shown. The server made that call, so beyond redact.url its path
+    and query can name a person or a key: each such segment or value goes, the route's words stay."""
+    shown = redact.url(address)
+    if shown == redact.SECRET:
+        return shown
+    parts = urlsplit(shown)
+    path = '/'.join(redact.SECRET if private_words(segment) else segment for segment in parts.path.split('/'))
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    query = parts.query
+    if any(private_words(value) for _, value in pairs):
+        query = urlencode([(name, redact.SECRET if private_words(value) else value) for name, value in pairs], safe='<>')
+    return urlunsplit((parts.scheme, parts.netloc, path, query, parts.fragment))
+
+
 def without_query(address: str) -> str:
     parts = urlsplit(address)
     return f"{parts.scheme}://{parts.netloc}{parts.path or '/'}"
@@ -344,7 +365,7 @@ class Flow:
             address = urldefrag(urljoin(base, item['u']))[0]
             name = regions.public_words(f'{payload_id}')[:60]
             shown = key if key.isdigit() else regions.public_words(key)[:80]  # Angular's key is a hash of the request
-            found = self.replays.setdefault((f'{name} {shown}', redact.url(address)), {
+            found = self.replays.setdefault((f'{name} {shown}', replayed_address(address)), {
                 'page': page['page'], 'pages': [], 'requested': 0, 'key': shown, 'status': item.get('s'),
                 'body': held_shape(item['b']), 'source': {'load': 'first', 'file': f'server HTML (HAR) #{name}'}})
             found['pages'] += [] if page['page'] in found['pages'] else [page['page']]

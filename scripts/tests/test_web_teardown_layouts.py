@@ -281,6 +281,19 @@ class TransferCache(Run):
         for item in found.values():
             self.assertTrue(item['value'].endswith(f"first load: {item['flags']['requested by the first load']}"))
 
+    def test_a_replayed_address_keeps_its_route_and_loses_what_names_a_person_or_a_key(self):
+        key = 'sk_' + 'live_FIXTUREonly0123456789'
+        host = 'https://internal.corp.invalid:8080'
+        found = self.replays([
+            f'{host}/v1/users/jane.doe@corp.invalid/{key}',
+            f'{host}/v1/users/jane.doe%40corp.invalid/orders/4815162342',
+            f'{host}/v1/files/0f8fad5b-d9cb-469f-a165-70867728950e/content/signals.md.html?owner=jane%40corp.invalid&page=2'])
+        self.assertEqual([item['flags']['replays'] for item in found.values()], [
+            f'{host}/v1/users/<redacted>/<redacted>', f'{host}/v1/users/<redacted>/orders/<redacted>',
+            f'{host}/v1/files/<redacted>/content/signals.md.html?owner=<redacted>&page=2'])
+        for value in ('jane', key, '4815162342', '0f8fad5b'):
+            self.assertNotIn(value, self.written())
+
 
 if __name__ == '__main__':
     unittest.main()
