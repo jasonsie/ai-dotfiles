@@ -60,6 +60,16 @@ class DeferredInAStepChunk(unittest.TestCase):
         shown = teardown.command('inspect', 'code', 'chunk-orders.js', '--find', 'orders-marker')
         self.assertIn('loaded by a deferred block: route.js line 2 (on idle)', shown)
 
+    def test_a_step_chunks_extra_blocks_do_not_point_to_scripts_md(self):
+        teardown = Run(self)
+        teardown.page('/', [document(f'{SITE}/', '<html></html>')])
+        blocks = ''.join(f'function V{n}(rf){{ɵɵdefer({n},0);}}\n' for n in range(14))
+        teardown.step('open', [script(f'{SITE}/many.js', blocks, at=9)])
+        teardown.analyze()
+        shown = teardown.command('inspect', 'code', 'many.js', '--find', 'V0(')
+        self.assertIn('2 more, not shown (a step’s scripts have no scripts.md)', shown)
+        self.assertNotIn('scripts.md in the report folder', shown)
+
 
 if __name__ == '__main__':
     unittest.main()
