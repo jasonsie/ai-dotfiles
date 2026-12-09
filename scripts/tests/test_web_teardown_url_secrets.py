@@ -178,5 +178,26 @@ class CspSources(unittest.TestCase):
         self.assertEqual(values, [f"default-src 'self'; report-uri {H}/csp/<token>"])
 
 
+class HashRouteQueries(unittest.TestCase):
+    def test_a_hash_route_query_is_read_as_a_query(self):
+        self.assertEqual(redact.url(f'{H}/app#/reset?token=short1&tab=2'), f'{H}/app#/reset?token=<redacted>&tab=2')
+        self.assertEqual(redact.url(f'{H}/#/s/{TOKEN}?ref={TOKEN}'), f'{H}/#/s/<token>?ref=<redacted>')
+        self.assertEqual(redact.url(f'{H}/#/search?q=shoes'), f'{H}/#/search?q=shoes')
+
+    def test_a_fragment_that_is_a_parameter_list_is_still_read_as_one(self):
+        self.assertEqual(redact.url(f'{H}/cb#access_token=short1&next=/a?b'), f'{H}/cb#access_token=<redacted>&next=%2Fa%3Fb')
+
+
+class RawPlus(unittest.TestCase):
+    def test_base64_with_a_raw_plus_in_a_query_is_blanked(self):
+        value = 'qL9xK2mP7vR4tY8nB3wZ6cD1fG5hJ0sA+VbXe2UqRt5'
+        self.assertEqual(redact.url(f'{H}/use?ref={value}&page=2'), f'{H}/use?ref=<redacted>&page=2')
+        self.assertEqual(redact.url(f'{H}/#/use?ref={value}'), f'{H}/#/use?ref=<redacted>')
+
+    def test_words_joined_by_plus_in_a_query_stay(self):
+        address = f'{H}/search?q=Nike+Air+Max+270+React+Black'
+        self.assertEqual(redact.url(address), address)
+
+
 if __name__ == '__main__':
     unittest.main()

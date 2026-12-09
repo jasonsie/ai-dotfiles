@@ -55,13 +55,21 @@ def url(address: str) -> str:
     except ValueError:
         return SECRET
     query = redact_params(parts.query)
-    fragment = redact_params(parts.fragment) if '=' in parts.fragment else \
-        '/'.join(blank_tokens(segment, TOKEN_MARK) for segment in parts.fragment.split('/'))  # a hash route reads as a path
+    fragment = redact_fragment(parts.fragment)
     netloc = parts.hostname or ''
     if port:
         netloc += f':{port}'  # '*' too: a CSP source's any-port
     path = '/'.join(blank_tokens(segment, TOKEN_MARK) for segment in parts.path.split('/'))
     return urlunsplit((parts.scheme, netloc, path, query, fragment))  # user:password@ dropped
+
+
+def redact_fragment(fragment: str) -> str:
+    """A parameter list, or a hash route read as a path, with its own query if it has one."""
+    route, mark, query = fragment.partition('?')
+    if '=' in (route if mark else fragment):
+        return redact_params(fragment)
+    route = '/'.join(blank_tokens(segment, TOKEN_MARK) for segment in route.split('/'))
+    return route + mark + redact_params(query)
 
 
 def blank_tokens(value: str, mark: str) -> str:
@@ -95,8 +103,9 @@ def redact_params(text: str) -> str:
     if not text:
         return text
     pairs = parse_qsl(text, keep_blank_values=True)
-    return urlencode([(k, SECRET if secret_param(k) or structured(v) else blank_tokens(v, SECRET)) for k, v in pairs],
-                     safe='<>')
+    written = [chunk.partition('=')[2] for chunk in text.split('&') if chunk]  # parse_qsl reads a raw `+` as a space
+    return urlencode([(k, SECRET if secret_param(k) or structured(v) or ('+' in raw and credential_like(unquote(raw)))
+                       else blank_tokens(v, SECRET)) for (k, v), raw in zip(pairs, written)], safe='<>')
 
 
 def secret_param(name: str) -> bool:
