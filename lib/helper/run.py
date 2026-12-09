@@ -22,7 +22,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import adapt, apps, core, mcp, pipe, security, settings
+from . import adapt, apps, bundle, core, mcp, pipe, security, settings
 from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, read_config, read_lock, read_receipt, through_link,
                      write_bytes, write_json)
 from .record import Record
@@ -47,13 +47,16 @@ def file_checksum(data):
     return 'sha256:' + hashlib.sha256(data).hexdigest()
 
 
-def tree_checksum(folder):
+def tree_checksum(folder, skip=None):
     """One checksum of a fetched item's files: their relative paths and contents, in path order.
 
     Taken over the unpacked folder, not the archive npm makes, so a fetch and a bundle give the same value.
+    `skip` is asked of each relative path to leave out.
     """
     digest = hashlib.sha256()
     for path in sorted(Path(folder).rglob('*'), key=lambda each: each.relative_to(folder).as_posix()):
+        if skip is not None and skip(path.relative_to(folder)):
+            continue
         if path.is_symlink():
             content = b'link:' + os.readlink(path).encode()
         elif path.is_file():
@@ -224,6 +227,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     # Both are built from what this run places: an entry they lose is removed from the machine below.
     new_lock, new_receipt = {'plugins': {}}, {'plugins': {}}
     recorded = security.recorded_checksums(fetched)
+    carried = bundle.read(fetched)  # None unless the fetched items are a bundle's
     the_core = core.plan(home, config, declared, named, receipt, source)
     # A core skill's link holds its name in that skill folder: a plugin's skill of the name gives way (D28's rule).
     checks, places, owner_of_item = [], [], {tuple(path.rsplit('/', 1)): 'core' for path in the_core.skills}
@@ -272,12 +276,19 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
             existing_plugins.append((plugin.name, plugin.version))
             continue
         item = Path(fetched) / plugin.name
-        if not item.is_dir():
+        if not item.is_dir() or not bundle.holds(carried, plugin):
             checks.append(Record('not fetched', plugin.name, plugin.name,
                                  f'{plugin.version} is not among the fetched items; {still_installed(plugin)}'))
             keep_installed(plugin)
             continue
         entry = {'version': plugin.version, 'checksum': tree_checksum(item), 'adapter': ADAPTER_REVISION}
+        refused = [] if carried is None else bundle.blocks(plugin.version, entry['checksum'],
+                                                           recorded.get(plugin.name), locked)
+        if refused:
+            checks.append(Record('blocked', plugin.name, plugin.name,
+                                 '; '.join([*refused, f'{plugin.version} not installed', still_installed(plugin)])))
+            keep_installed(plugin)
+            continue
         went_through.append(plugin.name)
         copy = Path(scratch.name) / plugin.name
         pipe.copy_of(item, copy)
