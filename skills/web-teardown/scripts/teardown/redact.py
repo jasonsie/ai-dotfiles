@@ -42,13 +42,20 @@ def url(address: str) -> str:
     except ValueError:
         return SECRET
     query = redact_params(parts.query)
-    fragment = redact_params(parts.fragment) if '=' in parts.fragment else \
-        TOKEN_MARK if credential_like(parts.fragment) else parts.fragment
+    fragment = redact_params(parts.fragment) if '=' in parts.fragment else blank_tokens(parts.fragment, TOKEN_MARK)
     netloc = parts.hostname or ''
     if port:
         netloc += f':{port}'
-    path = '/'.join(TOKEN_MARK if credential_like(segment) else segment for segment in parts.path.split('/'))
+    path = '/'.join(blank_tokens(segment, TOKEN_MARK) for segment in parts.path.split('/'))
     return urlunsplit((parts.scheme, netloc, path, query, fragment))  # user:password@ dropped
+
+
+def blank_tokens(value: str, mark: str) -> str:
+    """The value as a token, or each part after a `;`, `=` or `:` that is one (;jsessionid=…, share:…).
+    A token beside a file extension (`<token>.pdf`) is not split, so it stays."""
+    if credential_like(value):
+        return mark
+    return ''.join(mark if credential_like(part) else part for part in re.split(r'([;=:])', value))
 
 
 def credential_like(value: str) -> bool:
@@ -70,7 +77,7 @@ def redact_params(text: str) -> str:
     if not text:
         return text
     pairs = parse_qsl(text, keep_blank_values=True)
-    return urlencode([(k, SECRET if secret_param(k) or structured(v) or credential_like(v) else v) for k, v in pairs],
+    return urlencode([(k, SECRET if secret_param(k) or structured(v) else blank_tokens(v, SECRET)) for k, v in pairs],
                      safe='<>')
 
 
