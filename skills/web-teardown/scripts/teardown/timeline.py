@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import addresses, hars, layouts, redact, runs, timeline_report
+from . import addresses, hars, layouts, redact, runs, timeline_report, trace
 from .files import read_json
 from .paths import private_folder
 from .questions.caching import TIMED, arrivals, edge_words, entries_of
@@ -89,8 +89,8 @@ def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, 
     return redacted({
         'url': page.get('final_url') or page['url'], 'asked': page['url'] if addresses.moved(page) else None,
         'document': served.document, 'warm_after': page.get('warm_after'), 'weights': weights(rows),
-        'traced': bool((summary or {}).get('requests')), 'recorder': 'calls' in (log or {}),
-        'milestones': (summary or {}).get('paint', {}), 'long_tasks': (summary or {}).get('long_tasks', []),
+        'traced': bool((summary or {}).get('requests')), 'untraced': trace.why_missing(page, summary), 'recorder': 'calls' in (log or {}),
+        'milestones': (summary or {}).get('paint') or {}, 'long_tasks': (summary or {}).get('long_tasks', []),
         'evaluations': (summary or {}).get('evaluations', []),
         'second_visit': again.sources(),
         'requests': [{'n': n, **row} for n, row in enumerate(rows, 1)],
@@ -194,6 +194,7 @@ def add_evidence(evidence, found: dict, artifact: str) -> None:
     cache = f"; warm cache, {total['cached']} from it" if warm else ''
     evidence.add('rendering', kind='timeline', page=found['page'], name=found['template'], present=True,
                  value=f"{len(found['requests'])} requests: {counts}{cache}; {artifact}",
-                 flags={'traced': found['traced'], 'pages': found['pages'], 'from_cache': total['cached'],
+                 flags={'traced': found['traced'], **({'untraced': found['untraced']} if found['untraced'] else {}),
+                        'pages': found['pages'], 'from_cache': total['cached'],
                         'cached_bytes': total['cached_bytes'], **({'warm_after': warm} if warm else {})},
                  source={'load': 'first', 'file': 'first.har'})

@@ -33,7 +33,7 @@ LINK_LIST = 3  # links in a block with no heading, text, table, image or field m
 
 def grouped(run: Path, pages: list[dict]) -> list[dict]:
     """Each template with its page records and, under each kind of address, the ids of its pages. It is
-    named by its first page's kind, as capture picks the page it traces."""
+    named by its first page's kind."""
     by_id = {page['page']: page for page in pages}
     groups: dict[object, list[tuple[str, list[str]]]] = {}
     for kind, ids in addresses.templates((page['page'], page['url']) for page in pages).items():

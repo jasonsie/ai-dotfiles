@@ -63,7 +63,8 @@ tools check ─▶ opening question ─▶ start ─▶ capture ─▶ analyze �
      and the agent never types or reads the password; suggest a test account;
    - the extra checks: default no. They go beyond what a visitor's browser does: one GraphQL
      schema request per GraphQL endpoint seen, the common API-doc addresses tried once each, one
-     request to a made-up path, and a crawl that opens one page of each kind of address (budget: default 50 pages), reading
+     request to a made-up path, and a crawl that opens one page of each kind of address and loads it
+     three times as capture does (budget: default 50 pages, so up to 150 page loads), reading
      robots.txt without obeying it and taking no pauses.
      Say the risk: on a site the owner does not run they may breach its terms, trip rate limits
      or get the owner's address blocked. They run on any site, but only after a plain yes.
@@ -74,9 +75,11 @@ tools check ─▶ opening question ─▶ start ─▶ capture ─▶ analyze �
    with `--sign-in` when the owner will sign in, `--headed` when the owner will take another
    step, and `--extra-checks [--crawl-budget N]` only after a yes. Pass on its note when the report folder sits
    inside a git repo. Done when it prints `run <name> started`.
-4. **Capture.** `web-teardown capture` loads each page twice, the second time as a returning visitor
-   would; add `--keyboard` when the owner asks about accessibility or keyboard use (40 Tab presses
-   per page, nothing activated). Each page gets a line: `ok`, or what failed. A failed
+4. **Capture.** `web-teardown capture` loads each page three times: a traced first load, a reload
+   for the speed reading, and a second load as a returning visitor would. Tracing every page adds no
+   load, only time on the first. Add `--keyboard` when the owner asks about accessibility or keyboard
+   use (one more load per page, then 40 Tab presses, nothing activated).
+   Each page gets a line: `ok`, or what failed. A failed
    page becomes an open point in the report, not a reason to stop. Done when every page has a line.
    One browser loads them all, so a later page of the same site starts with a warm cache (the run
    block's `warm_after`): never give its weight or times as a first visit's.

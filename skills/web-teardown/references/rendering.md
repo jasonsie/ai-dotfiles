@@ -35,7 +35,18 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   `first_load_lcp_ms` are the first load's paints from its trace, the same as the timeline's
   milestones; `loads` says whether the two `agree` or `disagree` (more than 50 ms and a quarter
   apart). Quote the first load for what an arriving visitor waited, and name the load with any
-  paint time. Production builds report no hydration time; say so as an open point.
+  paint time. Its hydration time is the reload's, and production builds report none: take hydration
+  from the `hydration-end` item.
+- `hydration-end`: per page (data-flow's `hydration` is another thing, the payloads), when the first load's hydration ended, from what the page itself showed: its
+  own hydration measure (`Next.js-hydration`), or the last server `ngh` annotation leaving the
+  DOM (`end_ms`). A performance mark is a point, often set before hydration starts: the item says
+  `marked at`, and a mark alone is not a measured end. `not seen` or `not measured` (the flag `measured` is false) is an open point, with
+  its reason: never fill it from long tasks or paint times.
+- `input-delay`: per page, from the first load's trace: how long an input at first contentful paint
+  waits (`wait_ms`), and the long tasks from that paint on (`long_tasks`, `busy_ms`,
+  `longest_wait_ms`, `last_task_end_ms`). With a hydration end, `looks_ready_ms` is how long the page
+  looked ready before it was hydrated. Only tasks over 50 ms are counted, on the machine that ran the
+  capture, with the cache `warm_after` says it had.
 - `images`: the rendered body's `<img>` elements, counted by `loading`, `decoding` and
   `fetchpriority`, and how many carry `srcset`, `sizes`, `width and height`, or an inline
   `placeholder colour`. `image-types`: the image responses of the first load by content type.
@@ -48,11 +59,20 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   `anatomy/<page>/` in the run's private folder. A trigger marked observed was seen by the
   recording, the trace or the page recorder; one marked inferred is where the address is written
   in served code, so cite it as inferred. Lines and columns count from 1. The item's `traced` flag
-  says whether a Chrome trace backs it; without one, the Blocking and Priority columns are empty.
+  says whether a Chrome trace backs it; without one, the Blocking and Priority columns are empty and
+  `untraced` says why.
   `warm_after` names pages of the same site the run's browser had loaded before this one, so its
   cache was warm: `timeline.md` "Bytes" then says, by type, which requests and bytes came from the
   cache (also the flags `from_cache`, `cached_bytes`). A load without `warm_after` is cold only as
   far as the run knows: a journey or `ab` visit before `capture` warms the cache too.
+- `trace`: only on a page with no Chrome trace of its first load, with one fixed reason: the tool
+  could not start or stop the trace, the trace timed out, the trace file or the page's trace summary
+  was unreadable, the trace held no document request, an older capture skipped the page, or the
+  capture kept a reason this version does not know. What the tool itself said stays in the private
+  `pages.json`: it can hold paths and typed values, so never quote it. Every other page was
+  traced. On a page with this item, no trigger, blocking, priority or paint was measured by a trace:
+  write its triggers as inferred (a page recorder's call excepted) and the missing timing as an open
+  point with the reason.
 - `anatomy`, `render-context`, `bootstrap`, `client-only`: read from the first page of each kind of
   address, then merged per page template (a layout among the captured pages). `anatomy` names the folder
   `anatomy/<page>/` beside the report: `document.md` (first response, loading order, render markers,
@@ -109,7 +129,8 @@ names what to open and what to write down. Every fact you write gets its anchor
    what a crawler or a visitor without JavaScript does not get.
 7. **Timing.** The waterfall's milestones (first load) and the `vitals` item (reload): when the first paint happened
    relative to the first script, and how long until the main script had run. A first paint before
-   any app script is proof the HTML alone painted the page.
+   any app script is proof the HTML alone painted the page. For a server-rendered page, say how long
+   it looks ready but is not (`hydration-end`, `input-delay`), and what covers the gap (event replay).
 
 Close each step only when its facts have anchors; a step you cannot anchor moves to open points.
 
