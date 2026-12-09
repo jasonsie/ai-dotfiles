@@ -32,5 +32,29 @@ class StepChunkTotal(unittest.TestCase):
         self.assertIn('… 43 more, not shown', shown)
 
 
+def price_flags(test, offers):
+    html = ('<html><body><script type="application/ld+json">'
+            + json.dumps({'@type': 'Product', 'offers': offers}) + '</script></body></html>')
+    run = StepRun(test)
+    run.page('/p', [document(f'{SITE}/p', html)], rendered=html)
+    return next(item for item in run.analyze()['seo'] if item['kind'] == 'price')['flags']
+
+
+class Prices(unittest.TestCase):
+    def test_indian_digit_grouping_is_read(self):
+        flags = price_flags(self, [{'price': '₹1,23,456.00', 'priceCurrency': 'INR'},
+                                   {'price': '12,34,567', 'priceCurrency': 'INR'}])
+        self.assertEqual(flags['prices'], ['123456.00 INR (written "₹1,23,456.00")',
+                                           '1234567 INR (written "12,34,567")'])
+        self.assertIsNone(flags['ambiguous'])
+
+    def test_a_currency_the_data_states_is_kept_and_the_contradicting_sign_noted(self):
+        flags = price_flags(self, [{'price': '€5.00', 'priceCurrency': 'USD'}, {'price': '£5.00', 'priceCurrency': 'GBP'},
+                                   {'price': '$5.00', 'priceCurrency': 'CAD'}])
+        self.assertEqual(flags['prices'], ['5.00 USD (written "€5.00"; the text names EUR)',
+                                           '5.00 GBP (written "£5.00")', '5.00 CAD (written "$5.00")'])
+        self.assertEqual(flags['contradicted'], 1)
+
+
 if __name__ == '__main__':
     unittest.main()
