@@ -209,7 +209,7 @@ def needed(person):
 def findings(plugin, item, named, held):
     """The skipped record for each kind an app cannot load, and a not-carried record for each part left."""
     skipped = [Record('skipped', app.id, plugin, f'{app.name} loads no {adapt.KIND_NAMES[kind]}')
-               for app in named if not app.left_alone
+               for app in named if app.takes_plugins
                for kind in adapt.FORMATS if held[kind] and kind not in {where.kind for where in app.reads}]
     return skipped + [Record('not carried', plugin, plugin, line) for line in adapt.not_carried(item)]
 
@@ -394,7 +394,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 new_receipt, backups, frozenset(where.path for app in declared.values() for where in app.reads),
                 search_path, the_core.change, existing_plugins,
                 rules_missing=bool(rule_reads) and not rules.is_file(),
-                no_rules_file=tuple(app.name for app in named if not app.left_alone
+                no_rules_file=tuple(app.name for app in named if app.takes_plugins
                                     and 'rules' not in {where.kind for where in app.reads}),
                 cloud_features=cloud_features)
 
