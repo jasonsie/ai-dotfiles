@@ -8,6 +8,7 @@ compare stays its own.
 """
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -57,6 +58,13 @@ def signature(run: Path, page: dict) -> frozenset | None:
     rendered = run / 'capture' / page['page'] / 'rendered.html'
     if addresses.moved(page) or not rendered.is_file():
         return None
+    stat = rendered.stat()
+    return structure(rendered, stat.st_mtime_ns, stat.st_size)
+
+
+@lru_cache(maxsize=None)  # analyze groups the pages several times over
+def structure(rendered: Path, changed: int, size: int) -> frozenset | None:
+    """A rendered page's signature; `changed` and `size` make a rewritten file a new one."""
     document = dom.parse(rendered.read_text(errors='replace'))
     body = next((node for node in document.elements() if node.tag == 'body'), document)
     main = next((node for node in body.elements() if node.tag == 'main'), None)

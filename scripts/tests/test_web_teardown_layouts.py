@@ -294,6 +294,33 @@ class TransferCache(Run):
         for value in ('jane', key, '4815162342', '0f8fad5b'):
             self.assertNotIn(value, self.written())
 
+    def test_a_replayed_address_names_no_entity_after_a_person(self):
+        state = {'1': {'b': {'id': 1, 'title': 'x'}, 'u': '/v1/users/jane.doe@corp.invalid'}}
+        server = f'<script id="ng-state" type="application/json">{json.dumps(state)}</script>' + GUIDE
+        self.page('/guide/signals', GUIDE, server=server)
+        self.analyze()
+        written = self.written()
+        self.assertIn('User', (self.report / 'design/entities.md').read_text())
+        self.assertNotIn('jane', written.lower())
+
+    def test_an_unreadable_address_is_skipped(self):
+        state = {'1': {'b': {'title': 'x'}, 'u': 'http://[bad'}, '2': {'b': 'x', 'u': '/api/items'}}
+        server = f'<script id="ng-state" type="application/json">{json.dumps(state)}</script>' + GUIDE
+        self.page('/guide/signals', GUIDE, server=server)
+        items = self.analyze()['questions']['data-flow']
+        self.assertEqual([item['name'] for item in items if item['kind'] == 'transfer-cache'], ['ng-state 2'])
+
+    def test_files_a_bounded_number_and_counts_the_rest(self):
+        found = self.replays([f'/api/part-{number}' for number in range(43)])
+        self.assertEqual(len(found), 40)
+        self.assertEqual([item['flags'].get('entries not filed') for item in found.values()], [3] + 39 * [None])
+
+    def test_an_entry_with_an_empty_key_is_named_by_its_payload(self):
+        server = '<script id="ng-state" type="application/json">{"": {"b": "x", "u": "/a"}}</script>' + GUIDE
+        self.page('/guide/signals', GUIDE, server=server)
+        items = self.analyze()['questions']['data-flow']
+        self.assertEqual([item['name'] for item in items if item['kind'] == 'transfer-cache'], ['ng-state'])
+
 
 if __name__ == '__main__':
     unittest.main()

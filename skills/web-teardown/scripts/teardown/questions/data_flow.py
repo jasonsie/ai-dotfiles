@@ -55,6 +55,7 @@ EMBEDDED_BY = {  # what of a page the server filled for a library: (a payload's 
 ID_PART = re.compile(r'[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|\d{5,}|[^@\s:]+@[^@\s]+\.[a-z]{2,}', re.I)
 POLL_CALLS, POLL_SPREAD, POLL_MIN_SECONDS = 3, 0.5, 0.5  # three calls, each gap within half the median, a median over 0.5 s
 KEYS_SHOWN = 20
+REPLAYS_FILED = 40  # a state payload can hold hundreds of answers
 ASKED = ('no request for this path', 'no request for this exact address',  # how a replayed address was
          'matched without its query', 'matched exactly')  # found among a load's requests, weakest first
 UNSEEN_TAGS = ('html', 'head', 'body', 'script', 'style', 'link', 'meta', 'noscript', 'template')
@@ -362,10 +363,13 @@ class Flow:
         asked = {urldefrag(entry['request']['url'])[0] for entry in entries}
         paths = {without_query(url) for url in asked}
         for payload_id, key, item in transfer_entries(server):
-            address = urldefrag(urljoin(base, item['u']))[0]
+            try:
+                address = urldefrag(urljoin(base, item['u']))[0]
+            except ValueError:  # such as an unclosed IPv6 host
+                continue
             name = regions.public_words(f'{payload_id}')[:60]
             shown = key if key.isdigit() else regions.public_words(key)[:80]  # Angular's key is a hash of the request
-            found = self.replays.setdefault((f'{name} {shown}', replayed_address(address)), {
+            found = self.replays.setdefault((' '.join(filter(None, (name, shown))), replayed_address(address)), {
                 'page': page['page'], 'pages': [], 'requested': 0, 'key': shown, 'status': item.get('s'),
                 'body': held_shape(item['b']), 'source': {'load': 'first', 'file': f'server HTML (HAR) #{name}'}})
             found['pages'] += [] if page['page'] in found['pages'] else [page['page']]
@@ -397,12 +401,14 @@ class Flow:
 
         for name, found in self.payloads.items():
             add('hydration', name, found, found['value'], found['flags'])
-        for (name, address), found in self.replays.items():
+        rest = len(self.replays) - REPLAYS_FILED
+        for number, ((name, address), found) in enumerate(list(self.replays.items())[:REPLAYS_FILED]):
             asked = ASKED[found['requested']]
             add('transfer-cache', name, found, f"replays {address}; body {found['body']}; first load: {asked}",
                 {'key': found['key'], 'replays': address,
                  'status': found['status'] if isinstance(found['status'], int) else None,
-                 'requested by the first load': asked, 'pages': found['pages']})
+                 'requested by the first load': asked, 'pages': found['pages'],
+                 **({'entries not filed': rest} if rest > 0 and not number else {})})
         for name, found in self.libraries(evidence):
             add(found['role'], name, found, found['value'], found['flags'])
         for label, found in self.areas.items():
