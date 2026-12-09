@@ -833,6 +833,28 @@ class Adapter(Folders):
         self.assertNotIn('.gemini/commands/diff.toml', tree(self.home))
         self.assertEqual(self.records(), [])
 
+    def test_a_persona_name_an_app_cannot_hold_is_not_written_for_that_app(self):
+        self.write_config(apps=['gemini', 'antigravity', 'copilot', 'claude-code'], plugins=[self.KIT])
+        self.fetch('kit', '1.3.1', {'agents/reviewer.md': '---\nname: Code.Reviewer\n---\nReview.\n',
+                                    'agents/critic.md': '---\nname: the_critic-2\n---\nFind it.\n'})
+
+        self.assertEqual(self.skipped(), [('gemini', 'kit', 'persona Code.Reviewer not written: Gemini CLI takes a '
+                                                            'name matching [a-z0-9_-]+ only')])
+        self.apply()
+        self.assertEqual(sorted(path for path in tree(self.home) if '/agents/' in path), [
+            '.claude/agents/Code.Reviewer.md', '.claude/agents/the_critic-2.md',
+            '.copilot/agents/Code.Reviewer.agent.md', '.copilot/agents/the_critic-2.agent.md',
+            '.gemini/agents/the_critic-2.md',
+            '.gemini/config/agents/Code.Reviewer.md', '.gemini/config/agents/the_critic-2.md'])
+        self.assertEqual(self.records(), [])
+
+    def test_a_declaration_with_names_that_is_no_pattern_is_refused(self):
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(apps, 'DECLARATIONS', Path(temp)):
+            (Path(temp) / 'odd.json').write_text(json.dumps(
+                {'name': 'Odd', 'agents': {'path': '~/.odd/agents', 'format': 'markdown', 'names': '[a-z'}}))
+            with self.assertRaisesRegex(ValueError, '"names" of "agents" is not a pattern'):
+                apps.declared()
+
     def test_an_app_added_later_is_told_what_it_goes_without(self):
         self.write_config(apps=['claude-code'], plugins=[self.KIT])
         self.fetch('kit', '1.3.1', {'commands/shell.md': 'Run !{git diff}.\n'})

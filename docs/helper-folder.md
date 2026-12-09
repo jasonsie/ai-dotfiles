@@ -195,7 +195,8 @@ Gemini CLI's formats are from `gemini/cli/skills.md`, `gemini/cli/custom-command
 and `gemini/cli/gemini-md.md` under `docs/upstream/`. Gemini CLI has no positional argument, so `$0` or
 `$ARGUMENTS[0]` stays as written. In a command's body it runs `!{…}` as a shell command and puts a file's content
 in place of `@{…}`, and its docs give no escape, so a command whose body holds `!{` or `@{` is not written for it:
-the plan names the command and says why. It also reads `~/.agents/skills/`, which wins over its own folder
+the plan names the command and says why. A persona's name there holds lowercase letters, digits, `-` and `_` only,
+so one with any other is not written for it and the plan says so. It also reads `~/.agents/skills/`, which wins over its own folder
 (`gemini/cli/skills.md`): named beside Codex, Pi or Copilot CLI, it reads that copy of a skill and warns of the
 conflict, and it sees a plugin that went to those apps only. Copilot CLI's are from
 `copilot/reference/copilot-cli-reference/cli-command-reference.md`, `cli-config-dir-reference.md` beside it and

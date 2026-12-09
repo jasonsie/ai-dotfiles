@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 import hashlib
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -211,8 +212,13 @@ def findings(plugin, item, named, held):
 
 def refusals(kind, form, name, sources, readers):
     """(app, why) for each of `readers`, the apps of one folder, that cannot be given this item."""
-    found = ((app, adapt.acted_on(form, sources, app.name) if kind == 'commands' else '') for app in readers)
-    return [(app, why) for app, why in found if why]
+    def why(app):
+        if kind == 'commands':
+            return adapt.acted_on(form, sources, app.name)
+        if kind == 'agents' and app.persona_names and not re.fullmatch(app.persona_names, name):
+            return f'{app.name} takes a name matching {app.persona_names} only'
+        return ''
+    return [(app, reason) for app in readers if (reason := why(app))]
 
 
 def plan(person, fetched, home, path=None, source=core.SOURCE):
