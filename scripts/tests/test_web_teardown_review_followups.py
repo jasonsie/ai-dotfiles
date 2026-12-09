@@ -52,6 +52,8 @@ class MergedTemplateComponents(Run):
         drafted = json.loads((self.run_folder / 'design/components.json').read_text())['components']['templates']
         self.assertEqual([(t['templates'], t['kinds']) for t in drafted],
                          [(['/guide/signals (+1 kind)'], ['/guide/signals', '/tutorials/signals'])])
+        shown = self.command('inspect', 'design', 'components')
+        self.assertIn('/guide/signals (+1 kind) kinds /guide/signals, /tutorials/signals (p1): 7 components', shown)
 
 
 class PageChunkTotal(unittest.TestCase):
@@ -93,7 +95,7 @@ class ProductReadsEachKind(Run):
         self.page('/search?q=signals', docs('<h1>Results</h1><section>' + hits(9) + '</section>'))
         found = self.analyze()
         self.assertEqual(len(found['run']['templates']), 1)
-        product = json.loads((self.run_folder / 'design/product.json').read_text())['product']
+        product =json.loads((self.run_folder / 'design/product.json').read_text())['product']
         markers = {m['marker'] for ranked in product['ranking'] if ranked['type'] == 'search' for m in ranked['markers']}
         self.assertIn('result-list', markers)
 

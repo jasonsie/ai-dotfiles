@@ -79,7 +79,7 @@ def components(data: dict) -> list[str]:
     else:
         each = max(ROWS // max(len(templates), 1) - 1, 2)
         for found in templates:
-            out.append(f"{whose(found, 99)} ({found['page']}):{len(found['components'])} components"
+            out.append(f"{whose(found, 99)} ({found['page']}): {len(found['components'])} components"
                        + (f"; {' '.join(found['notes'])}" if found['notes'] else ''))
             for r in found['components'][:each]:
                 out.append(f"  {named(r)} [{r['kind']}, {r['server']}] {'; '.join(r['markers'][:2])}  {cites(r)}")
@@ -96,7 +96,8 @@ def sections(parts: list[dict]) -> str:
 def whose(found: dict, shown: int = 2) -> str:
     """A section's templates, and its kinds where its template has several."""
     names = listed(found['templates'], shown)
-    return f"{names} kind {listed(found['kinds'], shown)}" if found.get('by_kind') else names
+    word = 'kinds' if len(found['kinds']) > 1 else 'kind'
+    return f"{names} {word} {listed(found['kinds'], shown)}" if found.get('by_kind') else names
 
 
 def named(row: dict) -> str:
