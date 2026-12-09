@@ -1,8 +1,13 @@
 """Image facts through `web-teardown analyze`: a hand-written page snapshot, recording and recorder log."""
 import json
+import sys
 import unittest
 
+from support import ROOT
 from test_web_teardown_steps import Run, SITE
+
+sys.path.insert(0, str(ROOT / 'skills/web-teardown/scripts'))
+from teardown.questions import images  # noqa: E402
 
 RENDERED = '''<html><head><img src="in-head.png"></head><body>
 <img src="/a.webp?token=FIXTURE-TOKEN" loading="lazy" decoding="async" width="200" height="100" alt="FIXTURE-ALT"
@@ -10,6 +15,9 @@ RENDERED = '''<html><head><img src="in-head.png"></head><body>
 <div style="background-color: #a1b2c3"><img src="/b.webp" loading="lazy" fetchpriority="high"></div>
 <img src="/c.jpg" style="background: rgb(1, 2, 3)">
 <img src="data:image/gif;base64,R0lGODlh">
+<img src="/d.jpg" style="background: none">
+<div style="color: red; background-color: transparent"><img src="/e.jpg"></div>
+<img src="/f.jpg" style="background: NONE; border: 0">
 </body></html>'''
 
 
@@ -22,10 +30,10 @@ class ImageFacts(Run):
     def test_the_body_images_attributes_are_counted(self):
         self.write('capture/p01/rendered.html', RENDERED)
         [found] = self.evidence('rendering', 'images')
-        self.assertEqual(found['value'], '4 images in the body of the rendered page')
+        self.assertEqual(found['value'], '7 images in the body of the rendered page')
         self.assertEqual(found['flags'], {
-            'loading': ['lazy 2', 'unset 2'], 'decoding': ['async 1', 'unset 3'],
-            'fetchpriority': ['high 1', 'unset 3'], 'srcset': 1, 'sizes': 1, 'width and height': 1,
+            'loading': ['lazy 2', 'unset 5'], 'decoding': ['async 1', 'unset 6'],
+            'fetchpriority': ['high 1', 'unset 6'], 'srcset': 1, 'sizes': 1, 'width and height': 1,
             'placeholder colour': 2})
         self.assertNotIn('FIXTURE', json.dumps(found))
 
@@ -35,6 +43,16 @@ class ImageFacts(Run):
                  response('/gone.png', 'text/html', status=404), response('/app.js', 'text/javascript', kind='Script'))
         [found] = self.evidence('rendering', 'image-types')
         self.assertEqual(found['value'], '5 image responses: image/webp 2, image/avif 1, image/svg+xml 1, text/html 1')
+
+    def test_an_image_response_whose_content_type_is_null_is_counted_as_such(self):
+        # read through the module: other questions, older than this one, do not read a null type yet
+        added = []
+        recording = {'log': {'entries': [response('/a.webp', None), response('/b.webp', 'image/webp'),
+                                         response('/api', None, kind='Fetch')]}}
+        images.analyze({'page': 'p01'}, {'har': recording}, type('Evidence', (), {
+            'add': lambda self, question, **item: added.append(item)})())
+        self.assertEqual([item['value'] for item in added if item['kind'] == 'image-types'],
+                         ['2 image responses: no content type 1, image/webp 1'])
 
     def test_the_largest_contentful_paint_element_is_named(self):
         self.har(response('/hero.jpg?token=FIXTURE-TOKEN', 'image/avif'))

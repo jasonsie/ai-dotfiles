@@ -14,7 +14,8 @@ from .. import dom, hars, redact, regions
 QUESTION = 'rendering'
 COUNTED_BY_VALUE = {'loading': ('lazy', 'eager'), 'decoding': ('async', 'sync', 'auto'),
                     'fetchpriority': ('high', 'low', 'auto')}
-BACKGROUND = re.compile(r'(?:^|;)\s*background(?:-color)?\s*:\s*(?:#|rgb|hsl|oklch|[a-z]+\s*(?:;|$))', re.I)
+NO_COLOUR = r'(?!(?:none|transparent|inherit|initial|unset|revert)\b)'
+BACKGROUND = re.compile(rf'(?:^|;)\s*background(?:-color)?\s*:\s*{NO_COLOUR}(?:#|rgb|hsl|oklch|[a-z]+\s*(?:;|$))', re.I)
 
 
 def analyze(page: dict, capture: dict, evidence) -> None:
@@ -27,7 +28,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
             'rendered page', 'rendered.html', **attribute_counts(images))
     types = {}
     for entry in hars.entries(capture.get('har')):
-        mime = entry['response'].get('content', {}).get('mimeType', '').split(';')[0].strip().lower()
+        mime = (entry['response'].get('content', {}).get('mimeType') or '').split(';')[0].strip().lower()
         if entry.get('_resourceType') == 'Image' or mime.startswith('image/'):
             types[entry['request']['url']] = redact.text(mime) or 'no content type'
     if types:
