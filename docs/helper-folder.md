@@ -21,6 +21,7 @@ fetch one):
 ```text
 npx ai-dotfiles          fetch, plan, wait when a file is replaced or removed, write
 npx ai-dotfiles check    fetch and plan; nothing written; exit 1 while the plan is not empty
+npx ai-dotfiles pack     fetch everything into bundle.tgz, for a machine with no network; nothing installed
 ```
 
 The command reads `config.json`, fetches the installer `installer` names and each plugin that does not exist
@@ -34,6 +35,35 @@ is written.
 `install.sh` is one file with two callers: the command, and a person who runs it from their folder with the
 fetched plugins beside it in `plugins/` (`<that folder>/install.sh [run|check]`). The installer's package is
 `ai-dotfiles` on npm, its version in `package.json`; a release is the tag `v<version>`.
+
+### Without a network
+
+`npx ai-dotfiles pack`, on a machine with a network, writes `bundle.tgz` into your folder: the installer at the
+version `installer` names, with its `install.sh` at the top, and every plugin `config.json` names (also one that
+exists on this machine) in `plugins/`. It holds nothing of your folder, so one bundle serves every folder that
+names the same versions; your folder travels by itself, with its lock. Keep `bundle.tgz` out of git.
+
+```text
+with a network   cd ~/my-config && npx ai-dotfiles pack     -> bundle.tgz
+without          tar -xzf bundle.tgz -C <any folder>
+                 cd ~/my-config && <that folder>/install.sh [run|check]
+                 delete <that folder>
+```
+
+The run opens no connection and gives the plan and the files a run with a network gives. Beside the plugins the
+bundle holds `checksums.json`, each plugin's checksum as every fetch records it, and `bundle.json`, which only
+`pack` writes: the installer's version and checksum, and each plugin's version. A run from a bundle holds every
+item to them, whatever `pipe` names:
+
+- An installer that differs from the one recorded, or whose version is not the one `config.json` names, stops
+  the run before anything is written.
+- A plugin whose files differ from its recorded checksum, or that has none, or whose version is the lock's but
+  whose checksum is not, is blocked; the other plugins go on.
+- A plugin `config.json` names and the bundle lacks, or holds at another version, is one `not fetched` line; the
+  rest installs.
+
+The checksums catch an item that changed after the bundle was made. They do not say who made the bundle: carry
+it as you would carry the installer itself.
 
 ## `config.json`
 
