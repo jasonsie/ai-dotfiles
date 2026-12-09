@@ -186,6 +186,9 @@ def set_up(url, folder, log):
                 if not there:  # a half clone would be used again at the next start
                     shutil.rmtree(folder, ignore_errors=True)
                 return f'could not clone {url}: {why(log)}'
+            bare = re.sub(r'(?<=://)[^/\s]*@', '', url)
+            if bare != url:  # git keeps the address as given in .git/config; nothing here pulls from it again
+                finished(['git', '-C', str(folder), 'remote', 'set-url', 'origin', bare], out, CLONE_TIMEOUT, env=env)
         # The checkout, not the name: this runs as root, and the registry's `ai-dotfiles` is not ours until released.
         if not finished(['npx', '--yes', str(CHECKOUT)], out, RUN_TIMEOUT, env=env, cwd=folder):
             return why(log)

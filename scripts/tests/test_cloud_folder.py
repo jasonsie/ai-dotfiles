@@ -226,6 +226,40 @@ class TimeoutStop(unittest.TestCase):
         self.assertEqual('could not clone the address: ai-dotfiles: stopped after 1 seconds', failed)
         self.assertFalse(clone.exists())
 
+    def test_the_clone_does_not_keep_the_token_of_its_address(self):
+        clone, real = self.temp / 'clone', cloud_session.finished
+        address = 'https://user:SECRETTOKEN@host.invalid/x/y'
+
+        def fake(command, log, timeout, **options):
+            if command[:2] == ['git', 'clone']:  # a clone as git leaves it: the address as given, in .git/config
+                subprocess.run(['git', 'init', '-q', command[-1]], check=True)
+                subprocess.run(['git', '-C', command[-1], 'remote', 'add', 'origin', command[-2]], check=True)
+                return True
+            return real(command, log, timeout, **options) if command[0] == 'git' else True
+
+        with mock.patch.object(cloud_session, 'finished', fake):
+            self.assertEqual('', cloud_session.set_up(address, clone, self.log))
+        self.assertNotIn('SECRET', (clone / '.git/config').read_text())
+        url = subprocess.run(['git', '-C', str(clone), 'remote', 'get-url', 'origin'], capture_output=True,
+                             text=True, check=True).stdout.strip()
+        self.assertEqual('https://host.invalid/x/y', url)
+
+    def test_an_address_with_no_login_or_an_ssh_user_is_left_as_it_is(self):
+        for address in ('https://host.invalid/x/y', 'git@host.invalid:x/y'):
+            with self.subTest(address=address):
+                clone, calls = self.temp / 'clone', []
+
+                def fake(command, log, timeout, **options):
+                    calls.append(command)
+                    if command[:2] == ['git', 'clone']:
+                        (clone / '.git').mkdir(parents=True)
+                    return True
+
+                with mock.patch.object(cloud_session, 'finished', fake):
+                    cloud_session.set_up(address, clone, self.log)
+                self.assertFalse([call for call in calls if 'set-url' in call])
+                shutil.rmtree(clone)
+
     def test_term_is_sent_first_and_kill_only_after_a_wait(self):
         sent, real = [], os.killpg
 
