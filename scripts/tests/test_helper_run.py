@@ -791,6 +791,69 @@ class Adapter(Folders):
         command = tomllib.loads((self.home / '.gemini/commands/say.toml').read_text())
         self.assertEqual(command, {'prompt': 'Say "{{args}}" and \\ back, not $ARGUMENTSX.\n\x7f\n'})
 
+    KIT = {'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}
+
+    def skipped(self):
+        return [(r.path, r.plugin, r.detail) for r in self.records() if r.action == 'skipped']
+
+    def test_a_command_holding_what_the_format_acts_on_is_not_written_for_that_app(self):
+        self.write_config(apps=['gemini', 'claude-code', 'codex'], plugins=[self.KIT])
+        self.fetch('kit', '1.3.1', {'commands/file.md': 'Read @{notes.md} first.\n',
+                                    'commands/open.md': '---\ndescription: "Docs"\n---\nAn unclosed !{ here.\n',
+                                    'commands/plain.md': '---\ndescription: "a !{b} @{c}"\n---\nSay $ARGUMENTS! @you {ok}.\n',
+                                    'commands/shell.md': 'Run !{git diff}, then @{a.md}.\n'})
+
+        self.assertEqual(self.skipped(), [
+            ('gemini', 'kit', "command file not written: its text holds @{, which Gemini CLI replaces with a file's "
+                              'content'),
+            ('gemini', 'kit', 'command open not written: its text holds !{, which Gemini CLI runs as a shell command'),
+            ('gemini', 'kit', 'command shell not written: its text holds !{, which Gemini CLI runs as a shell command '
+                              "and @{, which Gemini CLI replaces with a file's content")])
+        self.apply()
+        placed = tree(self.home)
+        self.assertEqual([path for path in placed if path.startswith('.gemini/commands/')],
+                         ['.gemini/commands/plain.toml'])
+        self.assertEqual(tomllib.loads(placed['.gemini/commands/plain.toml'].decode()),
+                         {'description': 'a !{b} @{c}', 'prompt': 'Say {{args}}! @you {ok}.\n'})
+        for name in ('file', 'open', 'plain', 'shell'):
+            self.assertIn(f'.claude/commands/{name}.md', placed)
+            self.assertIn(f'.codex/prompts/{name}.md', placed)
+        self.assertEqual(self.records(), [])
+
+    def test_a_command_that_comes_to_hold_it_is_taken_away(self):
+        self.write_config(apps=['gemini'], plugins=[self.KIT])
+        self.fetch('kit', '1.3.1', {'commands/diff.md': 'Show the diff.\n'})
+        self.apply()
+        self.assertIn('.gemini/commands/diff.toml', tree(self.home))
+
+        self.write_config(apps=['gemini'], plugins=[{**self.KIT, 'version': '1.3.2'}])
+        self.fetch('kit', '1.3.2', {'commands/diff.md': 'Show !{git diff}.\n'})
+        self.assertIn(('remove', '.gemini/commands/diff.toml'), [(r.action, r.path) for r in self.records()])
+        self.apply()
+        self.assertNotIn('.gemini/commands/diff.toml', tree(self.home))
+        self.assertEqual(self.records(), [])
+
+    def test_an_app_added_later_is_told_what_it_goes_without(self):
+        self.write_config(apps=['claude-code'], plugins=[self.KIT])
+        self.fetch('kit', '1.3.1', {'commands/shell.md': 'Run !{git diff}.\n'})
+        self.apply()
+        self.write_config(apps=['claude-code', 'gemini'], plugins=[self.KIT])
+
+        self.assertEqual([(path, plugin) for path, plugin, _ in self.skipped()], [('gemini', 'kit')])
+        self.apply()
+        self.assertEqual(self.records(), [])
+
+    def test_a_command_not_written_leaves_its_name_to_a_later_plugin(self):
+        later = {'name': 'later', 'source': 'github:someone/later', 'version': '2.0.0'}
+        self.write_config(apps=['gemini'], plugins=[self.KIT, later])
+        self.fetch('kit', '1.3.1', {'commands/diff.md': 'Show !{git diff}.\n'})
+        self.fetch('later', '2.0.0', {'commands/diff.md': 'Show the diff.\n'})
+
+        self.assertEqual([r for r in self.records() if r.action == 'shadowed' and 'command' in r.detail], [])
+        self.apply()
+        self.assertIn(b'Show the diff.', tree(self.home)['.gemini/commands/diff.toml'])
+        self.assertEqual(self.records(), [])
+
     def test_hooks_and_servers_in_the_manifest_are_not_carried_too(self):
         self.fetch('kit', '1.3.1', {'.claude-plugin/plugin.json': json.dumps(
             {'name': 'kit', 'hooks': {'SessionStart': []}, 'mcpServers': {'search': {'command': 's'}}})})

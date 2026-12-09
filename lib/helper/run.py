@@ -28,7 +28,7 @@ from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, read_config, read_
 from .record import Record
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
-ADAPTER_REVISION = 3
+ADAPTER_REVISION = 4
 
 WHICH = adapt.WHICH_SKILL  # the generated index: an item of the core's, in each skill folder
 
@@ -209,6 +209,12 @@ def findings(plugin, item, named, held):
     return skipped + [Record('not carried', plugin, plugin, line) for line in adapt.not_carried(item)]
 
 
+def refusals(kind, form, name, sources, readers):
+    """(app, why) for each of `readers`, the apps of one folder, that cannot be given this item."""
+    found = ((app, adapt.acted_on(form, sources, app.name) if kind == 'commands' else '') for app in readers)
+    return [(app, why) for app, why in found if why]
+
+
 def plan(person, fetched, home, path=None, source=core.SOURCE):
     """The plan over the three folders; nothing is written. `path` is the PATH presence is asked of (default: this
     process's)."""
@@ -305,16 +311,26 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         # A folder two apps read (Codex and Pi: ~/.agents/skills) is still read by both; the receipt names only the
         # plugin's own.
         mine = own_reads(config, plugin, plugin_reads)
+        # What an app goes without is said when the plugin is adapted for it: a new release, or an app new to it.
+        news = locked != entry or receipt['plugins'].get(plugin.name, {}).get('reads') != placed_for(mine)
         new_receipt['plugins'][plugin.name] = {**entry, 'reads': placed_for(mine), 'after': after,
                                                'pipe': signature, 'items': items, 'skills': cards,
                                                'files': files}
         for (kind, folder, form), owners in mine.items():
             for name, sources in held[kind].items():
                 # An item is the earlier plugin's, whole, when two hold one name (D28).
-                winner = owner_of_item.setdefault((folder, name), plugin.name)
+                winner = owner_of_item.get((folder, name), plugin.name)
                 if winner != plugin.name:
                     shadowed.setdefault((plugin.name, kind, name), winner)
                     continue
+                refused = refusals(kind, form, name, sources, [declared[app] for app in owners])
+                if refused:  # nothing is placed, so the name stays free for a later plugin
+                    if news:
+                        checks += [Record('skipped', app.id, plugin.name,
+                                          f'{adapt.KIND_SINGULAR[kind]} {name} not written: {why}')
+                                   for app, why in refused]
+                    continue
+                owner_of_item[(folder, name)] = plugin.name
                 items.append([folder, name])
                 for inside, data, mode in adapt.adapted(form, name, sources):
                     place(f'{folder}/{inside}', data, mode, plugin.name, owners, files)
