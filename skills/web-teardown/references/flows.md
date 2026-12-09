@@ -55,7 +55,7 @@ folder.
   behind a known library). `not seen` means the recorder logged no such call, as after a full
   load, which starts a new log: find the caller with `inspect code <script> --find <path segment>`
   and mark it inferred.
-- A step's calls in the API answer ([api.md](api.md)): an `endpoint`, operation or procedure a
+- A step's calls in the API answer ([api.md](api.md)): an `endpoint`, GraphQL operation, tRPC procedure or gRPC-web method a
   step called has its request and response shapes as a load's calls do, `in-steps` (how many of its
   calls steps made) and, when only a step called it, the source `journey step <id>`; a `websocket`
   has `sent in steps` and `step shapes`, and `step sends not logged` where the recorder's log (500

@@ -49,10 +49,12 @@ values. It is the recipe for this deep dive and its verdict line ([report.md](re
   <id>`, one item per id.
 - `trpc-procedure`: each procedure, query or mutation, batched or not, with input and output shapes.
 - `grpc-web-method`: each service and method.
+  An operation, procedure or method journey steps called has `in-steps` too.
 - `websocket`: each connection the page recorder saw (the HAR holds none), what speaks over it
   (GraphQL over WebSocket, Socket.IO, Phoenix, SignalR, Action Cable, Pusher, Ably), message
   counts each way and up to four message shapes. `sent in steps` counts the messages journey
-  steps sent, with their shapes in `step shapes`.
+  steps sent, with their shapes in `step shapes`; `step sends not logged` counts those the
+  recorder's full log did not take.
 - `media-manifest`: each HLS playlist and DASH manifest fetched, by a load or by a step such as a
   play click (its source says which), cut to its facts. HLS multivariant: variants, the resolution
   range, codec families, audio and subtitle tracks. HLS media playlist: segments, target duration,
