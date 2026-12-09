@@ -56,7 +56,11 @@ def app_plan(home, app, declared, wanted, written, present, pending, backups):
     target = home / declared.path
     try:
         existed, text = current_text(home, declared.path, pending)
-        live = parsed(text, declared.format).get(declared.key, {})
+    except ValueError as error:
+        return [blocked(declared.path, app, error)], written
+    try:
+        # Comments are read past: an app's own command keeps them, and a write by this file refuses them below.
+        live = parsed(text, declared.format, tolerant=True).get(declared.key, {})
     except ValueError as error:
         return [blocked(declared.path, app, error)], written
     adds, removes, records = {}, [], []
@@ -90,7 +94,7 @@ def app_plan(home, app, declared, wanted, written, present, pending, backups):
     removes = [name for name in removes if name not in stuck]
     if not adds and not removes:
         return records, owned
-    detail = '; '.join([*(described('add', name, entry) for name, entry in adds.items()),
+    detail = '; '.join([*(described(declared, 'add', name, entry) for name, entry in adds.items()),
                         *(f'remove {name}' for name in removes)]) + '; in its file'
     backup = f'{backups}/{declared.path}' if existed and declared.path not in pending else ''
     mode = target.stat().st_mode & 0o777 if existed else 0o644
@@ -121,7 +125,7 @@ def by_command(declared, app, adds, removes, live, written):
         # An entry of the helper's that config.json changed is replaced: an app's add may refuse a name it holds.
         steps = (Step(remove(name), add(name, written[name])),) if name in live else ()
         steps += (Step(add(name, entry), remove(name)),)
-        detail = f'{described("add", name, entry)}; `{" ".join(add(name, entry))}`'
+        detail = f'{described(declared, "add", name, entry)}; `{" ".join(add(name, entry))}`'
         records.append(Record('mcp', declared.path, app, detail, steps=steps, read_back=check(name, entry)))
     for name in removes:
         records.append(Record('mcp', declared.path, app, f'remove {name}; `{" ".join(remove(name))}`',
@@ -129,8 +133,10 @@ def by_command(declared, app, adds, removes, live, written):
     return records
 
 
-def described(verb, name, entry):
-    return f'{verb} {name}' + (' (needs the network at each start: npx -y)' if needs_network(entry) else '')
+def described(declared, verb, name, entry):
+    notes = [*(['needs the network at each start: npx -y'] if needs_network(entry) else []),
+             *(['its docs advise against `_` in a server name'] if declared.no_underscore and '_' in name else [])]
+    return f'{verb} {name}' + (f' ({"; ".join(notes)})' if notes else '')
 
 
 def edited(text, declared, adds, removes, live):
@@ -157,7 +163,7 @@ def edited(text, declared, adds, removes, live):
 def read_back(home, path, check):
     """RuntimeError unless the app's file now holds (or, for a removal, lacks) the server a command was run for."""
     target = Path(home) / path
-    live = parsed(target.read_text() if target.is_file() else '', check.format).get(check.key, {})
+    live = parsed(target.read_text() if target.is_file() else '', check.format, tolerant=True).get(check.key, {})
     current = live.get(check.name, MISSING)
     if check.entry is None and current is not MISSING:
         raise RuntimeError(f'{check.name} is still in ~/{path} after its removal')

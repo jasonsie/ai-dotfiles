@@ -14,6 +14,30 @@ def parse_json(text):
     return json.loads(text) if text.strip() else {}
 
 
+def without_comments(text):
+    """`text` with `//` and `/* */` comments left out, string contents untouched. For reading a JSON file an app
+    keeps comments in; what is written back never goes through it. Trailing commas stay: the apps refuse them."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        char = text[i]
+        if char == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == '\\' else 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        elif text.startswith('//', i):
+            while i < n and text[i] != '\n':
+                i += 1
+        elif text.startswith('/*', i):
+            end = text.find('*/', i + 2)
+            i = n if end == -1 else end + 2
+        else:
+            out.append(char)
+            i += 1
+    return ''.join(out)
+
+
 def set_dotted(data, dotted, value):
     *parents, leaf = dotted.split('.')
     node = data

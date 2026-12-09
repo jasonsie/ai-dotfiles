@@ -740,8 +740,9 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
   (`docs/upstream/codex/build-skills.md:148`); Pi reads it (`config/ai-clis.json`); Copilot CLI
   reads `~/.copilot/skills` or `~/.agents/skills` (its own `copilot skill --help`) and lists this
   repo's skills from there today. So `~/.agents/skills/<name>/` is written once, in a form all
-  three read; Claude Code (`~/.claude/skills`), Antigravity (`~/.gemini/config/skills`) and Gemini
-  CLI (`~/.gemini/skills`, from agent-skills' setup page, not in the mirror yet) get their own.
+  three read; Claude Code (`~/.claude/skills`) and Antigravity (`~/.gemini/config/skills`) get
+  their own. Gemini CLI first got `~/.gemini/skills`; the owner moved it to the shared
+  `~/.agents/skills` on 2026-12-09 (PR #269), so it reads the one folder too.
   Cost, stated: when two of the three need different content in one file, the adapter cannot
   give each its own. Rejected: a copy per tool, which lists every skill twice in Pi and Copilot.
 
@@ -759,7 +760,8 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
 - **D40. Gemini CLI and Antigravity are two apps that share one rules file.** Chosen by the user
   on 2026-12-04 ("1"), the agent's recommendation. Seen on the owner's Mac that day: both read
   `~/.gemini/GEMINI.md`; the rest is separate (Gemini CLI: `~/.gemini/settings.json` with its
-  `mcpServers`, `~/.gemini/skills/`, `~/.gemini/commands/*.toml`; Antigravity:
+  `mcpServers`, `~/.agents/skills/` (moved there from `~/.gemini/skills/` on 2026-12-09, PR #269),
+  `~/.gemini/commands/*.toml`; Antigravity:
   `~/.gemini/antigravity-cli/settings.json`, `~/.gemini/config/mcp_config.json`,
   `~/.gemini/config/skills/`). Each is named in `config.json` and detected by itself, and gets
   its own skills, settings keys and MCP entry. `GEMINI.md` is written once when either is on and

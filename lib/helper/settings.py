@@ -20,7 +20,8 @@ import tomllib
 
 from .folder import CONFIG, ConfigError, through_link
 from .record import Record
-from .settings_file import MISSING, del_dotted, drop_toml, get_dotted, merge_toml, parse_json, set_dotted
+from .settings_file import (MISSING, del_dotted, drop_toml, get_dotted, merge_toml, parse_json, set_dotted,
+                            without_comments)
 
 
 def holds(live, wanted):
@@ -36,8 +37,17 @@ def merged_into(live, wanted):
     return wanted
 
 
-def parsed(text, form):
-    data = tomllib.loads(text) if form == 'toml' else parse_json(text)
+def parsed(text, form, tolerant=False):
+    """The file's keys; `tolerant` reads JSON that holds comments, for a file only read, never written from this."""
+    if form == 'toml':
+        data = tomllib.loads(text)
+    else:
+        try:
+            data = parse_json(text)
+        except ValueError:  # strict first: a file without comments reads exactly as it always did
+            if not tolerant:
+                raise
+            data = parse_json(without_comments(text))
     if not isinstance(data, dict):
         raise ValueError('not an object of keys')
     return data

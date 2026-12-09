@@ -9,7 +9,7 @@ $AI_DOTFILES_FOLDER_DIR (/opt/ai-dotfiles-folder; a clone already there is used 
 `npx` on this checkout in it, the command `npx ai-dotfiles` names, with no terminal. The session gets
 the folder's rules.md as context and reloadSkills; a failure is said to the person and to Claude, and
 leaves what today's installer set up. The output is in <folder dir>.log. A user name or password in the
-address is taken out of the reply and the log.
+address is taken out of the reply and the log; for an http(s) address, out of the clone's remote as well.
 
 A cloud session runs on a fresh VM that reads only the clone, so what a Mac gets from
 `ai-dotfiles install` never reaches it. In a cloud session (CLAUDE_CODE_REMOTE=true), `start`:
@@ -165,11 +165,19 @@ def why(log):
     return (own or lines or ['no output'])[-1]
 
 
+def address_without_login(url, greedy=True):
+    """`url` with no user name or password. `greedy`: up to the last @, as a password may hold one, or a slash (for
+    text that is only shown). Not: up to the first slash, as git writes a password percent-encoded and a path may
+    hold an @. With no scheme it is ssh's user@host:path."""
+    if '://' not in url:
+        return re.sub(r'^[^/]*@', '', url)
+    return re.sub(r'(?<=://).*@' if greedy else r'(?<=://)[^/]*@', '', url)
+
+
 def without_login(text, url):
     """`text` with no user name or password in an address; `url` is the folder's, as the variable gives it."""
     if url:
-        # Up to the last @: a password may hold one, or a slash. With no scheme it is ssh's user@host:path.
-        text = text.replace(url, re.sub(r'(?<=://).*@' if '://' in url else r'^[^/]*@', '', url))
+        text = text.replace(url, address_without_login(url))
     return re.sub(r'(?<=://)[^/\s\'"]*@', '', text)
 
 
@@ -186,6 +194,15 @@ def set_up(url, folder, log):
                 if not there:  # a half clone would be used again at the next start
                     shutil.rmtree(folder, ignore_errors=True)
                 return f'could not clone {url}: {why(log)}'
+        # git keeps the address as given in .git/config, and nothing here pulls from it again; a clone left by an
+        # earlier start loses its login too. Only http(s): an ssh:// user is a name, not a secret.
+        # What the clone holds is read from it, not taken from the variable: an old clone may hold another address.
+        origin = subprocess.run(['git', '-C', str(folder), 'remote', 'get-url', 'origin'], capture_output=True,
+                                text=True, env=env).stdout.strip()
+        bare = address_without_login(origin, greedy=False)
+        if re.match(r'https?://', origin) and bare != origin and not finished(
+                ['git', '-C', str(folder), 'remote', 'set-url', 'origin', bare], out, CLONE_TIMEOUT, env=env):
+            print("ai-dotfiles: could not take the login out of the clone's remote address", file=out, flush=True)
         # The checkout, not the name: this runs as root, and the registry's `ai-dotfiles` is not ours until released.
         if not finished(['npx', '--yes', str(CHECKOUT)], out, RUN_TIMEOUT, env=env, cwd=folder):
             return why(log)

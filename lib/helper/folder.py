@@ -12,6 +12,7 @@ import re
 import tempfile
 
 from .pipe import ADAPTER, CHECK, DEFAULT, NODES, is_script
+from .security import FETCH_RECORD
 
 CONFIG = 'config.json'
 LOCK = 'config.lock.json'
@@ -58,6 +59,9 @@ APP_FIELDS = {'off', 'settings'}
 # A settings key is wrapped, so a value that is itself an object (a status line) is never read as the wrapper.
 MODES = {'enforce': 'settings', 'default': 'defaults'}
 RESERVED = {'core', 'which-skill'}  # the owners of the core's items: a plugin of the name would be taken for them
+# A plugin's name is a folder in the fetch folder, beside that folder's own files: a letter or digit first, no `/`.
+PLUGIN_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
+FETCH_FILES = {'bundle.json', FETCH_RECORD}  # the record files of a bundle and of a fetch, kept in that folder
 SERVER_NAME = re.compile(r'[A-Za-z0-9_-]+')
 # An exact semantic version (semver.org): no `latest`, no range, no wildcard.
 EXACT = re.compile(r'(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)'
@@ -94,7 +98,10 @@ def read_config(person, known_apps):
         plugins.append(Plugin(**{**entry, **({'apps': tuple(entry['apps'])} if 'apps' in entry else {})}))
     names = [plugin.name for plugin in plugins]
     for index, name in enumerate(names):
-        if name in names[:index]:
+        if not PLUGIN_NAME.fullmatch(name) or name.lower() in FETCH_FILES:
+            raise ConfigError(f'{CONFIG}: plugins[{index}].name: {json.dumps(name)} is not a plugin name (start with '
+                              'a letter or digit, then letters, digits, . _ -; not a file of the bundle)')
+        if name.lower() in [each.lower() for each in names[:index]]:  # one folder on a case-blind disk
             raise ConfigError(f'{CONFIG}: plugins[{index}].name: "{name}" is named twice')
         if name in RESERVED:
             raise ConfigError(f'{CONFIG}: plugins[{index}].name: "{name}" is the installer\'s own; name the plugin '

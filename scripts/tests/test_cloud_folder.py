@@ -226,6 +226,58 @@ class TimeoutStop(unittest.TestCase):
         self.assertEqual('could not clone the address: ai-dotfiles: stopped after 1 seconds', failed)
         self.assertFalse(clone.exists())
 
+    def test_the_clone_does_not_keep_the_token_of_its_address(self):
+        clone, real = self.temp / 'clone', cloud_session.finished
+        address = 'https://user:SECRETTOKEN@host.invalid/x/y'
+
+        def fake(command, log, timeout, **options):
+            if command[:2] == ['git', 'clone']:  # a clone as git leaves it: the address as given, in .git/config
+                subprocess.run(['git', 'init', '-q', command[-1]], check=True)
+                subprocess.run(['git', '-C', command[-1], 'remote', 'add', 'origin', command[-2]], check=True)
+                return True
+            return real(command, log, timeout, **options) if command[0] == 'git' else True
+
+        with mock.patch.object(cloud_session, 'finished', fake):
+            self.assertEqual('', cloud_session.set_up(address, clone, self.log))
+        self.assertNotIn('SECRET', (clone / '.git/config').read_text())
+        url = subprocess.run(['git', '-C', str(clone), 'remote', 'get-url', 'origin'], capture_output=True,
+                             text=True, check=True).stdout.strip()
+        self.assertEqual('https://host.invalid/x/y', url)
+
+    def test_an_address_with_no_login_or_an_ssh_user_is_left_as_it_is(self):
+        for address in ('https://host.invalid/x/y', 'git@host.invalid:x/y', 'ssh://git@host.invalid/x/y'):
+            with self.subTest(address=address):
+                clone, calls = self.temp / 'clone', []
+
+                def fake(command, log, timeout, **options):
+                    calls.append(command)
+                    if command[:2] == ['git', 'clone']:
+                        (clone / '.git').mkdir(parents=True)
+                    return True
+
+                with mock.patch.object(cloud_session, 'finished', fake):
+                    cloud_session.set_up(address, clone, self.log)
+                self.assertFalse([call for call in calls if 'set-url' in call])
+                shutil.rmtree(clone)
+
+    def test_a_clone_left_by_an_earlier_start_loses_its_token_and_a_failure_is_logged(self):
+        clone = self.temp / 'clone'
+        subprocess.run(['git', 'init', '-q', str(clone)], check=True)
+        subprocess.run(['git', '-C', str(clone), 'remote', 'add', 'origin',
+                        'https://old:SECRETTOKEN@host.invalid/a@b'], check=True)
+        calls = []
+
+        def fake(command, log, timeout, **options):
+            calls.append(command)
+            return 'set-url' not in command
+
+        with mock.patch.object(cloud_session, 'finished', fake):  # the variable's address holds no login
+            self.assertEqual('', cloud_session.set_up('https://host.invalid/x/y', clone, self.log))
+        self.assertEqual([['git', '-C', str(clone), 'remote', 'set-url', 'origin', 'https://host.invalid/a@b']],
+                         [call for call in calls if 'set-url' in call])
+        self.assertIn('could not take the login out', self.log.read_text())
+        self.assertNotIn('SECRET', self.log.read_text())
+
     def test_term_is_sent_first_and_kill_only_after_a_wait(self):
         sent, real = [], os.killpg
 

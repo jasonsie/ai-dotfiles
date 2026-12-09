@@ -8,7 +8,7 @@ adapt.py). `agents` may add `names`, the pattern a persona's name must match for
 give a persona that names no tools every tool. `rules` is the path of its global rules file, which gets the person's rules.md; `settings`, of its
 settings file (format json, the default, or toml), which gets config.json's settings keys. `mcp` says where it
 keeps MCP servers (`path`, `format`, `key`) and, when it has them, the `add` and `remove` commands, with `{name}`,
-`{command}` and `{args}` filled in per server. `hooks` names its hook file and the id the door knows it by;
+`{command}` and `{args}` filled in per server, and `"no_underscore": true` when its docs advise against `_` in a server name. `hooks` names its hook file and the id the door knows it by;
 `feature_settings`, the settings keys a core feature adds, per feature. A kind the app does not declare is one
 it cannot load. `home` lists the files a person writes for the app (a path from the home folder, a file or a
 folder), which `init` copies into the person's `home/`; the run never writes them for the app. An app the helper
@@ -45,6 +45,7 @@ class Mcp(NamedTuple):
     key: str
     add: tuple[str, ...] = ()
     remove: tuple[str, ...] = ()
+    no_underscore: bool = False  # its docs advise against `_` in a server name
 
 
 class Hooks(NamedTuple):
@@ -125,12 +126,12 @@ def home_of(path, home):
 def mcp_of(path, mcp):
     if mcp is None:
         return None
-    if (set(mcp) - {'path', 'format', 'key', 'add', 'remove'} or not str(mcp.get('path', '')).startswith('~/')
+    if (set(mcp) - {'path', 'format', 'key', 'add', 'remove', 'no_underscore'} or not str(mcp.get('path', '')).startswith('~/')
             or mcp.get('format') not in ('json', 'toml') or not mcp.get('key')
             or bool(mcp.get('add')) != bool(mcp.get('remove'))):
         raise ValueError(f'{path}: "mcp" holds path (~/...), format (json or toml), key, and add and remove or neither')
     return Mcp(mcp['path'].removeprefix('~/'), mcp['format'], mcp['key'], tuple(mcp.get('add', ())),
-               tuple(mcp.get('remove', ())))
+               tuple(mcp.get('remove', ())), mcp.get('no_underscore', False) is True)
 
 
 def hooks_of(path, hooks):

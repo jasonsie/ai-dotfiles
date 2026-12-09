@@ -127,7 +127,7 @@ def acted_on(form, files, reader):
 
 
 def left_out(form, files):
-    """Which of `tools` and `model` a persona names that the format `form` does not carry."""
+    """Which of `tools`, `model` and `disallowedTools` a persona names that the format `form` does not carry."""
     if form == 'markdown':
         return []
     (_, source), = files
@@ -135,7 +135,7 @@ def left_out(form, files):
     end = text.find('\n---', 3)
     head = text[4:end] if text.startswith('---\n') and end != -1 else ''
     keys = {line.partition(':')[0].rstrip() for line in head.splitlines() if ':' in line}
-    return [key for key in ('tools', 'model') if key in keys]
+    return [key for key in ('tools', 'model', 'disallowedTools') if key in keys]
 
 
 def skill_card(skill_md):
