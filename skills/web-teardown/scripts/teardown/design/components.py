@@ -50,7 +50,8 @@ def build(site: Site) -> dict:
             drafted.append({'templates': [template], 'kinds': [kind], 'by_kind': len(grouped['kinds']) > 1,
                             'page': page.id, 'pages': list(ids),
                             'components': found[:ROWS], 'left_out': max(len(found) - ROWS, 0), 'notes': notes})
-    return {'templates': alike(copy.deepcopy(drafted)), 'kind_drafts': drafted}  # each kind's own counts, before alike()
+    site.kind_drafts = drafted  # each kind's own counts, before alike(); product reads them, the draft files hold the merged
+    return {'templates': alike(copy.deepcopy(drafted))}
 
 
 def alike(drafted: list[dict]) -> list[dict]:
