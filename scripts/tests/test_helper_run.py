@@ -567,6 +567,15 @@ class Refused(Folders):
                 message = self.refusal(raw={'apps': {'pi': {'settings': {'effortLevel': wrapped}}}})
                 self.assertIn('apps.pi.settings.effortLevel', message)
 
+    def test_a_plugin_name_that_could_break_pack_or_leave_the_fetch_folder_is_refused(self):
+        for name in ('bundle.json', 'checksums.json', 'Bundle.JSON', '../x', '/etc/x', 'a/b', '..', '.hidden', 'a b'):
+            with self.subTest(name=name):
+                message = self.refusal(plugins=self.entry(name=name))
+                self.assertIn('plugins[0].name', message)
+                self.assertIn('is not a plugin name', message)
+        self.write_config(plugins=self.entry(name='kit-2.x_y'))
+        self.plan()
+
     def test_a_plugin_or_server_names_known_apps(self):
         self.assertIn('plugins[0].apps', self.refusal(plugins=self.entry(apps=['notepad'])))
         self.assertIn('plugins[0].apps', self.refusal(plugins=self.entry(apps=[])))
