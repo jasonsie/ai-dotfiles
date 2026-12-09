@@ -66,6 +66,25 @@ class PageChunkTotal(unittest.TestCase):
         self.assertIn('55 deferred blocks', items[0]['value'])
 
 
+    def deferred_blocks(self, defers, lazies):
+        teardown = StepRun(self)
+        code = ''.join(f'function V{n}(rf){{ɵɵdefer({n},0);}}\n' for n in range(defers))
+        code += ''.join(f'const L{n}=React.lazy(()=>import("./c{n}.js"));\n' for n in range(lazies))
+        teardown.page('/', [document(f'{SITE}/', '<html><body><script src="/many.js"></script></body></html>'),
+                            script(f'{SITE}/many.js', code)])
+        found = teardown.analyze()
+        return [item['flags']['blocks'] for question in found.values() for item in question if item.get('kind') == 'deferred']
+
+    def test_a_short_list_is_counted_as_it_is(self):
+        self.assertEqual(self.deferred_blocks(10, 0), [10])
+
+    def test_lazy_components_are_not_deferred_blocks(self):
+        self.assertEqual(self.deferred_blocks(5, 20), [5])
+
+    def test_past_the_kept_list_only_deferred_blocks_are_counted(self):
+        self.assertEqual(self.deferred_blocks(30, 30), [30])
+
+
 class ProductReadsEachKind(Run):
     def test_a_kind_with_many_results_shows_a_result_list_beside_a_kind_with_few(self):
         hits = lambda count: ''.join(f'<div class="hit"><img src="{n}.png"><h3>Hit {n}</h3><p>words</p></div>'

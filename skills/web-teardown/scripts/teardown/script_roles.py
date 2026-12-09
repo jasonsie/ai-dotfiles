@@ -90,6 +90,7 @@ def roles(base: str, entries: list[dict], server: Node, rendered: Node) -> list[
             record[key] = values[:LIMITS.get(key, len(values))]
             if len(values) > len(record[key]):
                 record[f'{key}_total'] = len(values)
+        count_defers(record, facts['deferred'])
         found.append(record)
     return found
 
@@ -117,8 +118,15 @@ def deferred_in(entries: list[dict], new: set[str], names: dict) -> list[dict]:
             record = {'name': script.name, 'url': redact.url(script.url), 'deferred': blocks[:LIMITS['deferred']]}
             if len(blocks) > len(record['deferred']):
                 record['deferred_total'] = len(blocks)
+            count_defers(record, blocks)
             found.append(record)
     return found
+
+
+def count_defers(record: dict, blocks: list[dict]) -> None:
+    """Beside a cut list, how many of all the blocks are @defer blocks, which lazy components are not."""
+    if len(blocks) > len(record['deferred']):
+        record['defer_total'] = sum('@defer' in block['how'] for block in blocks)
 
 
 def target(script: Script, specifier: str) -> str:

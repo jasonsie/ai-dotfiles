@@ -111,7 +111,7 @@ def file_evidence(evidence, document: dict, roles: dict, diff: dict, page: Page)
     if blocks:
         named = Counter(words.partition('(')[0] for item in blocks for words in item['triggers'])
         listed = ', '.join(f'{words} {count}' for words, count in named.items())
-        total = len(blocks) + sum(script.get('deferred_total', 0) - len(script['deferred']) for script in roles['scripts'])  # past the kept list
+        total = len(blocks) + sum(past_the_list(script) for script in roles['scripts'])
         add('deferred', document['template'],
             f"{total} deferred block{'s' if total != 1 else ''}; "
             f"{f'triggers named in the code: {listed}' if listed else 'no trigger named in the code'}; {folder}scripts.md",
@@ -166,6 +166,12 @@ def write(run: Path, report: Path, page: str, name: str, data: dict, markdown: s
     public = report / 'anatomy' / page
     public.mkdir(parents=True, exist_ok=True)
     (public / f'{name}.md').write_text(markdown)
+
+
+def past_the_list(script: dict) -> int:
+    """The @defer blocks of a script beyond the list the analysis kept."""
+    kept = sum('@defer' in item['how'] for item in script['deferred'])
+    return script.get('defer_total', kept) - kept
 
 
 def document_markdown(document: dict) -> str:
