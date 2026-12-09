@@ -48,26 +48,27 @@ fetched plugins beside it in `plugins/` (`<that folder>/install.sh [run|check]`)
 
 ### Without a network
 
-`npx ai-dotfiles pack`, on a machine with a network, writes `bundle.tgz` into your folder: the installer at the
-version `installer` names, with its `install.sh` at the top, and every plugin `config.json` names (also one that
-exists on this machine) in `plugins/`. It holds nothing of your folder, so one bundle serves every folder that
-names the same versions; your folder travels by itself, with its lock. `init`'s `.gitignore` leaves
+`npx ai-dotfiles pack`, on a machine with a network, writes `bundle.tgz` into your folder. It holds one folder,
+`ai-dotfiles-<version>/`: the installer at the version `installer` names, with its `install.sh`, and every plugin
+`config.json` names (also one that exists on this machine) in `plugins/`. It holds nothing of your folder, so one
+bundle serves every folder that names the same versions; your folder travels by itself, with its lock. `init`'s
+`.gitignore` leaves
 `bundle.tgz` out of git.
 
 ```text
 with a network   cd ~/my-config && npx ai-dotfiles pack     -> bundle.tgz
-without          tar -xzf bundle.tgz -C <any folder>
-                 cd ~/my-config && <that folder>/install.sh [run|check]
-                 delete <that folder>
+without          tar -xzf bundle.tgz -C <any folder>        unpack it anywhere
+                 cd ~/my-config && <any folder>/ai-dotfiles-<version>/install.sh [run|check]
+                 delete <any folder>/ai-dotfiles-<version>
 ```
 
 The run opens no connection and gives the plan and the files a run with a network gives. Beside the plugins the
 bundle holds `checksums.json`, each plugin's checksum as every fetch records it, and `bundle.json`, which only
-`pack` writes: the installer's version and checksum, and each plugin's version. A run from a bundle holds every
-item to them, whatever `pipe` names:
+`pack` writes: the installer's version and each of its files' checksums, and each plugin's version. A run from a
+bundle holds every item to them, whatever `pipe` names:
 
 - An installer that differs from the one recorded, or whose version is not the one `config.json` names, stops
-  the run before anything is written.
+  the run before anything is written; the first changed, extra or missing file is named.
 - A plugin whose files differ from its recorded checksum, or that has none, or whose version is the lock's but
   whose checksum is not, is blocked; the other plugins go on.
 - A plugin `config.json` names and the bundle lacks, or holds at another version, is one `not fetched` line; the

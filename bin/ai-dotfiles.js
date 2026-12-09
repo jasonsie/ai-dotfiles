@@ -41,7 +41,7 @@ function main(argv) {
     }
     if (command === 'pack') {
       const into = (packageSpec, folder) => fetch(packageSpec, folder, temp);
-      return require('./pack.js')({ person, bundle, fetch: into, spec, OneLine });
+      return require('./pack.js')({ person, bundle, version: fetched, fetch: into, spec, OneLine });
     }
     const installSh = path.join(bundle, 'install.sh');
     const needed = spawnSync('sh', [installSh, 'needed'], { cwd: person, encoding: 'utf8',

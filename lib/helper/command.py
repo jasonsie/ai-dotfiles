@@ -29,7 +29,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command in ('run', 'check'):
-            bundle.check_installer(args.person, args.fetched, run.tree_checksum)
+            bundle.check_installer(args.person, args.fetched, run.file_checksum)
         return COMMANDS[args.command](args)
     except (ConfigError, ValueError, OSError, RuntimeError) as error:
         print(f'ai-dotfiles: {error}', file=sys.stderr)
@@ -79,7 +79,7 @@ def record_command(args):
 
 
 def seal_command(args):
-    bundle.seal(args.person, args.fetched, run.tree_checksum)
+    bundle.seal(args.person, args.fetched, run.file_checksum)
     return 0
 
 

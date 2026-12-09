@@ -1,13 +1,14 @@
 """The offline bundle's record (#210, D52): what `pack` seals, and what a run from the bundle holds it to.
 
-A bundle is the installer's package with the fetched plugins in plugins/. Beside them are checksums.json (each
-plugin's tree checksum, as every fetch records it) and bundle.json (the installer's version and checksum, each
-plugin's version), which only `pack` writes: a fetched folder that holds it is a bundle's. The checksums catch an
+A bundle is one folder: the installer's package with the fetched plugins in plugins/. Beside them are
+checksums.json (each plugin's tree checksum, as every fetch records it) and bundle.json (the installer's version and
+each of its files' checksums, each plugin's version), which only `pack` writes: a fetched folder that holds it is a bundle's. The checksums catch an
 item that changed after the bundle was made; they do not say who made it.
 """
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from . import apps, security
@@ -23,17 +24,26 @@ def configured(person):
 
 
 def seal(person, fetched, checksum):
-    """Write the record over the plugins in `fetched` and the installer around it; `checksum` is run's tree
+    """Write the record over the plugins in `fetched` and the installer around it; `checksum` is run's file
     checksum."""
     config = configured(person)
     write_json(Path(fetched) / RECORD, {
-        'installer': {'version': config.installer_version, 'checksum': installer_checksum(fetched, checksum)},
+        'installer': {'version': config.installer_version, 'files': installer_files(fetched, checksum)},
         PLUGINS: {plugin.name: plugin.version for plugin in config.plugins}})
 
 
-def installer_checksum(fetched, checksum):
-    return checksum(Path(fetched).parent,
-                    lambda inside: inside.parts[0] == PLUGINS or inside.name in IGNORED)
+def installer_files(fetched, checksum):
+    """{path: checksum} of the installer's files: all in the bundle's own folder but plugins/."""
+    folder, files = Path(fetched).parent, {}
+    for path in folder.rglob('*'):
+        inside = path.relative_to(folder)
+        if inside.parts[0] == PLUGINS or inside.name in IGNORED:
+            continue
+        if path.is_symlink():
+            files[inside.as_posix()] = checksum(b'link:' + os.readlink(path).encode())
+        elif path.is_file():
+            files[inside.as_posix()] = checksum(path.read_bytes())
+    return files
 
 
 def read(fetched):
@@ -44,7 +54,7 @@ def read(fetched):
     try:
         data = json.loads(record.read_text())
         installer, plugins = data['installer'], data[PLUGINS]
-        if isinstance(installer['version'], str) and isinstance(installer['checksum'], str) \
+        if isinstance(installer['version'], str) and isinstance(installer['files'], dict) \
                 and isinstance(plugins, dict):
             return data
     except (ValueError, KeyError, TypeError):
@@ -60,8 +70,12 @@ def check_installer(person, fetched, checksum):
     named, held = configured(person).installer_version, record['installer']['version']
     if named and named != held:
         raise ConfigError(f'the bundle holds installer {held}; {CONFIG} names {named}: make a new bundle')
-    if installer_checksum(fetched, checksum) != record['installer']['checksum']:
-        raise ValueError("the bundle's installer differs from the one the bundle records; unpack it again")
+    sealed, found = record['installer']['files'], installer_files(fetched, checksum)
+    for path in sorted(sealed.keys() | found.keys()):
+        if sealed.get(path) != found.get(path):
+            how = 'extra' if path not in sealed else 'missing' if path not in found else 'changed'
+            raise ValueError(f"the bundle's installer differs from the one the bundle records: {path} is {how}; "
+                             'delete the unpacked folder and unpack it again')
 
 
 def holds(record, plugin):

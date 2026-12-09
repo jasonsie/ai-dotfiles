@@ -103,11 +103,15 @@ class Installer(Sealed):
 
     def test_an_altered_installer_stops_the_run(self):
         (self.unpacked / 'install.sh').write_text('#!/bin/sh\necho more\n')
-        self.assertIn('differs from the one the bundle records', self.refused())
+        self.assertIn('differs from the one the bundle records: install.sh is changed', self.refused())
+
+    def test_a_file_removed_from_the_installer_is_named(self):
+        (self.unpacked / 'install.sh').unlink()
+        self.assertIn('install.sh is missing', self.refused())
 
     def test_a_file_added_to_the_installer_stops_the_run(self):
         (self.unpacked / 'added.py').write_text('x = 1\n')
-        self.assertIn('differs from the one the bundle records', self.refused())
+        self.assertIn('differs from the one the bundle records: added.py is extra', self.refused())
 
     def test_what_finder_writes_is_not_an_alteration(self):
         (self.unpacked / '.DS_Store').write_bytes(b'\0')

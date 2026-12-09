@@ -47,16 +47,13 @@ def file_checksum(data):
     return 'sha256:' + hashlib.sha256(data).hexdigest()
 
 
-def tree_checksum(folder, skip=None):
+def tree_checksum(folder):
     """One checksum of a fetched item's files: their relative paths and contents, in path order.
 
     Taken over the unpacked folder, not the archive npm makes, so a fetch and a bundle give the same value.
-    `skip` is asked of each relative path to leave out.
     """
     digest = hashlib.sha256()
     for path in sorted(Path(folder).rglob('*'), key=lambda each: each.relative_to(folder).as_posix()):
-        if skip is not None and skip(path.relative_to(folder)):
-            continue
         if path.is_symlink():
             content = b'link:' + os.readlink(path).encode()
         elif path.is_file():

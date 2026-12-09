@@ -22,6 +22,7 @@ from support import ROOT
 from test_helper_npx import NODE, VERSION
 from test_helper_run import SKILL_A, SKILL_B, tree
 
+TOP = f'ai-dotfiles-{VERSION}'
 FETCHERS = ('curl', 'wget', 'git', 'ssh', 'npm', 'npx', 'node', 'pip3')
 GUARD = '''import os, socket
 
@@ -94,9 +95,12 @@ class Pack(unittest.TestCase):
     def unpack(self, into='stick'):
         packed = self.npx('pack')
         self.assertEqual(0, packed.returncode, packed.stderr)
-        folder = self.folder(into)
+        self.assertIn(f'{TOP}/install.sh', packed.stdout)
+        return self.extract(self.folder(into))
+
+    def extract(self, folder):
         subprocess.run(['tar', '-xzf', str(self.person / 'bundle.tgz'), '-C', str(folder)], check=True)
-        return folder
+        return folder / TOP
 
     def offline_env(self, home):
         guard = self.root / 'guard'
@@ -168,17 +172,35 @@ class Pack(unittest.TestCase):
         record = json.loads((bundle / 'plugins/bundle.json').read_text())
         self.assertEqual((VERSION, {'kit': '1.3.1', 'tool': '0.1.0'}),
                          (record['installer']['version'], record['plugins']))
-        self.assertTrue(record['installer']['checksum'].startswith('sha256-tree:'))
+        self.assertRegex(record['installer']['files']['install.sh'], r'^sha256:')
         self.assertTrue(os.access(bundle / 'install.sh', os.X_OK))
         with tarfile.open(self.person / 'bundle.tgz') as archive:
             members = [member for member in archive.getmembers() if member.isfile()]
-            names = [member.name.removeprefix('./') for member in members]
+            self.assertEqual({TOP}, {member.name.split('/')[0] for member in archive.getmembers()})
+            names = [member.name.removeprefix(f'{TOP}/') for member in members]
             held = b''.join(archive.extractfile(member).read() for member in members)
         for name in names:
             self.assertNotIn(name, ('config.json', 'config.lock.json', 'rules.md', '.local/installed.json'))
             self.assertNotRegex(name, r'^(home|nodes|\.local)/|(^|/)\._')
         for mine in (b'MY-OWN-RULES', b'MY-OWN-GHOSTTY', str(self.person).encode()):
             self.assertNotIn(mine, held)
+
+    def test_a_bundle_unpacked_among_other_files_runs(self):
+        self.assertEqual(0, self.npx('pack').returncode)
+        downloads = self.folder('downloads')
+        self.write(downloads / 'photo.jpg', 'not part of the bundle')
+        person, home = self.other_machine('offline')
+        result = self.offline(self.extract(downloads), person=person, home=home)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertTrue((home / '.claude/skills/beta/SKILL.md').is_file())
+
+    def test_unpacking_in_the_persons_folder_touches_nothing_of_theirs(self):
+        self.write(self.person / 'README.md', 'my readme\n')
+        self.assertEqual(0, self.npx('pack').returncode)
+        before = tree(self.person)
+        self.extract(self.person)
+        after = {path: data for path, data in tree(self.person).items() if not path.startswith(f'{TOP}/')}
+        self.assertEqual(before, after)
 
     def test_an_altered_item_is_blocked_by_install_sh(self):
         bundle = self.unpack()

@@ -1,6 +1,6 @@
 // `npx ai-dotfiles pack`, typed in a person's folder: one bundle.tgz there, for a machine with no network. It holds
-// the installer's package (its install.sh at the top) and every plugin config.json names, in plugins/, with their
-// checksums; nothing of the person's folder.
+// one folder, ai-dotfiles-<version>/: the installer's package and every plugin config.json names, in its plugins/,
+// with their checksums; nothing of the person's folder.
 'use strict';
 
 const { spawnSync } = require('node:child_process');
@@ -10,7 +10,11 @@ const path = require('node:path');
 const BUNDLE = 'bundle.tgz';
 
 // `bundle` is the installer already fetched; `fetch`, `spec` and `OneLine` are the command's own.
-module.exports = function pack({ person, bundle, fetch, spec, OneLine }) {
+module.exports = function pack({ person, bundle: fetched, version, fetch, spec, OneLine }) {
+  // The archive's one top folder: unpacked anywhere, it mixes with nothing already there.
+  const top = `ai-dotfiles-${version}`;
+  const bundle = path.join(path.dirname(fetched), top);
+  fs.renameSync(fetched, bundle);
   const installSh = path.join(bundle, 'install.sh');
   const step = (command, stdout = 'inherit') =>
     spawnSync('sh', [installSh, command], { cwd: person, encoding: 'utf8', stdio: ['inherit', stdout, 'inherit'] });
@@ -28,7 +32,7 @@ module.exports = function pack({ person, bundle, fetch, spec, OneLine }) {
   const partial = `${out}.${process.pid}.partial`;
   try {
     // COPYFILE_DISABLE: macOS tar would add a `._` file per extended attribute, which another system unpacks.
-    const tar = spawnSync('tar', ['-czf', partial, '-C', bundle, '.'],
+    const tar = spawnSync('tar', ['-czf', partial, '-C', path.dirname(bundle), top],
                           { env: { ...process.env, COPYFILE_DISABLE: '1' }, encoding: 'utf8' });
     if (tar.status !== 0) throw new OneLine(`could not write ${BUNDLE}: ${(tar.stderr || '').trim()}`);
     fs.renameSync(partial, out);
@@ -36,6 +40,6 @@ module.exports = function pack({ person, bundle, fetch, spec, OneLine }) {
     fs.rmSync(partial, { force: true });
   }
   console.log(`${BUNDLE}: the installer and ${plugins.length} plugin(s). On the other machine, unpack it anywhere `
-              + "and run that folder's install.sh from your config folder.");
+              + `(tar -xzf ${BUNDLE}) and run ${top}/install.sh from your config folder.`);
   return 0;
 };
