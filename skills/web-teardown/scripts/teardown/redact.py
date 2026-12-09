@@ -48,15 +48,15 @@ def header(name: str, value: str) -> str:
     return value
 
 
-def url(address: str) -> str:
+def url(address: str, depth: int = 0) -> str:
     """The address with each credential-like query or fragment parameter's value redacted."""
     try:
         parts = urlsplit(address)
         port = '*' if parts.netloc.endswith(':*') else parts.port  # a CSP source's any-port
     except ValueError:
         return SECRET
-    query = redact_params(parts.query)
-    fragment = redact_fragment(parts.fragment)
+    query = redact_params(parts.query, depth)
+    fragment = redact_fragment(parts.fragment, depth)
     netloc = parts.hostname or ''
     if port:
         netloc += f':{port}'  # '*' too: a CSP source's any-port
@@ -64,15 +64,15 @@ def url(address: str) -> str:
     return urlunsplit((parts.scheme, netloc, path, query, fragment))  # user:password@ dropped
 
 
-def redact_fragment(fragment: str) -> str:
+def redact_fragment(fragment: str, depth: int = 0) -> str:
     """A parameter list, or a hash route read as a path, with its own query if it has one."""
     route, mark, query = fragment.partition('?')
     if '=' in (route if mark else fragment) and not matrix_route(route):
-        return redact_params(fragment)
+        return redact_params(fragment, depth)
     if matrix_route(route):
         route = MATRIX_PARAM.sub(lambda p: f';{p[1]}={SECRET}' if secret_param(p[1]) else p[0], route)
     route = '/'.join(blank_tokens(segment, TOKEN_MARK) for segment in route.split('/'))
-    return route + mark + redact_params(query)
+    return route + mark + redact_params(query, depth)
 
 
 def matrix_route(route: str) -> bool:
@@ -80,11 +80,16 @@ def matrix_route(route: str) -> bool:
     return route.startswith(('/', '!/')) and '&' not in route and ';' in route.partition('=')[0]
 
 
-def redact_value(value: str) -> str:
+NESTING = 3  # an address in a value in a value; deeper is a redirect loop, blanked whole
+
+
+def redact_value(value: str, depth: int = 0) -> str:
     """A path or URL held by a value is read as an address, and kept as written unless that removes something."""
-    if credential_like(value) or not value.startswith(('/', 'http://', 'https://')):
+    if credential_like(value) or not value.lower().startswith(('/', 'http://', 'https://')):
         return blank_tokens(value, SECRET)
-    nested = url(value)
+    if depth >= NESTING:
+        return SECRET
+    nested = url(value, depth + 1)
     removed = SECRET in nested or TOKEN_MARK in nested or '@' in value.partition('//')[2].partition('/')[0]
     return nested if removed else value
 
@@ -116,13 +121,13 @@ def text(words: str) -> str:
     return URL_IN_TEXT.sub(lambda found: url(found.group(0)), words)
 
 
-def redact_params(text: str) -> str:
+def redact_params(text: str, depth: int = 0) -> str:
     if not text:
         return text
     pairs = parse_qsl(text, keep_blank_values=True)
     written = [chunk.partition('=')[2] for chunk in text.split('&') if chunk]  # parse_qsl reads a raw `+` as a space
     return urlencode([(k, SECRET if secret_param(k) or structured(v) or ('+' in raw and random_like(unquote(raw)) and credential_like(unquote(raw)))
-                       else redact_value(v)) for (k, v), raw in zip(pairs, written)], safe='<>')
+                       else redact_value(v, depth)) for (k, v), raw in zip(pairs, written)], safe='<>')
 
 
 def random_like(raw: str) -> bool:

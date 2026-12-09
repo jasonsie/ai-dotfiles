@@ -5,6 +5,7 @@ import unittest
 from urllib.parse import quote
 
 from support import ROOT
+from web_teardown_run import SITE, Run, document
 
 sys.path.insert(0, str(ROOT / 'skills/web-teardown/scripts'))
 from teardown import redact  # noqa: E402
@@ -209,6 +210,35 @@ class NestedAddresses(unittest.TestCase):
 
     def test_base64_that_starts_with_a_slash_is_still_blanked_whole(self):
         self.assertEqual(redact.url(f'{H}/x?d=%2F9j%2F4AAQSkZJRgABAQAAAQABAAD%3D%3D'), f'{H}/x?d=<redacted>')
+
+
+class NestingCap(unittest.TestCase):
+    def test_a_long_redirect_loop_finishes_with_small_output(self):
+        for depth in (400, 2000):
+            with self.subTest(depth):
+                address = f'{H}/x?next=' + '/login?next=' * depth + f'/s/{TOKEN}'
+                shown = redact.url(address)
+                self.assertLess(len(shown), 200)
+                self.assertIn(redact.SECRET, shown)
+                self.assertNotIn(TOKEN, shown)
+
+    def test_three_addresses_deep_stay_readable_and_a_fourth_is_blanked(self):
+        self.assertNotIn(redact.SECRET, redact.url(f'{H}/x?next=/a?next=/b?next=/c'))
+        self.assertIn(redact.SECRET, redact.url(f'{H}/x?next=/a?next=/b?next=/c?next=/d'))
+
+    def test_a_scheme_in_any_case_is_read_as_an_address(self):
+        self.assertEqual(redact.url(f'{H}/x?next=HTTPS://b.invalid/s/{TOKEN}'),
+                         f'{H}/x?next=https%3A%2F%2Fb.invalid%2Fs%2F<token>')
+
+
+class NestingReport(unittest.TestCase):
+    def test_analyze_writes_its_report_for_a_page_with_a_long_redirect_loop(self):
+        run = Run(self)
+        link = f'{SITE}/login?next=' + '/login?next=' * 400 + '/s/x'
+        run.page('/', [document(f'{SITE}/', f'<html><body><a href="{link}">in</a></body></html>')],
+                 rendered=f'<html><body><a href="{link}">in</a></body></html>')
+        run.analyze()
+        self.assertLess(len((run.folder / 'evidence.json').read_text()), 200_000)
 
 
 class MatrixRoutes(unittest.TestCase):

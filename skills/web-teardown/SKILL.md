@@ -167,7 +167,7 @@ also when percent-encoded; and the value of a parameter named `token`, `session`
 of the path stays; so does a part after `;`, `=` or `:` (`;jsessionid=<token>`). A UUID with dashes, a
 slug and a hashed file name are ids and stay; a UUID without dashes (32 hex digits) is blanked. A
 query or fragment value that is a path or an `http(s)` URL is read the same way, and kept as written
-when nothing is removed.
+when nothing is removed. A fourth address nested inside three is blanked whole.
 Stated limits: a token in one letter case that is not hex (lowercase, or uppercase such as base32) and
 is not a known format is not seen by value, only by name; a token beside a file extension
 (`<token>.pdf`) stays; a header value that is a relative address is read only for `Location` and
