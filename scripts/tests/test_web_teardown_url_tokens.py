@@ -54,6 +54,15 @@ class Redacts(unittest.TestCase):
         self.assertEqual(redact.url(f'https://a.invalid/s?ref=share:{OPAQUE}'), 'https://a.invalid/s?ref=share%3A<redacted>')
         self.assertEqual(redact.url('https://a.invalid/dl/report.pdf;v=2'), 'https://a.invalid/dl/report.pdf;v=2')
 
+    def test_a_mixed_case_uuid_is_an_id_and_a_dashless_one_is_a_token(self):
+        uuid = '123E4567-e89b-12D3-a456-426614174000'
+        self.assertEqual(redact.url(f'https://a.invalid/orders/{uuid}'), f'https://a.invalid/orders/{uuid}')
+        self.assertEqual(redact.url(f'https://a.invalid/orders/{uuid.replace("-", "")}'), 'https://a.invalid/orders/<token>')
+
+    def test_a_long_word_with_no_digit_is_not_a_token(self):
+        address = 'https://a.invalid/settings/NotificationPreferencesPage'
+        self.assertEqual(redact.url(address), address)
+
     def test_a_token_after_a_fragment_mark_is_blanked(self):
         self.assertEqual(redact.url(f'https://a.invalid/done#{JWT}'), 'https://a.invalid/done#<token>')
 
