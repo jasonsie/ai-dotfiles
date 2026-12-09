@@ -272,8 +272,7 @@ class Calls:
         found = self.record(self.endpoints, label, page, source(entry), calls=0, statuses=set(), query=set(),
                             value=None, request=None, pagination=None, facts={})
         found['calls'] += 1
-        if page.get('load'):
-            found['step_calls'] = found.get('step_calls', 0) + 1
+        from_step(found, page)
         status = response.get('status') or 0
         found['statuses'].add(status)
         params = parse_qsl(parts.query, keep_blank_values=True)
@@ -338,6 +337,7 @@ class Calls:
                                 variables=None, persisted=None, batch=False, response=None, errors=False, pagination=None,
                                 named_from='response root' if from_root else None)
             found['calls'] += 1
+            from_step(found, page)
             found['batch'] = found['batch'] or batch
             if isinstance(op.get('variables'), (dict, list)) and found['variables'] is None:
                 found['variables'] = redact.body_shape(json.dumps(op['variables']))
@@ -364,6 +364,7 @@ class Calls:
             found = self.record(self.procedures, name, page, source(entry), value=kind + (', batched' if batch else ''),
                                 calls=0, endpoint=host + parts.path.split('/trpc/', 1)[0] + '/trpc', input=None, output=None)
             found['calls'] += 1
+            from_step(found, page)
             if given is not None and found['input'] is None:
                 found['input'] = redact.body_shape(json.dumps(given))
             reply = answers[index] if batch and isinstance(answers, list) and index < len(answers) else answers
@@ -376,6 +377,7 @@ class Calls:
         found = self.record(self.methods, '/'.join(path.split('/')[-2:]), page, source(entry), calls=0,
                             value=entry['response'].get('content', {}).get('mimeType', ''), endpoint=host + path)
         found['calls'] += 1
+        from_step(found, page)
 
     def stream_call(self, entry: dict, page: dict, host: str) -> None:
         self.record(self.streams, redact.url(entry['request']['url']), page, source(entry), events=Counter(), shapes=[])
@@ -410,8 +412,7 @@ class Calls:
         for name, found in sorted(self.endpoints.items(), key=lambda pair: pair[0].split(' ', 1)[::-1]):
             add('endpoint', name, found, found['value'] or '(no JSON body)', calls=found['calls'],
                 statuses=sorted(found['statuses']), query=sorted(found['query']) or None, pagination=found['pagination'],
-                request=found['request'], **endpoint_facts.flags(found['facts']),
-                **({'in-steps': found['step_calls']} if found.get('step_calls') else {}))
+                request=found['request'], **endpoint_facts.flags(found['facts']), **in_steps(found))
         for name, found in sorted(self.errors.items()):
             add('error-shape', name, found, found['value'], **{'problem+json': found['problem'] or None})
         if self.own:
@@ -425,28 +426,38 @@ class Calls:
             add('graphql-operation', name, found, found['value'], calls=found['calls'], endpoint=found['endpoint'],
                 variables=found['variables'], persisted=found['persisted'], batch=found['batch'] or None,
                 response=found['response'], errors=found['errors'] or None, pagination=found['pagination'],
-                **({'named_from': found['named_from']} if found['named_from'] else {}))
+                **in_steps(found), **({'named_from': found['named_from']} if found['named_from'] else {}))
         for name, found in sorted(self.procedures.items()):
             add('trpc-procedure', name, found, found['value'], calls=found['calls'], endpoint=found['endpoint'],
-                batch=', batched' in found['value'] or None, input=found['input'], output=found['output'])
+                batch=', batched' in found['value'] or None, input=found['input'], output=found['output'], **in_steps(found))
         for name, found in sorted(self.methods.items()):
-            add('grpc-web-method', name, found, found['value'], calls=found['calls'], endpoint=found['endpoint'])
+            add('grpc-web-method', name, found, found['value'], calls=found['calls'], endpoint=found['endpoint'],
+                **in_steps(found))
         for name, found in sorted(self.sockets.items()):
             spoken = [label for label, pattern in SOCKET_KINDS
                       if re.search(pattern, ' '.join([name, *found['protocols']]), re.I)]
             value = ', '.join(spoken) or 'unknown protocol'
             if found['protocols']:
                 value += f" (subprotocol {', '.join(found['protocols'])})"
-            in_steps = {'sent in steps': found['step_sent'], 'step shapes': found['step_shapes']} \
+            sends = {'sent in steps': found['step_sent'], 'step shapes': found['step_shapes']} \
                 if found.get('step_sent') else {}
             add('websocket', name, found, value, sent=found['sent'], received=found['received'], shapes=found['shapes'],
-                **in_steps)
+                **sends)
         for name, found in sorted(self.streams.items()):
             events = ', '.join(f'{event} {count}' for event, count in found['events'].most_common()) or 'no events seen'
             add('event-stream', name, found, events, shapes=found['shapes'] or None)
         for name, found in sorted(self.telemetry.items(), key=lambda pair: -pair[1]['calls']):
             add('telemetry', name, found, f"{found['calls']} beacon calls", calls=found['calls'])
         return out
+
+
+def from_step(found: dict, page: dict) -> None:
+    if page.get('load'):
+        found['step_calls'] = found.get('step_calls', 0) + 1
+
+
+def in_steps(found: dict) -> dict:
+    return {'in-steps': found['step_calls']} if found.get('step_calls') else {}
 
 
 def is_text(value) -> bool:

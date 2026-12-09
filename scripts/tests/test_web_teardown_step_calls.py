@@ -40,6 +40,15 @@ class StepCalls(unittest.TestCase):
         put = next(i for i in self.teardown.analyze()['api'] if i['name'] == 'PUT api.invalid/api/notes/{id}')
         self.assertEqual(put['flags']['preflight'], 'yes, recorded')
 
+    def test_operations_and_procedures_count_step_calls(self):
+        mutation = json.dumps({'operationName': 'Rename', 'query': 'mutation Rename { rename { id } }'})
+        self.teardown.step('rename it', [
+            entry(f'{SITE}/graphql', method='POST', sent=mutation, text='{"data": {"rename": {"id": 1}}}'),
+            entry(f'{SITE}/api/trpc/draft.rename', method='POST', sent='{}', text='{"result": {"data": {}}}')])
+        api = {item['name']: item for item in self.teardown.analyze()['api']}
+        self.assertEqual(api['Rename']['flags']['in-steps'], 1)
+        self.assertEqual(api['draft.rename']['flags']['in-steps'], 1)
+
     def test_step_calls_score_the_product_markers(self):
         self.teardown.analyze()
         editor = next(row for row in self.teardown.product()['product']['ranking'] if row['type'] == 'editor')
