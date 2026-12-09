@@ -54,6 +54,8 @@ def tree_checksum(folder):
     """
     digest = hashlib.sha256()
     for path in sorted(Path(folder).rglob('*'), key=lambda each: each.relative_to(folder).as_posix()):
+        if path.name in IGNORED:
+            continue
         if path.is_symlink():
             content = b'link:' + os.readlink(path).encode()
         elif path.is_file():

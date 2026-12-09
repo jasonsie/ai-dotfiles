@@ -179,6 +179,9 @@ class Pack(unittest.TestCase):
             self.assertEqual({TOP}, {member.name.split('/')[0] for member in archive.getmembers()})
             names = [member.name.removeprefix(f'{TOP}/') for member in members]
             held = b''.join(archive.extractfile(member).read() for member in members)
+        for member in members:
+            self.assertEqual(('', ''), (member.uname, member.gname), member.name)
+            self.assertEqual([], [key for key in member.pax_headers if 'xattr' in key], member.name)
         for name in names:
             self.assertNotIn(name, ('config.json', 'config.lock.json', 'rules.md', '.local/installed.json'))
             self.assertNotRegex(name, r'^(home|nodes|\.local)/|(^|/)\._')

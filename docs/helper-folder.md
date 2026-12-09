@@ -54,7 +54,7 @@ from their folder (`<that folder>/install.sh [run|check]`). By hand it runs only
 `config.json` names (also one that exists on this machine) in `plugins/`. It holds nothing of your folder, so one
 bundle serves every folder that names the same versions; your folder travels by itself, with its lock. `init`'s
 `.gitignore` leaves
-`bundle.tgz` out of git.
+`bundle.tgz` out of git, and a killed pack's partial one with it.
 
 ```text
 with a network   cd ~/my-config && npx ai-dotfiles pack     -> bundle.tgz

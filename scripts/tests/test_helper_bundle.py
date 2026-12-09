@@ -54,6 +54,11 @@ class Items(Sealed):
         self.assertEqual(['alpha', 'beta', 'gamma'], self.skills())
         self.assertEqual([], self.records())
 
+    def test_what_finder_writes_in_a_plugin_is_not_an_alteration(self):
+        (self.fetched / 'kit/skills/.DS_Store').write_bytes(b'\0')
+        self.apply()
+        self.assertEqual(['alpha', 'beta', 'gamma'], self.skills())
+
     def test_an_altered_item_is_blocked_and_the_rest_installs(self):
         (self.fetched / 'kit/skills/alpha/SKILL.md').write_text('altered\n')
         self.assertIn('not the ones the fetch recorded', self.detail('kit'))

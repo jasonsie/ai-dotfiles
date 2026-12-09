@@ -32,7 +32,8 @@ module.exports = function pack({ person, bundle: fetched, version, fetch, spec, 
   const partial = `${out}.${process.pid}.partial`;
   try {
     // COPYFILE_DISABLE: macOS tar would add a `._` file per extended attribute, which another system unpacks.
-    const tar = spawnSync('tar', ['-czf', partial, '-C', path.dirname(bundle), top],
+    // The two options leave out this machine's attributes (GNU tar warns of each) and its user and group names.
+    const tar = spawnSync('tar', ['--no-xattrs', '--numeric-owner', '-czf', partial, '-C', path.dirname(bundle), top],
                           { env: { ...process.env, COPYFILE_DISABLE: '1' }, encoding: 'utf8' });
     if (tar.status !== 0) throw new OneLine(`could not write ${BUNDLE}: ${(tar.stderr || '').trim()}`);
     fs.renameSync(partial, out);
