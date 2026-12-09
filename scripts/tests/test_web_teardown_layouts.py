@@ -117,6 +117,13 @@ class Layouts(Run):
         self.assertNotIn('guide.js', shown)
         self.assertIn('first load of p3', self.command('inspect', 'why', SITE + '/reference.js'))
 
+    def test_a_template_is_named_by_its_first_captured_page_past_ten_pages(self):
+        for path in ('/a', '/second', '/c', '/d', '/e', '/f', '/g', '/h', '/i', '/tenth'):
+            self.page(path, GUIDE if path in ('/second', '/tenth') else PLAIN)
+        merged = [t for t in self.analyze()['run']['templates'] if len(t['pages']) > 1]
+        self.assertEqual(merged, [{'template': '/second (+1 kind)', 'pages': ['p2', 'p10'],
+                                   'kinds': {'/second': ['p2'], '/tenth': ['p10']}}])
+
     def test_too_little_structure_or_another_host_keeps_kinds_apart(self):
         self.page('/about', PLAIN)
         self.page('/terms', PLAIN)

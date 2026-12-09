@@ -146,8 +146,10 @@ def fold(kinds: dict[str, list[str]], keys: list[str], into: str) -> None:
 
 
 def templates(pages: Iterable[tuple[str, str]]) -> dict[str, list[str]]:
-    """The page templates among captured pages, given as (page id, address): each kind of address with
-    its page ids, by first page. A kind on another host than the first page's is named with that host."""
+    """The kinds of address among captured pages, given as (page id, address) in capture order: each kind
+    with its page ids, by first page. A kind on another host than the first page's is named with that host."""
+    pages = list(pages)
+    order = {page: number for number, (page, _) in enumerate(pages)}  # ids are no order: 'p10' < 'p2'
     hosts: dict[str, list[tuple[str, str]]] = {}
     for page, address in pages:
         hosts.setdefault(urlsplit(address).netloc, []).append((page, address))
@@ -155,7 +157,7 @@ def templates(pages: Iterable[tuple[str, str]]) -> dict[str, list[str]]:
     for number, (host, members) in enumerate(hosts.items()):
         for name, addresses in group(address for _, address in members).items():
             found[(host if number else '') + name] = [page for page, address in members if address in addresses]
-    return dict(sorted(found.items(), key=lambda pair: pair[1]))
+    return dict(sorted(found.items(), key=lambda pair: order[pair[1][0]]))
 
 
 def matches(route_kind: str, address_kind: str) -> bool:
