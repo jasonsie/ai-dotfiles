@@ -132,11 +132,10 @@ def structure(node: dom.Node) -> tuple:
     return (*signature(node), tuple(sorted({c.tag for c in node.children if isinstance(c, dom.Node)})))
 
 
-def repeated_rows(site: Site, page: Page, found_regions: list[dict]) -> list[dict]:
-    """Alike siblings with some content, outermost first; a structure inside another is part of it."""
-    server_counts = Counter(signature(node) for node in walk(page.server))
+def repeated(root: dom.Node) -> list[tuple[list[dom.Node], bool]]:
+    """The tree's repeated sibling structures, each as its members and whether they hold an image."""
     groups, inside = [], set()
-    for parent in [page.rendered, *walk(page.rendered)]:
+    for parent in [root, *walk(root)]:
         if id(parent) in inside:
             continue
         alike_children: dict[tuple, list[dom.Node]] = {}
@@ -151,7 +150,13 @@ def repeated_rows(site: Site, page: Page, found_regions: list[dict]) -> list[dic
                 for member in members:
                     inside.update(map(id, member.elements()))
                     inside.add(id(member))
-    groups = together(groups)
+    return together(groups)
+
+
+def repeated_rows(site: Site, page: Page, found_regions: list[dict]) -> list[dict]:
+    """Alike siblings with some content, outermost first; a structure inside another is part of it."""
+    server_counts = Counter(signature(node) for node in walk(page.server))
+    groups = repeated(page.rendered)
     known = {r['name'] for r in found_regions}
     out = []
     for members, image in groups[:REPEATED]:

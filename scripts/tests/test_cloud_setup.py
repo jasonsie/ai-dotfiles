@@ -50,7 +50,8 @@ class CloudSetupTest(unittest.TestCase):
         self.report, self.seen = self.temp / 'setup.txt', self.temp / 'seen.txt'
         self.env = {**os.environ, 'HOME': str(self.home), 'PATH': f'{stubs}:/usr/bin:/bin', 'PYTHON': sys.executable,
                     'AI_PLUGINS_DIR': str(self.plugins), 'AI_DOTFILES_BIN': str(self.bin),
-                    'AI_DOTFILES_REPORT': str(self.report), 'SEEN': str(self.seen)}
+                    'AI_DOTFILES_REPORT': str(self.report), 'SEEN': str(self.seen),
+                    'CLAUDE_CODE_REMOTE': 'true'}
 
     def setup(self, **extra):
         run = subprocess.run(['bash', str(self.checkout / 'scripts/cloud/setup.sh')], env={**self.env, **extra},

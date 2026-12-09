@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// `npx ai-dotfiles init`, typed in an empty folder, writes a person's folder with this package's own installer.
 // `npx ai-dotfiles [check]`, typed in a person's folder: fetch the installer config.json names, and each plugin that
 // does not exist yet, into a temporary folder laid out as a bundle; run that installer's install.sh on this folder;
 // remove the temporary folder, whatever happened. Kept thin: what a run does is install.sh's; this only fetches.
@@ -9,19 +10,25 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const USAGE = 'usage: npx ai-dotfiles [check]';
+const USAGE = 'usage: npx ai-dotfiles [init|check]';
+const MIN_NPM = 11;
 
 class OneLine extends Error {}
 
 function main(argv) {
   if (process.platform === 'win32') throw new OneLine('Windows is not supported; run it in WSL');
   const command = argv[0] ?? 'run';
-  if (argv.length > 1 || !['run', 'check'].includes(command)) throw new OneLine(USAGE);
+  if (argv.length > 1 || !['init', 'run', 'check'].includes(command)) throw new OneLine(USAGE);
   const person = process.cwd();
+  if (command === 'init') {  // no config.json names an installer yet: this package is the one
+    const own = spawnSync('sh', [path.join(__dirname, '..', 'install.sh'), 'init'], { cwd: person, stdio: 'inherit' });
+    return own.status ?? 1;
+  }
   const installer = readConfig(person).installer;
   if (!installer?.source || !installer?.version) {
     throw new OneLine('config.json names no installer: "installer": {"source": "…", "version": "…"}');
   }
+  requireNpm();
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-dotfiles-'));
   // Ctrl-C reaches install.sh too, which stops on its own; this process stays to remove the temporary folder.
   const stay = () => {};
@@ -77,6 +84,20 @@ function spec({ source, version, tag }, person) {
     return `${source}#${tag || `v${version}`}`;
   }
   return `${source}@${version}`;
+}
+
+// npm before 11 runs a folder source's `prepare` script while packing it, whatever `--ignore-scripts` says, so the
+// fetch below would break its promise there: refuse before anything is fetched.
+function requireNpm() {
+  const asked = spawnSync('npm', ['--version'], { encoding: 'utf8',
+                                                env: { ...process.env, NODE_DISABLE_COMPILE_CACHE: '1' } });
+  if (asked.error) throw new OneLine(`npm is needed to fetch: ${asked.error.message}`);
+  const version = (asked.stdout || '').trim();
+  if (!(parseInt(version, 10) >= MIN_NPM)) {
+    throw new OneLine(`needs npm ${MIN_NPM} or newer (this is ${version || 'unknown'}): an older npm runs a package's ` +
+                      'prepare script while fetching it; `npm install -g npm@latest`, then run it again; ' +
+                      'nothing was installed');
+  }
 }
 
 // `npm pack` without running any of the package's scripts, then the archive unpacked into `into`. npm's cache goes

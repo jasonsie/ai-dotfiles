@@ -36,6 +36,11 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   milestones; `loads` says whether the two `agree` or `disagree` (more than 50 ms and a quarter
   apart). Quote the first load for what an arriving visitor waited, and name the load with any
   paint time. Production builds report no hydration time; say so as an open point.
+- `images`: the rendered body's `<img>` elements, counted by `loading`, `decoding` and
+  `fetchpriority`, and how many carry `srcset`, `sizes`, `width and height`, or an inline
+  `placeholder colour`. `image-types`: the image responses of the first load by content type.
+  `lcp-element`: what painted largest on the first load (tag and id, its address and content type
+  when it is an image, its `loading` and `fetchpriority`).
 - `hint`: a candidate strategy computed from the rest. Confirm it or overrule it with your reasons.
 - `timeline`: one per kind of address; the kinds of one template merge into one item, whose
   `differs` names each other kind's file. It names `anatomy/<page>/timeline.md` in the report folder

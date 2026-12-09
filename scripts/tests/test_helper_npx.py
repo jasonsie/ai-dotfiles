@@ -137,6 +137,13 @@ class Npx(unittest.TestCase):
         self.assertIn('ai-dotfiles: needs Python 3.11 or newer as python3; nothing was installed', result.stderr)
         self.assertEqual({}, tree(self.home))
 
+    def test_an_npm_that_would_run_a_prepare_script_is_refused_before_any_fetch(self):
+        self.fake('npm', '[ "$1" = --version ] && echo 10.9.2 && exit 0\ntouch "$HOME/fetched"')
+        result = self.npx()
+        self.assertEqual((1, 1), (result.returncode, len(result.stderr.splitlines())), result.stderr)
+        self.assertIn('needs npm 11 or newer (this is 10.9.2)', result.stderr)
+        self.assertEqual(({}, False), (tree(self.home), (self.person / 'config.lock.json').exists()))
+
     def test_no_config_or_no_installer_is_one_line(self):
         (self.person / 'config.json').unlink()
         self.assertEqual(1, len(self.npx().stderr.splitlines()))
@@ -144,6 +151,20 @@ class Npx(unittest.TestCase):
         result = self.npx()
         self.assertEqual((1, 1), (result.returncode, len(result.stderr.splitlines())))
         self.assertIn('names no installer', result.stderr)
+
+    def test_init_writes_a_folder_with_this_package_and_fetches_nothing(self):
+        (self.person / 'config.json').unlink()
+        (self.home / '.claude').mkdir()
+        (self.home / '.claude/CLAUDE.md').write_text('# Mine\n')
+        result = self.npx('init')
+        self.assertEqual(0, result.returncode, result.stderr)
+        config = json.loads((self.person / 'config.json').read_text())
+        self.assertEqual(VERSION, config['installer']['version'])
+        self.assertIn('claude-code', config['apps'])
+        self.assertEqual('# Mine\n', (self.person / 'rules.md').read_text())
+        again = self.npx('init')
+        self.assertEqual((1, ['ai-dotfiles: config.json is already here; init writes a new folder only']),
+                         (again.returncode, again.stderr.splitlines()))
 
     def test_this_repo_packed_is_an_installer_that_places_the_core(self):
         self.configure(installer={'source': str(ROOT), 'version': VERSION}, plugins=[], features=['small-commits'])

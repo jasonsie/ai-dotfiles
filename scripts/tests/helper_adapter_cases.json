@@ -1,5 +1,5 @@
 {
- "about": "The adapter over one fixture plugin (spec #191, ticket #199): `plugin` is the fetched package, file by file; per app, `home` is the whole tree a run naming only that app writes, and `notes` the skipped and not-carried records of its plan. Each format is from the app's mirrored docs: Claude Code claude/claude-directory.md and claude/sub-agents.md; Codex codex/custom-prompts.md and codex/agent-configuration/subagents.md; Pi pi/prompt-templates.md (no personas); Antigravity antigravity/migration/workflows-to-skills.md and antigravity/subagents.md.",
+ "about": "The adapter over one fixture plugin (spec #191, ticket #199): `plugin` is the fetched package, file by file; per app, `home` is the whole tree a run naming only that app writes, and `notes` the skipped and not-carried records of its plan. Each format is from the app's mirrored docs: Claude Code claude/claude-directory.md and claude/sub-agents.md; Codex codex/custom-prompts.md and codex/agent-configuration/subagents.md; Pi pi/prompt-templates.md (no personas); Antigravity antigravity/migration/workflows-to-skills.md and antigravity/subagents.md; Gemini CLI gemini/cli/skills.md, gemini/cli/custom-commands.md and gemini/core/subagents.md; Copilot CLI (no personal commands) copilot/reference/copilot-cli-reference/cli-command-reference.md and copilot/reference/copilot-cli-reference/cli-config-dir-reference.md. Rules, settings and MCP files of the two: gemini/cli/gemini-md.md, gemini/reference/configuration.md, gemini/tools/mcp-server.md, copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions.md and copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers.md.",
  "plugin": {
   "package.json": "{\"name\": \"kit\", \"version\": \"1.3.1\"}\n",
   "skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
@@ -88,6 +88,11 @@
      "not carried",
      "kit",
      "command for PATH kit"
+    ],
+    [
+     "not carried",
+     "kit",
+     "tools and model of the persona critic, for Codex: there it has every tool and runs on the session's model"
     ]
    ]
   },
@@ -164,6 +169,97 @@
      "not carried",
      "kit",
      "command for PATH kit"
+    ],
+    [
+     "not carried",
+     "kit",
+     "tools and model of the persona critic, for Antigravity: there it has the app's default tools and runs on the session's model"
+    ]
+   ]
+  },
+  "gemini": {
+   "home": {
+    ".agents/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
+    ".agents/skills/alpha/scripts/run.py": "print(1)\n",
+    ".agents/skills/which-skill/SKILL.md": "---\nname: which-skill\ndescription: Pick the skill for a task from the skills installed here; marks the ones only the person can start. Use when unsure which skill fits.\n---\n\n# Which skill\n\nai-dotfiles writes this list from the skills installed here, and rewrites it on each run. Read a skill's\n`SKILL.md` before you rely on what it does. A skill marked *(you type)* is one only the person starts: ask\nthem to type `/<name>` and say why in one line.\n\n| Skill | What it is for |\n|---|---|\n| `alpha` | The first skill. |\n",
+    ".gemini/commands/review.toml": "description = \"Review a change against a base\"\nprompt = \"Review $0 against $1, then $ARGUMENTS[2]. Everything typed: {{args}}.\\n\"\n",
+    ".gemini/agents/critic.md": "---\nname: \"critic\"\ndescription: \"Finds the weakest point of a plan: one per answer.\"\n---\nYou are a critic. Name the weakest point and why.\n"
+   },
+   "notes": [
+    [
+     "not carried",
+     "kit",
+     "hook PreToolUse"
+    ],
+    [
+     "not carried",
+     "kit",
+     "hook Stop"
+    ],
+    [
+     "not carried",
+     "kit",
+     "MCP server docs"
+    ],
+    [
+     "not carried",
+     "kit",
+     "extension kit.ts"
+    ],
+    [
+     "not carried",
+     "kit",
+     "command for PATH kit"
+    ],
+    [
+     "not carried",
+     "kit",
+     "tools and model of the persona critic, for Gemini CLI: there it has every tool and runs on the session's model"
+    ]
+   ]
+  },
+  "copilot": {
+   "home": {
+    ".agents/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
+    ".agents/skills/alpha/scripts/run.py": "print(1)\n",
+    ".agents/skills/which-skill/SKILL.md": "---\nname: which-skill\ndescription: Pick the skill for a task from the skills installed here; marks the ones only the person can start. Use when unsure which skill fits.\n---\n\n# Which skill\n\nai-dotfiles writes this list from the skills installed here, and rewrites it on each run. Read a skill's\n`SKILL.md` before you rely on what it does. A skill marked *(you type)* is one only the person starts: ask\nthem to type `/<name>` and say why in one line.\n\n| Skill | What it is for |\n|---|---|\n| `alpha` | The first skill. |\n",
+    ".copilot/agents/critic.agent.md": "---\nname: \"critic\"\ndescription: \"Finds the weakest point of a plan: one per answer.\"\n---\nYou are a critic. Name the weakest point and why.\n"
+   },
+   "notes": [
+    [
+     "skipped",
+     "copilot",
+     "Copilot CLI loads no commands"
+    ],
+    [
+     "not carried",
+     "kit",
+     "hook PreToolUse"
+    ],
+    [
+     "not carried",
+     "kit",
+     "hook Stop"
+    ],
+    [
+     "not carried",
+     "kit",
+     "MCP server docs"
+    ],
+    [
+     "not carried",
+     "kit",
+     "extension kit.ts"
+    ],
+    [
+     "not carried",
+     "kit",
+     "command for PATH kit"
+    ],
+    [
+     "not carried",
+     "kit",
+     "tools and model of the persona critic, for Copilot CLI: there it has every tool and runs on the session's model"
     ]
    ]
   }

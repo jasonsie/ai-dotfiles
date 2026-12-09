@@ -11,7 +11,8 @@ from pathlib import Path
 import re
 from urllib.parse import urldefrag, urlsplit
 
-from . import Refusal, a11y_inspect, addresses, anatomy, code_window, hars, layouts, payloads, redact, runs, script_roles, timeline_report
+from . import (Refusal, a11y_inspect, addresses, anatomy, code_window, hars, layouts, markup, payloads, redact, runs,
+               script_roles, timeline_report)
 from .design import show
 from .files import read_json
 from .paths import state_root
@@ -50,7 +51,7 @@ def add_parser(steps) -> None:
     code = views.add_parser('code', help='the lines of a served script or stylesheet around a text: short, numbered, '
                             'redacted')
     code.add_argument('script', help="a script's or stylesheet's address, path or file name; a page's address for its "
-                      'inline scripts')
+                      "inline scripts, style blocks and server HTML markup")
     code.add_argument('--find', required=True,
                       help='the text to look for, as the code writes it; it may start with a dash (--find --mat-sys)')
     code.add_argument('--context', type=int, default=code_window.CONTEXT,
@@ -147,7 +148,7 @@ class Analyzed:
 
 
 def code_lines(analyzed: Analyzed, argument: str, wanted: str, context: int) -> list[str]:
-    """The windows of a served script, or of a page's inline scripts, around a text."""
+    """The windows of a served script, or of what a page's document holds, around a text."""
     if not wanted:
         raise Refusal('--find needs a text to look for')
     served: dict[str, tuple[str, str]] = {}  # address, redacted: (the page whose load first had it, its text)
@@ -166,7 +167,7 @@ def code_lines(analyzed: Analyzed, argument: str, wanted: str, context: int) -> 
         codes, what = [code_window.Code(script_roles.short(address), text)], address
     else:
         page, address, codes, left_out = inline(analyzed, argument)
-        what = f'the inline scripts of {address}'
+        what = f'the inline scripts, styles and server HTML of {address}'
     found, hidden, lines, embedded = code_window.windows(codes, wanted, context, column=bool(matched))
     if not found:
         unread = f' (inline scripts left unread because they carry page state: {left_out})' if left_out else ''
@@ -186,8 +187,8 @@ def code_files(entries: list[dict]):
 
 
 def inline(analyzed: Analyzed, argument: str) -> tuple[str, str, list, int]:
-    """(page, address, its inline scripts, how many are left out) for the page whose document is named.
-    Only code is read: no data block, no markup, and no script that carries the page's state."""
+    """(page, address, its inline scripts, style blocks and markup, how many scripts are left out) for the page
+    whose document is named. No data block and no script that carries the page's state is read."""
     addresses_of = {}
     for page in analyzed.pages:
         addresses_of.setdefault(redact.url(page.get('final_url') or page['url']), page)
@@ -203,8 +204,11 @@ def inline(analyzed: Analyzed, argument: str) -> tuple[str, str, list, int]:
                       'each inline script is for')
     found = script_roles.scripts_of(loaded.base, [], loaded.server)
     code = [script for script in found if not (STATE.search(script.text) or payloads.ASSIGNED.search(script.text))]
-    return (addresses_of[matched[0]]['page'], matched[0],
-            [code_window.Code('inline script', script.text, script.first_line) for script in code], len(found) - len(code))
+    read = [code_window.Code('inline script', script.text, script.first_line) for script in code]
+    read += [code_window.Code('inline style', node.raw(), node.line) for node in loaded.server.elements()
+             if node.tag == 'style']
+    read.append(code_window.Code('server HTML', markup.quotable(loaded.document['response']['content'].get('text') or '')))
+    return addresses_of[matched[0]]['page'], matched[0], read, len(found) - len(code)
 
 
 def heading(view: str, analyzed: Analyzed, template: str, first: dict) -> str:

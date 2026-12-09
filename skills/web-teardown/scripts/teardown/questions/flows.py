@@ -2,7 +2,9 @@
 
 A step's change: how the page moved (a full load, a client-side History API navigation, or none),
 its address and title before and after, the text the page gained or lost, the cookies and storage
-keys added or removed (names only), and the API calls and other requests it caused.
+keys added or removed (names only), the API calls and other requests it caused, and how many of each
+repeated structure (the design draft's, such as a card) stood before and after. A sign-in wall, after
+a page's load or appearing during a step, is an item of its own.
 """
 from __future__ import annotations
 
@@ -10,7 +12,8 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .. import redact, step_triggers
+from .. import cards, redact, signin_wall, step_triggers
+from ..files import read_json
 from . import api
 
 QUESTION = 'flows'
@@ -18,6 +21,11 @@ TRIGGERS_SHOWN = 8
 
 
 def analyze_run(run: Path, evidence) -> None:
+    for page in read_json(run / 'capture/pages.json') or []:
+        wall = signin_wall.read(read_json(run / 'capture' / page['page'] / 'wall.json'))
+        if wall:
+            evidence.add(QUESTION, kind='sign-in-wall', page=page['page'], name='after the load', present=True, **wall,
+                         source={'load': 'first', 'file': 'wall.json'})
     root = run / 'capture/journeys'
     served = step_triggers.Steps(run) if root.is_dir() else None
     for folder in sorted(root.glob('j*')) if root.is_dir() else []:
@@ -37,6 +45,13 @@ def analyze_run(run: Path, evidence) -> None:
                             'api calls': sum(len(c['api']) for c in changes)},
                      source={'load': f'journey {folder.name}', 'file': 'step.json'})
         for step, found in zip(steps, changes):
+            before_wall, wall = (signin_wall.read(step[side]) for side in ('wall_before', 'wall_after'))
+            if wall:
+                found['blocked'] = 'blocked by sign-in' + (' since before the step' if before_wall else '')
+            if wall and not before_wall:
+                evidence.add(QUESTION, kind='sign-in-wall', page='', name=f"{step['record']['step']} {step['record']['label']}",
+                             present=True, **wall,
+                             source={'load': f"journey step {step['record']['step']}", 'file': 'after-wall.json'})
             evidence.add(QUESTION, kind='step', page='', name=f"{step['record']['step']} {step['record']['label']}",
                          present=True, value=found.pop('summary'), flags=found,
                          source={'load': f"journey step {step['record']['step']}", 'file': 'requests.json'})
@@ -45,7 +60,9 @@ def analyze_run(run: Path, evidence) -> None:
 def read(folder: Path) -> dict:
     load = lambda name: json.loads((folder / name).read_text()) if (folder / name).is_file() else {}  # noqa: E731
     return {'folder': folder, 'record': load('step.json'), 'before': load('before.json'), 'after': load('after.json'),
-            'requests': load('requests.json') or []}
+            'requests': load('requests.json') or [],
+            'cards': cards.counted(folder / 'before.html', folder / 'after.html'),
+            'wall_before': load('before-wall.json'), 'wall_after': load('after-wall.json')}
 
 
 def short(address: str, own: str) -> str:
@@ -90,7 +107,8 @@ def change(step: dict, own: str) -> dict:
             'telemetry': beacons or None, 'cookies added': gained('cookies') or None,
             'cookies removed': lost('cookies') or None, 'storage added': stored or None,
             'storage removed': unstored or None, 'text change': f'{text:+,} characters' if text else None,
-            'history': [f"{entry.get('type')} {short(str(entry.get('url', '')), own)}" for entry in history][:6] or None}
+            'history': [f"{entry.get('type')} {short(str(entry.get('url', '')), own)}" for entry in history][:6] or None,
+            'cards': step['cards'] or None}
 
 
 def triggers(step: dict, own: str, served) -> list[str] | None:

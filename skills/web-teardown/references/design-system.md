@@ -50,7 +50,7 @@ folder. It is the recipe for this deep dive and its verdict line ([report.md](re
 - Artifacts: `anatomy/<page>/document.md`, the head in order (inline scripts with their purpose,
   inline styles with size and purpose, stylesheets and how they load) and the region tree with
   `_ngcontent`/`_nghost` (or `data-v-*`, `svelte-*`) counts per region; `inspect code` reads the
-  page's inline scripts (`/`), served scripts (component styles compiled into JS) and captured
+  page's inline scripts, style blocks and markup (`/`), served scripts (component styles compiled into JS) and captured
   stylesheets (`inspect code styles-ABC.css --find font-size`).
 
 Only the stylesheets the HAR holds are read, plus inline blocks in the rendered page. A site that
