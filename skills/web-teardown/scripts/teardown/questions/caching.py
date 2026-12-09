@@ -50,7 +50,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     asset_naming(add, first)
     for load, entries in (('first', first), ('second', second)):
         cdn(add, load, entries)
-    if page.get('revisit', True):  # a crawled page is opened once: nothing is missing
+    if page.get('revisit', True):  # a run captured before the crawl loaded twice says so: nothing is missing
         second_load(add, second, state)
     workers(add, state, first + second)
 
