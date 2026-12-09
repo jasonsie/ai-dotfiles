@@ -29,6 +29,8 @@ ALLOWLIST_WORDS = ('*', "'self'", "'src'", "'none'")
 PRICE = re.compile(r"(?P<before>[A-Z]{3}|[A-Z]{0,2}[$€£¥₩₹])?\s*(?P<number>\d{1,3}(?:[\s']\d{3})+(?:[.,]\d{1,4})?"
                    r"|\d[\d.,]{0,14})\s*(?P<after>[A-Z]{3}|[$€£¥₩₹])?")
 CURRENCY = re.compile(r'[A-Z]{3}')
+SIGNS = {'€': 'EUR', '£': 'GBP', '₹': 'INR', '₩': 'KRW'}  # signs one currency uses; $ and ¥ name several
+LAKHS = re.compile(r'\d{1,2}(?:,\d{2})+,\d{3}(?:\.\d{1,4})?')  # Indian grouping: 1,23,456.00
 SHOWN = 8
 MANIFEST = re.compile(r'\.(m3u8|mpd)$', re.I)
 HLS_TYPES, DASH_TYPE = ('mpegurl',), 'dash+xml'
@@ -162,6 +164,8 @@ def item_of(node: dom.Node) -> dom.Node | None:
 def decimal(number: str) -> str | None:
     """A written number with a point for its decimals and no grouping; '' where one separator before
     three digits could be either; None where it is no number."""
+    if LAKHS.fullmatch(number):
+        return number.replace(',', '')
     spaced = re.search(r"[\s']", number)
     number = re.sub(r"[\s']", '', number)
     marks = re.findall(r'[.,]', number)
@@ -182,24 +186,27 @@ def decimal(number: str) -> str | None:
     return number.replace(',', '.')
 
 
-def price(value, currency: str) -> tuple[str | None, str, str] | None:
-    """(the number, or None when its separator is ambiguous; the text as written; the currency code)."""
+def price(value, currency: str) -> tuple[str | None, str, str, str] | None:
+    """(the number, or None when its separator is ambiguous; the text as written; the currency code the
+    data states, else the one the text names; the code the text names where it contradicts the data)."""
     code = currency if CURRENCY.fullmatch(currency) else ''
     if not isinstance(value, str):
-        return str(value), str(value), code
+        return str(value), str(value), code, ''
     written = value.strip()
     hit = PRICE.fullmatch(written)
     number = decimal(hit['number']) if hit else None
     if number is None:
         return None
     around = next((word for word in (hit['before'], hit['after']) if word and CURRENCY.fullmatch(word)), '')
-    return number or None, written, code or around
+    named = around or next((SIGNS[word] for word in (hit['before'], hit['after']) if word in SIGNS), '')
+    return number or None, written, code or around, named if code and named and named != code else ''
 
 
-def shown(number: str | None, written: str, code: str) -> str:
+def shown(number: str | None, written: str, code: str, contradicted: str = '') -> str:
+    note = f'; the text names {contradicted}' if contradicted else ''
     if number is None:
-        return f'"{written}" {code}'.strip() + ' (decimal or thousands separator: not stated)'
-    return f'{number} {code}'.strip() + (f' (written "{written}")' if written != number else '')
+        return f'"{written}" {code}'.strip() + f' (decimal or thousands separator: not stated{note})'
+    return f'{number} {code}'.strip() + (f' (written "{written}"{note})' if written != number or note else '')
 
 
 def add_prices(evidence, rendered: dom.Node, server: dom.Node, page: str, source: dict, quote: bool) -> None:
@@ -208,9 +215,10 @@ def add_prices(evidence, rendered: dom.Node, server: dom.Node, page: str, source
         found = [hit for value, currency in read(rendered) or served if (hit := price(value, currency))]
         if not found:
             continue
-        currencies = sorted({code for _, _, code in found if code})
+        currencies = sorted({code for _, _, code, _ in found if code})
         flags = {'count': len(found), 'currencies': currencies or None, 'in server HTML': bool(served),
-                 'ambiguous': sum(number is None for number, _, _ in found) or None}
+                 'ambiguous': sum(hit[0] is None for hit in found) or None,
+                 'contradicted': sum(bool(hit[3]) for hit in found) or None}  # the data's currency kept
         if quote:
             flags['prices'] = [shown(*hit) for hit in found[:SHOWN]]
         evidence.add('seo', kind='price', page=page, name=name, present=True,

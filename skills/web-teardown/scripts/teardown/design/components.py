@@ -8,9 +8,10 @@ the rendered page; component names from the React tree. Each template gets a sma
 from __future__ import annotations
 
 from collections import Counter
+import copy
 import re
 
-from .. import dom, regions
+from .. import dom, layouts, regions
 from ..files import read_json
 from ..markdown import cell, table
 from .rows import Cited, INFERRED, OBSERVED, basis_cell, where_cell
@@ -31,22 +32,26 @@ SENT, CLIENT, GONE, UNKNOWN = 'sent by the server', 'client only', 'gone after s
 
 def build(site: Site) -> dict:
     drafted = []
-    for template, members in site.templates:
-        page = site.by_id[members[0]['page']]
-        notes: list[str] = []
-        found = region_rows(site, page, template, notes)
-        found += repeated_rows(site, page, found)
-        found += react_rows(site, page, notes)
-        mark_deferred(site, page, found)
-        if page.unseen:
-            notes.append(f'{page.id}: what the server sent is unknown: {page.unseen}.')
-            for item in found:
-                item['server'] = UNKNOWN
-        for item in found[:ROWS]:
-            item.update(item.pop('cited').data())
-        drafted.append({'templates': [template], 'kinds': list(site.kinds[template]), 'page': page.id, 'pages': [m['page'] for m in members],
-                        'components': found[:ROWS], 'left_out': max(len(found) - ROWS, 0), 'notes': notes})
-    return {'templates': alike(drafted)}
+    for grouped in site.grouped:
+        template = grouped['template']
+        for (kind, ids), first in zip(grouped['kinds'].items(), layouts.kind_firsts(grouped)):  # kinds of one layout differ below it
+            page = site.by_id[first['page']]
+            notes: list[str] = []
+            found = region_rows(site, page, template, notes)
+            found += repeated_rows(site, page, found)
+            found += react_rows(site, page, notes)
+            mark_deferred(site, page, found)
+            if page.unseen:
+                notes.append(f'{page.id}: what the server sent is unknown: {page.unseen}.')
+                for item in found:
+                    item['server'] = UNKNOWN
+            for item in found[:ROWS]:
+                item.update(item.pop('cited').data())
+            drafted.append({'templates': [template], 'kinds': [kind], 'by_kind': len(grouped['kinds']) > 1,
+                            'page': page.id, 'pages': list(ids),
+                            'components': found[:ROWS], 'left_out': max(len(found) - ROWS, 0), 'notes': notes})
+    site.kind_drafts = drafted  # each kind's own counts, before alike(); product reads them, the draft files hold the merged
+    return {'templates': alike(copy.deepcopy(drafted))}
 
 
 def alike(drafted: list[dict]) -> list[dict]:
@@ -55,7 +60,7 @@ def alike(drafted: list[dict]) -> list[dict]:
     for found in drafted:
         key = tuple((row['name'], row['kind'], row['server']) for row in found['components'])
         if key and key in merged:
-            merged[key]['templates'] += found['templates']
+            merged[key]['templates'] += [t for t in found['templates'] if t not in merged[key]['templates']]
             merged[key]['kinds'] += found['kinds']
             merged[key]['pages'] += found['pages']
         else:
@@ -300,17 +305,30 @@ def values(r: dict) -> tuple:
     return (r['name'], r['kind'], r['parent'], r['count'], r['server'], '; '.join(r['markers']), basis_cell(r), where_cell(r))
 
 
-def shared(templates: list[dict]) -> dict[tuple, tuple[dict, int]]:
+def template_count(sections: list[dict]) -> int:
+    """The templates the sections stand for: a template with several kinds has a section per kind."""
+    return len({name for found in sections for name in found['templates']})
+
+
+def label(found: dict) -> str:
+    """The templates of a section; a template's kinds are told apart by naming the kind."""
+    names = ', '.join(f'`{cell(name)}`' for name in found['templates'])
+    if not found.get('by_kind'):
+        return names
+    return f"{names} {'kinds' if len(found['kinds']) > 1 else 'kind'} {', '.join(f'`{cell(kind)}`' for kind in found['kinds'])}"
+
+
+def shared(sections: list[dict]) -> dict[tuple, tuple[dict, int]]:
     """The components most templates are built from, each as it reads on the first of them."""
-    if len(templates) < SHARED_TEMPLATES:
+    total = template_count(sections)
+    if total < SHARED_TEMPLATES:
         return {}
-    seen: dict[tuple, tuple[dict, int]] = {}
-    for found in templates:
+    seen: dict[tuple, tuple[dict, set]] = {}
+    for found in sections:
         for key, r in {(r['name'], r['kind'], r['server']): r for r in found['components']}.items():
-            first, count = seen.get(key, (r, 0))
-            seen[key] = first, count + len(found['templates'])
-    total = sum(len(found['templates']) for found in templates)
-    return {key: value for key, value in seen.items() if value[1] >= SHARED_PART * total}
+            first, names = seen.get(key, (r, set()))
+            seen[key] = first, names | set(found['templates'])
+    return {key: (first, len(names)) for key, (first, names) in seen.items() if len(names) >= SHARED_PART * total}
 
 
 def markdown(site: Site, data: dict) -> list[str]:
@@ -320,11 +338,11 @@ def markdown(site: Site, data: dict) -> list[str]:
     if common:
         lines += ['## On most templates', '', 'Each as it reads on the first template that has it; the templates below '
                   'list only their own parts.', '']
-        total = sum(len(found['templates']) for found in data['templates'])
+        total = template_count(data['templates'])
         lines += table(('Templates', *HEAD), [(f'{count} of {total}', *values(r)) for r, count in list(common.values())[:SHOWN]])
     drawn: dict[str, str] = {}
     for found in data['templates']:
-        names = ', '.join(f'`{cell(name)}`' for name in found['templates'])
+        names = label(found)
         lines += [f"## Template {names}", '', f"Read on {found['page']}; pages of these templates: {', '.join(found['pages'])}.", '']
         lines += [note for note in found['notes']] + ([''] if found['notes'] else [])
         rows = found['components']

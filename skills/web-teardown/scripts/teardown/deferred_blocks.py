@@ -14,10 +14,12 @@ SHOWN = 12
 
 
 def lines(run: Path, pages: list[dict], address: str) -> list[str]:
-    declared, loaders, listed = [], [], False
+    declared, loaders, listed, stored = [], [], False, 0
     folders = [run / 'anatomy' / page['page'] for page in pages] + sorted((run / 'anatomy/steps').glob('*'))
     for folder in folders:
         for script in (read_json(folder / 'scripts.json') or {}).get('scripts', []):
+            if script.get('url') == address:  # the analysis keeps a bounded number of blocks and counts the rest
+                stored = max(stored, script.get('deferred_total', len(script.get('deferred', []))))
             for block in script.get('deferred', []):
                 triggers = ', '.join(block['triggers']) or 'no trigger named in the code'
                 if script.get('url') == address:
@@ -31,5 +33,6 @@ def lines(run: Path, pages: list[dict], address: str) -> list[str]:
                     if found not in loaders:
                         loaders.append(found)
     where = ': scripts.md in the report folder' if listed else ', not shown (a step’s scripts have no scripts.md)'
-    more = [f'  … {len(declared) - SHOWN} more{where}'] if len(declared) > SHOWN else []
+    total = max(len(declared), stored)
+    more = [f'  … {total - SHOWN} more{where}'] if total > SHOWN else []
     return loaders[:SHOWN] + (['deferred blocks in this file:', *declared[:SHOWN], *more] if declared else [])

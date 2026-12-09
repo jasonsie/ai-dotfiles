@@ -62,7 +62,8 @@ class Site:
         records = read_json(run / 'capture/pages.json') or []
         grouped = layouts.grouped(run, records)
         self.templates = [(found['template'], found['pages']) for found in grouped]
-        self.kinds = {found['template']: list(found['kinds']) for found in grouped}
+        self.grouped = grouped
+        self.kind_drafts: list[dict] = []  # set by the components part, for the parts after it
         template_of = {page['page']: name for name, members in self.templates for page in members}
         self.pages = [Page(run, record, template_of[record['page']]) for record in records]
         self.by_id = {page.id: page for page in self.pages}
