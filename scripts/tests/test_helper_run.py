@@ -1302,6 +1302,20 @@ class Settings(Folders):
         self.apply()
         self.assertEqual(self.settings_file('claude-code').read_text(), '{"theme": ')
 
+    def test_a_settings_file_with_comments_is_reported_and_left_byte_for_byte(self):
+        mine = b'{\n  // my theme\n  "theme": "dark", /* kept */\n}\n'
+        self.settings_file('copilot').parent.mkdir(parents=True)
+        self.settings_file('copilot').write_bytes(mine)
+        self.want({'copilot': {'defaultPermissionMode': 'manual'}})
+
+        [record] = self.records()
+        self.assertEqual((record.action, record.path, record.plugin), ('blocked', '.copilot/settings.json', 'copilot'))
+        self.assertIn('settings file not merged', record.detail)
+        self.apply()
+        self.assertEqual(self.settings_file('copilot').read_bytes(), mine)
+        self.assertEqual(sorted(tree(self.home)), ['.copilot/settings.json'], 'no backup, no other file')
+        self.assertNotIn('settings', self.receipt())
+
     def test_a_failed_run_puts_the_settings_file_back(self):
         self.settings_file('claude-code').parent.mkdir(parents=True)
         self.settings_file('claude-code').write_text('{"theme": "dark"}')
