@@ -301,8 +301,9 @@ the part says so in one line, with what was searched.
   evidence ids, deep dive (a link, or none). A question with no deep dive is answered here and
   only here.
 - **Templates:** one row per page template (`run.templates`): the template, its kinds of address,
-  its pages, and links to `anatomy/<page>/document.md`, `scripts.md`, `diff.md` and `timeline.md`.
-  Under the table, each template's waterfall and trimmed request graph from its `timeline.md`,
+  its pages, and links to `anatomy/<page>/document.md`, `scripts.md`, `diff.md` and `timeline.md` of
+  the first page of each of its kinds.
+  Under the table, each template's waterfall and trimmed request graph from its first page's `timeline.md`,
   unless a dive shows them, each with a link to the full "Request graph" in that file.
 - **Files:** links to `evidence.md`, `design/` and `openapi.yaml`.
 - **Run notes:** the run's name and date, pages, signed in or not, extra checks, focus, traced or
@@ -400,12 +401,16 @@ post published on one of them cannot be cited: note it as an open point.
 
 ## Evidence per page template
 
-Pages of one layout are one template (`run.templates`): the kinds of address on one host whose
-first pages have the same containers in their rendered body (`kinds` lists each with its pages;
-another host's kinds carry its name). A template is named by its first kind, with how many more it
-holds. A kind is never split, and pages with too little structure stay with their kind; the match is
-of structure alone, so check a template of several kinds against `inspect anatomy` before saying one
-component serves them. Items that repeat across its pages are one item: the reading most pages share, `pages`
+Pages of one layout are one template (`run.templates`; `kinds` lists each kind of address in it
+with its pages). The kinds on one host whose first pages match are one template: the same names of
+containers near the top of the rendered body, and the same coarse content in its main region (a
+form or a few fields, one article or several, the largest set of repeated cards). Another host's
+kinds carry its name. A template is named by the kind of its first captured page, with how many more
+kinds it holds. A kind is never split, and pages with too few containers stay with their kind. The
+match is of structure alone, so before saying one component serves a template of several kinds,
+compare them with `inspect anatomy <kind>` on each: every kind keeps the anatomy and timeline of its
+own first page, in `anatomy/<that page>/`. `design/components.md` reads only the template's first
+page. Items that repeat across its pages are one item: the reading most pages share, `pages`
 (how many it was read on), `on` (which, when not all) and `differs` (the pages that read otherwise,
 with what differs). An item with no `template` speaks for its own page only; a technology, library
 or bundle filed once for the run is one of those. Explain the mechanism on the template's first

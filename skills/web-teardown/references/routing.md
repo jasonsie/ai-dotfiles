@@ -68,8 +68,8 @@ Every fact gets its anchor ([report.md](report.md), "Anchors").
    kind with no declared route is served by a catch-all, by the server, or by a route table the
    run did not see.
 3. **A deep link.** How the server answers an address typed in directly. Compare the documents of
-   two kinds of address (`inspect anatomy` on each template, or on a page of each kind where one
-   template holds them): distinct server text and render markers per
+   two kinds of address (`inspect anatomy <kind>` on each; a kind shows its own first page, also
+   where one template holds both): distinct server text and render markers per
    address mean one file or one render per route; the same document, size and `etag` for every
    address mean an SPA fallback (every path returns the shell, the client router decides). Note
    redirects in the timeline (3xx: trailing slash, locale, canonical host) with their status.

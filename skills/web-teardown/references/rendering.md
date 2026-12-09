@@ -37,7 +37,8 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   apart). Quote the first load for what an arriving visitor waited, and name the load with any
   paint time. Production builds report no hydration time; say so as an open point.
 - `hint`: a candidate strategy computed from the rest. Confirm it or overrule it with your reasons.
-- `timeline`: one per page template. It names `anatomy/<page>/timeline.md` in the report folder
+- `timeline`: one per kind of address; the kinds of one template merge into one item, whose
+  `differs` names each other kind's file. It names `anatomy/<page>/timeline.md` in the report folder
   (waterfall, request graph, bytes, every request with its trigger); the same as JSON is under
   `anatomy/<page>/` in the run's private folder. A trigger marked observed was seen by the
   recording, the trace or the page recorder; one marked inferred is where the address is written
@@ -47,8 +48,8 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   cache was warm: `timeline.md` "Bytes" then says, by type, which requests and bytes came from the
   cache (also the flags `from_cache`, `cached_bytes`). A load without `warm_after` is cold only as
   far as the run knows: a journey or `ab` visit before `capture` warms the cache too.
-- `anatomy`, `render-context`, `bootstrap`, `client-only`: per page template (a layout
-  among the captured pages; the item's page is its first). `anatomy` names the folder
+- `anatomy`, `render-context`, `bootstrap`, `client-only`: read from the first page of each kind of
+  address, then merged per page template (a layout among the captured pages). `anatomy` names the folder
   `anatomy/<page>/` beside the report: `document.md` (first response, loading order, render markers,
   region tree with server and rendered text, inline payloads), `scripts.md` (who loaded each
   script, bootstrap and options, routes, deferred blocks, calls with lines) and `diff.md` (regions
