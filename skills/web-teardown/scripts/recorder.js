@@ -6,7 +6,7 @@
 // holds key names, lengths and the shape of a JSON value with every value replaced by a type stand-in.
 (() => {
   if (window.__wt) return;
-  const log = (window.__wt = { nav: [], ws: [], sse: [], calls: [] });
+  const log = (window.__wt = { nav: [], ws: [], sse: [], calls: [], sends: [], missed: {} });
   const SAMPLES = 3;
   const SAMPLE_CHARACTERS = 2048;
   const now = () => Math.round(performance.now());
@@ -18,6 +18,7 @@
   };
 
   const CALLS = 2000;  // a journey's later steps still need room
+  const SENDS = 500;
   const FRAMES = 24;  // an HTTP client and what it runs through can take a dozen before the app's own
   const FRAME = /((?:https?|blob):[^\s()]+?):(\d+):(\d+)\)?\s*$/;
   const FUNCTION = /^\s*at (?:async )?(.+?) \((?:https?|blob):/;  // a minifier keeps method names: they mark a library
@@ -169,7 +170,18 @@
       log.ws.push(entry);
       called('websocket', url, 'GET', Recorded);
       const send = socket.send;
-      socket.send = function (data) { entry.sent++; sample(entry.samples.sent, data); return send.apply(this, arguments); };
+      socket.send = function (data) {
+        entry.sent++;
+        sample(entry.samples.sent, data);
+        if (log.sends.length < SENDS) {  // what a journey step sent, past the few samples a socket keeps
+          const kept = [];
+          sample(kept, data);
+          log.sends.push({ url: entry.url, data: kept[0], at: now() });
+        } else {
+          log.missed[entry.url] = (log.missed[entry.url] || 0) + 1;  // so a step never undercounts unsaid
+        }
+        return send.apply(this, arguments);
+      };
       socket.addEventListener('open', () => { entry.protocol = socket.protocol; });
       socket.addEventListener('message', (event) => { entry.received++; sample(entry.samples.received, event.data); });
       return socket;

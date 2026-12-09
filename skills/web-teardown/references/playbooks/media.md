@@ -22,7 +22,7 @@ leans on it.
 | Marker | Weight | What it sees | Confirm by hand |
 |---|---|---|---|
 | `media-element` | 3 | the feature "play video" or "play audio": a `video` or `audio` element in a rendered page | it is the content, not a muted decorative loop; an embedded iframe ("play embedded video") does not count |
-| `manifest` | 4 | a request on a page's first load whose address ends `.m3u8` or `.mpd` (a query may follow) | it belongs to the player on that page; a manifest served without the extension, or asked for only after a click, is missed |
+| `manifest` | 4 | a request on a page's first load whose address ends `.m3u8` or `.mpd` (a query may follow), or a `media-manifest` item: one a load or a journey step fetched, by its address or content type | it belongs to the player on that page; one asked for only after a click needs a play step |
 | `player` | 3 | a stack-and-hosting item whose name matches hls.js, Shaka, Video.js, dash.js, Plyr, JW Player, Flowplayer or Mux, or a class or tag holding `video-js`, `plyr`, `jwplayer`, `shaka-video`, `mux-player` | the player plays on this site; "Mux" may be named as analytics on its own |
 | `video-technology` | 1 | an item fingerprinted in the "Video players" category | a hosted embed or a player the product is built on |
 | `media-jsonld` | 2 | `VideoObject`, `MusicRecording`, `PodcastEpisode` or `Movie` structured data | the item is the page's subject |
@@ -30,7 +30,8 @@ leans on it.
 
 The draft cannot score these; look for them yourself:
 
-- **A manifest or segments after play:** the markers read first loads only; walk a play journey.
+- **A manifest or segments after play:** walk a play journey; its manifests become
+  `media-manifest` items, its segments stay in `inspect timeline <step>`.
 - **A player the fingerprints miss** (they have no hls.js or dash.js rule): `inspect code
   <script> --find Hls.isSupported`, `--find shaka.Player`, `--find dashjs`.
 - **A hosted embed** (`design/features.md`, "play embedded video"), or **audio made in script**
@@ -148,7 +149,8 @@ decryption module: look for a player error.
 
 ### Adaptive streaming
 
-**Look in:** the `manifest` marker; `inspect timeline <page>` (media rows, `.m3u8`, `.mpd`, `.ts`,
+**Look in:** the `manifest` marker; `media-manifest` items (the ladder, codecs, segment length,
+encryption, live or on demand); `inspect timeline <page>` and `inspect timeline <step>` (media rows, `.m3u8`, `.mpd`, `.ts`,
 `.m4s`, statuses, sizes); `step` items of the play journey (`api` labels, `requests`);
 `endpoint` and `polling` items (segments fetched by script show as calls; a live playlist reload
 may show as a poll); `inspect why <url>`; `inspect code <script> --find m3u8`, `--find mpd`.
@@ -167,9 +169,9 @@ stream asks for its playlist again at the segment pace.
 
 **What it means:** shorter segments adapt sooner and cost more requests.
 
-**When the run cannot show it:** the analyzer records no media evidence kind and no manifest
-contents (ladder, codecs, segment length), and a step does not name requests the media element
-makes. Infer from addresses, counts and code, marked inferred.
+**When the run cannot show it:** bitrates, segment addresses and a license exchange are not in
+the `media-manifest` items; a manifest whose body the recording did not keep says so; a run with
+no play step has only what loads fetched. Infer from addresses, counts and code, marked inferred.
 
 ### The player
 

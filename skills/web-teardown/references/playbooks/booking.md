@@ -66,7 +66,7 @@ constraints").
 | Languages | currency, date order, first weekday, time zone of the place | `lang`, `hreflang-set`, i18n `hint` |
 | Offline and return visits | a shared or reloaded address brings back the same search | `address-kind` query names, a reload step, `storage` (recent searches) |
 | Security | map keys restricted to the site (not visible to the run); session before reserving | authentication `session`, `csrf`; `header` `content-security-policy` |
-| Freshness | price and dates correct at the reserve step | `cache-policy`, `endpoint` flags |
+| Freshness | price and dates correct at the reserve step | `cache-policy`, `endpoint` flags (`in-steps` for a step's quote call), `price` items, `iframe` items for a payment frame |
 
 ## Decisions
 

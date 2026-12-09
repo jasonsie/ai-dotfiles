@@ -115,8 +115,8 @@ class Seen:
 
     def live(self, shapes=None) -> Cited | None:
         for kind in ('websocket', 'event-stream'):
-            found = self.items('api', kind, lambda item: shapes is None
-                               or bool(shapes.search(' '.join((item.get('flags') or {}).get('shapes') or []))))
+            found = self.items('api', kind, lambda item: shapes is None or bool(shapes.search(' '.join(
+                shape for key in ('shapes', 'step shapes') for shape in (item.get('flags') or {}).get(key) or []))))
             if found:
                 return found
         return None
@@ -180,7 +180,8 @@ def prices(seen: Seen) -> Cited | None:
 
 def many_calls(seen: Seen) -> Cited | None:
     calls = seen.site.items('api', 'endpoint')
-    total = sum((item.get('flags') or {}).get('calls', 0) for item in calls)
+    total = sum((item.get('flags') or {}).get('calls', 0) - (item.get('flags') or {}).get('in-steps', 0)
+                for item in calls)  # a page's own calls, not what a person's steps added
     return cited([item['id'] for item in calls]) if total >= 10 * len(seen.site.pages) else None
 
 
@@ -222,6 +223,8 @@ MARKERS = (  # (type, marker id, weight, what it sees, how to find it)
     ('commerce', 'cart-route', 3, 'a cart or checkout address', lambda s: s.addresses(CART)),
     ('commerce', 'add-to-cart', 3, 'an add-to-cart control', lambda s: s.feature('add to the cart', 'check out')),
     ('commerce', 'prices', 2, 'prices on a page', prices),
+    ('commerce', 'structured-prices', 2, 'prices in JSON-LD or microdata', lambda s: s.items(
+        'seo', 'price', lambda i: True)),
     ('commerce', 'payment-sdk', 2, 'a payment provider', lambda s: s.technology(r'stripe|paypal|adyen|braintree|klarna', ('Payment processors',))),
     ('commerce', 'shop-platform', 3, 'a shop platform', lambda s: s.technology(categories=('Ecommerce',))),
     ('commerce', 'cart-api', 2, 'cart, checkout or order calls', lambda s: s.endpoints(
@@ -245,7 +248,8 @@ MARKERS = (  # (type, marker id, weight, what it sees, how to find it)
     ('chat', 'chat-widget', 1, 'a chat widget', lambda s: s.technology(categories=('Live chat',))),
     ('media', 'media-element', 3, 'video or audio elements', lambda s: s.feature('play video', 'play audio')),
     ('media', 'manifest', 4, 'a streaming manifest', lambda s: s.traffic(
-        lambda e: bool(re.search(r'\.(?:m3u8|mpd)(?:\?|$)', e['request']['url'], re.I)))),
+        lambda e: bool(re.search(r'\.(?:m3u8|mpd)(?:\?|$)', e['request']['url'], re.I)))
+     or s.items('api', 'media-manifest', lambda i: True)),  # one a journey step fetched, after a play click
     ('media', 'player', 3, 'a video player library', lambda s: s.technology(PLAYERS) or s.markup(PLAYER_MARKUP)),
     ('media', 'video-technology', 1, 'an embedded or hosted video service', lambda s: s.technology(categories=('Video players',))),
     ('media', 'media-jsonld', 2, 'video or audio structured data', lambda s: s.json_ld(

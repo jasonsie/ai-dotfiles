@@ -3,7 +3,7 @@
 What a search engine or link preview can read from each page template, and what the site tells
 crawlers in its public discovery files. Each page's tags are read twice: from the HTML the server
 sent (the view of a crawler that runs no JavaScript) and from the rendered page. Evidence holds
-tag text, never a body: addresses are redacted, structured data shows its types only. It is the
+tag text, never a body: addresses are redacted, structured data shows its types and prices only. It is the
 recipe for this deep dive and its verdict line ([report.md](report.md)).
 
 ## Contents
@@ -26,6 +26,13 @@ recipe for this deep dive and its verdict line ([report.md](report.md)).
   analysis). An item with `present` false says the tag is missing from both views. A merged item
   carries `pages` and `differs`: a tag that does **not** differ across a template's pages (the same
   description on 14 pages) is a finding.
+- `price`: the prices structured data states, one item for `JSON-LD` (an offer's `price`,
+  `lowPrice`, `highPrice` with its `priceCurrency`) and one for `microdata` (`itemprop`): `count`,
+  `currencies` (each microdata price takes its own item's), `in server HTML` (a crawler that runs no
+  scripts reads them) and up to eight `prices`: each as a number, with `written "…"` where the page
+  wrote it another way (separators, a currency sign). A single separator before three digits (`1,299`)
+  could be either: the text is kept as written and counted in `ambiguous`. A currency sign alone
+  names no currency. A signed-in run keeps no values.
 - `js_off` flag on each tag: `same` (both views alike), `different` (`js_off_value` shows the
   server's, or `only_rendered` and `only_js_off` list the members one view lacks), `missing`
   (only the rendered page holds it), `only` (the server sent it and scripts removed it).

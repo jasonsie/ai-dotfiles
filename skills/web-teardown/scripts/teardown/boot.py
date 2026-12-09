@@ -44,6 +44,7 @@ TRIGGER = r'ɵɵdefer(?P<kind>Prefetch|Hydrate)?(?:On(?P<on>Idle|Immediate|Timer
 RENAMED_TRIGGER = re.compile(TRIGGER + r'["\']?\s*:\s*(?P<local>[A-Za-z_$][\w$]*)')  # the compiler's own export table
 NAMED_TRIGGER = re.compile(rf'(?<![\w$]){TRIGGER}(?![\w$])')
 AFTER_BLOCK = 600  # characters after a block's instruction in which its triggers are called
+CONDITION = re.compile(r'[\w$.()!&|<>=?:+\- ]{1,80}')  # names and operators: a `when` condition with no value in it
 IMPORT = re.compile(r'\bimport\(\s*(["\'`])([^"\'`$\s]{1,200})\1')
 
 
@@ -287,9 +288,19 @@ def triggers_after(text: str, at: int, until: int, triggers: dict[str, str]) -> 
         if reach[hit.start() - 1:hit.start()] == '.' and not name.startswith('ɵ'):
             continue  # another object's method that happens to share a short name
         words = triggers[name] + (f'({number} ms)' if number and triggers[name].endswith('timer') else '')
+        if triggers[name].endswith('when'):
+            words += ' ' + condition(bracketed(reach, hit.start() + len(name), '(', ')')[1:-1])
         if words not in found:
             found.append(words)
     return found
+
+
+def condition(written: str) -> str:
+    """A `when` trigger's condition as the code writes it, where it holds only names."""
+    written = written.strip()
+    if CONDITION.fullmatch(written) and not re.search(r'(?<![\w$.])\d{2,}', written):
+        return written
+    return '(a condition holding a value, not shown)' if written else '(no condition read)'
 
 
 def deferred(text: str, instructions: set[str], triggers: dict[str, str]) -> list[tuple[int, dict]]:
@@ -301,7 +312,10 @@ def deferred(text: str, instructions: set[str], triggers: dict[str, str]) -> lis
     for number, (at, length, arguments) in enumerate(blocks):
         shape = re.match(r'\d+,\d+(?:,([\w$]+))?', arguments)
         loads = []
-        if shape.group(1):
+        inline = re.match(r'\d+,\d+,\s*(?:\(\)\s*=>\s*|function\s*\(\)\s*\{\s*return\s*)\[', arguments)
+        if inline:  # the resolver written in place
+            loads = [hit.group(2) for hit in IMPORT.finditer(bracketed(arguments, inline.end() - 1, '[', ']'))]
+        elif shape.group(1):
             resolver = re.search(rf'(?<![\w$.]){re.escape(shape.group(1))}=\(\)=>\[', text)
             if resolver:
                 loads = [hit.group(2) for hit in IMPORT.finditer(bracketed(text, resolver.end() - 1, '[', ']'))]

@@ -34,6 +34,14 @@ line ([report.md](report.md)).
 - `cors`: each host's `Access-Control-Allow-Origin` answer, and whether browsers let a credentialed
   request read it; `credentials-header` says why a credentials header that was sent does not count
   (a wildcard origin, or a value other than `true`).
+- `iframe`: each frame origin on a rendered page, and on the page a journey step left (`page` empty,
+  source `journey step <id>`), one item per distinct `sandbox` and `allow`, so two frames of one
+  origin kept apart differently are two items: first or third `party`, `sandbox` as its words,
+  `allow` as one entry per directive with its allowlist (keywords and origins only), either `not set`
+  without the attribute, and how many `frames`. A step shows only the sets no load or earlier step
+  showed. An empty `sandbox` switches everything off. A payment provider's frame from
+  its own origin is what keeps card fields out of the shop's scripts; `allow: payment` lets it ask
+  for the Payment Request API.
 - From the other questions: the third parties are under stack and hosting; who injected each
   script is in `anatomy/<page>/scripts.md` ("loaded by") and the timeline's Trigger column.
 

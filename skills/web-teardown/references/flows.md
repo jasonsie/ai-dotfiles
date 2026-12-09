@@ -36,7 +36,9 @@ After `capture`, for each journey:
    settings, unless the owner says to go on; name where it stopped as an open point.
 
 Each step keeps the requests it caused (from the browser's request log, cleared at
-`step begin`) and the page's state before and after; nothing about it leaves the private folder.
+`step begin`), its own recording (bodies and scripts included), what it sent over a WebSocket,
+the frames on the page and the page's state before and after; nothing about it leaves the private
+folder.
 
 ## The evidence
 
@@ -63,6 +65,21 @@ Each step keeps the requests it caused (from the browser's request log, cleared 
   behind a known library). `not seen` means the recorder logged no such call, as after a full
   load, which starts a new log: find the caller with `inspect code <script> --find <path segment>`
   and mark it inferred.
+- A step's calls in the API answer ([api.md](api.md)): an `endpoint`, GraphQL operation, tRPC procedure or gRPC-web method a
+  step called has its request and response shapes as a load's calls do, `in-steps` (how many of its
+  calls steps made) and, when only a step called it, the source `journey step <id>`; a `websocket`
+  has `sent in steps` and `step shapes`, and `step sends not logged` where the recorder's log (500
+  sends per document) was full. So a `PUT`, a `PATCH` or a socket message sent on a click
+  scores the product markers too.
+- A step's requests, each with what asked for it: `web-teardown inspect timeline <step>` (a step
+  id such as `j01/s02`). `inspect why <url>` walks from a request only a step made, through the
+  journey's earlier steps, back to the document; `inspect code <file> --find <text>` reads a chunk a
+  step loaded first and says so. A step is not traced: a trigger is a recorded call's stack, else
+  inferred from where the address is written.
+- From a step's page and recording: `iframe` items ([security-headers.md](security-headers.md)) for
+  frames a step left on the page, such as a payment form, and `media-manifest` items
+  ([api.md](api.md)) for a playlist fetched after a play click.
+- A run captured before steps kept recordings has none of these for its steps.
 - Under rendering, per loaded page: `input-delay` and `hydration-end` say how long a first action on the
   page waits and when its handlers are attached; `trace` marks a page whose load was not traced, with
   the reason, so its triggers are inferred. A step's own delay is not measured.

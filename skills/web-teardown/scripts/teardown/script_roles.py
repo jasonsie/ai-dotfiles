@@ -94,6 +94,30 @@ def roles(base: str, entries: list[dict], server: Node, rendered: Node) -> list[
     return found
 
 
+def deferred_in(entries: list[dict], new: set[str], names: dict) -> list[dict]:
+    """The deferred blocks of the scripts at the `new` addresses, read for nothing else. The others
+    matter only for the names a new one may import from them; `names` keeps what each script holds
+    and exports (defer instructions, then triggers), so a large bundle is searched once."""
+    scripts = scripts_of('', entries, Node('', {}))
+    for script in scripts:
+        if script.url not in names:
+            own = (dict.fromkeys(boot.defer_functions(script.text), True), boot.trigger_functions(script.text))
+            names[script.url] = [(held, exported_by(script, held)) for held in own]
+    urls = {script.url for script in scripts}
+    exported = [{key: value for url in urls for key, value in names[url][kind][1].items()} for kind in (0, 1)]
+    found = []
+    for script in scripts:
+        if redact.url(script.url) not in new:
+            continue
+        instructions, triggers = ({**names[script.url][kind][0], **imported(script, urls, exported[kind])}
+                                  for kind in (0, 1))
+        blocks = [{**item, 'loads': [target(script, spec) for spec in item['loads']], 'line': script.line(at)}
+                  for at, item in boot.deferred(script.text, set(instructions), triggers)]
+        if blocks:
+            found.append({'name': script.name, 'url': redact.url(script.url), 'deferred': blocks[:LIMITS['deferred']]})
+    return found
+
+
 def target(script: Script, specifier: str) -> str:
     return redact.url(urljoin(script.base, specifier))
 
@@ -165,21 +189,30 @@ def relations(base: str, scripts: list[Script], server: Node, rendered: Node) ->
 def across(scripts: list[Script], own: dict[str, dict]) -> dict[str, dict]:
     """Per script, what is known of the names it calls: its own, and those an import gave it from the
     script that holds them."""
-    by_url = {s.url: s for s in scripts if s.url}
-    exported = {}
-    for script in scripts:
-        for clause in re.findall(r'\bexport\{([^}]*)\}', script.text) if own[script.name] else []:
-            for local, _, public in (item.strip().partition(' as ') for item in clause.split(',')):
-                if local in own[script.name]:
-                    exported[(script.url, public or local)] = own[script.name][local]
-    found = {name: dict(values) for name, values in own.items()}
-    for script in scripts:
-        for clause, _, specifier in re.findall(r'\bimport\{([^}]*)\}\s*from\s*(["\'`])([^"\'`]+)\2', script.text):
-            url = urljoin(script.base, specifier)
-            if url in by_url:
-                for public, _, local in (item.strip().partition(' as ') for item in clause.split(',')):
-                    if (url, public) in exported:
-                        found[script.name][local or public] = exported[(url, public)]
+    urls = {s.url for s in scripts if s.url}
+    exported = {key: value for script in scripts for key, value in exported_by(script, own[script.name]).items()}
+    return {s.name: {**own[s.name], **imported(s, urls, exported)} for s in scripts}
+
+
+def exported_by(script: Script, own: dict) -> dict[tuple, object]:
+    """What is known of the names a script exports, by its address and the public name."""
+    found = {}
+    for clause in re.findall(r'\bexport\{([^}]*)\}', script.text) if own else []:
+        for local, _, public in (item.strip().partition(' as ') for item in clause.split(',')):
+            if local in own:
+                found[(script.url, public or local)] = own[local]
+    return found
+
+
+def imported(script: Script, urls: set[str], exported: dict[tuple, object]) -> dict:
+    """What is known of the names a script's imports gave it, from the scripts at `urls`."""
+    found = {}
+    for clause, _, specifier in re.findall(r'\bimport\{([^}]*)\}\s*from\s*(["\'`])([^"\'`]+)\2', script.text):
+        url = urljoin(script.base, specifier)
+        if url in urls:
+            for public, _, local in (item.strip().partition(' as ') for item in clause.split(',')):
+                if (url, public) in exported:
+                    found[local or public] = exported[(url, public)]
     return found
 
 
