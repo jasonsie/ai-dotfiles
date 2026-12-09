@@ -230,9 +230,10 @@ def traced(fcp=300, tasks=()):
             'long_tasks': [{'start_ms': start, 'ms': ms} for start, ms in tasks]}
 
 
-def log(marks=(), removed=0, last=None):
-    return {'calls': [], 'hydration': {'marks': [{'name': name, 'end': end} for name, end in marks],
-                                       'removed': removed, 'last': last}}
+def log(measures=(), removed=0, last=None, marks=()):
+    entries = [{'type': kind, 'name': name, 'end': end}
+               for kind, found in (('measure', measures), ('mark', marks)) for name, end in found]
+    return {'calls': [], 'hydration': {'marks': entries, 'removed': removed, 'last': last}}
 
 
 class Readiness(Case):
@@ -242,12 +243,35 @@ class Readiness(Case):
 
     def test_hydration_ends_at_the_pages_last_own_signal(self):
         self.page(1, trace_summary=traced(), page_log=log(
-            marks=[('Next.js-before-hydration', 200), ('Next.js-hydration', 900), ('hydrate-start', 2000),
-                   ('query-dehydrate', 3000)], removed=18, last=850))
+            measures=[('Next.js-before-hydration', 200), ('Next.js-hydration', 900), ('hydrate-start', 2000),
+                      ('query-dehydrate', 3000)], removed=18, last=850))
         item = self.one('hydration-end')
         self.assertEqual(item['flags'], {'measured': True, 'end_ms': 900})
         self.assertEqual(item['value'], "900 ms: the page's own Next.js-hydration ends at 900 ms; "
                          'the last of 18 ngh annotations removed left the DOM at 850 ms')
+
+    def test_a_mark_is_a_point_and_not_a_measured_end(self):
+        self.page(1, trace_summary=traced(), page_log=log(marks=[('hydration', 120)]))
+        found = {item['kind']: item for item in self.analyze()['rendering']}
+        self.assertEqual(found['hydration-end']['flags'], {'measured': False})
+        self.assertEqual(found['hydration-end']['value'], "not measured: the page's own hydration marked at 120 ms, "
+                         'a point and not a measured end')
+        self.assertNotIn('looks_ready_ms', found['input-delay']['flags'])
+        self.assertNotIn('hydration ends', found['input-delay']['value'])
+
+    def test_a_measure_ends_hydration_and_a_later_mark_does_not_move_it(self):
+        self.page(1, page_log=log(measures=[('hydration', 700)], marks=[('hydrated', 950)]))
+        item = self.one('hydration-end')
+        self.assertEqual(item['flags'], {'measured': True, 'end_ms': 700})
+        self.assertEqual(item['value'], "700 ms: the page's own hydration ends at 700 ms; "
+                         "the page's own hydrated marked at 950 ms")
+
+    def test_an_older_record_without_an_entry_type_reads_as_a_mark(self):
+        self.page(1, page_log={'calls': [], 'hydration': {'marks': [{'name': 'hydration', 'end': 120}],
+                                                         'removed': 0, 'last': None}})
+        item = self.one('hydration-end')
+        self.assertEqual(item['flags'], {'measured': False})
+        self.assertIn('hydration marked at 120 ms', item['value'])
 
     def test_an_early_input_waits_out_the_long_tasks_around_it(self):
         self.page(1, trace_summary=traced(tasks=[(100, 60), (250, 200), (600, 300)]),
@@ -280,8 +304,11 @@ class Readiness(Case):
             self.assertEqual(found['input-delay']['flags'], {'measured': False})
 
     def test_a_mark_name_carrying_a_secret_is_not_quoted(self):
-        self.page(1, page_log=log(marks=[('hydrate https://fixture.invalid/?token=FAKE-TOKEN', 40)]))
-        self.assertNotIn('FAKE-TOKEN', json.dumps(self.analyze()))
+        self.page(1, page_log=log(measures=[('hydrate https://fixture.invalid/?token=FAKE-TOKEN', 40)],
+                                  marks=[('hydrated person@fixture.invalid', 50)]))
+        shown = json.dumps(self.analyze())
+        for private in ('FAKE-TOKEN', 'person@fixture.invalid'):
+            self.assertNotIn(private, shown)
 
 
 if __name__ == '__main__':

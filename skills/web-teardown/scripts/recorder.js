@@ -95,9 +95,10 @@
       }
     }).observe(document, { subtree: true, attributes: true, attributeFilter: ['ngh'] });
   }
-  const hydrationMarks = () => ['mark', 'measure'].flatMap((type) => performance.getEntriesByType(type))
-    .filter((entry) => /hydrat/i.test(entry.name)).slice(0, 50)
-    .map((entry) => ({ name: entry.name.slice(0, 120), end: Math.round(entry.startTime + entry.duration) }));
+  const hydrationMarks = () => ['measure', 'mark'].flatMap((type) => performance.getEntriesByType(type)
+    .filter((entry) => /hydrat/i.test(entry.name))
+    .map((entry) => ({ type, name: entry.name.slice(0, 120), end: Math.round(entry.startTime + entry.duration) }))
+    .sort((one, other) => one.end - other.end).slice(-25));  // latest ends, capped per kind so marks never drop measures
 
   const SKELETON_DEPTH = 5;
   const SKELETON_KEYS = 50;

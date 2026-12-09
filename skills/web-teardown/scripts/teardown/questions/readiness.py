@@ -1,8 +1,9 @@
 """How long each page looks ready but is not, and whether its first load was measured at all.
 
-Hydration ends where the page itself shows it: its own hydration mark or measure, or the server's
-`ngh` annotations leaving the DOM, as the page recorder saw them. Nothing else stands in for a missing
-signal: a framework that hydrates in short slices leaves no long task to read it from. An early input
+Hydration ends where the page itself shows it: its own hydration measure, or the server's `ngh`
+annotations leaving the DOM, as the page recorder saw them. A performance mark is a point the page may
+set before hydration starts, so it is reported as marked and is never an end. Nothing else stands in
+for a missing signal: a framework that hydrates in short slices leaves no long task to read it from. An early input
 is one at first contentful paint, when the page first looks usable; it waits for the main thread's
 long task then running (the trace's, over 50 ms). A load with no trace says so, with the reason.
 """
@@ -41,17 +42,23 @@ def hydration(log: dict | None) -> tuple[str, int | None]:
     found = log.get('hydration')
     if found is None:
         return 'not measured: the capture recorded no hydration signals', None
-    signals = []
-    marks = [mark for mark in found.get('marks') or [] if not NOT_AN_END.search(str(mark.get('name')))]
-    if marks:
-        last = max(marks, key=lambda mark: mark['end'])
-        signals.append((round(last['end']), f"the page's own {public_words(str(last['name']))[:80]} ends"))
+    ends, points = [], []
+    entries = [entry for entry in found.get('marks') or [] if not NOT_AN_END.search(str(entry.get('name')))]
+    for kind, verb, into in (('measure', 'ends', ends), (None, 'marked', points)):
+        # a record without a type is an older run's: it cannot show a measured end
+        own = [entry for entry in entries if (entry.get('type') == 'measure') == (kind == 'measure')]
+        if own:
+            last = max(own, key=lambda entry: entry['end'])
+            into.append((round(last['end']), f"the page's own {public_words(str(last['name']))[:80]} {verb}"))
     if found.get('removed') and found.get('last') is not None:
-        signals.append((round(found['last']), f"the last of {found['removed']} ngh annotations removed left the DOM"))
-    if not signals:
-        return 'not seen: the page names no hydration mark or measure and removed no ngh annotation', None
-    end = max(at for at, _ in signals)
-    return f"{end} ms: " + '; '.join(f'{what} at {at} ms' for at, what in signals), end
+        ends.append((round(found['last']), f"the last of {found['removed']} ngh annotations removed left the DOM"))
+    said = '; '.join(f'{what} at {at} ms' for at, what in ends + points)
+    if ends:
+        end = max(at for at, _ in ends)
+        return f'{end} ms: {said}', end
+    if points:
+        return f'not measured: {said}, a point and not a measured end', None
+    return 'not seen: the page names no hydration mark or measure and removed no ngh annotation', None
 
 
 def input_delay(summary: dict | None, untraced: str | None, hydrated: int | None) -> tuple[str, dict]:

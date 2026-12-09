@@ -38,8 +38,9 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   paint time. Its hydration time is the reload's, and production builds report none: take hydration
   from the `hydration-end` item.
 - `hydration-end`: per page (data-flow's `hydration` is another thing, the payloads), when the first load's hydration ended, from what the page itself showed: its
-  own hydration mark or measure (`Next.js-hydration`), or the last server `ngh` annotation leaving the
-  DOM (`end_ms`). `not seen` or `not measured` (the flag `measured` is false) is an open point, with
+  own hydration measure (`Next.js-hydration`), or the last server `ngh` annotation leaving the
+  DOM (`end_ms`). A performance mark is a point, often set before hydration starts: the item says
+  `marked at`, and a mark alone is not a measured end. `not seen` or `not measured` (the flag `measured` is false) is an open point, with
   its reason: never fill it from long tasks or paint times.
 - `input-delay`: per page, from the first load's trace: how long an input at first contentful paint
   waits (`wait_ms`), and the long tasks from that paint on (`long_tasks`, `busy_ms`,
