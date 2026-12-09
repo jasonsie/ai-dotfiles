@@ -166,9 +166,10 @@ also when percent-encoded; and the value of a parameter named `token`, `session`
 `auth`, `code`, `state`, `x-amz-credential` and the like. A path segment becomes `<token>` and the rest
 of the path stays; so does a part after `;`, `=` or `:` (`;jsessionid=<token>`). A UUID with dashes, a
 slug and a hashed file name are ids and stay; a UUID without dashes (32 hex digits) is blanked.
-Stated limits: a token in one letter case (lowercase, or uppercase such as `AKIA…` outside the known
-formats) that is not hex is not seen by value, only by name; a token beside a file extension
-(`<token>.pdf`) stays. The private folder (HARs, `before.json`, `after.json`) keeps its older rule: only
+Stated limits: a token in one letter case that is not hex (lowercase, or uppercase such as base32) and
+is not a known format is not seen by value, only by name; a token beside a file extension
+(`<token>.pdf`) stays; a header value that is a relative address is read only for `Location` and
+`Content-Location` (not `Link` or `Refresh`); a word joined by `+` (`Nike+Air+Max+270`) is not base64. The private folder (HARs, `before.json`, `after.json`) keeps its older rule: only
 password-like names are blanked there.
 
 ## Code-level questions
