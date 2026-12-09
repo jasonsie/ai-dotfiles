@@ -8,6 +8,7 @@ the rendered page; component names from the React tree. Each template gets a sma
 from __future__ import annotations
 
 from collections import Counter
+import copy
 import re
 
 from .. import dom, layouts, regions
@@ -49,7 +50,7 @@ def build(site: Site) -> dict:
             drafted.append({'templates': [template], 'kinds': [kind], 'by_kind': len(grouped['kinds']) > 1,
                             'page': page.id, 'pages': list(ids),
                             'components': found[:ROWS], 'left_out': max(len(found) - ROWS, 0), 'notes': notes})
-    return {'templates': alike(drafted)}
+    return {'templates': alike(copy.deepcopy(drafted)), 'kind_drafts': drafted}  # each kind's own counts, before alike()
 
 
 def alike(drafted: list[dict]) -> list[dict]:

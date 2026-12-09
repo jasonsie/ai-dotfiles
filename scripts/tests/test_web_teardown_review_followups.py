@@ -54,6 +54,19 @@ class MergedTemplateComponents(Run):
                          [(['/guide/signals (+1 kind)'], ['/guide/signals', '/tutorials/signals'])])
 
 
+class ProductReadsEachKind(Run):
+    def test_a_kind_with_many_results_shows_a_result_list_beside_a_kind_with_few(self):
+        hits = lambda count: ''.join(f'<div class="hit"><img src="{n}.png"><h3>Hit {n}</h3><p>words</p></div>'
+                                     for n in range(count))
+        self.page('/guide/signals', docs('<h1>Signals</h1><section>' + hits(3) + '</section>'))
+        self.page('/search?q=signals', docs('<h1>Results</h1><section>' + hits(9) + '</section>'))
+        found = self.analyze()
+        self.assertEqual(len(found['run']['templates']), 1)
+        product = json.loads((self.run_folder / 'design/product.json').read_text())['product']
+        markers = {m['marker'] for ranked in product['ranking'] if ranked['type'] == 'search' for m in ranked['markers']}
+        self.assertIn('result-list', markers)
+
+
 class StepChunkTotal(unittest.TestCase):
     def test_more_blocks_than_the_analysis_keeps_are_counted_in_full(self):
         teardown = StepRun(self)

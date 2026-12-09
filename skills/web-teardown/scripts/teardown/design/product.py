@@ -47,7 +47,7 @@ class Seen:
 
     def __init__(self, site: Site, drafted: dict):
         self.site, self.features = site, drafted['features']
-        self.templates = drafted['components']['templates']
+        self.templates = drafted['components']['kind_drafts']  # not merged: a kind's own counts and page
 
     def items(self, question: str, kind: str | None, test) -> Cited | None:
         found = [item for item in self.site.items(question, *([kind] if kind else [])) if test(item)]
