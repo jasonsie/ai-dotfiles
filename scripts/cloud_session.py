@@ -8,7 +8,8 @@ variables. With AI_DOTFILES_FOLDER set to the git URL of a person's folder, it c
 $AI_DOTFILES_FOLDER_DIR (/opt/ai-dotfiles-folder; a clone already there is used again) and runs
 `npx` on this checkout in it, the command `npx ai-dotfiles` names, with no terminal. The session gets
 the folder's rules.md as context and reloadSkills; a failure is said to the person and to Claude, and
-leaves what today's installer set up. The output is in <folder dir>.log.
+leaves what today's installer set up. The output is in <folder dir>.log. A user name or password in the
+address is taken out of the reply and the log.
 
 A cloud session runs on a fresh VM that reads only the clone, so what a Mac gets from
 `ai-dotfiles install` never reaches it. In a cloud session (CLAUDE_CODE_REMOTE=true), `start`:
@@ -32,6 +33,7 @@ Code. Standard library only; reads no network.
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import signal
@@ -147,6 +149,14 @@ def why(log):
     return (own or lines or ['no output'])[-1]
 
 
+def without_login(text, url):
+    """`text` with no user name or password in an address; `url` is the folder's, as the variable gives it."""
+    if url:
+        # Up to the last @: a password may hold one, or a slash. With no scheme it is ssh's user@host:path.
+        text = text.replace(url, re.sub(r'(?<=://).*@' if '://' in url else r'^[^/]*@', '', url))
+    return re.sub(r'(?<=://)[^/\s\'"]*@', '', text)
+
+
 def set_up(url, folder, log):
     """Clone the person's folder and run the command in it; the one line of what failed, or '' and the plan."""
     env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0', 'AI_DOTFILES_CLOUD': '1',
@@ -177,6 +187,10 @@ def folder_setup():
         failed = set_up(url, folder, log)
     except OSError as error:
         failed = str(error)
+    finally:  # git writes the address into the log itself; every handle on it is closed by now
+        if log.is_file():
+            log.write_text(without_login(log.read_text(errors='replace'), url))
+    failed = without_login(failed, url)
     context = {'hookEventName': 'SessionStart'}
     if failed:
         message = (f"ai-dotfiles: your folder's setup failed: {failed}. The session works with what the cloud "
@@ -213,8 +227,9 @@ def main(argv):
     try:
         output = HOOKS[argv[1]]()
     except Exception as error:  # never fail a session over its context; say what broke
+        broke = without_login(repr(error), os.environ.get(FOLDER, '').strip())
         output = {'hookSpecificOutput': {'hookEventName': 'SessionStart',
-                                         'additionalContext': f'scripts/cloud_session.py failed: {error!r}'}}
+                                         'additionalContext': f'scripts/cloud_session.py failed: {broke}'}}
     if output:
         try:
             print(json.dumps(output))

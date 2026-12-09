@@ -162,6 +162,23 @@ class CloudFolder(unittest.TestCase):
         half.symlink_to(real)
         self.assertNotIn('systemMessage', self.start_session(self.folder))
 
+    def test_a_password_in_the_address_reaches_neither_the_reply_nor_the_log(self):
+        self.setup_vm()
+        git = self.temp / 'tools/git'
+        git.unlink()
+        git.write_text('#!/bin/sh\nshift 5\necho "fatal: unable to access \'$1/\'" >&2\nexit 128\n')
+        git.chmod(0o755)
+        for address in ('https://user:SECRETTOKEN@host.invalid/x/y', 'https://SECRETTOKEN@host.invalid/x/y',
+                        'https://user:SECRET@TOKEN@host.invalid/x/y', 'SECRETTOKEN@host.invalid:x/y'):
+            with self.subTest(address=address):
+                reply = self.start_session(address)
+                log = Path(f'{self.clone}.log').read_text()
+                self.assertNotIn('SECRET', json.dumps(reply) + log)
+                self.assertNotIn('TOKEN@', json.dumps(reply) + log)
+                self.assertIn('could not clone', reply['systemMessage'])
+                self.assertIn('host.invalid', reply['systemMessage'])
+                self.assertIn('fatal: unable to access', log)
+
     def test_a_plugin_that_cannot_be_fetched_is_said_and_the_session_stays_usable(self):
         self.setup_vm()
         shutil.rmtree(self.folder / 'kit')
