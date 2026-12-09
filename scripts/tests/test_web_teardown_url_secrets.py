@@ -188,6 +188,44 @@ class HashRouteQueries(unittest.TestCase):
         self.assertEqual(redact.url(f'{H}/cb#access_token=short1&next=/a?b'), f'{H}/cb#access_token=<redacted>&next=%2Fa%3Fb')
 
 
+class NestedAddresses(unittest.TestCase):
+    def test_a_token_in_a_path_or_url_held_by_a_value_is_blanked(self):
+        cases = {
+            f'{H}/#/login?redirect=%2Fs%2F{TOKEN}': f'{H}/#/login?redirect=%2Fs%2F<token>',
+            f'{H}/#url=https://other.invalid/s/{TOKEN}?token=abc': f'{H}/#url=https%3A%2F%2Fother.invalid%2Fs%2F<token>%3Ftoken%3D<redacted>',
+            f'{H}/x?next=https://b.invalid/s/{TOKEN}': f'{H}/x?next=https%3A%2F%2Fb.invalid%2Fs%2F<token>',
+            f'{H}/x?return_to=/s/{TOKEN}&p=2': f'{H}/x?return_to=%2Fs%2F<token>&p=2',
+            f'{H}/x?next=//user:pw@b.invalid/home': f'{H}/x?next=%2F%2Fb.invalid%2Fhome',
+        }
+        for written, shown in cases.items():
+            with self.subTest(written):
+                self.assertEqual(redact.url(written), shown)
+
+    def test_an_ordinary_path_or_url_in_a_value_stays_as_written(self):
+        for query in ('redirect=%2Fdashboard', 'next=%2Fproducts%2F123',
+                      'url=https%3A%2F%2FCDN.example.invalid%3A443%2Fimg%2Flogo.png%3Fw%3D2'):
+            with self.subTest(query):
+                self.assertEqual(redact.url(f'{H}/x?{query}'), f'{H}/x?{query}')
+
+    def test_base64_that_starts_with_a_slash_is_still_blanked_whole(self):
+        self.assertEqual(redact.url(f'{H}/x?d=%2F9j%2F4AAQSkZJRgABAQAAAQABAAD%3D%3D'), f'{H}/x?d=<redacted>')
+
+
+class MatrixRoutes(unittest.TestCase):
+    def test_a_matrix_route_with_a_query_is_read_as_a_route(self):
+        self.assertEqual(redact.url(f'{H}/#/s;k={TOKEN}?tab=2'), f'{H}/#/s;k=<token>?tab=2')
+        self.assertEqual(redact.url(f'{H}/#!/s;k={TOKEN}'), f'{H}/#!/s;k=<token>')
+        self.assertEqual(redact.url(f'{H}/#/heroes;id=15?tab=2'), f'{H}/#/heroes;id=15?tab=2')
+
+    def test_a_parameter_list_that_looks_like_a_route_is_still_a_list(self):
+        for fragment, shown in (('/cb&access_token=short1', '%2Fcb=&access_token=<redacted>'),
+                                ('/access_token=short1', '%2Faccess_token=<redacted>'),
+                                ('/a;b&access_token=short1', '%2Fa%3Bb=&access_token=<redacted>'),
+                                ('v;api_key=short1', 'v%3Bapi_key=<redacted>')):
+            with self.subTest(fragment):
+                self.assertEqual(redact.url(f'{H}/#{fragment}'), f'{H}/#{shown}')
+
+
 class RawPlus(unittest.TestCase):
     def test_base64_with_a_raw_plus_in_a_query_is_blanked(self):
         value = 'qL9xK2mP7vR4tY8nB3wZ6cD1fG5hJ0sA+VbXe2UqRt5'

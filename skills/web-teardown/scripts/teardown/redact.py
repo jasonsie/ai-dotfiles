@@ -66,10 +66,24 @@ def url(address: str) -> str:
 def redact_fragment(fragment: str) -> str:
     """A parameter list, or a hash route read as a path, with its own query if it has one."""
     route, mark, query = fragment.partition('?')
-    if '=' in (route if mark else fragment):
+    if '=' in (route if mark else fragment) and not matrix_route(route):
         return redact_params(fragment)
     route = '/'.join(blank_tokens(segment, TOKEN_MARK) for segment in route.split('/'))
     return route + mark + redact_params(query)
+
+
+def matrix_route(route: str) -> bool:
+    """`/s;k=…`: a `;` before the first `=` and no `&`, which a parameter list shaped like a route has not."""
+    return route.startswith(('/', '!/')) and '&' not in route and ';' in route.partition('=')[0]
+
+
+def redact_value(value: str) -> str:
+    """A path or URL held by a value is read as an address, and kept as written unless that removes something."""
+    if credential_like(value) or not value.startswith(('/', 'http://', 'https://')):
+        return blank_tokens(value, SECRET)
+    nested = url(value)
+    removed = SECRET in nested or TOKEN_MARK in nested or '@' in value.partition('//')[2].partition('/')[0]
+    return nested if removed else value
 
 
 def blank_tokens(value: str, mark: str) -> str:
@@ -105,7 +119,7 @@ def redact_params(text: str) -> str:
     pairs = parse_qsl(text, keep_blank_values=True)
     written = [chunk.partition('=')[2] for chunk in text.split('&') if chunk]  # parse_qsl reads a raw `+` as a space
     return urlencode([(k, SECRET if secret_param(k) or structured(v) or ('+' in raw and random_like(unquote(raw)) and credential_like(unquote(raw)))
-                       else blank_tokens(v, SECRET)) for (k, v), raw in zip(pairs, written)], safe='<>')
+                       else redact_value(v)) for (k, v), raw in zip(pairs, written)], safe='<>')
 
 
 def random_like(raw: str) -> bool:
