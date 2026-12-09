@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections import Counter
 import re
 
-from .. import dom, regions
+from .. import dom, layouts, regions
 from ..files import read_json
 from ..markdown import cell, table
 from .rows import Cited, INFERRED, OBSERVED, basis_cell, where_cell
@@ -31,9 +31,10 @@ SENT, CLIENT, GONE, UNKNOWN = 'sent by the server', 'client only', 'gone after s
 
 def build(site: Site) -> dict:
     drafted = []
-    for template, _ in site.templates:
-        for kind, ids in site.kind_pages[template].items():  # kinds merged into one layout still differ below it
-            page = site.by_id[ids[0]]
+    for grouped in site.grouped:
+        template = grouped['template']
+        for (kind, ids), first in zip(grouped['kinds'].items(), layouts.kind_firsts(grouped)):  # kinds of one layout differ below it
+            page = site.by_id[first['page']]
             notes: list[str] = []
             found = region_rows(site, page, template, notes)
             found += repeated_rows(site, page, found)
