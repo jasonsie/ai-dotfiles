@@ -281,6 +281,20 @@ class TransferCache(Run):
         for item in found.values():
             self.assertTrue(item['value'].endswith(f"first load: {item['flags']['requested by the first load']}"))
 
+    def test_a_request_on_another_origin_is_not_reported_as_no_request_for_the_path(self):
+        found = self.replays(['http://localhost:4000/api/items', 'http://localhost:4000/api/other?page=1',
+                              'http://localhost:4000/api/absent'],
+                             [SITE + '/api/items', SITE + '/api/other?page=2'])
+        self.assertEqual([item['flags']['requested by the first load'] for item in found.values()],
+                         ['path requested on another origin', 'path requested on another origin',
+                          'no request for this path'])
+
+    def test_a_default_port_or_a_trailing_slash_makes_no_difference(self):
+        found = self.replays([SITE + ':443/api/port', '/api/slash/', '/api/bare', 'http://studied.invalid:abc/api/port'],
+                             [SITE + '/api/port', SITE + '/api/slash', SITE + '/api/bare/'])
+        self.assertEqual({key: item['flags']['requested by the first load'] for key, item in found.items()},
+                         {'1': 'matched exactly', '2': 'matched exactly', '3': 'matched exactly'})
+
     def test_a_replayed_address_keeps_its_route_and_loses_what_names_a_person_or_a_key(self):
         key = 'sk_' + 'live_FIXTUREonly0123456789'
         host = 'https://internal.corp.invalid:8080'

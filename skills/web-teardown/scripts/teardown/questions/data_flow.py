@@ -56,8 +56,9 @@ ID_PART = re.compile(r'[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|\d{5,}|[^@\s:]+@[
 POLL_CALLS, POLL_SPREAD, POLL_MIN_SECONDS = 3, 0.5, 0.5  # three calls, each gap within half the median, a median over 0.5 s
 KEYS_SHOWN = 20
 REPLAYS_FILED = 40  # a state payload can hold hundreds of answers
-ASKED = ('no request for this path', 'no request for this exact address',  # how a replayed address was
-         'matched without its query', 'matched exactly')  # found among a load's requests, weakest first
+ASKED = ('no request for this path', 'path requested on another origin',  # how a replayed address was found
+         'no request for this exact address', 'matched without its query', 'matched exactly')  # weakest first
+DEFAULT_PORTS = {'http': 80, 'https': 443}
 UNSEEN_TAGS = ('html', 'head', 'body', 'script', 'style', 'link', 'meta', 'noscript', 'template')
 
 
@@ -237,19 +238,24 @@ def replayed_address(address: str) -> str:
     return urlunsplit((parts.scheme, parts.netloc, path, query, parts.fragment))
 
 
-def without_query(address: str) -> str:
+def place(address: str) -> tuple[tuple, str, str]:
+    """(origin, path, query) of an address, a default port and a trailing slash aside."""
     parts = urlsplit(address)
-    return f"{parts.scheme}://{parts.netloc}{parts.path or '/'}"
+    port = None if parts.port == DEFAULT_PORTS.get(parts.scheme) else parts.port
+    return (parts.scheme, parts.hostname, port), parts.path.rstrip('/') or '/', parts.query
 
 
-def compared(address: str, asked: set[str], paths: set[str]) -> int:
-    """The index in ASKED of the closest request to a replayed address. One written with no query is
-    also looked for by its origin and path."""
-    if address in asked:
+def compared(replayed: tuple[tuple, str, str], requests: list[tuple[tuple, str, str]]) -> int:
+    """The index in ASKED of the closest request to a replayed address. The path alone is looked for too:
+    a server may call another host (localhost, an internal name) for what the browser asks the site."""
+    origin, path, query = replayed
+    if replayed in requests:
         return ASKED.index('matched exactly')
-    if without_query(address) not in paths:
-        return ASKED.index('no request for this path')
-    return ASKED.index('no request for this exact address' if urlsplit(address).query else 'matched without its query')
+    if any((origin, path) == request[:2] for request in requests):
+        return ASKED.index('no request for this exact address' if query else 'matched without its query')
+    if any(path == request[1] for request in requests):
+        return ASKED.index('path requested on another origin')
+    return ASKED.index('no request for this path')
 
 
 def held_shape(body) -> str:
@@ -360,12 +366,13 @@ class Flow:
         """Each transfer-cache entry with the request it replays, both as the server's HTML writes them,
         and how that address compares with what the load that carried it asked for."""
         base = document['request']['url'] if document else page['url']
-        asked = {urldefrag(entry['request']['url'])[0] for entry in entries}
-        paths = {without_query(url) for url in asked}
+        asked = [urldefrag(entry['request']['url'])[0] for entry in entries]
+        requests = [place(url) for url in asked]
         for payload_id, key, item in transfer_entries(server):
             try:
                 address = urldefrag(urljoin(base, item['u']))[0]
-            except ValueError:  # such as an unclosed IPv6 host
+                replayed = place(address)
+            except ValueError:  # such as an unclosed IPv6 host or a port that is no number
                 continue
             name = regions.public_words(f'{payload_id}')[:60]
             shown = key if key.isdigit() else regions.public_words(key)[:80]  # Angular's key is a hash of the request
@@ -373,7 +380,7 @@ class Flow:
                 'page': page['page'], 'pages': [], 'requested': 0, 'key': shown, 'status': item.get('s'),
                 'body': held_shape(item['b']), 'source': {'load': 'first', 'file': f'server HTML (HAR) #{name}'}})
             found['pages'] += [] if page['page'] in found['pages'] else [page['page']]
-            found['requested'] = max(found['requested'], compared(address, asked, paths))
+            found['requested'] = max(found['requested'], compared(replayed, requests))
 
     def polling(self, page: dict, entries: list[dict]) -> None:
         """Endpoints the page called again and again at an even pace: a timer, not a user."""
