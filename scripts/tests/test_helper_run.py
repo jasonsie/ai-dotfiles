@@ -1629,9 +1629,18 @@ class Mcp(Folders):
         self.assertIn('// my banner', settings.read_text())
         self.assertEqual(sorted(self.receipt()['mcp']['gemini']['servers']), ['new'])
 
-    def test_comments_and_trailing_commas_are_read_past_but_strings_are_not(self):
-        text = '{\n // a\n "url": "http://x//y", /* b\n c */ "s": "a\\"//b", "l": [1, 2,],\n}\n'
-        self.assertEqual(json.loads(without_comments(text)), {'url': 'http://x//y', 's': 'a"//b', 'l': [1, 2]})
+    def test_comments_are_read_past_but_strings_are_not(self):
+        text = '{\n // a\n "url": "http://x//y", /* b\n c */ "s": "a\\"//b", "l": "x,]", "m": "y,}"\n}\n'
+        self.assertEqual(json.loads(without_comments(text)),
+                         {'url': 'http://x//y', 's': 'a"//b', 'l': 'x,]', 'm': 'y,}'})
+
+    def test_an_argument_holding_a_comma_and_a_brace_applies_and_plans_nothing_after(self):
+        server = {'command': 'npx', 'args': ['-y', 'srv', '--x={a,}', '--y=[b,]']}
+        self.install('claude-code')
+        self.want({'odd': server}, 'claude-code')
+        self.apply()
+        self.assertEqual(self.servers('claude-code')['odd']['args'], server['args'])
+        self.assertEqual([r for r in self.records() if r.action in ('mcp', 'remove')], [])
 
     def test_the_underscore_note_shows_on_a_commented_file_too(self):
         self.commented_gemini()

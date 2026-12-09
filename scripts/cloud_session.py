@@ -165,10 +165,13 @@ def why(log):
     return (own or lines or ['no output'])[-1]
 
 
-def address_without_login(url):
-    """`url` with no user name or password. Up to the last @: a password may hold one, or a slash. With no scheme
-    it is ssh's user@host:path."""
-    return re.sub(r'(?<=://).*@' if '://' in url else r'^[^/]*@', '', url)
+def address_without_login(url, greedy=True):
+    """`url` with no user name or password. `greedy`: up to the last @, as a password may hold one, or a slash (for
+    text that is only shown). Not: up to the first slash, as git writes a password percent-encoded and a path may
+    hold an @. With no scheme it is ssh's user@host:path."""
+    if '://' not in url:
+        return re.sub(r'^[^/]*@', '', url)
+    return re.sub(r'(?<=://).*@' if greedy else r'(?<=://)[^/]*@', '', url)
 
 
 def without_login(text, url):
@@ -193,8 +196,11 @@ def set_up(url, folder, log):
                 return f'could not clone {url}: {why(log)}'
         # git keeps the address as given in .git/config, and nothing here pulls from it again; a clone left by an
         # earlier start loses its login too. Only http(s): an ssh:// user is a name, not a secret.
-        bare = address_without_login(url)
-        if re.match(r'https?://', url) and bare != url and not finished(
+        # What the clone holds is read from it, not taken from the variable: an old clone may hold another address.
+        origin = subprocess.run(['git', '-C', str(folder), 'remote', 'get-url', 'origin'], capture_output=True,
+                                text=True, env=env).stdout.strip()
+        bare = address_without_login(origin, greedy=False)
+        if re.match(r'https?://', origin) and bare != origin and not finished(
                 ['git', '-C', str(folder), 'remote', 'set-url', 'origin', bare], out, CLONE_TIMEOUT, env=env):
             print("ai-dotfiles: could not take the login out of the clone's remote address", file=out, flush=True)
         # The checkout, not the name: this runs as root, and the registry's `ai-dotfiles` is not ours until released.

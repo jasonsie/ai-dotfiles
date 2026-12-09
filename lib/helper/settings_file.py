@@ -15,8 +15,8 @@ def parse_json(text):
 
 
 def without_comments(text):
-    """`text` with `//` and `/* */` comments and trailing commas left out, string contents untouched. For reading a
-    JSON file an app keeps comments in; what is written back never goes through it."""
+    """`text` with `//` and `/* */` comments left out, string contents untouched. For reading a JSON file an app
+    keeps comments in; what is written back never goes through it. Trailing commas stay: the apps refuse them."""
     out, i, n = [], 0, len(text)
     while i < n:
         char = text[i]
@@ -35,7 +35,7 @@ def without_comments(text):
         else:
             out.append(char)
             i += 1
-    return re.sub(r',(\s*[}\]])', r'\1', ''.join(out))
+    return ''.join(out)
 
 
 def set_dotted(data, dotted, value):

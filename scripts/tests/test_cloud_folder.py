@@ -262,16 +262,18 @@ class TimeoutStop(unittest.TestCase):
 
     def test_a_clone_left_by_an_earlier_start_loses_its_token_and_a_failure_is_logged(self):
         clone = self.temp / 'clone'
-        (clone / '.git').mkdir(parents=True)
+        subprocess.run(['git', 'init', '-q', str(clone)], check=True)
+        subprocess.run(['git', '-C', str(clone), 'remote', 'add', 'origin',
+                        'https://old:SECRETTOKEN@host.invalid/a@b'], check=True)
         calls = []
 
         def fake(command, log, timeout, **options):
             calls.append(command)
             return 'set-url' not in command
 
-        with mock.patch.object(cloud_session, 'finished', fake):
-            self.assertEqual('', cloud_session.set_up('https://u:SECRETTOKEN@host.invalid/x/y', clone, self.log))
-        self.assertEqual([['git', '-C', str(clone), 'remote', 'set-url', 'origin', 'https://host.invalid/x/y']],
+        with mock.patch.object(cloud_session, 'finished', fake):  # the variable's address holds no login
+            self.assertEqual('', cloud_session.set_up('https://host.invalid/x/y', clone, self.log))
+        self.assertEqual([['git', '-C', str(clone), 'remote', 'set-url', 'origin', 'https://host.invalid/a@b']],
                          [call for call in calls if 'set-url' in call])
         self.assertIn('could not take the login out', self.log.read_text())
         self.assertNotIn('SECRET', self.log.read_text())
