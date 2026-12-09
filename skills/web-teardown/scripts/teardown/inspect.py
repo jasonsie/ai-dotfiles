@@ -11,8 +11,8 @@ from pathlib import Path
 import re
 from urllib.parse import urldefrag, urlsplit
 
-from . import (Refusal, a11y_inspect, addresses, anatomy, code_window, hars, payloads, redact, runs, script_roles,
-               step_inspect, step_traffic, timeline_report)
+from . import (Refusal, a11y_inspect, addresses, anatomy, code_window, deferred_blocks, hars, payloads, redact, runs,
+               script_roles, step_inspect, step_traffic, timeline_report)
 from .design import show
 from .files import read_json
 from .paths import state_root
@@ -172,7 +172,9 @@ def code_lines(analyzed: Analyzed, argument: str, wanted: str, context: int) -> 
         raise Refusal(f'that text is not in {what}{unread}')
     head = f"code of {what} ({load}): found {found} time{'s' if found != 1 else ''}"
     more = [f'{hidden} more matches are not shown; a longer text picks one out'] if hidden else []
-    return [head, *(quoted('site code', lines) if lines else []), *embedded, *more]
+    blocks = deferred_blocks.lines(analyzed.run, analyzed.pages, address) if matched else []
+    return [head, *(quoted('site code', lines) if lines else []), *embedded, *more,
+            *(quoted('site code facts', blocks) if blocks else [])]
 
 
 def code_files(entries: list[dict]):
