@@ -17,6 +17,7 @@ from datetime import datetime, timezone
 import hashlib
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -28,7 +29,7 @@ from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, read_config, read_
 from .record import Record
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
-ADAPTER_REVISION = 3
+ADAPTER_REVISION = 4
 
 WHICH = adapt.WHICH_SKILL  # the generated index: an item of the core's, in each skill folder
 
@@ -127,7 +128,7 @@ def receipt_owners(receipt):
 def folders(named):
     """{(kind, folder, format): the ids of the named apps that read it}, in the order config.json names the apps.
 
-    Codex and Pi read one skill folder, so its files are written once, for both."""
+    Apps that read one folder share it, so its files are written once, for all of them."""
     owners = {}
     for app in named:
         for where in app.reads:
@@ -207,6 +208,25 @@ def findings(plugin, item, named, held):
                for app in named if app.takes_plugins
                for kind in adapt.FORMATS if held[kind] and kind not in {where.kind for where in app.reads}]
     return skipped + [Record('not carried', plugin, plugin, line) for line in adapt.not_carried(item)]
+
+
+def refusals(kind, form, name, sources, readers):
+    """(app, why) for each of `readers`, the apps of one folder, that cannot be given this item."""
+    def why(app):
+        if kind == 'commands':
+            return adapt.acted_on(form, sources, app.name)
+        if kind == 'agents' and app.persona_names and not re.fullmatch(app.persona_names, name):
+            return f'{app.name} takes a name matching {app.persona_names} only'
+        return ''
+    return [(app, reason) for app in readers if (reason := why(app))]
+
+
+def without(app, name, keys):
+    """The line for a persona that reaches `app` without `keys`, and what that means there."""
+    means = {'tools': 'has every tool' if app.all_tools else "has the app's default tools",
+             'model': "runs on the session's model"}
+    return (f'{" and ".join(keys)} of the persona {name}, for {app.name}: there it '
+            f'{" and ".join(means[key] for key in keys)}')
 
 
 def plan(person, fetched, home, path=None, source=core.SOURCE):
@@ -302,20 +322,34 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                                held)
         files, items = {}, []
         after = [each.name for each in config.plugins[:config.plugins.index(plugin)]]
-        # A folder two apps read (Codex and Pi: ~/.agents/skills) is still read by both; the receipt names only the
-        # plugin's own.
+        # A folder several apps read (~/.agents/skills) is still read by all; the receipt names only the plugin's
+        # own.
         mine = own_reads(config, plugin, plugin_reads)
+        # What an app goes without is said when the plugin is adapted for it: a new release, or an app new to it.
+        news = locked != entry or receipt['plugins'].get(plugin.name, {}).get('reads') != placed_for(mine)
         new_receipt['plugins'][plugin.name] = {**entry, 'reads': placed_for(mine), 'after': after,
                                                'pipe': signature, 'items': items, 'skills': cards,
                                                'files': files}
         for (kind, folder, form), owners in mine.items():
             for name, sources in held[kind].items():
                 # An item is the earlier plugin's, whole, when two hold one name (D28).
-                winner = owner_of_item.setdefault((folder, name), plugin.name)
+                winner = owner_of_item.get((folder, name), plugin.name)
                 if winner != plugin.name:
                     shadowed.setdefault((plugin.name, kind, name), winner)
                     continue
+                refused = refusals(kind, form, name, sources, [declared[app] for app in owners])
+                if refused:  # nothing is placed, so the name stays free for a later plugin
+                    if news:
+                        checks += [Record('skipped', app.id, plugin.name,
+                                          f'{adapt.KIND_SINGULAR[kind]} {name} not written: {why}')
+                                   for app, why in refused]
+                    continue
+                owner_of_item[(folder, name)] = plugin.name
                 items.append([folder, name])
+                dropped = adapt.left_out(form, sources) if news and kind == 'agents' else []
+                if dropped:
+                    checks += [Record('not carried', plugin.name, plugin.name, without(declared[app], name, dropped))
+                               for app in owners]
                 for inside, data, mode in adapt.adapted(form, name, sources):
                     place(f'{folder}/{inside}', data, mode, plugin.name, owners, files)
     scratch.cleanup()
