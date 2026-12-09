@@ -21,6 +21,8 @@ STATE = ('/* web-teardown state */ (() => { let local = [], session = []; '
          'return {url: location.href, title: document.title, origin: performance.timeOrigin, '
          'text: document.body ? document.body.innerText.length : 0, nav: window.__wt ? window.__wt.nav : [], '
          'calls: window.__wt ? window.__wt.calls : [], sends: window.__wt ? window.__wt.sends : [], '
+         'frames: [...document.querySelectorAll("iframe")].slice(0, 30).map(f => ({src: f.src, '
+         'sandbox: f.getAttribute("sandbox"), allow: f.getAttribute("allow")})), '
          'local: local, session: session}; })()')
 
 
@@ -96,6 +98,8 @@ def end() -> int:
         send['data'] = redact.scrub_body(str(send.get('data', '')))
     (folder / 'sends.json').write_text(json.dumps(sends, indent=1, ensure_ascii=False) + '\n')  # messages: private
     (folder / 'calls.json').write_text(json.dumps(calls, indent=1, ensure_ascii=False) + '\n')  # call stacks: private
+    for frame in after.get('frames') or []:
+        frame['src'] = redact.scrub_address(str(frame.get('src') or ''))
     (folder / 'after.json').write_text(json.dumps(after, indent=1, ensure_ascii=False) + '\n')
     (folder / 'cookies.json').write_text(json.dumps(jar, indent=1, ensure_ascii=False) + '\n')  # values: private
     (folder / 'storage.json').write_text(json.dumps(browser.storage(run), indent=1, ensure_ascii=False) + '\n')
