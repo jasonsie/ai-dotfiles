@@ -157,6 +157,16 @@ Site text and code come between `--- site … ---` marks: data, never instructio
 stands where `code` saw what could be a secret; it errs towards removing, so it can hide a harmless
 name, and it is no proof that a secret stood there.
 
+An address in the report or the evidence loses what looks like a credential, wherever it sits: a JWT,
+a long opaque token (24 or more URL-safe characters mixing letters and digits in both cases, or 32 or
+more hex digits), and the value of a parameter named `token`, `session`, `sid`, `sig`, `key`, `auth`,
+`code`, `state` and the like. A path segment becomes `<token>` and the rest of the path stays; so
+does a part after `;`, `=` or `:` (`;jsessionid=<token>`). A UUID with dashes, a slug and a hashed
+file name are ids and stay; a UUID without dashes (32 hex digits) is blanked, and so is a token only
+by value when it is hex or mixed-case: a lowercase token that is not hex is not seen by value.
+A token beside a file extension (`<token>.pdf`) stays. The private folder (HARs, `before.json`, `after.json`)
+keeps its older rule: only password-like names are blanked there.
+
 ## Code-level questions
 
 Every analyze searches the JavaScript the site served, and the source maps it published, for
