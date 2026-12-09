@@ -855,6 +855,25 @@ class Adapter(Folders):
             with self.assertRaisesRegex(ValueError, '"names" of "agents" is not a pattern'):
                 apps.declared()
 
+    def test_the_plan_says_which_keys_a_persona_goes_without(self):
+        self.write_config(apps=['gemini', 'copilot', 'claude-code'], plugins=[self.KIT])
+        self.fetch('kit', '1.3.1', {
+            'agents/reader.md': '---\nname: reader\ntools:\n  - Read\n  - Grep\n---\nRead only.\n',
+            'agents/fast.md': '---\nname: fast\nmodel: haiku\n---\nBe quick.\n',
+            'agents/both.md': '---\nname: both\ntools: [Read]\nmodel: haiku\n---\nBoth.\n',
+            'agents/plain.md': '---\nname: plain\ndescription: "tools: none"\n---\ntools: Read\n'})
+
+        self.assertEqual([(r.plugin, r.detail) for r in self.records() if r.action == 'not carried'], [
+            ('kit', f'{keys} of the persona {name}, for {app}: there it {so}')
+            for app in ('Gemini CLI', 'Copilot CLI')
+            for name, keys, so in (('both', 'tools and model', "has every tool and runs on the session's model"),
+                                   ('fast', 'model', "runs on the session's model"),
+                                   ('reader', 'tools', 'has every tool'))])
+        self.apply()
+        self.assertIn(b'tools:', tree(self.home)['.claude/agents/reader.md'])
+        self.assertNotIn(b'tools:', tree(self.home)['.gemini/agents/reader.md'])
+        self.assertEqual(self.records(), [])
+
     def test_an_app_added_later_is_told_what_it_goes_without(self):
         self.write_config(apps=['claude-code'], plugins=[self.KIT])
         self.fetch('kit', '1.3.1', {'commands/shell.md': 'Run !{git diff}.\n'})
@@ -875,6 +894,14 @@ class Adapter(Folders):
         self.apply()
         self.assertIn(b'Show the diff.', tree(self.home)['.gemini/commands/diff.toml'])
         self.assertEqual(self.records(), [])
+
+    def test_a_persona_without_its_tools_is_said_to_get_every_one_only_where_the_docs_say_so(self):
+        self.write_config(apps=['codex', 'antigravity'], plugins=[self.KIT])
+        self.fetch('kit', '1.3.1', {'agents/reader.md': '---\nname: reader\ntools: Read\n---\nRead only.\n'})
+
+        self.assertEqual([r.detail for r in self.records() if r.action == 'not carried'], [
+            'tools of the persona reader, for Codex: there it has every tool',
+            "tools of the persona reader, for Antigravity: there it has the app's default tools"])
 
     def test_hooks_and_servers_in_the_manifest_are_not_carried_too(self):
         self.fetch('kit', '1.3.1', {'.claude-plugin/plugin.json': json.dumps(

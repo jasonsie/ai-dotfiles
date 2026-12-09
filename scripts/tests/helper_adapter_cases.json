@@ -88,6 +88,11 @@
      "not carried",
      "kit",
      "command for PATH kit"
+    ],
+    [
+     "not carried",
+     "kit",
+     "tools and model of the persona critic, for Codex: there it has every tool and runs on the session's model"
     ]
    ]
   },
@@ -164,6 +169,11 @@
      "not carried",
      "kit",
      "command for PATH kit"
+    ],
+    [
+     "not carried",
+     "kit",
+     "tools and model of the persona critic, for Antigravity: there it has the app's default tools and runs on the session's model"
     ]
    ]
   },
@@ -200,6 +210,11 @@
      "not carried",
      "kit",
      "command for PATH kit"
+    ],
+    [
+     "not carried",
+     "kit",
+     "tools and model of the persona critic, for Gemini CLI: there it has every tool and runs on the session's model"
     ]
    ]
   },
@@ -240,6 +255,11 @@
      "not carried",
      "kit",
      "command for PATH kit"
+    ],
+    [
+     "not carried",
+     "kit",
+     "tools and model of the persona critic, for Copilot CLI: there it has every tool and runs on the session's model"
     ]
    ]
   }

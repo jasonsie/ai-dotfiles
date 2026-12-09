@@ -126,6 +126,18 @@ def acted_on(form, files, reader):
     return f'its text holds {found}' if found else ''
 
 
+def left_out(form, files):
+    """Which of `tools` and `model` a persona names that the format `form` does not carry."""
+    if form == 'markdown':
+        return []
+    (_, source), = files
+    text = source.read_text().replace('\r\n', '\n')
+    end = text.find('\n---', 3)
+    head = text[4:end] if text.startswith('---\n') and end != -1 else ''
+    keys = {line.partition(':')[0].rstrip() for line in head.splitlines() if ':' in line}
+    return [key for key in ('tools', 'model') if key in keys]
+
+
 def skill_card(skill_md):
     """{description, person_only} of a skill, from its SKILL.md's frontmatter: what which-skill lists of it.
 

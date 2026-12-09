@@ -221,6 +221,14 @@ def refusals(kind, form, name, sources, readers):
     return [(app, reason) for app in readers if (reason := why(app))]
 
 
+def without(app, name, keys):
+    """The line for a persona that reaches `app` without `keys`, and what that means there."""
+    means = {'tools': 'has every tool' if app.all_tools else "has the app's default tools",
+             'model': "runs on the session's model"}
+    return (f'{" and ".join(keys)} of the persona {name}, for {app.name}: there it '
+            f'{" and ".join(means[key] for key in keys)}')
+
+
 def plan(person, fetched, home, path=None, source=core.SOURCE):
     """The plan over the three folders; nothing is written. `path` is the PATH presence is asked of (default: this
     process's)."""
@@ -338,6 +346,10 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                     continue
                 owner_of_item[(folder, name)] = plugin.name
                 items.append([folder, name])
+                dropped = adapt.left_out(form, sources) if news and kind == 'agents' else []
+                if dropped:
+                    checks += [Record('not carried', plugin.name, plugin.name, without(declared[app], name, dropped))
+                               for app in owners]
                 for inside, data, mode in adapt.adapted(form, name, sources):
                     place(f'{folder}/{inside}', data, mode, plugin.name, owners, files)
     scratch.cleanup()

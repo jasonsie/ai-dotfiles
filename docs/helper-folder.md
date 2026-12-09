@@ -266,6 +266,11 @@ it gets only the skills. So do Gemini CLI and Copilot CLI, whose hooks the door 
 a status line key. `ai-dotfiles install`, `update`, `uninstall` and `check` belong to the old installer, `lib/install/`, and do
 not run from the copied folder.
 
+A persona keeps its `tools` and `model` for Claude Code only: the names are Claude Code's own. So a persona meant
+to be limited, such as a read-only reviewer, is not limited elsewhere: in Codex, Gemini CLI and Copilot CLI it has
+every tool, and in Antigravity the app's default tools; in all four it runs on the session's model. The plan names
+each such persona and app when the plugin is installed or updated, or the app is new to it.
+
 A kind an app cannot load, such as Pi's personas, is named in the plan and nothing is written for it. Codex
 marks its prompts deprecated, and Antigravity its workflows; both still load them. Hooks, MCP servers,
 extensions and commands for PATH are not carried yet: the plan names each one. What a plugin ships for one tool
