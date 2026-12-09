@@ -24,6 +24,7 @@ from support import ROOT
 sys.path.insert(0, str(ROOT / 'lib'))
 from helper import apps, pipe, run  # noqa: E402
 from helper.folder import ConfigError  # noqa: E402
+from helper.settings_file import without_comments  # noqa: E402
 
 SKILL_A = '---\nname: alpha\ndescription: The first skill.\n---\nDo alpha.\n'
 SKILL_B = '---\nname: beta\ndescription: The second skill.\n---\nDo beta.\n'
@@ -1455,6 +1456,10 @@ with open(home / '.calls', 'a') as log:
     log.write(json.dumps([os.path.basename(sys.argv[0]), *args]) + '\\n')
 path, form = home / {file!r}, {form!r}
 text = path.read_text() if path.exists() else ''
+lines = text.split('\\n')  # like the real gemini, keep a whole-line `//` comment through its own rewrite
+comments = [line for line in lines if line.strip().startswith('//')]
+if comments:
+    text = '\\n'.join(line for line in lines if line not in comments)
 if args[:2] == ['mcp', 'add']:
     before, after = args[:args.index('--')], args[args.index('--') + 1:]
     if before[2:4] == ['-s', 'user'] and len(before) == 6:  # the command before `--`, only its args after
@@ -1479,6 +1484,8 @@ elif args[:2] == ['mcp', 'remove']:
         text = json.dumps(data)
 else:
     sys.exit(f'unexpected call: {{args}}')
+if comments:
+    text = '{{\\n' + '\\n'.join(comments) + '\\n' + text[1:]
 path.parent.mkdir(parents=True, exist_ok=True)
 path.write_text(text)
 """
@@ -1516,7 +1523,8 @@ class Mcp(Folders):
             return {}
         if form == 'toml':
             return tomllib.loads(path.read_text()).get('mcp_servers', {})
-        return json.loads(path.read_text()).get('mcpServers', {})
+        lines = path.read_text().split('\n')
+        return json.loads('\n'.join(line for line in lines if not line.strip().startswith('//'))).get('mcpServers', {})
 
     def calls(self):
         log = self.home / '.calls'
@@ -1587,17 +1595,44 @@ class Mcp(Folders):
                 (self.home / '.gemini/settings.json').unlink()
                 (self.person / '.local/installed.json').unlink()
 
-    def test_a_commented_settings_file_does_not_stop_a_present_app_from_adding_through_its_command(self):
+    def commented_gemini(self):
         settings = self.home / '.gemini/settings.json'
-        settings.parent.mkdir(parents=True)
+        settings.parent.mkdir(parents=True, exist_ok=True)
         settings.write_text('{\n  // my banner\n  "ui": {"hideBanner": true}\n}\n')
         self.install('gemini')
+        return settings
+
+    def mcp_records(self):
+        return [r for r in self.records() if r.action in ('mcp', 'remove') and r.path == '.gemini/settings.json']
+
+    def test_a_commented_settings_file_gets_its_servers_through_the_command_and_keeps_its_comment(self):
+        settings = self.commented_gemini()
         self.want({'context7': self.SERVER}, 'gemini')
-        records = [r for r in self.records() if r.path == '.gemini/settings.json']
-        self.assertEqual([r.action for r in records if r.detail.startswith('MCP file not changed')], [])
-        [added] = [r for r in records if r.action == 'mcp']
-        self.assertTrue(added.steps)
-        self.assertIn('gemini mcp add', added.detail)
+        self.assertEqual([r.action for r in self.records() if r.detail.startswith('MCP file not changed')], [])
+        self.apply()
+        self.assertIn('// my banner', settings.read_text())
+        self.assertEqual(self.held('gemini'), self.SERVER)
+        self.assertEqual(self.mcp_records(), [], 'a second run plans nothing')
+        self.assertEqual(sorted(self.receipt()['mcp']['gemini']['servers']), ['context7'])
+
+    def test_a_server_config_json_dropped_is_removed_from_a_commented_file(self):
+        settings = self.commented_gemini()
+        self.want({'old': self.SERVER}, 'gemini')
+        self.apply()
+        self.want({'new': self.SERVER}, 'gemini')
+        self.apply()
+        self.assertEqual(sorted(self.servers('gemini')), ['new'])
+        self.assertIn('// my banner', settings.read_text())
+        self.assertEqual(sorted(self.receipt()['mcp']['gemini']['servers']), ['new'])
+
+    def test_comments_and_trailing_commas_are_read_past_but_strings_are_not(self):
+        text = '{\n // a\n "url": "http://x//y", /* b\n c */ "s": "a\\"//b", "l": [1, 2,],\n}\n'
+        self.assertEqual(json.loads(without_comments(text)), {'url': 'http://x//y', 's': 'a"//b', 'l': [1, 2]})
+
+    def test_the_underscore_note_shows_on_a_commented_file_too(self):
+        self.commented_gemini()
+        self.want({'my_server': self.SERVER}, 'gemini')
+        self.assertTrue([r for r in self.mcp_records() if '`_`' in r.detail])
 
     def test_a_commented_settings_file_still_blocks_when_the_app_is_missing(self):
         settings = self.home / '.gemini/settings.json'
@@ -1608,9 +1643,9 @@ class Mcp(Folders):
 
     def test_an_underscore_in_a_name_is_noted_for_an_app_whose_docs_advise_against_it(self):
         self.want({'my_server': self.SERVER}, 'gemini', 'pi')
-        notes = [(r.plugin, r.detail) for r in self.records() if r.action == 'check']
+        notes = [(r.plugin, r.detail) for r in self.records() if r.action == 'mcp' and '`_`' in r.detail]
         self.assertEqual([app for app, _ in notes], ['gemini'])
-        self.assertIn('my_server', notes[0][1])
+        self.assertIn('add my_server', notes[0][1])
         self.apply()
         self.assertIn('my_server', self.servers('gemini'), 'a note, not a block')
         self.assertIn('my_server', self.servers('pi'))
