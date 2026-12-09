@@ -239,5 +239,18 @@ class TimeoutStop(unittest.TestCase):
         self.assertEqual([signal.SIGTERM, signal.SIGKILL], sent)
 
 
+class Register(unittest.TestCase):
+
+    def test_off_the_cloud_it_writes_nothing_and_says_why(self):
+        with tempfile.TemporaryDirectory() as home:
+            env = {key: value for key, value in os.environ.items() if key != 'CLAUDE_CODE_REMOTE'}
+            run = subprocess.run([sys.executable, str(ROOT / 'scripts/cloud_session.py'), 'register'],
+                                 env={**env, 'HOME': home}, capture_output=True, text=True, timeout=30)
+            self.assertNotEqual(0, run.returncode)
+            self.assertEqual(1, len(run.stderr.splitlines()), run.stderr)
+            self.assertIn('CLAUDE_CODE_REMOTE', run.stderr)
+            self.assertFalse((Path(home) / '.claude').exists())
+
+
 if __name__ == '__main__':
     unittest.main()

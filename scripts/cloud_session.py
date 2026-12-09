@@ -117,17 +117,22 @@ def start():
 
 
 def register():
-    """Put the `folder` hook in the VM's user settings, once, keeping what is there."""
+    """Put the `folder` hook in the VM's user settings, once, keeping what is there; the exit code."""
+    if os.environ.get('CLAUDE_CODE_REMOTE') != 'true':
+        print('cloud_session.py register: not a cloud session (CLAUDE_CODE_REMOTE is not true), so the hook is not '
+              'added to this machine\'s ~/.claude/settings.json', file=sys.stderr)
+        return 1
     settings = Path.home() / '.claude/settings.json'
     data = json.loads(settings.read_text()) if settings.is_file() else {}
     command = f'python3 {shlex.quote(str(CHECKOUT / "scripts/cloud_session.py"))} folder'
     groups = data.setdefault('hooks', {}).setdefault('SessionStart', [])
     if any(hook.get('command') == command for group in groups for hook in group.get('hooks', [])):
-        return
+        return 0
     groups.append({'matcher': 'startup|resume',
                    'hooks': [{'type': 'command', 'command': command, 'timeout': HOOK_TIMEOUT}]})
     settings.parent.mkdir(parents=True, exist_ok=True)
     settings.write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n')
+    return 0
 
 
 def signal_group(group, number):
@@ -230,8 +235,7 @@ HOOKS = {'start': start_output, 'folder': folder_setup}
 
 def main(argv):
     if argv[1:] == ['register']:  # a setup step, not a hook: it fails when it cannot write
-        register()
-        return 0
+        return register()
     if len(argv) != 2 or argv[1] not in HOOKS:
         print('usage: cloud_session.py start|folder|register', file=sys.stderr)
         return 0
