@@ -20,7 +20,7 @@ DOCUMENT = '''<!doctype html>
 <textarea name="bio" rows="3">FIXTURE-TEXTAREA
 FIXTURE-SECOND-LINE</textarea>
 <select name="account"><option value="FIXTURE-OPTION-VALUE" selected>FIXTURE-OPTION</option>
-<option>FIXTURE-OTHER</select>
+<option>Account of <!-- -->FIXTURE-AFTER-COMMENT</option><option>FIXTURE-OTHER</select>
 <p class="after-the-fields">kept</p>
 </body></html>'''
 

@@ -13,7 +13,8 @@ from . import redact
 
 ATTRIBUTES = r'''(?:[^'">]++|"[^"]*+"|'[^']*+')*+'''
 BODY = re.compile(rf'(<(script|style)\b{ATTRIBUTES}>)(.*?)(?=</\2\s*>|\Z)', re.I | re.S)
-FIELD_TEXT = re.compile(rf'(<textarea\b{ATTRIBUTES}>)(.*?)(?=</textarea\s*>|\Z)|(<option\b{ATTRIBUTES}>)([^<]*)', re.I | re.S)
+FIELD_TEXT = re.compile(rf'(<textarea\b{ATTRIBUTES}>)(.*?)(?=</textarea\s*>|\Z)'
+                        rf'|(<option\b{ATTRIBUTES}>)(.*?)(?=</?(?:option|optgroup|select|datalist)\b|\Z)', re.I | re.S)
 TAG = re.compile(rf'<[A-Za-z]{ATTRIBUTES}>')
 ATTRIBUTE = re.compile(r'''(?<=[\s"'/])([^\s"'/<>=]++)(\s*+=\s*+)("[^"]*+"|'[^']*+'|[^\s"'>]++)''')
 SECRET_NAME = re.compile(r'csrf|xsrf|token|nonce|secret|session|auth|passw|api[-_]?key|signature', re.I)
