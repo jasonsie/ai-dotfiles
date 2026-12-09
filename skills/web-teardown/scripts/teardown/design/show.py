@@ -6,7 +6,7 @@ from pathlib import Path
 from .. import Refusal
 from ..files import read_json
 from ..quoting import quoted
-from .components import shared
+from .components import shared, template_count
 from .rows import listed
 
 PARTS = ('features', 'components', 'entities', 'product')
@@ -31,7 +31,7 @@ def overview(run: Path, data: dict) -> list[str]:
             f'product type: {guess(guessed)}', f"focus: {guessed['focus'] or 'none given'}",
             *([f"note: {guessed['thin']}"] if guessed['thin'] else []),
             f"features ({len(data['features'])}): " + ', '.join(row['feature'] for row in data['features'][:OVERVIEW]),
-            f"components: {sum(len(found['components']) for found in parts)} rows in {len(parts)} template groups",
+            f"components: {sum(len(found['components']) for found in parts)} rows {sections(parts)}",
             f"entities ({len(data['entities']['entities'])}): "
             + ', '.join(row['name'] for row in data['entities']['entities'][:OVERVIEW]),
             'a part: `web-teardown inspect design features` (or components, entities, product); all of it: design/*.md '
@@ -63,7 +63,7 @@ def features(rows: list[dict]) -> list[str]:
 def components(data: dict) -> list[str]:
     templates = data['templates']
     total = sum(len(found['components']) for found in templates)
-    heading = f'components: {total} rows in {len(templates)} template groups'
+    heading = f'components: {total} rows {sections(templates)}'
     detailed = len(templates) * 3 <= ROWS
     out, shown = [], 0
     if not detailed:  # too many templates to detail: the parts most share once, then what sets each apart
@@ -73,18 +73,30 @@ def components(data: dict) -> list[str]:
             shown += min(len(common), NAMED)
         for found in templates[:ROWS]:
             own = [named(r) for r in found['components'] if (r['name'], r['kind'], r['server']) not in common]
-            out.append(f"{listed(found['templates'], 2)} ({found['page']} anatomy/{found['page']}/document.md): "
+            out.append(f"{whose(found)} ({found['page']} anatomy/{found['page']}/document.md): "
                        f"{listed(own, OWN) or 'no part of its own'}")
             shown += min(len(own), OWN)
     else:
         each = max(ROWS // max(len(templates), 1) - 1, 2)
         for found in templates:
-            out.append(f"{', '.join(found['templates'])} ({found['page']}): {len(found['components'])} components"
+            out.append(f"{whose(found, 99)} ({found['page']}):{len(found['components'])} components"
                        + (f"; {' '.join(found['notes'])}" if found['notes'] else ''))
             for r in found['components'][:each]:
                 out.append(f"  {named(r)} [{r['kind']}, {r['server']}] {'; '.join(r['markers'][:2])}  {cites(r)}")
                 shown += 1
     return [heading, *out, *more(total, shown, 'components')]
+
+
+def sections(parts: list[dict]) -> str:
+    """What a count of a draft's sections counts: a template with several kinds has a section per kind."""
+    found = template_count(parts)
+    return f"in {len(parts)} section{'s' if len(parts) != 1 else ''} of {found} template{'s' if found != 1 else ''}"
+
+
+def whose(found: dict, shown: int = 2) -> str:
+    """A section's templates, and its kinds where its template has several."""
+    names = listed(found['templates'], shown)
+    return f"{names} kind {listed(found['kinds'], shown)}" if found.get('by_kind') else names
 
 
 def named(row: dict) -> str:

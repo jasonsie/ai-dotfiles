@@ -4,7 +4,7 @@ import sys
 import unittest
 
 from support import ROOT
-from test_web_teardown_layouts import GUIDE, REFERENCE, Run
+from test_web_teardown_layouts import GUIDE, REFERENCE, Run, docs
 from web_teardown_run import SITE, Run as StepRun, document, script
 
 
@@ -21,6 +21,37 @@ class MergedTemplateComponents(Run):
         self.assertNotIn('doc-callout', ' '.join(by_page['p2']))
         self.assertEqual([t['kinds'] for t in drafted], [['/guide/signals'], ['/api/core/signal']])
         self.assertIn('p2', (self.report / 'design/components.md').read_text())
+
+
+    def four_kinds(self):
+        self.page('/guide/signals', GUIDE)
+        self.page('/api/core/signal', REFERENCE)
+        self.page('/tutorials/one', docs('<h1>One</h1><doc-tabs><p>t</p></doc-tabs>'))
+        self.page('/blog/two', docs('<h1>Two</h1><doc-quote><p>q</p></doc-quote>'))
+        found = self.analyze()
+        self.assertEqual(len(found['run']['templates']), 1)
+
+    def test_kinds_of_one_template_are_named_and_not_counted_as_templates(self):
+        self.four_kinds()
+        text = (self.report / 'design/components.md').read_text()
+        self.assertNotIn('On most templates', text)
+        headings = [line for line in text.splitlines() if line.startswith('## Template')]
+        self.assertEqual(len(headings), 4)
+        for heading, kind in zip(headings, ('/guide/signals', '/api/core/signal', '/tutorials/one', '/blog/two')):
+            self.assertIn(f'kind `{kind}`', heading)
+
+    def test_inspect_says_how_many_sections_and_templates(self):
+        self.four_kinds()
+        self.assertIn('in 4 sections of 1 template', self.command('inspect', 'design', 'components'))
+        self.assertIn('in 4 sections of 1 template', self.command('inspect', 'design'))
+
+    def test_kinds_with_the_same_components_are_one_section_naming_the_template_once(self):
+        self.page('/guide/signals', GUIDE)
+        self.page('/tutorials/signals', GUIDE)
+        self.analyze()
+        drafted = json.loads((self.run_folder / 'design/components.json').read_text())['components']['templates']
+        self.assertEqual([(t['templates'], t['kinds']) for t in drafted],
+                         [(['/guide/signals (+1 kind)'], ['/guide/signals', '/tutorials/signals'])])
 
 
 class StepChunkTotal(unittest.TestCase):
