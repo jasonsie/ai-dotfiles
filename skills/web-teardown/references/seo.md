@@ -31,8 +31,12 @@ recipe for this deep dive and its verdict line ([report.md](report.md)).
   `currencies` (each microdata price takes its own item's), `in server HTML` (a crawler that runs no
   scripts reads them) and up to eight `prices`: each as a number, with `written "…"` where the page
   wrote it another way (separators, a currency sign). A single separator before three digits (`1,299`)
-  could be either: the text is kept as written and counted in `ambiguous`. A currency sign alone
-  names no currency. A signed-in run keeps no values.
+  could be either: the text is kept as written and counted in `ambiguous`. Indian grouping
+  (`1,23,456.00`) reads as one number. A currency sign alone names no currency for a price with
+  none stated, but it can contradict one: `€ £ ₹ ₩` and a three-letter code name one currency, so a
+  price stated in another keeps the stated currency (`priceCurrency`), reads `; the text names EUR`
+  in its row and counts in `contradicted`; `$` and `¥` name several and never contradict. A
+  signed-in run keeps no values.
 - `js_off` flag on each tag: `same` (both views alike), `different` (`js_off_value` shows the
   server's, or `only_rendered` and `only_js_off` list the members one view lacks), `missing`
   (only the rendered page holds it), `only` (the server sent it and scripts removed it).
