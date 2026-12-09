@@ -11,7 +11,8 @@ from pathlib import Path
 import re
 from urllib.parse import urldefrag, urlsplit
 
-from . import Refusal, a11y_inspect, addresses, anatomy, code_window, hars, payloads, redact, runs, script_roles, timeline_report
+from . import (Refusal, a11y_inspect, addresses, anatomy, code_window, hars, payloads, redact, runs, script_roles,
+               step_inspect, step_traffic, timeline_report)
 from .design import show
 from .files import read_json
 from .paths import state_root
@@ -46,7 +47,8 @@ def add_parser(steps) -> None:
         added[name] = views.add_parser(name, help=summary)
         added[name].add_argument('--run', **after_view)
     for name in ('anatomy', 'timeline', 'diff'):
-        added[name].add_argument('page', help='a page id, a template or a captured address')
+        also = '; or a journey step, such as j01/s02' if name == 'timeline' else ''
+        added[name].add_argument('page', help=f'a page id, a template or a captured address{also}')
     code = views.add_parser('code', help='the lines of a served script or stylesheet around a text: short, numbered, '
                             'redacted')
     code.add_argument('script', help="a script's or stylesheet's address, path or file name; a page's address for its "
@@ -97,6 +99,8 @@ def inspect(args) -> int:
         lines = code_lines(analyzed, args.script, args.find, args.context)
     elif args.view == 'a11y':
         lines = a11y_inspect.lines(analyzed.run, analyzed.page(args.page))
+    elif args.view == 'timeline' and step_inspect.STEP.fullmatch(args.page):
+        lines = step_inspect.timeline_lines(analyzed, args.page)
     else:
         template, first = analyzed.resolve(args.page)
         lines = {'anatomy': anatomy_lines, 'timeline': timeline_lines, 'diff': diff_lines}[args.view](analyzed, template, first)
@@ -144,28 +148,29 @@ def code_lines(analyzed: Analyzed, argument: str, wanted: str, context: int) -> 
     """The windows of a served script, or of a page's inline scripts, around a text."""
     if not wanted:
         raise Refusal('--find needs a text to look for')
-    served: dict[str, tuple[str, str]] = {}  # address, redacted: (the page whose load first had it, its text)
-    for page in analyzed.pages:
-        entries = hars.page_entries(analyzed.run / 'capture' / page['page']) or []
+    served: dict[str, tuple[str, str]] = {}  # address, redacted: (the load that first had it, its text)
+    loads = [(f"first load of {page['page']}", hars.page_entries(analyzed.run / 'capture' / page['page']) or [])
+             for page in analyzed.pages]
+    for load, entries in loads + [(step.load, step.entries) for step in step_traffic.steps(analyzed.run)]:
         for address, text in code_files(entries):
             if text and not address.startswith('data:'):
-                served.setdefault(redact.url(address), (page['page'], text))
+                served.setdefault(redact.url(address), (load, text))
     matched = named(argument, list(served))
     if len(matched) > 1:
         raise Refusal(f'{redact.url(argument)} fits {len(matched)} files that differ in their query; '
                       f'name one in full:\n  ' + '\n  '.join(matched[:CANDIDATES]))
     left_out = 0
     if matched:
-        address, (page, text) = matched[0], served[matched[0]]
+        address, (load, text) = matched[0], served[matched[0]]
         codes, what = [code_window.Code(script_roles.short(address), text)], address
     else:
         page, address, codes, left_out = inline(analyzed, argument)
-        what = f'the inline scripts of {address}'
+        load, what = f'first load of {page}', f'the inline scripts of {address}'
     found, hidden, lines, embedded = code_window.windows(codes, wanted, context, column=bool(matched))
     if not found:
         unread = f' (inline scripts left unread because they carry page state: {left_out})' if left_out else ''
         raise Refusal(f'that text is not in {what}{unread}')
-    head = f"code of {what} (first load of {page}): found {found} time{'s' if found != 1 else ''}"
+    head = f"code of {what} ({load}): found {found} time{'s' if found != 1 else ''}"
     more = [f'{hidden} more matches are not shown; a longer text picks one out'] if hidden else []
     return [head, *(quoted('site code', lines) if lines else []), *embedded, *more]
 
@@ -281,17 +286,19 @@ def timeline_lines(analyzed: Analyzed, template: str, first: dict) -> list[str]:
     slowest = sorted(found['evaluations'], key=lambda e: -e['ms'])[:SLOWEST]
     if slowest:
         lines.append('slowest to evaluate: ' + ', '.join(f"{shown(e['url'])} {e['ms']:g} ms" for e in slowest))
-    rows = []
-    for row in found['requests']:
-        asked = row['trigger']
-        origin = asked['kind'] + (f" in {shown(asked['file'])}{place(asked)}" if asked['file'] else '')
-        method = '' if row['method'] == 'GET' else row['method'] + ' '
-        status = f" {row['status']}" if row['status'] and (row['type'] == 'document' or row['status'] >= 300) else ''
-        rows.append(f"  {row['n']:>3}  {row['start_ms']} ms  {row['type']}{status}  {sizes(row)}  "
-                    f"{method}{shown(row['url'])} <- {origin}" + (f" ({asked['how']})" if asked['how'] else '')
-                    + timeline_report.called_from(asked, shown)
-                    + (f"; second visit: {row['second_visit']}" if row.get('second_visit') else ''))
+    rows = [request_line(row, shown) for row in found['requests']]
     return lines + some(rows, REQUESTS, 'requests', f'anatomy/{page}/timeline.md')
+
+
+def request_line(row: dict, shown) -> str:
+    asked = row['trigger']
+    origin = asked['kind'] + (f" in {shown(asked['file'])}{place(asked)}" if asked['file'] else '')
+    method = '' if row['method'] == 'GET' else row['method'] + ' '
+    status = f" {row['status']}" if row['status'] and (row['type'] == 'document' or row['status'] >= 300) else ''
+    return (f"  {row['n']:>3}  {row['start_ms']} ms  {row['type']}{status}  {sizes(row)}  "
+            f"{method}{shown(row['url'])} <- {origin}" + (f" ({asked['how']})" if asked['how'] else '')
+            + timeline_report.called_from(asked, shown)
+            + (f"; second visit: {row['second_visit']}" if row.get('second_visit') else ''))
 
 
 def sizes(row: dict) -> str:
@@ -357,6 +364,9 @@ def why(analyzed: Analyzed, argument: str, page: str | None) -> list[str]:
         if len(matched) > 1:
             lines.append(f'{len(matched)} addresses differ only in their query; the first is shown')
         return lines + chain(found, analyzed.view(first, 'document'), address)
+    lines = step_inspect.why(analyzed, argument, {template for template, _ in chosen})
+    if lines:
+        return lines
     read_from = ', '.join(first for _, first, _ in loads)
     raise Refusal(f'no request for {redact.url(argument)} in the load timelines of {read_from} '
                   "(each covers its template's first page)")

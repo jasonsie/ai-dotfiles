@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import Refusal, addresses, anatomy, checks, design, fingerprints, openapi, redact, runs, step_traffic, timeline, tools
+from . import Refusal, addresses, anatomy, checks, design, fingerprints, openapi, redact, runs, step_timeline, step_traffic, timeline, tools
 from .evidence import Evidence
 from .files import read_json
 from .paths import state_root
@@ -19,7 +19,7 @@ from .questions import (accessibility, api, authentication, caching, code, data_
 ANALYZERS = (rendering, security_headers, subresources, accessibility, stack, api, code, data_flow, caching, seo,
              internationalization, design_system, authentication)  # the last four read stack and code items
 RUN_ANALYZERS = (step_traffic, flows, routing, checks, data_flow, caching, seo, authentication, accessibility,
-                 timeline, anatomy)
+                 timeline, step_timeline, anatomy)
 
 
 def analyze(run_name: str | None) -> int:
