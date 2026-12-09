@@ -251,12 +251,14 @@ leaves keeps its rules file until `rules.md` is back. An app with no global rule
 An app's `settings` holds the keys merged into that app's settings file: Claude Code `~/.claude/settings.json`,
 Codex `~/.codex/config.toml`, Pi `~/.pi/agent/settings.json`, Antigravity `~/.gemini/antigravity-cli/settings.json`,
 Gemini CLI `~/.gemini/settings.json` (`gemini/reference/configuration.md`), Copilot CLI `~/.copilot/settings.json`
-(`cli-config-dir-reference.md`; it may hold comments, and a file with comments is not merged).
+(`cli-config-dir-reference.md`; it may hold comments).
 Only the keys of an app that is on are merged. A key is a dotted path, `statusLine` or `permissions.defaultMode`; in Codex's
 TOML it is a top-level key or `table.key`, and its value is a plain value or a list of them. Each key is written in the file's own
-format and every other key stays as it was; a missing file is created with the named keys only. A file that does
-not parse, or holds a value the installer cannot take out (TOML written across lines), is never written, and the plan
-says so. An `enforce` key is put back on each run, whatever the file holds. A `default` key is written only while the
+format and every other key stays as it was; a missing file is created with the named keys only. An app with no key
+named has its file left unread. A JSON file with comments is read past them, and keys it already holds need no write,
+so it stays as it is; a key that needs a write is one blocked line that names the comments, since a write would lose
+them (TOML edits keep them). A file that does not parse, or holds a value the installer cannot take out (TOML written
+across lines), is never written, and the plan says so. An `enforce` key is put back on each run, whatever the file holds. A `default` key is written only while the
 file lacks it and is never claimed: from then on it is the app's, so `/model` changes it for good, and taking it
 out of `config.json`, or turning an `enforce` key into a `default` one, leaves the file as it is. A key holds its value when the file's equals it or, for an
 object, holds each field named: a field the app adds on its own, as Antigravity adds `"enabled": true` to its

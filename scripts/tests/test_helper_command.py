@@ -47,6 +47,16 @@ class Command(Folders):
         self.assertEqual((0, before), (status, self.state()))
         self.assertTrue(out.startswith('nothing to do'))
 
+    def test_check_passes_with_a_commented_settings_file_when_no_keys_are_named(self):
+        settings = self.home / '.gemini/settings.json'
+        settings.parent.mkdir(parents=True)
+        settings.write_text('{\n  // my banner\n  "ui": {"hideBanner": true}\n}\n')
+        self.write_config(apps=['gemini'], plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        self.assertEqual(0, self.command('run')[0])
+        status, out, _ = self.command('check')
+        self.assertEqual((0, True), (status, out.startswith('nothing to do')), out)
+        self.assertIn('// my banner', settings.read_text())
+
     def test_run_writes_what_the_run_called_directly_writes(self):
         self.command('run')
         written = self.state()

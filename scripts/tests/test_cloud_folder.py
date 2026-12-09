@@ -248,11 +248,11 @@ class TimeoutStop(unittest.TestCase):
         for address in ('https://host.invalid/x/y', 'git@host.invalid:x/y', 'ssh://git@host.invalid/x/y'):
             with self.subTest(address=address):
                 clone, calls = self.temp / 'clone', []
+                subprocess.run(['git', 'init', '-q', str(clone)], check=True)
+                subprocess.run(['git', '-C', str(clone), 'remote', 'add', 'origin', address], check=True)
 
                 def fake(command, log, timeout, **options):
                     calls.append(command)
-                    if command[:2] == ['git', 'clone']:
-                        (clone / '.git').mkdir(parents=True)
                     return True
 
                 with mock.patch.object(cloud_session, 'finished', fake):

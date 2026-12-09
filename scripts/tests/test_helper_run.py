@@ -1347,6 +1347,54 @@ class Settings(Folders):
         self.assertEqual(sorted(tree(self.home)), ['.copilot/settings.json'], 'no backup, no other file')
         self.assertNotIn('settings', self.receipt())
 
+    def test_a_commented_file_with_no_keys_named_is_not_read_or_blocked(self):
+        mine = b'{\n  // my theme\n  "theme": "dark", /* kept */\n  oops\n}\n'  # not even JSON once comments go
+        self.settings_file('gemini').parent.mkdir(parents=True)
+        self.settings_file('gemini').write_bytes(mine)
+        self.write_config(apps=['gemini'])
+
+        self.assertEqual([r for r in self.records() if r.path == '.gemini/settings.json'], [])
+        self.apply()
+        self.assertEqual(self.settings_file('gemini').read_bytes(), mine)
+
+    def test_keys_a_commented_file_already_holds_need_no_write_so_the_comments_stay(self):
+        mine = b'{\n  // my banner\n  "ui": {"hideBanner": true}\n}\n'
+        self.settings_file('gemini').parent.mkdir(parents=True)
+        self.settings_file('gemini').write_bytes(mine)
+        self.want({'gemini': {'ui.hideBanner': True}})
+
+        self.assertEqual([r for r in self.records() if r.path == '.gemini/settings.json'], [])
+        self.apply()
+        self.assertEqual(self.settings_file('gemini').read_bytes(), mine)
+
+    def test_a_key_the_file_lacks_in_a_commented_file_is_one_blocked_line_that_names_the_comments(self):
+        mine = b'{\n  // my banner\n  "ui": {"hideBanner": true}\n}\n'
+        self.settings_file('gemini').parent.mkdir(parents=True)
+        self.settings_file('gemini').write_bytes(mine)
+        self.want({'gemini': {'ui.theme': 'dark'}})
+
+        [record] = [r for r in self.records() if r.path == '.gemini/settings.json']
+        self.assertEqual(record.action, 'blocked')
+        self.assertIn('comments, which a write would lose', record.detail)
+        self.apply()
+        self.assertEqual(self.settings_file('gemini').read_bytes(), mine)
+
+    def test_an_unset_in_a_commented_file_says_to_remove_the_key_not_the_config_keys(self):
+        self.settings_file('gemini').parent.mkdir(parents=True)
+        self.settings_file('gemini').write_text('{"ui": {}}')
+        self.want({'gemini': {'ui.theme': 'dark'}})
+        self.apply()
+        mine = b'{\n  // my banner\n  "ui": {"theme": "dark"}\n}\n'
+        self.settings_file('gemini').write_bytes(mine)
+        self.write_config(apps=['gemini'])  # config.json no longer names the key
+
+        [record] = [r for r in self.records() if r.path == '.gemini/settings.json']
+        self.assertEqual(record.action, 'blocked')
+        self.assertIn('remove the comments, or take the key out of the file yourself', record.detail)
+        self.assertNotIn('or the keys', record.detail)
+        self.apply()
+        self.assertEqual(self.settings_file('gemini').read_bytes(), mine)
+
     def test_a_failed_run_puts_the_settings_file_back(self):
         self.settings_file('claude-code').parent.mkdir(parents=True)
         self.settings_file('claude-code').write_text('{"theme": "dark"}')
