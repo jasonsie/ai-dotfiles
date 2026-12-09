@@ -76,6 +76,23 @@ class Extras(unittest.TestCase):
         self.assertIn("allow: camera 'self'; payment https://pay.invalid", frame['value'])
         self.assertNotIn(SECRET, run.written())
 
+    def test_prices_with_separators_and_currency_signs(self):
+        offers = {'@type': 'Product', 'offers': [
+            {'price': '1,299.00', 'priceCurrency': 'USD'}, {'price': '1.299,50', 'priceCurrency': 'EUR'},
+            {'price': '1,299', 'priceCurrency': 'EUR'}, {'price': 1.299, 'priceCurrency': 'KWD'},
+            {'price': 'call us'}]}
+        offer = '<div itemscope><meta itemprop="priceCurrency" content="{}"><span itemprop="price">{}</span></div>'
+        html = (f'<html><body><script type="application/ld+json">{json.dumps(offers)}</script>'
+                + offer.format('GBP', '$19.99') + offer.format('CHF', 'CHF 24') + '</body></html>')
+        run = Run(self)
+        run.page('/p', [document(f'{SITE}/p', html)], rendered=html)
+        found = by_name(run.analyze()['seo'], 'price')
+        self.assertEqual(found['JSON-LD']['flags']['prices'], [
+            '1299.00 USD (written "1,299.00")', '1299.50 EUR (written "1.299,50")',
+            '"1,299" EUR (decimal or thousands separator: not stated)', '1.299 KWD'])
+        self.assertEqual(found['JSON-LD']['flags']['ambiguous'], 1)
+        self.assertEqual(found['microdata']['flags']['prices'], ['19.99 GBP (written "$19.99")', '24 CHF (written "CHF 24")'])
+
     def test_json_ld_and_microdata_prices(self):
         prices = by_name(self.questions['seo'], 'price')
         self.assertEqual(prices['JSON-LD']['flags']['prices'], ['19.99 USD', '24 USD'])

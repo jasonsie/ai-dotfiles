@@ -28,8 +28,11 @@ recipe for this deep dive and its verdict line ([report.md](report.md)).
   description on 14 pages) is a finding.
 - `price`: the prices structured data states, one item for `JSON-LD` (an offer's `price`,
   `lowPrice`, `highPrice` with its `priceCurrency`) and one for `microdata` (`itemprop`): `count`,
-  `currencies`, `in server HTML` (a crawler that runs no scripts reads them) and up to eight
-  `prices`; a signed-in run keeps no values.
+  `currencies` (each microdata price takes its own item's), `in server HTML` (a crawler that runs no
+  scripts reads them) and up to eight `prices`: each as a number, with `written "…"` where the page
+  wrote it another way (separators, a currency sign). A single separator before three digits (`1,299`)
+  could be either: the text is kept as written and counted in `ambiguous`. A currency sign alone
+  names no currency. A signed-in run keeps no values.
 - `js_off` flag on each tag: `same` (both views alike), `different` (`js_off_value` shows the
   server's, or `only_rendered` and `only_js_off` list the members one view lacks), `missing`
   (only the rendered page holds it), `only` (the server sent it and scripts removed it).

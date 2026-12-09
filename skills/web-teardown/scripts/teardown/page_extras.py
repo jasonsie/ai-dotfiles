@@ -23,7 +23,9 @@ from .questions.stack import site
 
 TOKEN = re.compile(r'[a-z][a-z-]{1,40}')
 ALLOWLIST_WORDS = ('*', "'self'", "'src'", "'none'")
-NUMBER = re.compile(r'\d{1,9}(?:[.,]\d{1,4})?')
+# A number, with or without grouping, between an optional currency sign or code.
+PRICE = re.compile(r"(?P<before>[A-Z]{3}|[A-Z]{0,2}[$€£¥₩₹])?\s*(?P<number>\d{1,3}(?:[\s']\d{3})+(?:[.,]\d{1,4})?"
+                   r"|\d[\d.,]{0,14})\s*(?P<after>[A-Z]{3}|[$€£¥₩₹])?")
 CURRENCY = re.compile(r'[A-Z]{3}')
 SHOWN = 8
 MANIFEST = re.compile(r'\.(m3u8|mpd)$', re.I)
@@ -116,7 +118,7 @@ def offers(value, depth: int = 0):
     elif isinstance(value, dict):
         for key in ('price', 'lowPrice', 'highPrice'):
             if isinstance(value.get(key), (str, int, float)) and not isinstance(value.get(key), bool):
-                yield str(value[key]), str(value.get('priceCurrency') or '')
+                yield value[key], str(value.get('priceCurrency') or '')
         for item in value.values():
             if isinstance(item, (dict, list)):
                 yield from offers(item, depth + 1)
@@ -134,27 +136,81 @@ def json_ld_prices(tree: dom.Node) -> list[tuple[str, str]]:
 
 
 def microdata_prices(tree: dom.Node) -> list[tuple[str, str]]:
-    found, currency = [], ''
     nodes = [node for node in tree.elements() if node.attrs.get('itemprop') in ('price', 'lowPrice', 'highPrice', 'priceCurrency')]
-    for node in nodes:
-        if node.attrs['itemprop'] == 'priceCurrency':
-            currency = node.attrs.get('content') or ''.join(dom.texts(node)).strip()
+    written = lambda node: node.attrs.get('content') or ''.join(dom.texts(node)).strip()  # noqa: E731
+    currencies = {id(item_of(node)): written(node) for node in nodes if node.attrs['itemprop'] == 'priceCurrency'}
+    found = []
     for node in nodes:
         if node.attrs['itemprop'] != 'priceCurrency':
-            found.append((node.attrs.get('content') or ''.join(dom.texts(node)).strip(), currency))
+            scope = item_of(node)
+            while scope is not None and id(scope) not in currencies:
+                scope = item_of(scope)  # an offer inside an aggregate offer may leave the currency to it
+            found.append((written(node), currencies.get(id(scope), '')))
     return found
+
+
+def item_of(node: dom.Node) -> dom.Node | None:
+    """The element that opens the microdata item holding a node."""
+    found = node.parent
+    while found is not None and 'itemscope' not in found.attrs:
+        found = found.parent
+    return found
+
+
+def decimal(number: str) -> str | None:
+    """A written number with a point for its decimals and no grouping; '' where one separator before
+    three digits could be either; None where it is no number."""
+    spaced = re.search(r"[\s']", number)
+    number = re.sub(r"[\s']", '', number)
+    marks = re.findall(r'[.,]', number)
+    if not marks:
+        return number
+    last = marks[-1]
+    other = ',' if last == '.' else '.'
+    if other in marks:  # two kinds: the last one holds the decimals, the other groups
+        if not re.fullmatch(rf'\d{{1,3}}(?:\{other}\d{{3}})+\{last}\d{{1,4}}', number):
+            return None
+        return number.replace(other, '').replace(last, '.')
+    if len(marks) > 1:
+        return number.replace(last, '') if re.fullmatch(rf'\d{{1,3}}(?:\{last}\d{{3}}){{2,}}', number) else None
+    if not re.fullmatch(r'\d+[.,]\d{1,4}', number):
+        return None
+    if not spaced and re.fullmatch(r'[1-9]\d{0,2}[.,]\d{3}', number):
+        return ''
+    return number.replace(',', '.')
+
+
+def price(value, currency: str) -> tuple[str | None, str, str] | None:
+    """(the number, or None when its separator is ambiguous; the text as written; the currency code)."""
+    code = currency if CURRENCY.fullmatch(currency) else ''
+    if not isinstance(value, str):
+        return str(value), str(value), code
+    written = value.strip()
+    hit = PRICE.fullmatch(written)
+    number = decimal(hit['number']) if hit else None
+    if number is None:
+        return None
+    around = next((word for word in (hit['before'], hit['after']) if word and CURRENCY.fullmatch(word)), '')
+    return number or None, written, code or around
+
+
+def shown(number: str | None, written: str, code: str) -> str:
+    if number is None:
+        return f'"{written}" {code}'.strip() + ' (decimal or thousands separator: not stated)'
+    return f'{number} {code}'.strip() + (f' (written "{written}")' if written != number else '')
 
 
 def add_prices(evidence, rendered: dom.Node, server: dom.Node, page: str, source: dict, quote: bool) -> None:
     for name, read in (('JSON-LD', json_ld_prices), ('microdata', microdata_prices)):
-        found = [(price, currency) for price, currency in read(rendered) or read(server) if NUMBER.fullmatch(price.strip())]
+        served = read(server)
+        found = [hit for value, currency in read(rendered) or served if (hit := price(value, currency))]
         if not found:
             continue
-        currencies = sorted({c for _, c in found if CURRENCY.fullmatch(c)})
-        flags = {'count': len(found), 'currencies': currencies or None, 'in server HTML': bool(read(server))}
+        currencies = sorted({code for _, _, code in found if code})
+        flags = {'count': len(found), 'currencies': currencies or None, 'in server HTML': bool(served),
+                 'ambiguous': sum(number is None for number, _, _ in found) or None}
         if quote:
-            flags['prices'] = [f'{price.strip()} {currency}'.strip() if CURRENCY.fullmatch(currency) else price.strip()
-                               for price, currency in found[:SHOWN]]
+            flags['prices'] = [shown(*hit) for hit in found[:SHOWN]]
         evidence.add('seo', kind='price', page=page, name=name, present=True,
                      value=f"{len(found)} price{'s' if len(found) != 1 else ''} in {name}"
                            + (f", in {', '.join(currencies)}" if currencies else ', no currency stated'),
