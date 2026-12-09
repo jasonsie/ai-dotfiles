@@ -55,6 +55,8 @@ EMBEDDED_BY = {  # what of a page the server filled for a library: (a payload's 
 ID_PART = re.compile(r'[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|\d{5,}|[^@\s:]+@[^@\s]+\.[a-z]{2,}', re.I)
 POLL_CALLS, POLL_SPREAD, POLL_MIN_SECONDS = 3, 0.5, 0.5  # three calls, each gap within half the median, a median over 0.5 s
 KEYS_SHOWN = 20
+ASKED = ('no request for this path', 'no request for this exact address',  # how a replayed address was
+         'matched without its query', 'matched exactly')  # found among a load's requests, weakest first
 UNSEEN_TAGS = ('html', 'head', 'body', 'script', 'style', 'link', 'meta', 'noscript', 'template')
 
 
@@ -213,6 +215,21 @@ def transfer_entries(html: str) -> list[tuple[str, str, dict]]:
     return found
 
 
+def without_query(address: str) -> str:
+    parts = urlsplit(address)
+    return f"{parts.scheme}://{parts.netloc}{parts.path or '/'}"
+
+
+def compared(address: str, asked: set[str], paths: set[str]) -> int:
+    """The index in ASKED of the closest request to a replayed address. One written with no query is
+    also looked for by its origin and path."""
+    if address in asked:
+        return ASKED.index('matched exactly')
+    if without_query(address) not in paths:
+        return ASKED.index('no request for this path')
+    return ASKED.index('no request for this exact address' if urlsplit(address).query else 'matched without its query')
+
+
 def held_shape(body) -> str:
     return redact.body_shape(body if isinstance(body, str) else json.dumps(body)) or 'string'
 
@@ -319,18 +336,19 @@ class Flow:
 
     def replayed(self, page: dict, document: dict | None, entries: list[dict], server: str) -> None:
         """Each transfer-cache entry with the request it replays, both as the server's HTML writes them,
-        and whether the load that carried it asked for that address all the same."""
+        and how that address compares with what the load that carried it asked for."""
         base = document['request']['url'] if document else page['url']
         asked = {urldefrag(entry['request']['url'])[0] for entry in entries}
+        paths = {without_query(url) for url in asked}
         for payload_id, key, item in transfer_entries(server):
             address = urldefrag(urljoin(base, item['u']))[0]
             name = regions.public_words(f'{payload_id}')[:60]
             shown = key if key.isdigit() else regions.public_words(key)[:80]  # Angular's key is a hash of the request
             found = self.replays.setdefault((f'{name} {shown}', redact.url(address)), {
-                'page': page['page'], 'pages': [], 'requested': False, 'key': shown, 'status': item.get('s'),
+                'page': page['page'], 'pages': [], 'requested': 0, 'key': shown, 'status': item.get('s'),
                 'body': held_shape(item['b']), 'source': {'load': 'first', 'file': f'server HTML (HAR) #{name}'}})
             found['pages'] += [] if page['page'] in found['pages'] else [page['page']]
-            found['requested'] |= address in asked
+            found['requested'] = max(found['requested'], compared(address, asked, paths))
 
     def polling(self, page: dict, entries: list[dict]) -> None:
         """Endpoints the page called again and again at an even pace: a timer, not a user."""
@@ -359,11 +377,11 @@ class Flow:
         for name, found in self.payloads.items():
             add('hydration', name, found, found['value'], found['flags'])
         for (name, address), found in self.replays.items():
-            asked = 'asked for it too' if found['requested'] else 'made no request for it'
-            add('transfer-cache', name, found, f"replays {address}; body {found['body']}; the first load {asked}",
+            asked = ASKED[found['requested']]
+            add('transfer-cache', name, found, f"replays {address}; body {found['body']}; first load: {asked}",
                 {'key': found['key'], 'replays': address,
                  'status': found['status'] if isinstance(found['status'], int) else None,
-                 'requested by the first load': found['requested'], 'pages': found['pages']})
+                 'requested by the first load': asked, 'pages': found['pages']})
         for name, found in self.libraries(evidence):
             add(found['role'], name, found, found['value'], found['flags'])
         for label, found in self.areas.items():

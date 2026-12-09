@@ -29,8 +29,11 @@ evidence. It is the recipe for this deep dive and its verdict line ([report.md](
   `initialReduxState`), `chars`, and for script code that is not plain JSON, only its size.
 - `transfer-cache`: each HTTP response a state payload holds for the client to replay (Angular's
   transfer cache), named by the payload's id and the entry's key. Flags: `key`, `replays` (the
-  address the entry says it answered, secrets removed), `status`, `requested by the first load`
-  (absent when no load that carried the entry asked for that address) and `pages`. The value adds
+  address the entry says it answered, secrets removed), `status`, `pages` and `requested by the
+  first load`, the closest request among the first loads that carried the entry: `matched exactly`;
+  `matched without its query` (the entry's address has none, and a request for its origin and path
+  had one); `no request for this exact address` (the entry's address has a query, and its path was
+  requested only otherwise); or `no request for this path`. The value adds
   the held body's shape. The key and the address are both written in the server's HTML, so the link
   is observed. The entry names no method, and a server that calls an internal host writes that host.
 - `state-library`: Redux, Redux Persist, Zustand, MobX, Vuex, Pinia, Recoil, Jotai, Valtio,
@@ -81,7 +84,8 @@ search history. Every fact gets its anchor ([report.md](report.md), "Anchors").
    `dehydratedState`). Then check the claim in the timeline: a call whose answer is in the payload
    should be missing from the first load. For a transfer cache, cite the `transfer-cache` item: it
    says which request (such as a content file) each entry replays, as observed; that the client
-   then used the entry instead of the network stays inferred from the code and the missing call.
+   then used the entry instead of the network stays inferred from the code and, where the item says
+   `no request for this path`, the missing call.
 3. **What the browser fetched, and where the answer went.** For each call, read the lines after
    the call site (`inspect code <script> --find <path segment> --context 5`): the answer is
    assigned to a field, a signal (`signal(`, `.set(`, Angular `resource` or `httpResource`), a

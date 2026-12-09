@@ -253,15 +253,33 @@ class TransferCache(Run):
         self.assertEqual(sorted(items), ['ng-state 2815', 'ng-state 9001'])
         held, fetched = items['ng-state 2815'], items['ng-state 9001']
         self.assertEqual(held['flags'], {'key': '2815', 'replays': SITE + '/assets/signals.md.html', 'status': 200,
-                                         'requested by the first load': False, 'pages': ['p1', 'p2']})
+                                         'requested by the first load': 'no request for this path',
+                                         'pages': ['p1', 'p2']})
         self.assertEqual(held['value'], f'replays {SITE}/assets/signals.md.html; body string; '
-                                        'the first load made no request for it')
+                                        'first load: no request for this path')
         self.assertEqual(held['source'], {'load': 'first', 'file': 'server HTML (HAR) #ng-state'})
         self.assertEqual(fetched['flags']['replays'], SITE + '/api/items?token=<redacted>')
-        self.assertTrue(fetched['flags']['requested by the first load'])
+        self.assertEqual(fetched['flags']['requested by the first load'], 'matched exactly')
         self.assertIn('body {title: string}', fetched['value'])
         for value in ('HELDBODY', 'HELDVALUE', 'HELDTOKEN'):
             self.assertNotIn(value, self.written())
+
+    def replays(self, addresses, requested=()):
+        state = {str(number): {'b': 'x', 'u': address} for number, address in enumerate(addresses, 1)}
+        server = f'<script id="ng-state" type="application/json">{json.dumps(state)}</script>' + GUIDE
+        self.page('/guide/signals', GUIDE, server=server,
+                  entries=[entry(address, 'Fetch', at=n) for n, address in enumerate(requested, 1)])
+        items = self.analyze()['questions']['data-flow']
+        return {item['flags']['key']: item for item in items if item['kind'] == 'transfer-cache'}
+
+    def test_says_only_what_was_compared_with_the_first_load(self):
+        found = self.replays(['/api/exact?page=2', '/api/items', '/api/absent', '/api/other?page=3'],
+                             [SITE + '/api/exact?page=2', SITE + '/api/items?page=2', SITE + '/api/other?page=4'])
+        self.assertEqual({key: item['flags']['requested by the first load'] for key, item in found.items()}, {
+            '1': 'matched exactly', '2': 'matched without its query', '3': 'no request for this path',
+            '4': 'no request for this exact address'})
+        for item in found.values():
+            self.assertTrue(item['value'].endswith(f"first load: {item['flags']['requested by the first load']}"))
 
 
 if __name__ == '__main__':
