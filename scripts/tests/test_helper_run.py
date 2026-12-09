@@ -403,17 +403,25 @@ class Apps(Folders):
         self.assertEqual(self.receipt()['.claude/skills/alpha/SKILL.md']['apps'], ['claude-code'])
         self.assertEqual(self.records(), [])
 
-    def test_copilot_shares_the_one_skill_folder_and_gemini_has_its_own(self):
-        self.write_config(apps=['codex', 'pi', 'copilot', 'gemini'],
-                          plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+    def test_copilot_and_gemini_share_the_one_skill_folder_until_the_last_owner_leaves(self):
+        kit = [{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}]
+        self.write_config(apps=['codex', 'pi', 'copilot', 'gemini'], plugins=kit)
 
         placed = [r.path for r in self.records() if r.action == 'place' and r.path.endswith('alpha/SKILL.md')]
-        self.assertEqual(sorted(placed), ['.agents/skills/alpha/SKILL.md', '.gemini/skills/alpha/SKILL.md'])
+        self.assertEqual(placed, ['.agents/skills/alpha/SKILL.md'])
         self.apply()
-        self.assertEqual(self.receipt()['.agents/skills/alpha/SKILL.md']['apps'], ['codex', 'pi', 'copilot'])
-        self.assertEqual(self.receipt()['.gemini/skills/alpha/SKILL.md']['apps'], ['gemini'])
+        self.assertEqual(self.receipt()['.agents/skills/alpha/SKILL.md']['apps'],
+                         ['codex', 'pi', 'copilot', 'gemini'])
         self.assertFalse((self.home / '.copilot/skills').exists())
+        self.assertFalse((self.home / '.gemini/skills').exists())
         self.assertEqual(self.records(), [])
+        self.write_config(apps=['gemini'], plugins=kit)
+        self.apply()
+        self.assertEqual(self.receipt()['.agents/skills/alpha/SKILL.md']['apps'], ['gemini'])
+        self.assertTrue((self.home / '.agents/skills/alpha/SKILL.md').is_file())
+        self.write_config(apps=[], plugins=kit)
+        self.apply()
+        self.assertFalse((self.home / '.agents/skills/alpha/SKILL.md').exists())
 
     def test_an_app_with_only_home_files_gets_no_plugin_and_no_rules_note(self):
         self.write_config(apps=['claude-code', 'nvim', 'herdr', 'ghostty'],

@@ -179,9 +179,9 @@
   },
   "gemini": {
    "home": {
-    ".gemini/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
-    ".gemini/skills/alpha/scripts/run.py": "print(1)\n",
-    ".gemini/skills/which-skill/SKILL.md": "---\nname: which-skill\ndescription: Pick the skill for a task from the skills installed here; marks the ones only the person can start. Use when unsure which skill fits.\n---\n\n# Which skill\n\nai-dotfiles writes this list from the skills installed here, and rewrites it on each run. Read a skill's\n`SKILL.md` before you rely on what it does. A skill marked *(you type)* is one only the person starts: ask\nthem to type `/<name>` and say why in one line.\n\n| Skill | What it is for |\n|---|---|\n| `alpha` | The first skill. |\n",
+    ".agents/skills/alpha/SKILL.md": "---\nname: alpha\ndescription: \"The first skill.\"\n---\nDo alpha.\n",
+    ".agents/skills/alpha/scripts/run.py": "print(1)\n",
+    ".agents/skills/which-skill/SKILL.md": "---\nname: which-skill\ndescription: Pick the skill for a task from the skills installed here; marks the ones only the person can start. Use when unsure which skill fits.\n---\n\n# Which skill\n\nai-dotfiles writes this list from the skills installed here, and rewrites it on each run. Read a skill's\n`SKILL.md` before you rely on what it does. A skill marked *(you type)* is one only the person starts: ask\nthem to type `/<name>` and say why in one line.\n\n| Skill | What it is for |\n|---|---|\n| `alpha` | The first skill. |\n",
     ".gemini/commands/review.toml": "description = \"Review a change against a base\"\nprompt = \"Review $0 against $1, then $ARGUMENTS[2]. Everything typed: {{args}}.\\n\"\n",
     ".gemini/agents/critic.md": "---\nname: \"critic\"\ndescription: \"Finds the weakest point of a plan: one per answer.\"\n---\nYou are a critic. Name the weakest point and why.\n"
    },

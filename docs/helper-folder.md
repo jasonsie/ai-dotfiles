@@ -83,7 +83,7 @@ A plugin entry:
 | `source` | Where it is fetched from: an npm spec, such as `github:owner/repo` or a registry name. |
 | `version` | An exact version, such as `1.3.1`. |
 | `tag` | Optional. The tag of a repo source to fetch; without it, the tag is `v<version>`. |
-| `apps` | Optional. The app ids the plugin goes to; without it, every app that is on. Codex, Pi and Copilot CLI read one skill folder, so a plugin named for one of them is read by all three. |
+| `apps` | Optional. The app ids the plugin goes to; without it, every app that is on. Codex, Pi, Gemini CLI and Copilot CLI read one skill folder, so a plugin named for one of them is read by all four. |
 
 An app's block:
 
@@ -188,7 +188,7 @@ personas. Each app gets each kind in its own place and format, from its mirrored
 | Codex | `~/.agents/skills/` | `~/.codex/prompts/`; arguments counted from `$1` | `~/.codex/agents/<name>.toml` | `~/.codex/AGENTS.md` |
 | Pi | `~/.agents/skills/` | `~/.pi/agent/prompts/`; arguments counted from `$1` | none | `~/.pi/agent/AGENTS.md` |
 | Antigravity | `~/.gemini/config/skills/` | `~/.gemini/config/global_workflows/` | `~/.gemini/config/agents/`, name and description | `~/.gemini/GEMINI.md` |
-| Gemini CLI | `~/.gemini/skills/` | `~/.gemini/commands/<name>.toml`; `$ARGUMENTS` becomes `{{args}}` | `~/.gemini/agents/`, name and description | `~/.gemini/GEMINI.md` |
+| Gemini CLI | `~/.agents/skills/` | `~/.gemini/commands/<name>.toml`; `$ARGUMENTS` becomes `{{args}}` | `~/.gemini/agents/`, name and description | `~/.gemini/GEMINI.md` |
 | Copilot CLI | `~/.agents/skills/` | none | `~/.copilot/agents/<name>.agent.md`, name and description | `~/.copilot/copilot-instructions.md` |
 
 Gemini CLI's formats are from `gemini/cli/skills.md`, `gemini/cli/custom-commands.md`, `gemini/core/subagents.md`
@@ -196,9 +196,9 @@ and `gemini/cli/gemini-md.md` under `docs/upstream/`. Gemini CLI has no position
 `$ARGUMENTS[0]` stays as written. In a command's body it runs `!{…}` as a shell command and puts a file's content
 in place of `@{…}`, and its docs give no escape, so a command whose body holds `!{` or `@{` is not written for it:
 the plan names the command and says why. A persona's name there holds lowercase letters, digits, `-` and `_` only,
-so one with any other is not written for it and the plan says so. It also reads `~/.agents/skills/`, which wins over its own folder
-(`gemini/cli/skills.md`): named beside Codex, Pi or Copilot CLI, it reads that copy of a skill and warns of the
-conflict, and it sees a plugin that went to those apps only. Copilot CLI's are from
+so one with any other is not written for it and the plan says so. For skills it reads the shared
+`~/.agents/skills/`, which its docs call the interoperable path (`gemini/cli/skills.md`), and nothing is written to
+`~/.gemini/skills/`: a copy in both would make it warn of a conflict for each skill. Copilot CLI's are from
 `copilot/reference/copilot-cli-reference/cli-command-reference.md`, `cli-config-dir-reference.md` beside it and
 `copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions.md`; they document commands for a
 repository only, so it gets none.
@@ -342,7 +342,7 @@ out of git, because one machine's paths mean nothing on another. An example:
 | `plugins.<name>.items` | The names it holds in each folder (a skill folder, a command, a persona), which a later plugin gives way to. |
 | `plugins.<name>.skills` | Each of its skills' `description` and whether only a person starts it, for `which-skill`. |
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
-| `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex, Pi and Copilot CLI read one skill folder, so a file there has each of them that is named. |
+| `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex, Pi, Gemini CLI and Copilot CLI read one skill folder, so a file there has each of them that is named. |
 | `plugins.<name>.files.<path>.backup` | Only when the installer replaced a file that was there: where the old file is kept, from the home folder. It stays while the file is the installer's, and holds the first file replaced, the one from before the installer. |
 | `settings.<app>` | The settings file (`path`, `format`); under `keys`, each key the installer wrote with the value it wrote; under `was`, the person's value a key replaced, put back when the key leaves. |
 | `mcp.<app>` | The app's MCP file (`path`) and, under `servers`, each server the installer added with the entry it added. |
