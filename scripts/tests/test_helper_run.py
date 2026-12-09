@@ -403,6 +403,26 @@ class Apps(Folders):
         self.assertEqual(self.receipt()['.claude/skills/alpha/SKILL.md']['apps'], ['claude-code'])
         self.assertEqual(self.records(), [])
 
+    def test_copilot_and_gemini_share_the_one_skill_folder_until_the_last_owner_leaves(self):
+        kit = [{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}]
+        self.write_config(apps=['codex', 'pi', 'copilot', 'gemini'], plugins=kit)
+
+        placed = [r.path for r in self.records() if r.action == 'place' and r.path.endswith('alpha/SKILL.md')]
+        self.assertEqual(placed, ['.agents/skills/alpha/SKILL.md'])
+        self.apply()
+        self.assertEqual(self.receipt()['.agents/skills/alpha/SKILL.md']['apps'],
+                         ['codex', 'pi', 'copilot', 'gemini'])
+        self.assertFalse((self.home / '.copilot/skills').exists())
+        self.assertFalse((self.home / '.gemini/skills').exists())
+        self.assertEqual(self.records(), [])
+        self.write_config(apps=['gemini'], plugins=kit)
+        self.apply()
+        self.assertEqual(self.receipt()['.agents/skills/alpha/SKILL.md']['apps'], ['gemini'])
+        self.assertTrue((self.home / '.agents/skills/alpha/SKILL.md').is_file())
+        self.write_config(apps=[], plugins=kit)
+        self.apply()
+        self.assertFalse((self.home / '.agents/skills/alpha/SKILL.md').exists())
+
     def test_an_app_with_only_home_files_gets_no_plugin_and_no_rules_note(self):
         self.write_config(apps=['claude-code', 'nvim', 'herdr', 'ghostty'],
                           plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
@@ -710,6 +730,13 @@ class Adapter(Folders):
             (self.fetched / 'kit' / relative).write_text(text)
         (self.fetched / 'kit/bin/kit').chmod(0o755)
 
+    def test_every_page_the_cases_cite_is_in_the_mirror(self):
+        pages = re.findall(r'[\w-]+(?:/[\w-]+)*\.md', self.CASES['about'])
+        mirror = Path(__file__).resolve().parents[2] / 'docs/upstream'
+        self.assertEqual([page for page in pages if not (mirror / page).is_file()], [])
+        self.assertEqual(sorted(self.CASES['apps']), sorted(each for each, app in apps.declared().items()
+                                                            if app.takes_plugins))
+
     def test_each_app_gets_the_expected_tree(self):
         for app, case in self.CASES['apps'].items():
             with self.subTest(app):
@@ -763,6 +790,126 @@ class Adapter(Folders):
         self.apply()
         persona = tomllib.loads((self.home / '.codex/agents/critic.toml').read_text())
         self.assertEqual(persona, {'name': 'critic', 'description': 'a: b', 'developer_instructions': body})
+
+    def test_a_command_for_gemini_is_valid_toml_with_every_argument_as_args(self):
+        self.write_config(apps=['gemini'], plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        self.fetch('kit', '1.3.1', {'commands/say.md': 'Say "$ARGUMENTS" and \\ back, not $ARGUMENTSX.\n\x7f\n'})
+
+        self.apply()
+        command = tomllib.loads((self.home / '.gemini/commands/say.toml').read_text())
+        self.assertEqual(command, {'prompt': 'Say "{{args}}" and \\ back, not $ARGUMENTSX.\n\x7f\n'})
+
+    KIT = {'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}
+
+    def skipped(self):
+        return [(r.path, r.plugin, r.detail) for r in self.records() if r.action == 'skipped']
+
+    def test_a_command_holding_what_the_format_acts_on_is_not_written_for_that_app(self):
+        self.write_config(apps=['gemini', 'claude-code', 'codex'], plugins=[self.KIT])
+        self.fetch('kit', '1.3.1', {'commands/file.md': 'Read @{notes.md} first.\n',
+                                    'commands/open.md': '---\ndescription: "Docs"\n---\nAn unclosed !{ here.\n',
+                                    'commands/plain.md': '---\ndescription: "a !{b} @{c}"\n---\nSay $ARGUMENTS! @you {ok}.\n',
+                                    'commands/shell.md': 'Run !{git diff}, then @{a.md}.\n'})
+
+        self.assertEqual(self.skipped(), [
+            ('gemini', 'kit', "command file not written: its text holds @{, which Gemini CLI replaces with a file's "
+                              'content'),
+            ('gemini', 'kit', 'command open not written: its text holds !{, which Gemini CLI runs as a shell command'),
+            ('gemini', 'kit', 'command shell not written: its text holds !{, which Gemini CLI runs as a shell command '
+                              "and @{, which Gemini CLI replaces with a file's content")])
+        self.apply()
+        placed = tree(self.home)
+        self.assertEqual([path for path in placed if path.startswith('.gemini/commands/')],
+                         ['.gemini/commands/plain.toml'])
+        self.assertEqual(tomllib.loads(placed['.gemini/commands/plain.toml'].decode()),
+                         {'description': 'a !{b} @{c}', 'prompt': 'Say {{args}}! @you {ok}.\n'})
+        for name in ('file', 'open', 'plain', 'shell'):
+            self.assertIn(f'.claude/commands/{name}.md', placed)
+            self.assertIn(f'.codex/prompts/{name}.md', placed)
+        self.assertEqual(self.records(), [])
+
+    def test_a_command_that_comes_to_hold_it_is_taken_away(self):
+        self.write_config(apps=['gemini'], plugins=[self.KIT])
+        self.fetch('kit', '1.3.1', {'commands/diff.md': 'Show the diff.\n'})
+        self.apply()
+        self.assertIn('.gemini/commands/diff.toml', tree(self.home))
+
+        self.write_config(apps=['gemini'], plugins=[{**self.KIT, 'version': '1.3.2'}])
+        self.fetch('kit', '1.3.2', {'commands/diff.md': 'Show !{git diff}.\n'})
+        self.assertIn(('remove', '.gemini/commands/diff.toml'), [(r.action, r.path) for r in self.records()])
+        self.apply()
+        self.assertNotIn('.gemini/commands/diff.toml', tree(self.home))
+        self.assertEqual(self.records(), [])
+
+    def test_a_persona_name_an_app_cannot_hold_is_not_written_for_that_app(self):
+        self.write_config(apps=['gemini', 'antigravity', 'copilot', 'claude-code'], plugins=[self.KIT])
+        self.fetch('kit', '1.3.1', {'agents/reviewer.md': '---\nname: Code.Reviewer\n---\nReview.\n',
+                                    'agents/critic.md': '---\nname: the_critic-2\n---\nFind it.\n'})
+
+        self.assertEqual(self.skipped(), [('gemini', 'kit', 'persona Code.Reviewer not written: Gemini CLI takes a '
+                                                            'name matching [a-z0-9_-]+ only')])
+        self.apply()
+        self.assertEqual(sorted(path for path in tree(self.home) if '/agents/' in path), [
+            '.claude/agents/Code.Reviewer.md', '.claude/agents/the_critic-2.md',
+            '.copilot/agents/Code.Reviewer.agent.md', '.copilot/agents/the_critic-2.agent.md',
+            '.gemini/agents/the_critic-2.md',
+            '.gemini/config/agents/Code.Reviewer.md', '.gemini/config/agents/the_critic-2.md'])
+        self.assertEqual(self.records(), [])
+
+    def test_a_declaration_with_names_that_is_no_pattern_is_refused(self):
+        with tempfile.TemporaryDirectory() as temp, mock.patch.object(apps, 'DECLARATIONS', Path(temp)):
+            (Path(temp) / 'odd.json').write_text(json.dumps(
+                {'name': 'Odd', 'agents': {'path': '~/.odd/agents', 'format': 'markdown', 'names': '[a-z'}}))
+            with self.assertRaisesRegex(ValueError, '"names" of "agents" is not a pattern'):
+                apps.declared()
+
+    def test_the_plan_says_which_keys_a_persona_goes_without(self):
+        self.write_config(apps=['gemini', 'copilot', 'claude-code'], plugins=[self.KIT])
+        self.fetch('kit', '1.3.1', {
+            'agents/reader.md': '---\nname: reader\ntools:\n  - Read\n  - Grep\n---\nRead only.\n',
+            'agents/fast.md': '---\nname: fast\nmodel: haiku\n---\nBe quick.\n',
+            'agents/both.md': '---\nname: both\ntools: [Read]\nmodel: haiku\n---\nBoth.\n',
+            'agents/plain.md': '---\nname: plain\ndescription: "tools: none"\n---\ntools: Read\n'})
+
+        self.assertEqual([(r.plugin, r.detail) for r in self.records() if r.action == 'not carried'], [
+            ('kit', f'{keys} of the persona {name}, for {app}: there it {so}')
+            for app in ('Gemini CLI', 'Copilot CLI')
+            for name, keys, so in (('both', 'tools and model', "has every tool and runs on the session's model"),
+                                   ('fast', 'model', "runs on the session's model"),
+                                   ('reader', 'tools', 'has every tool'))])
+        self.apply()
+        self.assertIn(b'tools:', tree(self.home)['.claude/agents/reader.md'])
+        self.assertNotIn(b'tools:', tree(self.home)['.gemini/agents/reader.md'])
+        self.assertEqual(self.records(), [])
+
+    def test_an_app_added_later_is_told_what_it_goes_without(self):
+        self.write_config(apps=['claude-code'], plugins=[self.KIT])
+        self.fetch('kit', '1.3.1', {'commands/shell.md': 'Run !{git diff}.\n'})
+        self.apply()
+        self.write_config(apps=['claude-code', 'gemini'], plugins=[self.KIT])
+
+        self.assertEqual([(path, plugin) for path, plugin, _ in self.skipped()], [('gemini', 'kit')])
+        self.apply()
+        self.assertEqual(self.records(), [])
+
+    def test_a_command_not_written_leaves_its_name_to_a_later_plugin(self):
+        later = {'name': 'later', 'source': 'github:someone/later', 'version': '2.0.0'}
+        self.write_config(apps=['gemini'], plugins=[self.KIT, later])
+        self.fetch('kit', '1.3.1', {'commands/diff.md': 'Show !{git diff}.\n'})
+        self.fetch('later', '2.0.0', {'commands/diff.md': 'Show the diff.\n'})
+
+        self.assertEqual([r for r in self.records() if r.action == 'shadowed' and 'command' in r.detail], [])
+        self.apply()
+        self.assertIn(b'Show the diff.', tree(self.home)['.gemini/commands/diff.toml'])
+        self.assertEqual(self.records(), [])
+
+    def test_a_persona_without_its_tools_is_said_to_get_every_one_only_where_the_docs_say_so(self):
+        self.write_config(apps=['codex', 'antigravity'], plugins=[self.KIT])
+        self.fetch('kit', '1.3.1', {'agents/reader.md': '---\nname: reader\ntools: Read\n---\nRead only.\n'})
+
+        self.assertEqual([r.detail for r in self.records() if r.action == 'not carried'], [
+            'tools of the persona reader, for Codex: there it has every tool',
+            "tools of the persona reader, for Antigravity: there it has the app's default tools"])
 
     def test_hooks_and_servers_in_the_manifest_are_not_carried_too(self):
         self.fetch('kit', '1.3.1', {'.claude-plugin/plugin.json': json.dumps(
@@ -923,7 +1070,8 @@ class Rules(Folders):
     """rules.md beside config.json is copied to every named app's global rules file (reading 14)."""
 
     PATHS = {'claude-code': '.claude/CLAUDE.md', 'codex': '.codex/AGENTS.md', 'pi': '.pi/agent/AGENTS.md',
-             'antigravity': '.gemini/GEMINI.md'}
+             'antigravity': '.gemini/GEMINI.md', 'gemini': '.gemini/GEMINI.md',
+             'copilot': '.copilot/copilot-instructions.md'}
 
     def name_apps(self, *names):
         self.write_config(apps=list(names), plugins=[])
@@ -940,7 +1088,7 @@ class Rules(Folders):
             with self.subTest(app):
                 self.assertFalse((self.home / path).is_symlink())
                 self.assertEqual((self.home / path).read_bytes(), b'Write short.\n')
-        self.assertEqual(self.receipt()['rules']['files']['.gemini/GEMINI.md']['apps'], ['antigravity'])
+        self.assertEqual(self.receipt()['rules']['files']['.gemini/GEMINI.md']['apps'], ['antigravity', 'gemini'])
         self.assertEqual(self.records(), [])
 
     def test_an_edit_lands_on_the_next_run_without_a_wait(self):
@@ -966,6 +1114,29 @@ class Rules(Folders):
         self.apply()
         self.assertEqual(mine.read_text(), 'my own rules\n')
         self.assertTrue((self.home / '.claude/CLAUDE.md').exists())
+
+    def test_the_rules_file_two_apps_read_stays_until_both_leave(self):
+        for leaves, stays in (('antigravity', 'gemini'), ('gemini', 'antigravity')):
+            with self.subTest(leaves=leaves):
+                self.name_apps('antigravity', 'gemini')
+                self.write_rules()
+                shared = [r.path for r in self.records() if r.path == '.gemini/GEMINI.md']
+                self.assertEqual(shared, ['.gemini/GEMINI.md'], 'one file, written once')
+                self.apply()
+                self.assertEqual(self.receipt()['rules']['files']['.gemini/GEMINI.md']['apps'],
+                                 ['antigravity', 'gemini'])
+
+                self.name_apps(stays)
+                self.assertNotIn('remove', [r.action for r in self.records()])
+                self.apply()
+                self.assertEqual((self.home / '.gemini/GEMINI.md').read_text(), 'Write short.\n')
+                self.assertEqual(self.receipt()['rules']['files']['.gemini/GEMINI.md']['apps'], [stays])
+                self.assertEqual(self.records(), [])
+
+                self.name_apps()
+                self.apply()
+                self.assertFalse((self.home / '.gemini/GEMINI.md').exists())
+                self.assertEqual(self.records(), [])
 
     def test_no_rules_md_writes_and_removes_nothing_and_says_so(self):
         self.write_rules()
@@ -1021,7 +1192,8 @@ class Settings(Folders):
     """config.json's settings keys, merged into each named app's own settings file, key by key (#203)."""
 
     FILES = {'claude-code': '.claude/settings.json', 'codex': '.codex/config.toml', 'pi': '.pi/agent/settings.json',
-             'antigravity': '.gemini/antigravity-cli/settings.json'}
+             'antigravity': '.gemini/antigravity-cli/settings.json', 'gemini': '.gemini/settings.json',
+             'copilot': '.copilot/settings.json'}
     STATUS = {'type': 'command', 'command': 'status'}
 
     def want(self, settings, *names):
@@ -1049,6 +1221,21 @@ class Settings(Folders):
         self.assertTrue(codex.startswith('# mine\nmodel = "m"\n'), 'comments and layout stay')
         self.assertEqual(tomllib.loads(codex)['tui'], {'status_line': ['model']})
         self.assertEqual(self.receipt()['settings']['codex']['keys'], {'tui.status_line': ['model']})
+        self.assertEqual(self.records(), [])
+
+    def test_gemini_and_copilot_keys_go_to_their_own_files_apart_from_antigravitys(self):
+        for app, text in (('gemini', '{"ui": {"theme": "dark"}}'), ('copilot', '{"theme": "light"}')):
+            self.settings_file(app).parent.mkdir(parents=True, exist_ok=True)
+            self.settings_file(app).write_text(text)
+        self.want({'gemini': {'ui.footer.hideCWD': True}, 'copilot': {'defaultPermissionMode': 'manual'}},
+                  'gemini', 'copilot', 'antigravity')
+
+        self.apply(ask=never)
+        self.assertEqual(json.loads(self.settings_file('gemini').read_text()),
+                         {'ui': {'theme': 'dark', 'footer': {'hideCWD': True}}})
+        self.assertEqual(json.loads(self.settings_file('copilot').read_text()),
+                         {'theme': 'light', 'defaultPermissionMode': 'manual'})
+        self.assertFalse(self.settings_file('antigravity').exists())
         self.assertEqual(self.records(), [])
 
     def test_a_missing_settings_file_is_created_with_the_named_keys_only(self):
@@ -1122,6 +1309,20 @@ class Settings(Folders):
         self.assertEqual(record.action, 'blocked')
         self.apply()
         self.assertEqual(self.settings_file('claude-code').read_text(), '{"theme": ')
+
+    def test_a_settings_file_with_comments_is_reported_and_left_byte_for_byte(self):
+        mine = b'{\n  // my theme\n  "theme": "dark", /* kept */\n}\n'
+        self.settings_file('copilot').parent.mkdir(parents=True)
+        self.settings_file('copilot').write_bytes(mine)
+        self.want({'copilot': {'defaultPermissionMode': 'manual'}})
+
+        [record] = self.records()
+        self.assertEqual((record.action, record.path, record.plugin), ('blocked', '.copilot/settings.json', 'copilot'))
+        self.assertIn('settings file not merged', record.detail)
+        self.apply()
+        self.assertEqual(self.settings_file('copilot').read_bytes(), mine)
+        self.assertEqual(sorted(tree(self.home)), ['.copilot/settings.json'], 'no backup, no other file')
+        self.assertNotIn('settings', self.receipt())
 
     def test_a_failed_run_puts_the_settings_file_back(self):
         self.settings_file('claude-code').parent.mkdir(parents=True)
@@ -1237,7 +1438,13 @@ with open(home / '.calls', 'a') as log:
 path, form = home / {file!r}, {form!r}
 text = path.read_text() if path.exists() else ''
 if args[:2] == ['mcp', 'add']:
-    name, (command, *rest) = args[args.index('--') - 1], args[args.index('--') + 1:]
+    before, after = args[:args.index('--')], args[args.index('--') + 1:]
+    if before[2:4] == ['-s', 'user'] and len(before) == 6:  # the command before `--`, only its args after
+        name, command, rest = before[4], before[5], after
+    else:
+        name, (command, *rest) = before[-1], after
+    if path.exists() and re.search(rf'mcp_servers\\.{{name}}\\]|"{{name}}":', text):
+        sys.exit(f'{{name}} already exists')
     if form == 'toml':
         text += f'\\n[mcp_servers.{{name}}]\\ncommand = {{json.dumps(command)}}\\nargs = {{json.dumps(rest)}}\\n'
     else:
@@ -1264,7 +1471,9 @@ class Mcp(Folders):
 
     APPS = {'claude-code': ('claude', '.claude.json', 'json'), 'codex': ('codex', '.codex/config.toml', 'toml'),
             'pi': ('pi', '.pi/agent/mcp.json', 'json'),
-            'antigravity': ('agy', '.gemini/config/mcp_config.json', 'json')}
+            'antigravity': ('agy', '.gemini/config/mcp_config.json', 'json'),
+            'gemini': ('gemini', '.gemini/settings.json', 'json'),
+            'copilot': ('copilot', '.copilot/mcp-config.json', 'json')}
     SERVER = {'command': 'npx', 'args': ['-y', '@upstash/context7-mcp']}
 
     def setUp(self):
@@ -1317,16 +1526,48 @@ class Mcp(Folders):
         self.assertFalse([call for call in self.calls() if call[1:3] == ['mcp', 'add']])
 
     def test_a_present_app_gets_the_entry_through_its_command(self):
-        for app in ('claude-code', 'codex', 'pi'):
+        for app in ('claude-code', 'codex', 'pi', 'gemini', 'copilot'):
             with self.subTest(app):
                 self.install(app)
                 self.want({'context7': self.SERVER}, app)
                 self.apply()
                 [added] = [call for call in self.calls() if call[:3] == [self.APPS[app][0], 'mcp', 'add']]
-                self.assertEqual(added[-3:], ['npx', '-y', '@upstash/context7-mcp'])
+                self.assertEqual([word for word in added if word != '--'][-3:],
+                                 ['npx', '-y', '@upstash/context7-mcp'])
                 self.assertEqual(self.held(app), self.SERVER)
                 self.assertEqual(self.records(), [])
         self.assertFalse((self.home / '.npx-ran').exists(), 'no server package is fetched or started')
+
+    def test_gemini_and_copilot_are_called_in_their_own_command_forms(self):
+        for app in ('gemini', 'copilot'):
+            self.install(app)
+        self.want({'context7': self.SERVER}, 'gemini', 'copilot')
+        self.apply()
+        self.assertIn(['gemini', 'mcp', 'add', '-s', 'user', 'context7', 'npx', '--', '-y', '@upstash/context7-mcp'],
+                      self.calls())
+        self.assertIn(['copilot', 'mcp', 'add', 'context7', '--', 'npx', '-y', '@upstash/context7-mcp'], self.calls())
+
+        self.want({}, 'gemini', 'copilot')
+        self.apply()
+        self.assertIn(['gemini', 'mcp', 'remove', '-s', 'user', 'context7'], self.calls())
+        self.assertIn(['copilot', 'mcp', 'remove', 'context7'], self.calls())
+        self.assertEqual((self.servers('gemini'), self.servers('copilot')), ({}, {}))
+        self.assertEqual(self.records(), [])
+
+    def test_gemini_settings_and_servers_share_its_file(self):
+        for present in (False, True):
+            with self.subTest(present=present):
+                if present:
+                    self.install('gemini')
+                self.want({'context7': self.SERVER}, 'gemini', settings={'gemini': {'ui.hideBanner': present}})
+                self.apply()
+                data = json.loads((self.home / '.gemini/settings.json').read_text())
+                self.assertEqual(data['ui'], {'hideBanner': present})
+                self.assertEqual(self.held('gemini'), self.SERVER)
+                self.assertFalse((self.home / '.gemini/config/mcp_config.json').exists())
+                self.assertEqual(self.records(), [])
+                (self.home / '.gemini/settings.json').unlink()
+                (self.person / '.local/installed.json').unlink()
 
     def test_antigravity_present_still_gets_its_file_having_no_command(self):
         (self.bin / 'agy').write_text('#!/bin/sh\nexit 1\n')

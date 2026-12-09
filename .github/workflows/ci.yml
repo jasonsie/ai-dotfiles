@@ -23,7 +23,7 @@ jobs:
         run: shellcheck --severity=warning install.sh scripts/*.sh scripts/ai-dotfiles
 
   unit-tests:
-    name: Unit tests (installers)
+    name: Unit tests and npx run (Linux)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -34,6 +34,19 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      # Node 22's npm 10 runs a folder source's prepare script while packing it; the helper refuses it.
+      - name: Check npm is 11 or newer
+        run: npm --version && test "$(npm --version | cut -d. -f1)" -ge 11
+
       - name: Run unit tests
         run: python scripts/run_tests.py -v
+
+      # The test skips where npx is missing; here that must fail instead.
+      - name: One whole npx ai-dotfiles run over folder sources
+        run: command -v npx && python scripts/run_tests.py -v -p test_helper_linux.py
 
