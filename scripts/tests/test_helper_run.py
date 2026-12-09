@@ -882,6 +882,15 @@ class Adapter(Folders):
         self.assertNotIn(b'tools:', tree(self.home)['.gemini/agents/reader.md'])
         self.assertEqual(self.records(), [])
 
+    def test_the_plan_says_when_a_persona_goes_without_its_disallowed_tools(self):
+        self.write_config(apps=['gemini', 'claude-code'], plugins=[self.KIT])
+        self.fetch('kit', '1.3.1', {
+            'agents/safe.md': '---\nname: safe\ndisallowedTools: Bash, Write\n---\nCareful.\n'})
+
+        self.assertEqual([r.detail for r in self.records() if r.action == 'not carried'],
+                         ['disallowedTools of the persona safe, for Gemini CLI: there it keeps every tool it would '
+                          'have had taken away'])
+
     def test_an_app_added_later_is_told_what_it_goes_without(self):
         self.write_config(apps=['claude-code'], plugins=[self.KIT])
         self.fetch('kit', '1.3.1', {'commands/shell.md': 'Run !{git diff}.\n'})
