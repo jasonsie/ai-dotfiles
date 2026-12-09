@@ -72,6 +72,10 @@ def app_plan(home, app, declared, wanted, written, present, pending, backups):
             continue
         if current is MISSING or (name in written and holds(current, written[name])):
             adds[name] = entry
+            if declared.no_underscore and '_' in name:
+                records.append(Record('check', declared.path, app,
+                                      f'server name {name} holds `_`, which the app\'s docs advise against; '
+                                      'added as is'))
         else:
             records.append(left(declared.path, app, name, 'an entry the helper did not write, or changed since'))
     for name, entry in written.items():

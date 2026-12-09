@@ -1588,6 +1588,15 @@ class Mcp(Folders):
         self.want({'context7': self.SERVER}, 'gemini')
         self.assertTrue([r for r in self.records() if r.detail.startswith('MCP file not changed')])
 
+    def test_an_underscore_in_a_name_is_noted_for_an_app_whose_docs_advise_against_it(self):
+        self.want({'my_server': self.SERVER}, 'gemini', 'pi')
+        notes = [(r.plugin, r.detail) for r in self.records() if r.action == 'check']
+        self.assertEqual([app for app, _ in notes], ['gemini'])
+        self.assertIn('my_server', notes[0][1])
+        self.apply()
+        self.assertIn('my_server', self.servers('gemini'), 'a note, not a block')
+        self.assertIn('my_server', self.servers('pi'))
+
     def test_antigravity_present_still_gets_its_file_having_no_command(self):
         (self.bin / 'agy').write_text('#!/bin/sh\nexit 1\n')
         (self.bin / 'agy').chmod(0o755)
