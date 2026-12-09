@@ -74,6 +74,15 @@ def feed(cards, plain=0):
     return f'<html><body><main><div id="grid">{card * cards}</div><ul>{rows}</ul></main></body></html>'
 
 
+def utility_page(cards):
+    """A page styled by utility classes: the feed's cards share their first class with most of the page."""
+    card = '<div class="relative group"><a href="/item"><img src="a.jpg"><h3>title</h3></a></div>'
+    badge = '<div class="relative inline-flex"><span>new</span></div>'
+    tab = '<div class="relative px-2"><a href="/tab">tab</a></div>'
+    return (f'<html><body><header class="flex">{tab * 4}</header><aside class="flex">{badge * 300}</aside>'
+            f'<main><div class="grid">{card * cards}</div></main></body></html>')
+
+
 class CardCounts(Run):
     def test_each_step_counts_every_repeated_structure_before_and_after(self):
         self.step(1, 'scroll down', {'html': feed(24)}, {'html': feed(48, plain=5)})
@@ -87,6 +96,13 @@ class CardCounts(Run):
         self.step(1, 'load more', {'html': feed(2)}, {'html': feed(8)})
         [step] = self.evidence('flows', 'step')
         self.assertEqual(step['flags']['cards'], ['div.card 2 → 8'])
+
+    def test_a_structure_is_counted_among_its_siblings_not_by_its_first_class_across_the_page(self):
+        self.step(1, 'scroll down', {'html': utility_page(24)}, {'html': utility_page(48)})
+        self.step(2, 'scroll a virtualized feed', {'html': utility_page(48)}, {'html': utility_page(48)})
+        first, second = self.evidence('flows', 'step')
+        self.assertEqual(first['flags']['cards'], ['div.relative 24 → 48'])
+        self.assertEqual(second['flags']['cards'], ['div.relative 48 → 48'])
 
     def test_a_step_without_snapshots_has_no_counts(self):
         self.step(1, 'click', {'html': feed(8)})
