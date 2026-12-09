@@ -84,6 +84,24 @@ class StepKeeps(unittest.TestCase):
             self.assertEqual(json.loads((step / 'step.json').read_text())['sends_missed'],
                              {f'{SOCKET}?password=<redacted>': 3})
 
+    def test_the_state_files_keep_no_password_in_the_page_address_or_history(self):
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, HOME=home):
+            run = Path(home).resolve() / '.local/state/web-teardown/runs/fixture'
+            run.mkdir(parents=True)
+            (run.parent.parent / 'current').write_text('fixture\n')
+            runs.save_notes(run, {'run': 'fixture', 'url': 'https://shop.invalid/'})
+            fake = Browser()
+            fake.address = 'https://shop.invalid/login?password=hunter2'
+            fake.nav = [{'type': 'push', 'url': '/next?password=hunter2'}]
+            with mock.patch.object(browser, 'run', fake), redirect_stdout(io.StringIO()):
+                journeys.journey('save')
+                journeys.begin('type', 'agent')
+                journeys.end()
+            step = run / 'capture/journeys/j01/s01'
+            for name in ('before.json', 'after.json'):
+                self.assertNotIn('hunter2', (step / name).read_text(), name)
+            self.assertIn('/login', json.loads((step / 'before.json').read_text())['url'])
+
 
 if __name__ == '__main__':
     unittest.main()

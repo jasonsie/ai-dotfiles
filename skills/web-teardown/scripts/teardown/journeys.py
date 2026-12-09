@@ -158,7 +158,12 @@ def by_scrubbed_address(counts: dict) -> dict[str, int]:
 
 
 def scrub_state(found: dict) -> None:
-    """The addresses a state keeps, in place: frame sources and socket addresses."""
+    """The addresses a state keeps, in place: the page's, its history's, frame sources and socket addresses."""
+    if isinstance(found.get('url'), str):
+        found['url'] = redact.scrub_address(found['url'])
+    for entry in found.get('nav') or []:
+        if isinstance(entry, dict) and isinstance(entry.get('url'), str):
+            entry['url'] = redact.scrub_address(entry['url'])
     for frame in found.get('frames') or []:
         frame['src'] = redact.scrub_address(str(frame.get('src') or ''))
     if isinstance(found.get('missed'), dict):
