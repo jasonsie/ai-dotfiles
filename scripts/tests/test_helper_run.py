@@ -415,6 +415,30 @@ class Apps(Folders):
         self.assertFalse((self.home / '.copilot/skills').exists())
         self.assertEqual(self.records(), [])
 
+    def test_an_app_with_only_home_files_gets_no_plugin_and_no_rules_note(self):
+        self.write_config(apps=['claude-code', 'nvim', 'herdr', 'ghostty'],
+                          plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        plan = self.plan()
+        self.assertEqual([], [r for r in plan.records if r.action == 'skipped'])
+        self.assertEqual((), plan.no_rules_file)
+        self.assertEqual(['.claude/skills/alpha/SKILL.md'],
+                         [r.path for r in plan.records if r.action == 'place' and r.path.endswith('alpha/SKILL.md')])
+
+    def test_the_home_apps_declare_the_files_a_person_writes(self):
+        declared = apps.declared()
+        self.assertEqual(('.config/nvim',), declared['nvim'].home)
+        self.assertEqual(('.config/herdr/config.toml',), declared['herdr'].home)
+        self.assertIn('.config/ghostty/config', declared['ghostty'].home)
+        self.assertFalse(any(app.takes_plugins for app in (declared['nvim'], declared['herdr'], declared['ghostty'])))
+
+    def test_a_home_entry_outside_the_home_folder_is_refused(self):
+        declarations = self.home.parent / 'apps'
+        declarations.mkdir()
+        (declarations / 'odd.json').write_text('{"name": "Odd", "home": ["/etc/odd"]}')
+        with mock.patch.object(apps, 'DECLARATIONS', declarations), \
+                self.assertRaisesRegex(ValueError, '"home" is a list of paths that start with ~/'):
+            apps.declared()
+
     def test_a_plugin_that_names_apps_goes_only_to_those(self):
         self.write_config(apps=self.FOUR, plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1',
                                                      'apps': ['claude-code', 'codex']}])
@@ -703,7 +727,7 @@ class Adapter(Folders):
         mirror = Path(__file__).resolve().parents[2] / 'docs/upstream'
         self.assertEqual([page for page in pages if not (mirror / page).is_file()], [])
         self.assertEqual(sorted(self.CASES['apps']), sorted(each for each, app in apps.declared().items()
-                                                            if not app.left_alone))
+                                                            if app.takes_plugins))
 
     def test_each_app_gets_the_expected_tree(self):
         for app, case in self.CASES['apps'].items():
