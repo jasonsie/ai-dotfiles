@@ -1,0 +1,91 @@
+"""Iframe facts, structured prices and media manifests, through `web-teardown analyze`."""
+import json
+import unittest
+
+from web_teardown_run import SITE, Run, document, entry, script
+
+SECRET = 'Fixture-Value-9x7'
+OFFER = {'@context': 'https://schema.org', '@type': 'Product', 'name': 'Lamp',
+         'offers': [{'@type': 'Offer', 'price': '19.99', 'priceCurrency': 'USD'},
+                    {'@type': 'Offer', 'price': 24, 'priceCurrency': 'USD'}]}
+HTML = ('<html><body>\n'
+        f'<script type="application/ld+json">{json.dumps(OFFER)}</script>\n'
+        '<div itemscope itemtype="https://schema.org/Offer"><meta itemprop="priceCurrency" content="EUR">'
+        '<span itemprop="price" content="7.50">7,50</span></div>\n'
+        f'<iframe src="https://pay.invalid/card?session={SECRET}" sandbox="allow-scripts allow-forms" allow="payment"></iframe>\n'
+        '<iframe src="/help-widget"></iframe>\n'
+        '</body></html>')
+MASTER = ('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",URI="audio.m3u8"\n'
+          '#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360,CODECS="avc1.4d401e,mp4a.40.2"\nlow.m3u8\n'
+          f'#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2"\nhigh.m3u8?token={SECRET}\n')
+MEDIA = ('#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MAP:URI="init.mp4"\n'
+         f'#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://{SECRET}"\n#EXTINF:6.0,\ns1.m4s\n#EXTINF:6.0,\ns2.m4s\n#EXT-X-ENDLIST\n')
+MPD = ('<MPD type="static"><Period><AdaptationSet><ContentProtection '
+       'schemeIdUri="urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed"/>'
+       f'<Representation height="720" codecs="avc1.64001f"><BaseURL>{SECRET}</BaseURL></Representation>'
+       '<Representation height="1080" codecs="avc1.640028"/></AdaptationSet></Period></MPD>')
+
+
+def by_name(items, kind):
+    return {item['name']: item for item in items if item['kind'] == kind}
+
+
+class Extras(unittest.TestCase):
+    def setUp(self):
+        self.teardown = Run(self)
+        self.teardown.page('/lamp', [document(f'{SITE}/lamp', HTML), script(f'{SITE}/main.js', 'boot()')], rendered=HTML)
+        self.step = self.teardown.step('press play', [
+            entry(f'https://cdn.invalid/v/master.m3u8?token={SECRET}', text=MASTER, mime='application/vnd.apple.mpegurl'),
+            entry('https://cdn.invalid/v/high.m3u8', text=MEDIA, mime='application/x-mpegurl'),
+            entry('https://cdn.invalid/v/film.mpd', text=MPD, mime='application/dash+xml')],
+            frames=[{'src': f'https://checkout.invalid/pay?key={SECRET}', 'sandbox': None, 'allow': 'payment *'}])
+        self.questions = self.teardown.analyze()
+
+    def test_iframes_have_origin_sandbox_and_allow(self):
+        frames = by_name(self.questions['security-headers'], 'iframe')
+        pay = frames['https://pay.invalid']
+        self.assertEqual(pay['flags']['sandbox'], ['allow-forms', 'allow-scripts'])
+        self.assertEqual(pay['flags']['allow'], ['payment'])
+        self.assertEqual(pay['flags']['party'], 'third party')
+        self.assertEqual(frames['https://shop.invalid']['flags']['sandbox'], 'not set')
+        step = frames['https://checkout.invalid']
+        self.assertEqual(step['source']['load'], f'journey step {self.step}')
+        self.assertIn('no sandbox', step['value'])
+
+    def test_json_ld_and_microdata_prices(self):
+        prices = by_name(self.questions['seo'], 'price')
+        self.assertEqual(prices['JSON-LD']['flags']['prices'], ['19.99 USD', '24 USD'])
+        self.assertTrue(prices['JSON-LD']['flags']['in server HTML'])
+        self.assertEqual(prices['microdata']['flags']['prices'], ['7.50 EUR'])
+        commerce = next(r for r in self.teardown.product()['product']['ranking'] if r['type'] == 'commerce')
+        self.assertIn('structured-prices', {m['marker'] for m in commerce['markers']})
+
+    def test_manifests_fetched_in_a_step(self):
+        found = by_name(self.questions['api'], 'media-manifest')
+        master = found['https://cdn.invalid/v/master.m3u8']
+        self.assertIn('HLS multivariant playlist: 2 variants, 360p to 1080p', master['value'])
+        self.assertEqual(master['flags']['codecs'], ['avc1', 'mp4a'])
+        self.assertEqual(master['flags']['audio tracks'], 1)
+        self.assertEqual(master['source']['load'], f'journey step {self.step}')
+        media = found['https://cdn.invalid/v/high.m3u8']['flags']
+        self.assertEqual((media['segments'], media['target seconds'], media['encryption'], media['ended']),
+                         (2, 6, 'SAMPLE-AES', True))
+        dash = found['https://cdn.invalid/v/film.mpd']
+        self.assertIn('DASH manifest (static): 2 representations, 720p to 1080p', dash['value'])
+        self.assertEqual(dash['flags']['protection'], ['Widevine'])
+        media_type = next(r for r in self.teardown.product()['product']['ranking'] if r['type'] == 'media')
+        self.assertIn('manifest', {m['marker'] for m in media_type['markers']})
+
+    def test_no_fixture_value_leaks(self):
+        self.assertNotIn(SECRET, self.teardown.written())
+
+    def test_a_signed_in_run_quotes_no_price(self):
+        signed = Run(self, sign_in=True)
+        signed.page('/lamp', [document(f'{SITE}/lamp', HTML)], rendered=HTML)
+        price = by_name(signed.analyze()['seo'], 'price')['JSON-LD']
+        self.assertNotIn('prices', price['flags'])
+        self.assertNotIn('19.99', signed.written())
+
+
+if __name__ == '__main__':
+    unittest.main()

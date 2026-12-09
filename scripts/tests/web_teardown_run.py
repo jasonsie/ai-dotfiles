@@ -40,7 +40,7 @@ def har(entries):
 
 
 class Run:
-    def __init__(self, test):
+    def __init__(self, test, **notes):
         temp = tempfile.TemporaryDirectory(prefix='web-teardown 空間 ')
         test.addCleanup(temp.cleanup)
         self.test = test
@@ -48,7 +48,7 @@ class Run:
         self.state = self.home / '.local/state/web-teardown'
         self.folder = self.state / 'runs' / RUN
         self.report = self.home / 'report'
-        self.pages, self.journeys = [], {}
+        self.pages, self.journeys, self.notes = [], {}, notes
         (self.folder / 'capture').mkdir(parents=True)
         (self.state / 'current').write_text(RUN + '\n')
         self.save()
@@ -60,7 +60,7 @@ class Run:
 
     def save(self):
         self.write('run.json', {
-            'run': RUN, 'url': f'{SITE}/', 'host': 'shop.invalid', 'started': '2026-01-02T10:00:00',
+            **self.notes, 'run': RUN, 'url': f'{SITE}/', 'host': 'shop.invalid', 'started': '2026-01-02T10:00:00',
             'report_dir': str(self.report), 'pages': [p['url'] for p in self.pages],
             'journeys': [{'id': j, 'name': 'fixture', 'steps': n} for j, n in self.journeys.items()]})
         self.write('capture/pages.json', self.pages)
@@ -75,7 +75,7 @@ class Run:
         self.save()
         return number
 
-    def step(self, label, entries, path='/', calls=(), sends=(), journey='j01'):
+    def step(self, label, entries, path='/', calls=(), sends=(), frames=(), journey='j01'):
         """A journey step as `step end` keeps it."""
         number = self.journeys[journey] = self.journeys.get(journey, 0) + 1
         step = f'{journey}/s{number:02d}'
@@ -85,7 +85,7 @@ class Run:
         self.write(f'{folder}/step.json', {'journey': journey, 'name': 'fixture', 'step': step, 'label': label,
                                            'by': 'agent'})
         self.write(f'{folder}/before.json', state)
-        self.write(f'{folder}/after.json', state)
+        self.write(f'{folder}/after.json', {**state, 'frames': list(frames)})
         self.write(f'{folder}/requests.json', [
             {'url': e['request']['url'], 'method': e['request']['method'], 'resourceType': e['_resourceType'],
              'status': e['response']['status'], 'mimeType': e['response']['content']['mimeType']} for e in entries])
