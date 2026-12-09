@@ -111,10 +111,11 @@ def file_evidence(evidence, document: dict, roles: dict, diff: dict, page: Page)
     if blocks:
         named = Counter(words.partition('(')[0] for item in blocks for words in item['triggers'])
         listed = ', '.join(f'{words} {count}' for words, count in named.items())
+        total = len(blocks) + sum(script.get('deferred_total', 0) - len(script['deferred']) for script in roles['scripts'])  # past the kept list
         add('deferred', document['template'],
-            f"{len(blocks)} deferred block{'s' if len(blocks) != 1 else ''}; "
+            f"{total} deferred block{'s' if total != 1 else ''}; "
             f"{f'triggers named in the code: {listed}' if listed else 'no trigger named in the code'}; {folder}scripts.md",
-            {'file': f'{folder}scripts.md'}, blocks=len(blocks))
+            {'file': f'{folder}scripts.md'}, blocks=total)
     if diff['regions']:
         listed = ', '.join(f"{r['region'].rsplit(' > ', 1)[-1]} ({r['change'].split(':', 1)[0]}, "
                            f"{r['added_chars']} new characters)" for r in diff['regions'][:8])

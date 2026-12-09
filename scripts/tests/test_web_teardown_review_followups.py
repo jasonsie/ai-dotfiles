@@ -54,6 +54,18 @@ class MergedTemplateComponents(Run):
                          [(['/guide/signals (+1 kind)'], ['/guide/signals', '/tutorials/signals'])])
 
 
+class PageChunkTotal(unittest.TestCase):
+    def test_the_evidence_counts_every_deferred_block_of_a_page_script(self):
+        teardown = StepRun(self)
+        blocks = ''.join(f'function V{n}(rf){{ɵɵdefer({n},0);}}\n' for n in range(55))
+        teardown.page('/', [document(f'{SITE}/', '<html><body><script src="/many.js"></script></body></html>'),
+                            script(f'{SITE}/many.js', blocks)])
+        found = teardown.analyze()
+        items = [item for question in found.values() for item in question if item.get('kind') == 'deferred']
+        self.assertEqual([item['flags']['blocks'] for item in items], [55])
+        self.assertIn('55 deferred blocks', items[0]['value'])
+
+
 class ProductReadsEachKind(Run):
     def test_a_kind_with_many_results_shows_a_result_list_beside_a_kind_with_few(self):
         hits = lambda count: ''.join(f'<div class="hit"><img src="{n}.png"><h3>Hit {n}</h3><p>words</p></div>'
