@@ -27,6 +27,48 @@ PRICING = ('<body><app-root><header></header><main><price-table><div class="plan
 PLAIN = '<body><main><h1>About</h1><p>words</p></main></body>'
 
 
+def boot(columns):
+    return (f'<body><header><nav></nav></header><main><div class="container"><div class="row">{columns}'
+            '</div></div></main><footer></footer></body>')
+
+
+def app(content):
+    return ('<body><div id="root"><div class="app"><header><input type="search"></header><div class="layout">'
+            f'<div class="content">{content}</div></div></div></div></body>')
+
+
+def utility(content):
+    return (f'<body><header></header><main><div class="mx-auto max-w-7xl"><div class="grid gap-8">{content}'
+            '</div></div></main></body>')
+
+
+def card(opening, closing='div'):
+    return f'<{opening}><img src="x.png"><h3>Name</h3><p>words</p></{closing}>'
+
+
+def field(name):
+    return f'<div class="mb-3"><label>{name}</label><input name="{name}"></div>'
+
+
+SAME_WRAPPERS = {
+    'bootstrap': {
+        '/': boot('<div class="col-12"><h1>Hi</h1><p>words</p><a>Go</a></div>' + 3 * card('div class="col-md-4"')),
+        '/product': boot('<div class="col-md-6"><img src="a.png"><img src="b.png"></div><div class="col-md-6">'
+                         '<h1>Shoe</h1><p>words</p><form><select></select><button>Add</button></form></div>'),
+        '/blog': boot('<div class="col-lg-8"><article><h1>Post</h1><p>a</p><h2>b</h2><p>c</p></article></div>'),
+        '/checkout': boot(f'<div class="col-md-8"><h1>Pay</h1><form>{field("a")}{field("b")}{field("c")}'
+                          '<button>Pay</button></form></div>')},
+    'app without main': {
+        '/': app('<div class="hero"><h1>Hi</h1><p>words</p></div><div class="cards">'
+                 + 3 * card('div class="card"') + '</div>'),
+        '/settings': app(f'<h1>Settings</h1><form>{field("a")}{field("b")}{field("c")}</form>'),
+        '/feed': app('<h1>Feed</h1><div class="feed">' + 4 * card('article class="post"', 'article') + '</div>')},
+    'utility classes': {
+        '/': utility('<div><h1>Ship faster</h1><p>words</p><a>Start</a></div><div><img src="hero.png"></div>'),
+        '/pricing': utility(3 * '<div class="rounded-lg p-6"><h3>Plan</h3><p>$</p><ul><li>one</li></ul>'
+                            '<button>Buy</button></div>')}}
+
+
 def entry(address, resource, text='', method='GET', at=0):
     return {'startedDateTime': f'2026-01-02T10:00:00.{at:03d}Z', 'time': 5, '_resourceType': resource,
             'request': {'method': method, 'url': address, 'headers': []},
@@ -123,6 +165,29 @@ class Layouts(Run):
         merged = [t for t in self.analyze()['run']['templates'] if len(t['pages']) > 1]
         self.assertEqual(merged, [{'template': '/second (+1 kind)', 'pages': ['p2', 'p10'],
                                    'kinds': {'/second': ['p2'], '/tenth': ['p10']}}])
+
+    def test_one_set_of_wrappers_around_different_content_is_not_one_layout(self):
+        for case, pages in SAME_WRAPPERS.items():
+            with self.subTest(case):
+                self.setUp()
+                for path, rendered in pages.items():
+                    self.page(path, rendered)
+                self.assertEqual([t['pages'] for t in self.analyze()['run']['templates']],
+                                 [[f'p{n}'] for n in range(1, len(pages) + 1)])
+
+    def test_one_structure_with_other_text_and_more_of_the_same_is_one_layout(self):
+        section = '<section><h2>Part</h2><p>words</p></section>'
+        cards = lambda count: app('<h1>Shop</h1><div class="cards">' + count * card('div class="card"') + '</div>')
+        for case, first, second in (
+                ('sections', docs('<h1>A</h1>' + 2 * section), docs('<h1>B</h1>' + 5 * section)),
+                ('cards', cards(3), cards(9)),
+                ('product', SAME_WRAPPERS['bootstrap']['/product'],
+                 SAME_WRAPPERS['bootstrap']['/product'].replace('Shoe', 'Hat'))):
+            with self.subTest(case):
+                self.setUp()
+                self.page('/first', first)
+                self.page('/second', second)
+                self.assertEqual([t['pages'] for t in self.analyze()['run']['templates']], [['p1', 'p2']])
 
     def test_too_little_structure_or_another_host_keeps_kinds_apart(self):
         self.page('/about', PLAIN)
