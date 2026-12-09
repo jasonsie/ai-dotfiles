@@ -31,21 +31,22 @@ SENT, CLIENT, GONE, UNKNOWN = 'sent by the server', 'client only', 'gone after s
 
 def build(site: Site) -> dict:
     drafted = []
-    for template, members in site.templates:
-        page = site.by_id[members[0]['page']]
-        notes: list[str] = []
-        found = region_rows(site, page, template, notes)
-        found += repeated_rows(site, page, found)
-        found += react_rows(site, page, notes)
-        mark_deferred(site, page, found)
-        if page.unseen:
-            notes.append(f'{page.id}: what the server sent is unknown: {page.unseen}.')
-            for item in found:
-                item['server'] = UNKNOWN
-        for item in found[:ROWS]:
-            item.update(item.pop('cited').data())
-        drafted.append({'templates': [template], 'kinds': list(site.kinds[template]), 'page': page.id, 'pages': [m['page'] for m in members],
-                        'components': found[:ROWS], 'left_out': max(len(found) - ROWS, 0), 'notes': notes})
+    for template, _ in site.templates:
+        for kind, ids in site.kind_pages[template].items():  # kinds merged into one layout still differ below it
+            page = site.by_id[ids[0]]
+            notes: list[str] = []
+            found = region_rows(site, page, template, notes)
+            found += repeated_rows(site, page, found)
+            found += react_rows(site, page, notes)
+            mark_deferred(site, page, found)
+            if page.unseen:
+                notes.append(f'{page.id}: what the server sent is unknown: {page.unseen}.')
+                for item in found:
+                    item['server'] = UNKNOWN
+            for item in found[:ROWS]:
+                item.update(item.pop('cited').data())
+            drafted.append({'templates': [template], 'kinds': [kind], 'page': page.id, 'pages': list(ids),
+                            'components': found[:ROWS], 'left_out': max(len(found) - ROWS, 0), 'notes': notes})
     return {'templates': alike(drafted)}
 
 
@@ -55,7 +56,7 @@ def alike(drafted: list[dict]) -> list[dict]:
     for found in drafted:
         key = tuple((row['name'], row['kind'], row['server']) for row in found['components'])
         if key and key in merged:
-            merged[key]['templates'] += found['templates']
+            merged[key]['templates'] += [t for t in found['templates'] if t not in merged[key]['templates']]
             merged[key]['kinds'] += found['kinds']
             merged[key]['pages'] += found['pages']
         else:
