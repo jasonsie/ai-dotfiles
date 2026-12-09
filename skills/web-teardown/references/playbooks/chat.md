@@ -172,9 +172,11 @@ Ranked for a chat. The focus goes first ([README.md](README.md)); a dive with no
 | Raw WebSocket or event stream | none of these; read the message handler's `switch` on type |
 
 - **What it means:** connections per user and tab, fallbacks, heartbeat traffic, backoff.
-- **When the run cannot show it:** only the first three messages each way on a first load; none
-  from journey steps (a socket send looks like no request); array frames keep one element
-  (Socket.IO, Phoenix payloads lost); binary frames show as `<ArrayBuffer>`. Infer from code.
+- **When the run cannot show it:** only the first three messages each way on a first load; from
+  journey steps only what the page sent (`sent in steps`, `step shapes`; each cut at 2,048
+  characters, 500 per document, past that `step sends not logged`), not what it received; array
+  frames keep one element (Socket.IO, Phoenix payloads lost); binary frames show as
+  `<ArrayBuffer>`. Infer from code.
 
 ### Ordering and catch-up
 

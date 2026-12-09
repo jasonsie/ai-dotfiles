@@ -58,7 +58,8 @@ folder.
 - A step's calls in the API answer ([api.md](api.md)): an `endpoint`, operation or procedure a
   step called has its request and response shapes as a load's calls do, `in-steps` (how many of its
   calls steps made) and, when only a step called it, the source `journey step <id>`; a `websocket`
-  has `sent in steps` and `step shapes`. So a `PUT`, a `PATCH` or a socket message sent on a click
+  has `sent in steps` and `step shapes`, and `step sends not logged` where the recorder's log (500
+  sends per document) was full. So a `PUT`, a `PATCH` or a socket message sent on a click
   scores the product markers too.
 - A step's requests, each with what asked for it: `web-teardown inspect timeline <step>` (a step
   id such as `j01/s02`). `inspect why <url>` walks from a request only a step made, through the

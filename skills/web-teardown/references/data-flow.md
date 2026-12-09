@@ -45,7 +45,8 @@ evidence. It is the recipe for this deep dive and its verdict line ([report.md](
   visit). A key computed at run time does not show. Empty storage that no such script reads writes
   no item.
 - `polling`: an endpoint called three or more times at an even pace during the load.
-- `channel`: each WebSocket and event stream the API answer found, with message counts and shapes.
+- `channel`: each WebSocket and event stream the API answer found, with message counts and shapes
+  (and `sent in steps` with `step shapes`, what journey steps sent).
 - `step-flow`: each journey step as action → requests → change. Flags: `requests` (API calls),
   `writes` (POST, PUT, PATCH, DELETE), `repeated` (a call made three or more times in one step,
   often a poll), `navigation`, `text change`, `storage added` and `removed`, `cookies added` and
