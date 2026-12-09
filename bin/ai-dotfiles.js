@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// `npx ai-dotfiles init`, typed in an empty folder, writes a person's folder with this package's own installer.
 // `npx ai-dotfiles [check]`, typed in a person's folder: fetch the installer config.json names, and each plugin that
 // does not exist yet, into a temporary folder laid out as a bundle; run that installer's install.sh on this folder;
 // remove the temporary folder, whatever happened. Kept thin: what a run does is install.sh's; this only fetches.
@@ -9,15 +10,19 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const USAGE = 'usage: npx ai-dotfiles [check]';
+const USAGE = 'usage: npx ai-dotfiles [init|check]';
 
 class OneLine extends Error {}
 
 function main(argv) {
   if (process.platform === 'win32') throw new OneLine('Windows is not supported; run it in WSL');
   const command = argv[0] ?? 'run';
-  if (argv.length > 1 || !['run', 'check'].includes(command)) throw new OneLine(USAGE);
+  if (argv.length > 1 || !['init', 'run', 'check'].includes(command)) throw new OneLine(USAGE);
   const person = process.cwd();
+  if (command === 'init') {  // no config.json names an installer yet: this package is the one
+    const own = spawnSync('sh', [path.join(__dirname, '..', 'install.sh'), 'init'], { cwd: person, stdio: 'inherit' });
+    return own.status ?? 1;
+  }
   const installer = readConfig(person).installer;
   if (!installer?.source || !installer?.version) {
     throw new OneLine('config.json names no installer: "installer": {"source": "…", "version": "…"}');

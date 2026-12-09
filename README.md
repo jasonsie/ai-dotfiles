@@ -14,6 +14,26 @@ skill list to taste.
 - Notes for AI agents editing this repo: [AGENTS.md](AGENTS.md)
 - Third-party code and docs it ships: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
 
+## Try the new installer
+
+A new installer is being built beside the old one ([spec #191](https://github.com/jasonsie/ai-dotfiles/issues/191)).
+It sets up your AI tools from a folder you own, your config folder. You need Node with npm, Python 3.11 or
+newer as `python3`, and `git`. Three commands take you from nothing to a first run:
+
+```bash
+mkdir my-config && cd my-config
+npx ai-dotfiles init        # writes config.json, rules.md and home/ from what this machine has
+npx ai-dotfiles             # shows the plan, waits for Enter when it replaces a file, then writes
+```
+
+`init` names the apps it finds, turns every core feature on and adds no plugin. Its `rules.md` is the first
+global rules file it finds. Its `home/` holds your Ghostty, Herdr and Neovim config. Run `npx ai-dotfiles check`
+to see the plan without writing anything. Every field of the folder is in
+[docs/helper-folder.md](docs/helper-folder.md).
+
+The package is not on npm yet, and its first release tag, `v0.1.0`, is not made. Until then the commands above
+stop at the fetch.
+
 ## What it manages
 
 | Source in this repo | What it holds | Where it lands |

@@ -45,6 +45,16 @@ Each step keeps the requests it caused (from the browser's request log, cleared 
   (History API calls, named), `address change` or `none`; the address and title before and after;
   the API calls it caused, labelled as in the API answer; telemetry beacons; documents loaded;
   cookies and storage keys added or removed (names only); the text the page gained or lost.
+- `step`, flag `cards`: each repeated structure with its count before and after (`div.card 24 → 48`),
+  found as the design draft finds them. A growing count is infinite scroll or "load more"; a count that
+  stays flat while a scroll brings new content points to virtualization. Custom-element cards are not
+  counted: read those from `ab snapshot`.
+- `sign-in-wall`: a dialog that asks the visitor to sign in and blocks the page, `after the load` of a
+  page or appearing during a step (`scroll locked`, `clicks intercepted`, `password field`,
+  `provider buttons`). The `step` item then says `blocked`: `blocked by sign-in`, or `… since before
+  the step`. Write the journey as blocked by sign-in and cite the item in the coverage table. Name and
+  email forms are recognised by English "log in" or "sign in"; "sign up" beside an email field is taken
+  for a newsletter box, so a sign-up-only wall is missed. None found is no proof of no wall.
 - The same step seen by the other questions: `step-flow` (data flow: writes, `repeated` calls,
   `served by`), `navigation` and `chunks` (routing: History API calls, the route chunks a
   client-side step loaded), `hop` (authentication, for a sign-in journey).
@@ -93,7 +103,7 @@ step's anchor is its evidence id, and a request's is its method and path.
    between them.
 7. **Where it stopped.** The step before an order, a message or a settings change, and what the
    next step would send, from the code (`inspect code --find` the endpoint the button posts to),
-   marked inferred.
+   marked inferred. A journey a `sign-in-wall` stopped says "blocked by sign-in" and cites it.
 
 ## Journey shapes and their markers
 

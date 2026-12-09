@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse, urlsplit
 
-from . import Refusal, browser, discovery, fingerprints, hars, keyboard, redact, runs, trace
+from . import Refusal, browser, discovery, fingerprints, hars, keyboard, page_probes, redact, runs, trace
 from .paths import private_folder
 from .questions.auth_signals import bot_checks
 from .questions.code import map_reference, scripts
@@ -117,6 +117,7 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, tabbed: bool = F
     except (ValueError, KeyError, TypeError):
         problems.append('no rendered snapshot')
     problems += page_log(run, folder)  # before vitals loads the page again and its recorder starts over
+    page_probes.save_wall(run, folder / 'wall.json')
     jar = browser.run(run, ['--json', 'cookies'])
     try:
         cookies = json.loads(jar.stdout)['data']['cookies']

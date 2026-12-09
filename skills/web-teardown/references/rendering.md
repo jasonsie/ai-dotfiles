@@ -47,6 +47,11 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   `longest_wait_ms`, `last_task_end_ms`). With a hydration end, `looks_ready_ms` is how long the page
   looked ready before it was hydrated. Only tasks over 50 ms are counted, on the machine that ran the
   capture, with the cache `warm_after` says it had.
+- `images`: the rendered body's `<img>` elements, counted by `loading`, `decoding` and
+  `fetchpriority`, and how many carry `srcset`, `sizes`, `width and height`, or an inline
+  `placeholder colour`. `image-types`: the image responses of the first load by content type.
+  `lcp-element`: what painted largest on the first load (tag and id, its address and content type
+  when it is an image, its `loading` and `fetchpriority`).
 - `hint`: a candidate strategy computed from the rest. Confirm it or overrule it with your reasons.
 - `timeline`: one per page template. It names `anatomy/<page>/timeline.md` in the report folder
   (waterfall, request graph, bytes, every request with its trigger); the same as JSON is under
