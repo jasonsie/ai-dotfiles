@@ -278,7 +278,7 @@ MARKERS = (  # (type, marker id, weight, what it sees, how to find it)
         lambda n: n.tag == 'input' and (n.attrs.get('type') == 'search' or n.attrs.get('role') == 'searchbox'))),
     ('search', 'facets', 2, 'two or more filters beside the results', facets),
     ('search', 'result-list', 1, 'a list of results', lambda s: s.structures(
-        8, lambda row, found: any(SEARCH_QUERY.search(t) or '/search' in t for t in found['templates']))),
+        8, lambda row, found: any(SEARCH_QUERY.search(t) or '/search' in t for t in found['kinds']))),
 )
 
 

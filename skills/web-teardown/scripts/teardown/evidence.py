@@ -1,7 +1,7 @@
 """Evidence: numbered facts per question, written as JSON (for the agent and the tests) and Markdown.
 
 Ids run E1, E2, ... across the questions in the report's order, so the report cites one sequence.
-What repeats across the pages of one template is one item: the reading most pages share, how many
+What repeats across the pages of one template (one layout) is one item: the reading most pages share, how many
 pages it was read on, and the pages that read differently.
 Every value here has passed redaction; nothing in it may name a secret.
 """
@@ -150,10 +150,14 @@ def template_table(run: dict) -> list[str]:
     addresses = {page['page']: page['url'] for page in run['pages']}
     lines = ["A row of a template stands for its pages: ×n counts the pages it was read on, and `differs on` names "
              'those that read otherwise (all of them in evidence.json).', '',
-             '| Template | Pages | First address |', '|---|---|---|']
-    lines += [f"| {cell(t['template'])} | {' '.join(t['pages'])} | {cell(addresses[t['pages'][0]])} |"
+             '| Template | Kinds of address (pages) | Pages | First address |', '|---|---|---|---|']
+    lines += [f"| {cell(t['template'])} | {cell(kinds(t))} | {' '.join(t['pages'])} | {cell(addresses[t['pages'][0]])} |"
               for t in run['templates']]
     return lines + ['']
+
+
+def kinds(template: dict) -> str:
+    return '; '.join(f"{kind} ({' '.join(pages)})" for kind, pages in template['kinds'].items())
 
 
 def page_cell(item: dict) -> str:

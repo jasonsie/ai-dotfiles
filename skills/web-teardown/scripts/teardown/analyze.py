@@ -9,7 +9,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import Refusal, addresses, anatomy, checks, design, fingerprints, openapi, page_extras, redact, runs, step_timeline, step_traffic, timeline, tools
+from . import (Refusal, addresses, anatomy, checks, design, fingerprints, layouts, openapi, page_extras, redact, runs,
+               step_timeline, step_traffic, timeline, tools)
 from .evidence import Evidence
 from .files import read_json
 from .paths import state_root
@@ -63,9 +64,9 @@ def analyze(run_name: str | None) -> int:
                    **({'redirected': True} if addresses.moved(p) else {}),
                    **({'warm_after': p['warm_after']} if p.get('warm_after') else {})} for p in pages],
     }
-    templates = {name: [p['page'] for p in members] for name, members in addresses.page_templates(pages)}
-    summary['templates'] = [{'template': name, 'pages': ids} for name, ids in templates.items()]
-    evidence.merge(templates)
+    summary['templates'] = [{**found, 'pages': [p['page'] for p in found['pages']]}
+                            for found in layouts.grouped(run, pages)]
+    evidence.merge({found['template']: found['pages'] for found in summary['templates']})
     report = Path(notes['report_dir'])
     questions = evidence.write(run / 'evidence.json', report / 'evidence.md', summary)
     total = sum(len(items) for items in questions.values())

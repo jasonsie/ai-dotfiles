@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .. import addresses, dom, hars, redact, regions
+from .. import dom, hars, layouts, redact, regions
 from ..files import read_json
 from ..questions import api
 from ..questions.code import scripts as script_entries
@@ -60,7 +60,9 @@ class Site:
         self.run, self.notes, self.questions = run, notes, questions
         self.quote = not (notes.get('sign_in') or notes.get('signed_in'))
         records = read_json(run / 'capture/pages.json') or []
-        self.templates = addresses.page_templates(records)
+        grouped = layouts.grouped(run, records)
+        self.templates = [(found['template'], found['pages']) for found in grouped]
+        self.kinds = {found['template']: list(found['kinds']) for found in grouped}
         template_of = {page['page']: name for name, members in self.templates for page in members}
         self.pages = [Page(run, record, template_of[record['page']]) for record in records]
         self.by_id = {page.id: page for page in self.pages}

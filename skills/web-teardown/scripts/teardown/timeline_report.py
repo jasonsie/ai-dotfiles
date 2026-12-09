@@ -25,6 +25,7 @@ def markdown(found: dict) -> str:
         lines += ['First load (trace) milestones: ' + ', '.join(f"{name.replace('_', ' ')} {ms:g} ms"
                                              for name, ms in sorted(found['milestones'].items(), key=lambda m: m[1])) + '.', '']
     lines += ['## Waterfall', '', *timeline_graphs.waterfall(found),
+              '## Trimmed request graph', '', *trimmed_words(found), *timeline_graphs.trimmed_graph(found),
               '## Request graph', '', 'Solid edges were observed; dashed ones are inferred, or have no seen origin.', '',
               *timeline_graphs.request_graph(found),
               '## Bytes', '', *cache_weights(found), *timeline_graphs.bytes_graphs(found),
@@ -48,6 +49,14 @@ def markdown(found: dict) -> str:
         lines += [f"- at {task['start_ms']:g} ms, {task['ms']:g} ms" for task in found['long_tasks']]
         lines.append('')
     return '\n'.join(lines)
+
+
+def trimmed_words(found: dict) -> list[str]:
+    words = ('The document, the render-blocking resources, the API calls (no beacons or telemetry) and what each '
+             "waits on, by its trigger; the full graph is below. Edges read as the full graph's.")
+    if not found['traced']:
+        words += ' Not traced: which resources block rendering is unknown, so none is kept for that.'
+    return [words, '']
 
 
 def cache_weights(found: dict) -> list[str]:

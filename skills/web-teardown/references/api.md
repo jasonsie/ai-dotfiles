@@ -115,6 +115,8 @@ one line per host. Every fact gets its anchor ([report.md](report.md), "Anchors"
    paint, the main script's end), and what led there: the bootstrap, a route's resolver or
    component, a deferred block, a timer (`polling`), or a person's action (a journey `step`).
    Write it as a cause: "at bootstrap, from the version picker's resource", not "at 543 ms".
+   A server render's call that the browser replays is a data-flow `transfer-cache` item: cite it
+   for the endpoint it names, with whether the first load asked for that address too.
 5. **What it sends: credentials and headers.** Start from the endpoint's `credential-headers`,
    `accept`, `content-type` and `preflight`. The HAR holds request headers except `Cookie`;
    cookies come from `cookies.json` (see [authentication.md](authentication.md)). Per call, say
@@ -162,8 +164,9 @@ What to `--find` in the code at the call site, and what each choice implies.
   one message per call in start order, labelled with the endpoint and its trigger (file and line),
   a `Note` for the cause (bootstrap, deferred block, a click) and for the client cache when it
   answers without the network. This is the deep dive's required graph.
-- **The request graph** (generated, `timeline.md`), trimmed to the document, the scripts on the
-  path, and the calls: it shows which chunk asked for which endpoint.
+- **The trimmed request graph** (generated, `timeline.md`): the document, render-blocking
+  resources, the calls and what they wait on, so which chunk asked for which endpoint. Cut it
+  further to the part you explain, and link the full "Request graph" in the same file.
 - **API hosts** (`flowchart LR`) when several meet: the page, each host with its style and
   credential, and the live channels; dashed for shipped but not seen.
 

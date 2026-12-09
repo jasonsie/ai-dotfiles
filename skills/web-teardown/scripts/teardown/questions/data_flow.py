@@ -1,6 +1,7 @@
 """Data flow: where a page's data comes from, where it is held and how it reaches the page.
 
-What the server embedded in its HTML (hydration payloads, by shape), the state and client-cache
+What the server embedded in its HTML (hydration payloads, by shape, and the requests a transfer cache
+replays), the state and client-cache
 libraries the code and fingerprints found, client storage by key names, endpoints polled on a timer,
 live channels, and each journey step as action, requests and change. Every value is cut to names
 and shapes: a payload's keys and types, a store's slice names, never a value. The analysis adds up
@@ -15,14 +16,14 @@ import json
 from pathlib import Path
 from statistics import median
 import re
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, unquote, urldefrag, urlencode, urljoin, urlsplit, urlunsplit
 
-from .. import dom, hars, loading, redact
+from .. import dom, hars, loading, redact, regions
 from . import api, flows
 from .security_headers import main_document, source
 
 QUESTION = 'data-flow'
-KINDS = {'hydration', 'state-library', 'client-cache', 'storage', 'polling'}
+KINDS = {'hydration', 'transfer-cache', 'state-library', 'client-cache', 'storage', 'polling'}
 ASSIGNMENT = re.compile(r'(?:window|self|globalThis)\.(__[A-Za-z0-9_]+)\s*=\s*')
 STATE_NAME = re.compile(r'STATE|DATA|STORE|PROPS|CONTEXT|CACHE|^__(?:NUXT|remixContext|staticRouterHydrationData)__?$', re.I)
 FLIGHT = re.compile(r'self\.__next_f\.push\(')
@@ -52,8 +53,13 @@ EMBEDDED_BY = {  # what of a page the server filled for a library: (a payload's 
     'Apollo Client': (r'APOLLO', r'^(?:initialApolloState|apolloState|__APOLLO_STATE__)'),
     'TanStack Query': ('', r'^dehydratedState'), 'Vuex': (r'INITIAL_STATE|NUXT', ''), 'Pinia': (r'NUXT|PINIA', '')}
 ID_PART = re.compile(r'[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|\d{5,}|[^@\s:]+@[^@\s]+\.[a-z]{2,}', re.I)
+ACCESS_KEY_ID = re.compile(r'(?:AKIA|ASIA)[0-9A-Z]{16}')  # AWS: too short and plain for public_words
 POLL_CALLS, POLL_SPREAD, POLL_MIN_SECONDS = 3, 0.5, 0.5  # three calls, each gap within half the median, a median over 0.5 s
 KEYS_SHOWN = 20
+REPLAYS_FILED = 40  # a state payload can hold hundreds of answers
+ASKED = ('no request for this path', 'path requested on another origin',  # how a replayed address was found
+         'no request for this exact address', 'matched without its query', 'matched exactly')  # weakest first
+DEFAULT_PORTS = {'http': 80, 'https': 443}
 UNSEEN_TAGS = ('html', 'head', 'body', 'script', 'style', 'link', 'meta', 'noscript', 'template')
 
 
@@ -196,6 +202,67 @@ def hydration(html: str) -> list[tuple[str, str, dict]]:
     return found
 
 
+def transfer_entries(html: str) -> list[tuple[str, str, dict]]:
+    """(payload id, key, entry) of each HTTP response a state payload holds for the client to replay:
+    Angular's transfer cache keeps the body `b` and the address `u` it answered."""
+    parser = Scripts()
+    parser.feed(html)
+    found = []
+    for attributes, text in parser.found:
+        if (attributes.get('type') or '').lower() != 'application/json':
+            continue
+        value = parse(text)
+        for key, item in value.items() if isinstance(value, dict) else ():
+            if isinstance(item, dict) and 'b' in item and isinstance(item.get('u'), str):
+                found.append((attributes.get('id') or 'application/json', key, item))
+    return found
+
+
+def private_words(text: str) -> bool:
+    """Whether a path segment or query value holds an email, a token or key, or a long id."""
+    words = unquote(text)
+    return bool(ID_PART.search(words) or ACCESS_KEY_ID.search(words)) or regions.public_words(words) != words
+
+
+def replayed_address(address: str) -> str:
+    """A replayed address as it may be shown. The server made that call, so beyond redact.url its path
+    and query can name a person or a key: each such segment or value goes, the route's words stay."""
+    shown = redact.url(address)
+    if shown == redact.SECRET:
+        return shown
+    parts = urlsplit(shown)
+    path = '/'.join(redact.SECRET if private_words(segment) else segment for segment in parts.path.split('/'))
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    query = parts.query
+    if any(private_words(value) for _, value in pairs):
+        query = urlencode([(name, redact.SECRET if private_words(value) else value) for name, value in pairs], safe='<>')
+    return urlunsplit((parts.scheme, parts.netloc, path, query, parts.fragment))
+
+
+def place(address: str) -> tuple[tuple, str, str]:
+    """(origin, path, query) of an address, a default port and a trailing slash aside."""
+    parts = urlsplit(address)
+    port = None if parts.port == DEFAULT_PORTS.get(parts.scheme) else parts.port
+    return (parts.scheme, parts.hostname, port), parts.path.rstrip('/') or '/', parts.query
+
+
+def compared(replayed: tuple[tuple, str, str], requests: list[tuple[tuple, str, str]]) -> int:
+    """The index in ASKED of the closest request to a replayed address. The path alone is looked for too:
+    a server may call another host (localhost, an internal name) for what the browser asks the site."""
+    origin, path, query = replayed
+    if replayed in requests:
+        return ASKED.index('matched exactly')
+    if any((origin, path) == request[:2] for request in requests):
+        return ASKED.index('no request for this exact address' if query else 'matched without its query')
+    if any(path == request[1] for request in requests):
+        return ASKED.index('path requested on another origin')
+    return ASKED.index('no request for this path')
+
+
+def held_shape(body) -> str:
+    return redact.body_shape(body if isinstance(body, str) else json.dumps(body)) or 'string'
+
+
 def parse(text: str, start: int = 0):
     """The JSON object or list at `start`, or None when it is script code instead (a Nuxt 2 function call)."""
     try:
@@ -263,6 +330,7 @@ class Flow:
 
     def __init__(self):
         self.payloads: dict[str, dict] = {}
+        self.replays: dict[tuple[str, str], dict] = {}
         self.areas: dict[str, dict[str, dict]] = {'localStorage': {}, 'sessionStorage': {}}
         self.databases: dict[str, dict] = {}
         self.cookies: dict[str, dict] = {}
@@ -277,6 +345,7 @@ class Flow:
             for name, value, flags in hydration(html):
                 self.payloads.setdefault(name, {'page': page['page'], 'value': value, 'flags': flags,
                                                 'source': {'load': 'first', 'file': where}})
+        self.replayed(page, document, entries, server)
         for area, key, line in read_before_paint(server):
             self.reads[area].setdefault(key_name(key), {
                 'page': page['page'], 'source': {'load': 'first', 'file': 'server HTML (HAR)', 'line': line}})
@@ -293,6 +362,26 @@ class Flow:
                 'page': page['page'], 'httponly': bool(cookie.get('httpOnly')),
                 'source': {'load': 'first', 'file': 'cookies.json'}})
         self.polling(page, entries)
+
+    def replayed(self, page: dict, document: dict | None, entries: list[dict], server: str) -> None:
+        """Each transfer-cache entry with the request it replays, both as the server's HTML writes them,
+        and how that address compares with what the load that carried it asked for."""
+        base = document['request']['url'] if document else page['url']
+        asked = [urldefrag(entry['request']['url'])[0] for entry in entries]
+        requests = [place(url) for url in asked]
+        for payload_id, key, item in transfer_entries(server):
+            try:
+                address = urldefrag(urljoin(base, item['u']))[0]
+                replayed = place(address)
+            except ValueError:  # such as an unclosed IPv6 host or a port that is no number
+                continue
+            name = regions.public_words(f'{payload_id}')[:60]
+            shown = key if key.isdigit() else regions.public_words(key)[:80]  # Angular's key is a hash of the request
+            found = self.replays.setdefault((' '.join(filter(None, (name, shown))), replayed_address(address)), {
+                'page': page['page'], 'pages': [], 'requested': 0, 'key': shown, 'status': item.get('s'),
+                'body': held_shape(item['b']), 'source': {'load': 'first', 'file': f'server HTML (HAR) #{name}'}})
+            found['pages'] += [] if page['page'] in found['pages'] else [page['page']]
+            found['requested'] = max(found['requested'], compared(replayed, requests))
 
     def polling(self, page: dict, entries: list[dict]) -> None:
         """Endpoints the page called again and again at an even pace: a timer, not a user."""
@@ -320,6 +409,14 @@ class Flow:
 
         for name, found in self.payloads.items():
             add('hydration', name, found, found['value'], found['flags'])
+        rest = len(self.replays) - REPLAYS_FILED
+        for number, ((name, address), found) in enumerate(list(self.replays.items())[:REPLAYS_FILED]):
+            asked = ASKED[found['requested']]
+            add('transfer-cache', name, found, f"replays {address}; body {found['body']}; first load: {asked}",
+                {'key': found['key'], 'replays': address,
+                 'status': found['status'] if isinstance(found['status'], int) else None,
+                 'requested by the first load': asked, 'pages': found['pages'],
+                 **({'entries not filed': rest} if rest > 0 and not number else {})})
         for name, found in self.libraries(evidence):
             add(found['role'], name, found, found['value'], found['flags'])
         for label, found in self.areas.items():

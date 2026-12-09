@@ -53,7 +53,8 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   `lcp-element`: what painted largest on the first load (tag and id, its address and content type
   when it is an image, its `loading` and `fetchpriority`).
 - `hint`: a candidate strategy computed from the rest. Confirm it or overrule it with your reasons.
-- `timeline`: one per page template. It names `anatomy/<page>/timeline.md` in the report folder
+- `timeline`: one per kind of address; the kinds of one template merge into one item, whose
+  `differs` names each other kind's file. It names `anatomy/<page>/timeline.md` in the report folder
   (waterfall, request graph, bytes, every request with its trigger); the same as JSON is under
   `anatomy/<page>/` in the run's private folder. A trigger marked observed was seen by the
   recording, the trace or the page recorder; one marked inferred is where the address is written
@@ -72,8 +73,8 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   traced. On a page with this item, no trigger, blocking, priority or paint was measured by a trace:
   write its triggers as inferred (a page recorder's call excepted) and the missing timing as an open
   point with the reason.
-- `anatomy`, `render-context`, `bootstrap`, `client-only`: per page template (a kind of address
-  among the captured pages; the item's page is its first). `anatomy` names the folder
+- `anatomy`, `render-context`, `bootstrap`, `client-only`: read from the first page of each kind of
+  address, then merged per page template (a layout among the captured pages). `anatomy` names the folder
   `anatomy/<page>/` beside the report: `document.md` (first response, loading order, render markers,
   region tree with server and rendered text, inline payloads), `scripts.md` (who loaded each
   script, bootstrap and options, routes, deferred blocks, calls with lines) and `diff.md` (regions

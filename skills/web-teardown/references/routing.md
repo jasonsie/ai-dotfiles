@@ -36,6 +36,9 @@ by route. It is the recipe for this deep dive and its verdict line
   first level (`/api/core/*`, `/api/router/*`, … become `/api/*/*`). Single pages deeper down join such a shared kind, or
   one another where their names show one shape (`/cli/*/*`, `/api/aria/*/guide/aria/*`), and the
   sections' own pages become one kind too (`/guide/*`).
+- Page templates (`run.templates`, not an item): captured pages grouped by layout, each with its
+  `kinds`, the kinds of address under it and their pages. Several kinds in one template are
+  addresses the site lays out alike, a sign (inferred) that one route component serves them.
 - `final-address` (per page that ended elsewhere than asked): both addresses and what took it
   there (an HTTP redirect, a second document such as a redirect stub, or the History API with no
   document). The page stays under the template of the address asked for; `run.pages` marks it
@@ -64,9 +67,10 @@ Every fact gets its anchor ([report.md](report.md), "Anchors").
    link, page, crawl). Compare it with step 1: a declared route nobody reached is an open point; a
    kind with no declared route is served by a catch-all, by the server, or by a route table the
    run did not see.
-3. **A deep link.** How the server answers an address typed in directly. Compare the templates'
-   documents (`inspect anatomy` on two templates): distinct server text and render markers per
-   template mean one file or one render per route; the same document, size and `etag` for every
+3. **A deep link.** How the server answers an address typed in directly. Compare the documents of
+   two kinds of address (`inspect anatomy <kind>` on each; a kind shows its own first page, also
+   where one template holds both): distinct server text and render markers per
+   address mean one file or one render per route; the same document, size and `etag` for every
    address mean an SPA fallback (every path returns the shell, the client router decides). Note
    redirects in the timeline (3xx: trailing slash, locale, canonical host) with their status.
 4. **A move between pages.** The journey's `navigation` items (`full load`, `client-side`, `address
@@ -103,8 +107,8 @@ Every fact gets its anchor ([report.md](report.md), "Anchors").
 - **A client navigation** (`sequenceDiagram`, you draw it): click, router, `pushState`, chunk,
   data request, render. With no journey, draw it from the code and caption it inferred. This is
   the deep dive's required graph.
-- **The route tree** (`mindmap`, generated in `anatomy/routes.md` from the kinds of address): templates
-  with counts; mark declared-but-unreached routes in the label.
+- **The route tree** (`mindmap`, generated in `anatomy/routes.md` from the kinds of address): kinds of
+  address with counts; mark declared-but-unreached routes in the label.
 - **A deep link** (`flowchart LR`) when the server side matters: edge, then a file per route or a
   single fallback shell, then the client router.
 

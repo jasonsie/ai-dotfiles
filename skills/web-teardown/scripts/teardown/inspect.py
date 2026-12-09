@@ -11,8 +11,8 @@ from pathlib import Path
 import re
 from urllib.parse import urldefrag, urlsplit
 
-from . import (Refusal, a11y_inspect, addresses, anatomy, code_window, deferred_blocks, hars, markup, payloads, redact,
-               runs, script_roles, step_inspect, step_traffic, timeline_report)
+from . import (Refusal, a11y_inspect, addresses, anatomy, code_window, deferred_blocks, hars, layouts, markup, payloads,
+               redact, runs, script_roles, step_inspect, step_traffic, timeline_report)
 from .design import show
 from .files import read_json
 from .paths import state_root
@@ -117,7 +117,8 @@ class Analyzed:
         if pages is None:
             raise Refusal('nothing captured in this run')
         self.pages = pages
-        self.templates = addresses.page_templates(pages)
+        self.grouped = layouts.grouped(run, pages)
+        self.templates = [(found['template'], found['pages']) for found in self.grouped]
 
     def view(self, first: str, name: str) -> dict:
         found = read_json(self.run / 'anatomy' / first / f'{name}.json')
@@ -126,20 +127,25 @@ class Analyzed:
         return found
 
     def page(self, argument: str) -> dict:
-        """The page named by its id or address, else the first page of the template named."""
+        """The page named by its id or address, else the first page of the kind or template named."""
         _, first = self.resolve(argument)
         return next((page for page in self.pages
                      if argument == page['page'] or redact.url(argument) == redact.url(page['url'])), first)
 
     def resolve(self, argument: str) -> tuple[str, dict]:
-        """(template, its first page's record) for a page id, a template or a captured page's address."""
+        """(template, the record of the page analyzed for it): for a template, its first page; for a kind
+        of address, a page id or a captured page's address, the first page of that one kind."""
         wanted = redact.url(argument)
-        for template, members in self.templates:
-            for page in members:
-                known = {redact.url(address) for address in (page['url'], page.get('final_url') or page['url'])}
-                if argument in (page['page'], template) or wanted in known \
-                        or argument.startswith('/') and wanted in {urlsplit(address).path for address in known}:
-                    return template, members[0]
+        for found in self.grouped:
+            if argument == found['template']:
+                return argument, found['pages'][0]
+            by_id = {page['page']: page for page in found['pages']}
+            for (kind, ids), first in zip(found['kinds'].items(), layouts.kind_firsts(found)):
+                for page in map(by_id.get, ids):
+                    known = {redact.url(address) for address in (page['url'], page.get('final_url') or page['url'])}
+                    if argument in (page['page'], kind) or wanted in known \
+                            or argument.startswith('/') and wanted in {urlsplit(address).path for address in known}:
+                        return found['template'], first
         listed = '; '.join(f"{template} ({', '.join(p['page'] for p in members)})" for template, members in self.templates)
         raise Refusal(f'no page {wanted} in this run; its templates and pages: {listed}')
 
@@ -356,7 +362,8 @@ def named(argument: str, found: list[str]) -> list[str]:
 
 
 def why(analyzed: Analyzed, argument: str, page: str | None) -> list[str]:
-    chosen = [analyzed.resolve(page)] if page else [(template, members[0]) for template, members in analyzed.templates]
+    chosen = [analyzed.resolve(page)] if page else [(found['template'], first) for found in analyzed.grouped
+                                                    for first in layouts.kind_firsts(found)]
     loads = [(template, first['page'], analyzed.view(first['page'], 'timeline')) for template, first in chosen]
     for number, (template, first, found) in enumerate(loads):
         matched = named(argument, [row['url'] for row in found['requests']])
@@ -374,7 +381,7 @@ def why(analyzed: Analyzed, argument: str, page: str | None) -> list[str]:
         return lines
     read_from = ', '.join(first for _, first, _ in loads)
     raise Refusal(f'no request for {redact.url(argument)} in the load timelines of {read_from} '
-                  "(each covers its template's first page)")
+                  "(each covers the first page of one kind of address)")
 
 
 def chain(found: dict, document: dict, address: str) -> list[str]:
