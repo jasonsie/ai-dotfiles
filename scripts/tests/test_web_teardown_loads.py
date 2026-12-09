@@ -22,6 +22,9 @@ from teardown import browser, capture, crawl  # noqa: E402
 SITE = 'https://fixture.invalid'
 RUN = 'fixture.invalid-2026-01-02'
 ASSET = f'{SITE}/app.js'
+PRIVATE = ('/Users/fixture-person', 'person@fixture.invalid', 'FAKE-PASSWORD', 'FAKE-TOKEN')
+TOOL_SAID = (f'Error: spawn {PRIVATE[0]}/.local/share/tools/chrome ENOENT for {PRIVATE[1]} password={PRIVATE[2]} '
+             f'at {SITE}/?token={PRIVATE[3]}')
 
 
 def entry(url, kind='Document', mime='text/html', text='<p>hello</p>'):
@@ -36,7 +39,8 @@ def har(url):
 
 
 class Browser:
-    """Answers the capture's agent-browser calls; `trace` names what the trace does: ok, no-start or empty."""
+    """Answers the capture's agent-browser calls; `trace` names what the trace does: ok, no-start, slow-start,
+    no-stop, slow-stop, garbled or empty. A failing call says TOOL_SAID."""
 
     def __init__(self, trace='ok'):
         self.trace, self.url = trace, 'about:blank'
@@ -46,12 +50,17 @@ class Browser:
         if args[0] == 'open':
             self.url = args[1]
         elif args[:2] == ['trace', 'start']:
-            if self.trace == 'no-start':
-                code, err = 1, f'cannot trace in {run}/browser for {SITE}/?token=FAKE-TOKEN'
+            if self.trace in ('no-start', 'slow-start'):
+                code, err = (1 if self.trace == 'no-start' else 124), TOOL_SAID
         elif args[:2] == ['trace', 'stop']:
             sent = {'name': 'ResourceSendRequest', 'ts': 1000, 'pid': 1, 'tid': 1,
                     'args': {'data': {'url': self.url, 'resourceType': 'Document', 'requestId': 'r'}}}
-            Path(args[2]).write_text(json.dumps({'traceEvents': [] if self.trace == 'empty' else [sent]}))
+            if self.trace in ('no-stop', 'slow-stop'):
+                code, err = (1 if self.trace == 'no-stop' else 124), TOOL_SAID
+            elif self.trace == 'garbled':
+                Path(args[2]).write_text('{"traceEvents": [')
+            else:
+                Path(args[2]).write_text(json.dumps({'traceEvents': [] if self.trace == 'empty' else [sent]}))
         elif args[:3] == ['network', 'har', 'stop']:
             Path(args[3]).write_text(json.dumps(har(self.url)))
         elif args == ['get', 'url']:
@@ -146,15 +155,33 @@ class Traces(Case):
             self.assertNotIn('untraced', page)
 
     def test_the_capture_keeps_why_a_page_has_no_trace(self):
-        for trace, reason in (('no-start', 'the trace did not start'),
-                              ('empty', "the trace holds no request for the page's document")):
+        for trace, key, reason in (
+                ('no-start', 'no-start', 'the tool could not start the trace'),
+                ('slow-start', 'timed-out', 'the trace timed out'),
+                ('no-stop', 'no-stop', 'the tool could not stop the trace'),
+                ('slow-stop', 'timed-out', 'the trace timed out'),
+                ('garbled', 'unreadable', 'the trace file was unreadable'),
+                ('empty', 'no-document', "the trace holds no request for the page's document")):
             with self.subTest(trace=trace):
                 self.capturing(lambda: capture.capture([]), trace)
                 [page] = self.pages()
-                self.assertIn(reason, page['untraced'])
-                self.assertIn(f"{page['untraced']}, so triggers are only inferred", page['problems'])
-                self.assertNotIn(str(self.run_folder), page['untraced'])
-                self.assertNotIn('FAKE-TOKEN', page['untraced'])
+                self.assertEqual(page['untraced'], key)
+                self.assertIn(f'{reason}, so triggers are only inferred', page['problems'])
+                self.assertEqual(page.get('untraced_said'), TOOL_SAID if trace.startswith(('no-', 'slow-')) else None)
+
+    def test_what_the_tool_said_about_a_failed_trace_stays_in_the_private_folder(self):
+        for trace in ('no-start', 'no-stop'):
+            with self.subTest(trace=trace):
+                self.capturing(lambda: capture.capture([]), trace)
+                questions = self.analyze()
+                [missing] = [item for item in questions['rendering'] if item['kind'] == 'trace']
+                self.assertIn('not traced: the tool could not st', missing['value'])
+                shown = '\n'.join([(self.run_folder / 'evidence.json').read_text(),
+                                   (self.report / 'evidence.md').read_text(),
+                                   (self.report / 'anatomy/p01/timeline.md').read_text()])
+                for private in PRIVATE:
+                    self.assertNotIn(private, shown)
+                    self.assertIn(private, self.pages()[0]['untraced_said'])
 
     def test_a_failed_trace_leaves_no_earlier_summary_behind(self):
         self.capturing(lambda: capture.capture([]))
@@ -163,25 +190,39 @@ class Traces(Case):
 
     def test_a_page_with_no_trace_says_so_in_its_evidence_with_the_reason(self):
         self.page(1, '/', trace_summary=TRACED)
-        self.page(2, '/about', record={'untraced': f'the trace did not stop: {SITE}/?token=FAKE-TOKEN'})
+        self.page(2, '/about', record={'untraced': 'no-stop', 'untraced_said': TOOL_SAID})
         questions = self.analyze()
         [missing] = [item for item in questions['rendering'] if item['kind'] == 'trace']
         self.assertEqual((missing['page'], missing['flags']), ('p02', {'traced': False}))
-        self.assertIn('not traced: the trace did not stop', missing['value'])
-        self.assertIn('inferred, not measured', missing['value'])
+        self.assertEqual(missing['value'], 'not traced: the tool could not stop the trace; its triggers are inferred, '
+                         'not measured')
         timelines = {item['page']: item['flags'] for item in questions['rendering'] if item['kind'] == 'timeline'}
         self.assertNotIn('untraced', timelines['p01'])
-        self.assertIn('the trace did not stop', timelines['p02']['untraced'])
+        self.assertEqual(timelines['p02']['untraced'], 'the tool could not stop the trace')
         markdown = (self.report / 'anatomy/p02/timeline.md').read_text()
-        self.assertIn('Not traced (the trace did not stop', markdown)
-        self.assertNotIn('FAKE-TOKEN', json.dumps(questions) + markdown + (self.report / 'evidence.md').read_text())
+        self.assertIn('Not traced (the tool could not stop the trace)', markdown)
+
+    def test_a_reason_outside_the_list_is_never_quoted(self):
+        self.page(1, '/', record={'untraced': f'the trace did not stop: {TOOL_SAID}'})
+        [missing] = self.items('rendering', 'trace')
+        self.assertIn('not traced: the capture kept a reason this version does not know;', missing['value'])
+        shown = (self.run_folder / 'evidence.json').read_text() + (self.report / 'anatomy/p01/timeline.md').read_text()
+        for private in PRIVATE:
+            self.assertNotIn(private, shown)
 
     def test_an_older_capture_without_a_reason_still_says_why_it_can(self):
         self.page(1, '/')
         self.page(2, '/about', trace_summary=NOTHING)
         found = {item['page']: item['value'] for item in self.items('rendering', 'trace')}
-        self.assertIn('kept no trace of this load and no reason', found['p01'])
+        self.assertIn('kept no trace of this load and no reason (an older capture', found['p01'])
         self.assertIn("no request for the page's document", found['p02'])
+
+    def test_an_unreadable_trace_summary_is_not_blamed_on_an_older_capture(self):
+        self.page(1, '/', trace_summary=TRACED)
+        (self.run_folder / 'capture/p01/trace-summary.json').write_text('{"document":')
+        [missing] = self.items('rendering', 'trace')
+        self.assertEqual(missing['value'], "not traced: the page's trace summary was unreadable; its triggers are "
+                         'inferred, not measured')
 
 
 def traced(fcp=300, tasks=()):
@@ -228,10 +269,10 @@ class Readiness(Case):
         self.assertNotIn('looks_ready_ms', found['input-delay']['flags'])
 
     def test_what_was_not_recorded_is_not_measured_and_says_why(self):
-        self.page(1, record={'untraced': 'the trace did not start'})
+        self.page(1, record={'untraced': 'no-start'})
         self.page(2, '/about', page_log={'calls': []}, trace_summary=traced(fcp=None))
         questions = self.analyze()['rendering']
-        for page, hydration, delay in (('p01', 'the page recorder kept no log', 'no load trace (the trace did not start)'),
+        for page, hydration, delay in (('p01', 'the page recorder kept no log', 'no load trace (the tool could not start the trace)'),
                                        ('p02', 'recorded no hydration signals', 'no first contentful paint')):
             found = {item['kind']: item for item in questions if item['page'] == page}
             self.assertIn(hydration, found['hydration-end']['value'])

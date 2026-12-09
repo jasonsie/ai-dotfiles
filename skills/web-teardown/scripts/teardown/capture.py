@@ -103,7 +103,7 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, tabbed: bool = F
     finally:
         untraced = untraced or trace.keep_summary(run, folder)
     if untraced:
-        problems.append(f'{untraced}, so triggers are only inferred')
+        problems.append(f"{trace.REASONS[untraced['untraced']]}, so triggers are only inferred")
     har = folder / 'first.har'
     browser.run(run, ['network', 'har', 'stop', str(har)])
     if har.is_file() and not redact.scrub_har(har):  # a sign-in typed during the load must not rest on disk
@@ -157,7 +157,7 @@ def first_load(run: Path, folder: Path, url: str, mobile: bool, tabbed: bool = F
     problems += second_load(run, folder, url)
     files = sorted(p.name for p in folder.iterdir())
     return {'final_url': final or url, 'loads': ['first'] + (['second'] if 'second.har' in files else []), 'device': DEVICE if mobile else 'desktop',
-            'files': files, 'problems': problems, **({'untraced': untraced} if untraced else {})}
+            'files': files, 'problems': problems, **(untraced or {})}
 
 
 def page_log(run: Path, folder: Path) -> list[str]:

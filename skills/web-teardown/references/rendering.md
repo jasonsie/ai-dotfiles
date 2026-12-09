@@ -58,8 +58,11 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   cache was warm: `timeline.md` "Bytes" then says, by type, which requests and bytes came from the
   cache (also the flags `from_cache`, `cached_bytes`). A load without `warm_after` is cold only as
   far as the run knows: a journey or `ab` visit before `capture` warms the cache too.
-- `trace`: only on a page with no Chrome trace of its first load, with the reason (it did not start,
-  did not stop, held no document request, or an older capture skipped the page). Every other page was
+- `trace`: only on a page with no Chrome trace of its first load, with one fixed reason: the tool
+  could not start or stop the trace, the trace timed out, the trace file or the page's trace summary
+  was unreadable, the trace held no document request, an older capture skipped the page, or the
+  capture kept a reason this version does not know. What the tool itself said stays in the private
+  `pages.json`: it can hold paths and typed values, so never quote it. Every other page was
   traced. On a page with this item, no trigger, blocking, priority or paint was measured by a trace:
   write its triggers as inferred (a page recorder's call excepted) and the missing timing as an open
   point with the reason.
