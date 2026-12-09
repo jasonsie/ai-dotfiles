@@ -127,7 +127,9 @@ def app_plan(home, path, form, app, keys, fills, before, backups):
             try:
                 parse_json(text)
             except ValueError:  # read past its comments above; a write through the JSON data would drop them
-                raise ValueError('it holds comments, which a write would lose; remove them or the keys') from None
+                advice = ('remove them or the keys' if sets or filled
+                          else 'remove the comments, or take the key out of the file yourself')
+                raise ValueError(f'it holds comments, which a write would lose; {advice}') from None
         result = edited(text, form, {**sets, **filled, **restores}, unsets) if changed else text
     except ValueError as error:  # a value written across lines, too, which the line edits cannot take out
         return [Record('blocked', path, app, f'settings file not merged: {error}'.replace('\n', ' '))], before

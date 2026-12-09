@@ -1379,6 +1379,22 @@ class Settings(Folders):
         self.apply()
         self.assertEqual(self.settings_file('gemini').read_bytes(), mine)
 
+    def test_an_unset_in_a_commented_file_says_to_remove_the_key_not_the_config_keys(self):
+        self.settings_file('gemini').parent.mkdir(parents=True)
+        self.settings_file('gemini').write_text('{"ui": {}}')
+        self.want({'gemini': {'ui.theme': 'dark'}})
+        self.apply()
+        mine = b'{\n  // my banner\n  "ui": {"theme": "dark"}\n}\n'
+        self.settings_file('gemini').write_bytes(mine)
+        self.write_config(apps=['gemini'])  # config.json no longer names the key
+
+        [record] = [r for r in self.records() if r.path == '.gemini/settings.json']
+        self.assertEqual(record.action, 'blocked')
+        self.assertIn('remove the comments, or take the key out of the file yourself', record.detail)
+        self.assertNotIn('or the keys', record.detail)
+        self.apply()
+        self.assertEqual(self.settings_file('gemini').read_bytes(), mine)
+
     def test_a_failed_run_puts_the_settings_file_back(self):
         self.settings_file('claude-code').parent.mkdir(parents=True)
         self.settings_file('claude-code').write_text('{"theme": "dark"}')
