@@ -95,7 +95,9 @@ class ProductReadsEachKind(Run):
         self.page('/search?q=signals', docs('<h1>Results</h1><section>' + hits(9) + '</section>'))
         found = self.analyze()
         self.assertEqual(len(found['run']['templates']), 1)
-        product =json.loads((self.run_folder / 'design/product.json').read_text())['product']
+        written = json.loads((self.run_folder / 'design/components.json').read_text())['components']
+        self.assertEqual(list(written), ['templates'])  # each kind's own draft is for product, not a second copy on disk
+        product = json.loads((self.run_folder / 'design/product.json').read_text())['product']
         markers = {m['marker'] for ranked in product['ranking'] if ranked['type'] == 'search' for m in ranked['markers']}
         self.assertIn('result-list', markers)
 
