@@ -1,4 +1,5 @@
 """Iframe facts, structured prices and media manifests, through `web-teardown analyze`."""
+import base64
 import json
 import unittest
 
@@ -116,6 +117,16 @@ class Extras(unittest.TestCase):
         self.assertEqual(dash['flags']['protection'], ['Widevine'])
         media_type = next(r for r in self.teardown.product()['product']['ranking'] if r['type'] == 'media')
         self.assertIn('manifest', {m['marker'] for m in media_type['markers']})
+
+    def test_a_manifest_kept_as_base64_is_read(self):
+        run = Run(self)
+        run.page('/v', [document(f'{SITE}/v', '<html></html>')])
+        kept = entry('https://cdn.invalid/v/b.m3u8', text=base64.b64encode(MEDIA.encode()).decode(),
+                     mime='application/x-mpegurl')
+        kept['response']['content']['encoding'] = 'base64'
+        run.step('play', [kept])
+        found = by_name(run.analyze()['api'], 'media-manifest')['https://cdn.invalid/v/b.m3u8']
+        self.assertEqual(found['flags']['segments'], 2)
 
     def test_no_fixture_value_leaks(self):
         self.assertNotIn(SECRET, self.teardown.written())

@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import base64
 from collections import Counter
 import json
 from pathlib import Path
@@ -217,6 +218,16 @@ def add_prices(evidence, rendered: dom.Node, server: dom.Node, page: str, source
                      flags=flags, source=source)
 
 
+def body_text(content: dict) -> str | None:
+    text = content.get('text')
+    if not text or content.get('encoding') != 'base64':
+        return text
+    try:
+        return base64.b64decode(text).decode('utf-8', 'replace')
+    except ValueError:
+        return None
+
+
 def add_manifests(evidence, entries: list[dict], page: str, load: str) -> None:
     known = {item['name'] for item in evidence.items['api'] if item['kind'] == 'media-manifest'}
     for entry in entries:
@@ -228,7 +239,7 @@ def add_manifests(evidence, entries: list[dict], page: str, load: str) -> None:
         if not (hls or DASH_TYPE in mime or ending) or address in known:
             continue
         known.add(address)
-        text = content.get('text') if content.get('encoding') != 'base64' else None
+        text = body_text(content)
         value, flags = (hls_facts if hls else dash_facts)(text) if text else (
             f"{'HLS playlist' if hls else 'DASH manifest'}: its body was not kept", {})
         evidence.add('api', kind='media-manifest', page=page, name=address, present=True, value=value,
