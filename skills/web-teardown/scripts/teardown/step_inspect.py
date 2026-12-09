@@ -33,8 +33,9 @@ def why(analyzed, argument: str, templates: set[str]) -> list[str]:
         if matched and template in templates:
             load = analyzed.view(first['page'], 'timeline')
             rows = [{**row, 'n': n} for n, row in enumerate(load['requests'] + before + view['requests'], 1)]
+            other = '' if first['page'] == view['page'] else f"; the chain starts from the first load of {first['page']}"
             return [f"why {timeline_report.short(matched[0], '')}",
-                    f"journey step {view['step']}, taken on {first['page']}, template {template}",
+                    f"journey step {view['step']}, taken on {view['page']}, template {template}{other}",
                     *inspect.chain({**load, 'requests': rows}, analyzed.view(first['page'], 'document'), matched[0])]
         before += view['requests']
     return []

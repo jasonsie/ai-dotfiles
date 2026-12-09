@@ -30,6 +30,14 @@ class StepChunk(unittest.TestCase):
         self.assertIn('2. /main.js', shown)
         self.assertIn('navigation', shown)
 
+    def test_why_names_the_page_the_step_began_on(self):
+        teardown = Run(self)
+        for number in (1, 2):
+            teardown.page(f'/item/{number}', [document(f'{SITE}/item/{number}', '<html><body></body></html>')])
+        teardown.step('buy', [script(f'{SITE}/buy.js', 'buy()', at=9)], path='/item/2')
+        teardown.analyze()
+        self.assertIn('taken on p02', teardown.command('inspect', 'why', 'buy.js'))
+
     def test_an_unknown_step_is_refused(self):
         shown = self.teardown.command('inspect', 'timeline', 'j09/s01', code=2)
         self.assertIn(self.step, shown)
