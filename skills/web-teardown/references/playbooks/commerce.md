@@ -26,6 +26,7 @@ part 1 leans on it.
 | `cart-route` | 3 | a kind of address, visited or only linked, with a path segment `cart`, `basket`, `bag` or `checkout` | the address is the shop's; `/cart.js` and `/checkouts/…` do not match |
 | `add-to-cart` | 3 | the feature "add to the cart" (a button saying so in English, German, French, Spanish, Italian, Portuguese, Dutch, a Nordic language, Polish, Turkish, Russian, Japanese, Chinese or Korean; a form posting to `/cart/add`; a control whose id, class, name or test id says add-to-cart) or "check out" (a button saying "checkout", "check out" or "place order", or starting "buy", or a `/checkout` address) | the button's anchor: a "Buy tickets" link-like button or a markup name on a hidden control is no cart |
 | `prices` | 2 | three or more elements on one page, outside `pre` and `code`, whose own text holds a price (`$`, `€`, `£`, `¥` before digits, or a decimal amount before `€`, `USD`, `EUR`, `GBP`) | the prices are for goods on sale, not a pricing table or an article's figures |
+| `structured-prices` | 2 | a `price` item: prices in JSON-LD offers or microdata | they price goods on sale, not a software plan or an event |
 | `payment-sdk` | 2 | a stack item whose name matches Stripe, PayPal, Adyen, Braintree or Klarna, or a technology in the "Payment processors" category, unless only the security policy names its host (`allowed-only`) | a script or a payment-brand badge is not a checkout; donations and subscriptions use the same SDKs |
 | `shop-platform` | 3 | a technology in the "Ecommerce" category | name the platform; a generic cart or shopping widget is weaker than the platform itself |
 | `cart-api` | 2 | an `endpoint` with a path segment `cart`, `checkout`, `order` or `orders` | the call is the shop's; `/cart.js` and `/carts/…` do not match, so read the endpoint list |
@@ -36,8 +37,10 @@ The draft cannot score these; look for them yourself:
   `/wp-json/wc/store/`; Magento `/rest/…/guest-carts`; Salesforce `/on/demandware.store/`.
 - **Controls the English phrases miss:** an "Add" or icon button, a link styled as a button, a
   shop in another language.
-- **Product data without JSON-LD** (microdata, `product:price:amount` meta tags): the analyzer
-  records neither; infer from the platform and pages, and mark it inferred.
+- **Product data in meta tags** (`product:price:amount`): the analyzer records JSON-LD and
+  microdata prices (`price` items), not these; infer from the platform and pages, marked inferred.
+- **Writes made on a click:** a cart `POST`, `PUT` or `PATCH` a journey step made is an `endpoint`
+  with `in-steps`; walk the cart journey for it.
 - **A cart held only in the browser:** `storage` keys or cookie names saying `cart` or `basket`.
 
 ## Defining constraints
@@ -183,10 +186,10 @@ and `availability`); `inspect diff <page>` (is the buy box added by scripts); `d
 structured and shown prices can drift, and how variants are addressed (`?variant=`, a path each)
 with the `canonical` that folds them.
 
-**When the run cannot show it:** the analyzer records no server-HTML price text and no JSON-LD
-values. Infer "price in the HTML" from an `Offer` entity with a `price` field read from the server
-HTML and a server-sent buy box, and mark it inferred. Pages served differently to bots, and
-whether the two prices agree, are open points.
+**When the run cannot show it:** the `price` items give the structured prices and whether the
+server HTML holds them (`in server HTML`), not the price text on screen: compare the two by hand
+(`inspect diff`). A signed-in run keeps no price values. Pages served differently to bots are an
+open point.
 
 ### Cart state
 
@@ -269,7 +272,9 @@ reads `Cache-Control` only; read `CDN-Cache-Control` in `inspect anatomy`; the a
 A provider keeps card fields in an **iframe** (a page inside the page) from its own origin, which
 the shop's scripts cannot read.
 
-**Look in:** `third-party` and `technology` items on product, cart and checkout templates;
+**Look in:** `iframe` items (each frame's origin, `party`, `sandbox` and `allow`; a checkout step's
+frames have the source `journey step <id>`); `third-party` and `technology` items on product, cart
+and checkout templates;
 `inspect timeline <page>`; the `content-security-policy` `header` (and report-only and `meta`) for
 `frame-src`, `script-src`, `connect-src`; `permissions-policy` (`payment`); `sri`; `inspect code
 <script> --find` `elements.create`, `confirmPayment`, `AdyenCheckout`, `paypal.Buttons`,

@@ -26,8 +26,8 @@ leans on it.
 | `editor-markup` | 4 | the feature "edit rich text" (a class `ProseMirror`, `ql-editor`, `DraftEditor-root` or `tiptap`, or a `data-slate-editor` or `data-lexical-editor` attribute) or "edit code" (a class `cm-editor`, `CodeMirror`, `monaco-editor` or `ace_editor`) on a rendered page | the editor holds the user's document; a docs site's live code sample or a comment box is one widget |
 | `editor-library` | 2 | a stack item whose name holds, as a whole word, `prosemirror`, `slate`, `lexical`, `quill`, `codemirror`, `monaco`, `tiptap`, `ckeditor`, `tinymce` or `draft.js`, or a technology in the category "Rich text editors" | what the library is for on this page: a code viewer or a comment box is not the product |
 | `contenteditable` | 2 | an element on a rendered page with `contenteditable` empty, `true` or `plaintext-only` | its size and role; a one-line composer is a [chat](chat.md) or comment signal |
-| `operations-socket` | 4 | a WebSocket or event stream with a message shape that has a key `op`, `ops`, `operation`, `operations`, `delta`, `steps`, `revision`, `clientid` or `awareness` | the messages change the document; its misses are listed under "Operation transport" |
-| `autosave` | 2 | any `endpoint` with method `PUT` or `PATCH`, on any host, seen in a page's load | the call carries document content, not a preference or a telemetry ping |
+| `operations-socket` | 4 | a WebSocket or event stream with a message shape, among its samples or those journey steps sent (`step shapes`), that has a key `op`, `ops`, `operation`, `operations`, `delta`, `steps`, `revision`, `clientid` or `awareness` | the messages change the document; its misses are listed under "Operation transport" |
+| `autosave` | 2 | any `endpoint` with method `PUT` or `PATCH`, on any host, seen in a page's load or in a journey step (`in-steps`) | the call carries document content, not a preference or a telemetry ping |
 | `canvas` | 1 | a `canvas` element (the feature "see canvas graphics") | the canvas is the editing surface, not a chart or an effect |
 
 The draft cannot score these; look for them yourself: an editor drawn without those classes (a

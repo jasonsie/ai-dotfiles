@@ -33,7 +33,8 @@ values. It is the recipe for this deep dive and its verdict line ([report.md](re
   and `edge` (the CDN's status
   and age), `credential-headers` (names only; the recording holds no `Cookie` header), `accept`, `content-type` and `preflight` (`yes, recorded`; `needed for its … (inferred)` when
   the request's method or headers call for one the recording does not hold; or `no`). Where
-  calls differ, `trigger` and `edge` list up to three.
+  calls differ, `trigger` and `edge` list up to three. Calls a journey step made count too:
+  `in-steps` says how many, and an endpoint only a step called has the source `journey step <id>`.
 - `error-shape`: the body shape of each error status an endpoint returned, flagged when it is
   RFC 9457 problem details (`application/problem+json`).
 - `convention`: versioning (path, header, query, media type), pagination (page number, offset,
@@ -50,7 +51,14 @@ values. It is the recipe for this deep dive and its verdict line ([report.md](re
 - `grpc-web-method`: each service and method.
 - `websocket`: each connection the page recorder saw (the HAR holds none), what speaks over it
   (GraphQL over WebSocket, Socket.IO, Phoenix, SignalR, Action Cable, Pusher, Ably), message
-  counts each way and up to four message shapes.
+  counts each way and up to four message shapes. `sent in steps` counts the messages journey
+  steps sent, with their shapes in `step shapes`.
+- `media-manifest`: each HLS playlist and DASH manifest fetched, by a load or by a step such as a
+  play click (its source says which), cut to its facts. HLS multivariant: variants, the resolution
+  range, codec families, audio and subtitle tracks. HLS media playlist: segments, target duration,
+  `encryption` (the key method), `ended` (on demand) or open (live), fragmented MP4. DASH: static or
+  dynamic, representations, resolutions, codecs, `protection` (Widevine, PlayReady, FairPlay). No
+  address written inside a manifest is kept.
 - `event-stream`: each server-sent event stream, its event types with counts and data shapes.
 - `telemetry`: analytics, error and speed beacons by host, kept apart from the API.
 - `schema` (extra checks only): what one standard introspection request to each GraphQL endpoint
