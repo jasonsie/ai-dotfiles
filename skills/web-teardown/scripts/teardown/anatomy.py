@@ -1,6 +1,7 @@
 """Anatomy: per page template, how the document is built, for the report and for the agent.
 
-A page template is a kind of address among the captured pages; its first page stands for it. The
+A page template is a layout among the captured pages (see layouts); the first page of each of its kinds
+of address stands for that kind. The
 Markdown goes to anatomy/<page>/ in the report folder, the same facts as JSON to anatomy/<page>/
 in the run's private folder. Both hold names, shapes, counts and flags: no script text, no
 attribute values that carry data, no body values.
@@ -12,7 +13,7 @@ import json
 from pathlib import Path
 from urllib.parse import urljoin
 
-from . import additions, addresses, dom, hars, loading, payloads, redact, regions, runs, script_roles
+from . import additions, dom, hars, layouts, loading, payloads, redact, regions, runs, script_roles
 from .markdown import table
 from .paths import private_folder
 from .questions.security_headers import header_map, main_document, source, unloaded_view
@@ -30,23 +31,20 @@ def analyze_run(run: Path, evidence) -> None:
     notes = runs.notes(run)
     report = Path(notes['report_dir'])
     quote = not (notes.get('sign_in') or notes.get('signed_in'))
-    for template, members in templates(json.loads(pages_path.read_text())):
-        first = load(run, members[0])
-        if first is None:
-            continue
-        head = {'page': members[0]['page'], 'template': template, 'pages': [m['page'] for m in members],
-                'url': redact.url(first.url)}
-        document = {**head, **document_anatomy(first)}
-        roles = {**head, 'scripts': script_roles.roles(first.base, first.entries, first.server, first.rendered)}
-        write(run, report, head['page'], 'document', document, document_markdown(document))
-        write(run, report, head['page'], 'scripts', roles, scripts_markdown(roles))
-        diff = {**head, **server_against_rendered(first, quote)}
-        write(run, report, head['page'], 'diff', diff, diff_markdown(diff, quote))
-        file_evidence(evidence, document, roles, diff, first)
-
-
-def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
-    return addresses.page_templates(pages)
+    for found in layouts.grouped(run, json.loads(pages_path.read_text())):
+        for page in layouts.kind_firsts(found):
+            first = load(run, page)
+            if first is None:
+                continue
+            head = {'page': page['page'], 'template': found['template'], 'pages': [m['page'] for m in found['pages']],
+                    'url': redact.url(first.url)}
+            document = {**head, **document_anatomy(first)}
+            roles = {**head, 'scripts': script_roles.roles(first.base, first.entries, first.server, first.rendered)}
+            write(run, report, head['page'], 'document', document, document_markdown(document))
+            write(run, report, head['page'], 'scripts', roles, scripts_markdown(roles))
+            diff = {**head, **server_against_rendered(first, quote)}
+            write(run, report, head['page'], 'diff', diff, diff_markdown(diff, quote))
+            file_evidence(evidence, document, roles, diff, first)
 
 
 class Page:

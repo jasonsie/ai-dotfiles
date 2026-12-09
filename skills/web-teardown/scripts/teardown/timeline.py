@@ -1,8 +1,8 @@
-"""The load timeline of each page template: every request of its first page's first load, in order,
+"""The load timeline of each kind of address: every request of its first page's first load, in order,
 with its times, size, cache status, priority and trigger.
 
-A template is a kind of address among the captured pages; its artifacts sit under anatomy/<the id of
-its first page>/: timeline.md, with its graphs, in the report folder, and timeline.json for the agent
+A template is a layout among the captured pages (see layouts); each of its kinds of address has its
+artifacts under anatomy/<the id of that kind's first page>/: timeline.md, with its graphs, in the report folder, and timeline.json for the agent
 in the run's private folder. Every address written has passed redaction.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import addresses, hars, redact, runs, timeline_report, trace
+from . import addresses, hars, layouts, redact, runs, timeline_report, trace
 from .files import read_json
 from .paths import private_folder
 from .questions.caching import TIMED, arrivals, edge_words, entries_of
@@ -27,27 +27,24 @@ FIRST_PARTY = 'first party'
 def analyze_run(run: Path, evidence) -> None:
     pages = read_json(run / 'capture/pages.json') or []
     report = Path(runs.notes(run)['report_dir'])
-    for template, members in templates(pages):
-        first = members[0]
-        folder = run / 'capture' / first['page']
-        found = build(first, har=read_json(folder / 'first.har'), summary=read_json(folder / 'trace-summary.json'),
-                      log=read_json(folder / 'page-log.json'), state=read_json(folder / 'cache-state.json'),
-                      second=read_json(folder / 'second.har'))
-        if found is None:
-            continue
-        found = {'page': first['page'], 'template': template, 'pages': [p['page'] for p in members], **found}
-        where = f"anatomy/{first['page']}/timeline"
-        private = private_folder(run / 'anatomy' / first['page'])
-        (private / 'timeline.json').write_text(json.dumps(found, indent=1, ensure_ascii=False) + '\n')
-        target = report / f'{where}.md'
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(timeline_report.markdown(found))
-        add_evidence(evidence, found, f'{where}.md')
-        print(f'load timeline of {template}: {target}')
-
-
-def templates(pages: list[dict]) -> list[tuple[str, list[dict]]]:
-    return addresses.page_templates(pages)
+    for group in layouts.grouped(run, pages):
+        template = group['template']
+        for first in layouts.kind_firsts(group):
+            folder = run / 'capture' / first['page']
+            found = build(first, har=read_json(folder / 'first.har'), summary=read_json(folder / 'trace-summary.json'),
+                          log=read_json(folder / 'page-log.json'), state=read_json(folder / 'cache-state.json'),
+                          second=read_json(folder / 'second.har'))
+            if found is None:
+                continue
+            found = {'page': first['page'], 'template': template, 'pages': [p['page'] for p in group['pages']], **found}
+            where = f"anatomy/{first['page']}/timeline"
+            private = private_folder(run / 'anatomy' / first['page'])
+            (private / 'timeline.json').write_text(json.dumps(found, indent=1, ensure_ascii=False) + '\n')
+            target = report / f'{where}.md'
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(timeline_report.markdown(found))
+            add_evidence(evidence, found, f'{where}.md')
+            print(f"load timeline of {template} ({first['page']}): {target}")
 
 
 def build(page: dict, har: dict | None, summary: dict | None, log: dict | None, state: dict | None,

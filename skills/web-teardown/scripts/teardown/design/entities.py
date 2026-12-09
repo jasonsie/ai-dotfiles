@@ -210,7 +210,7 @@ def parsed(text):
 def resource(address: str) -> str | None:
     """The name an endpoint's path gives what it answers."""
     parts = [p for p in urlsplit(address).path.split('/') if p]
-    parts = [p for p in api.template('/'.join(parts)).split('/') if p and not p.startswith('{')
+    parts = [p for p in api.template('/'.join(parts)).split('/') if p and p != redact.SECRET and not p.startswith('{')
              and p.lower() not in ('api', 'v1', 'v2', 'v3', 'v4', 'json', 'rest', 'graphql', 'query', 'search', 'trpc')]
     return pascal(singular(parts[-1].rsplit('.', 1)[0])) if parts else None
 
@@ -294,7 +294,8 @@ def payload(found: Entities, value: dict, name: str, where: Where) -> None:
                 if isinstance(first, str) and re.fullmatch(r'[A-Za-z_]{2,30}', first):
                     found.root((query.get('state') or {}).get('data'), pascal(singular(first)), where, f'the query key `{first}`')
         elif isinstance(item, dict) and {'b', 'u'} <= set(item):  # Angular's transfer cache: a response and its address
-            found.root(item['b'], resource(str(item['u'])) or 'Response', where, "the cached call's path")
+            address = data_flow.replayed_address(str(item['u']))
+            found.root(item['b'], resource(address) or 'Response', where, "the cached call's path")
         elif isinstance(item, (dict, list)) and item:
             found.root(item, pascal(singular(key)), where, f'the key `{key}`')
 

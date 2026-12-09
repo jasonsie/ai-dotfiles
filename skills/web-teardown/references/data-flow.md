@@ -27,6 +27,19 @@ evidence. It is the recipe for this deep dive and its verdict line ([report.md](
   (Next.js: `props.pageProps`); an Apollo cache shows the types it holds and its root fields.
   Flags: `top` (top-level keys), `holds` (stores inside it: `dehydratedState (2 queries)`,
   `initialReduxState`), `chars`, and for script code that is not plain JSON, only its size.
+- `transfer-cache`: each HTTP response a state payload holds for the client to replay (Angular's
+  transfer cache), named by the payload's id and the entry's key. At most 40 are filed; the first
+  of them then counts the rest in `entries not filed`. Flags: `key`, `replays` (the
+  address the entry says it answered; secret parameters, and path segments and query values that look
+  like an email, a token or key, or a long id, show as `<redacted>`), `status`, `pages` and `requested by the
+  first load`, the closest request among the first loads that carried the entry. A default port and a
+  trailing slash make no difference. `matched exactly` (origin, path and query); `matched without its
+  query` (the entry's address has none, and a request for its origin and path had one); `no request
+  for this exact address` (the entry's address has a query, and its origin and path were requested
+  only otherwise); `path requested on another origin` (the path alone was compared: neither origin nor
+  query); or `no request for this path` (on any origin). The value adds
+  the held body's shape. The key and the address are both written in the server's HTML, so the link
+  is observed. The entry names no method, and a server that calls an internal host writes that host.
 - `state-library`: Redux, Redux Persist, Zustand, MobX, Vuex, Pinia, Recoil, Jotai, Valtio,
   XState or NgRx, found in the served code, its source maps, or the fingerprints. Flags: how it
   was found; `persisted in` (storage keys it writes); `slices` (the store's top-level names, from
@@ -73,7 +86,11 @@ search history. Every fact gets its anchor ([report.md](report.md), "Anchors").
    fetch results to the client so the client does not fetch again. Find its reader: `inspect code
    <script> --find <payload id>` (`ng-state`, `__NEXT_DATA__`, `__APOLLO_STATE__`,
    `dehydratedState`). Then check the claim in the timeline: a call whose answer is in the payload
-   should be missing from the first load.
+   should be missing from the first load. For a transfer cache, cite the `transfer-cache` item: it
+   says which request (such as a content file) each entry replays, as observed; that the client
+   then used the entry instead of the network stays inferred from the code and, where the item says
+   `no request for this path` and the entry's host is the page's, the missing call. For another host, such
+   as `localhost`, the browser may ask for the same data under another path.
 3. **What the browser fetched, and where the answer went.** For each call, read the lines after
    the call site (`inspect code <script> --find <path segment> --context 5`): the answer is
    assigned to a field, a signal (`signal(`, `.set(`, Angular `resource` or `httpResource`), a

@@ -45,6 +45,7 @@ the full graph is. Do not redraw them by hand.
 | Graph | Type | Where | Explains |
 |---|---|---|---|
 | Load waterfall | `gantt` | `anatomy/<page>/timeline.md`, "Waterfall" | when each request started and how long it took; render-blocking bars are marked `crit` (red) on a traced run |
+| Trimmed request graph | `flowchart LR` | `timeline.md`, "Trimmed request graph" | the document, render-blocking resources (traced runs), API calls and what they wait on; the one to copy |
 | Request graph | `flowchart LR` | `timeline.md`, "Request graph" | what asked for what: document → scripts → chunks → calls, each edge labelled with its trigger and line; dashed when inferred |
 | Bytes by type, bytes by party | `pie showData` | `timeline.md`, "Bytes": decoded sizes where known, as the titles say | where the weight is: scripts against fonts and images, first party against each third party |
 | Second-visit sources | `pie showData` | `timeline.md`, "Second visit" | how a returning visit was served: from cache, revalidated, fetched |
@@ -99,7 +100,7 @@ when the mechanism needs them.
 | Flows | a sequence per journey; a state diagram for a multi-step form or a cart |
 | Authentication | a sequence of the sign-in (redirects, token exchange, cookie set); a state diagram of the session (anonymous, signed in, refreshing, expired) |
 | Rendering | a sequence of the first load; the generated waterfall and region tree |
-| API | a sequence of the calls a page makes, with what triggers each; the request graph trimmed to calls |
+| API | a sequence of the calls a page makes, with what triggers each; the generated trimmed request graph |
 | Routing | a sequence of a client navigation; the route tree |
 | Data flow | the data flow from source to component |
 | Caching | the request path with each layer's lifetime; the second-visit pie; a state diagram of a cache entry |

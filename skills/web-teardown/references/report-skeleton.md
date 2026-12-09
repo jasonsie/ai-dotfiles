@@ -86,7 +86,7 @@ reader does.*
 
 **Glossary.**
 
-- **Template:** a kind of address the run captured, such as `/api/*/*`; its pages share a layout.
+- **Template:** the captured pages that share a layout, named by a kind of address such as `/api/*/*`.
 - **Prerendering (static generation, SSG):** building each page's HTML once, at deploy time.
 - **Hydration:** the framework attaching its components to HTML it did not create in the browser.
 - **Event replay:** recording clicks made before hydration and replaying them after.
