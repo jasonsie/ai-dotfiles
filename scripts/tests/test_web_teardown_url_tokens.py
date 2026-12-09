@@ -41,6 +41,12 @@ class Redacts(unittest.TestCase):
                         'https://a.invalid/search?q=signals&page=2', 'https://a.invalid/#/docs/intro'):
             self.assertEqual(redact.url(address), address)
 
+    def test_a_word_that_holds_eyJ_is_not_a_jwt(self):
+        for address in ('https://a.invalid/img/hockeyJersey.front.jpg', 'https://a.invalid/s?q=surveyJourney.json',
+                        'https://a.invalid/audio/heyJudeSong.mp3'):
+            self.assertEqual(redact.url(address), address)
+        self.assertEqual(redact.url(f'https://a.invalid/auth/Bearer-{JWT}'), 'https://a.invalid/auth/<token>')
+
     def test_a_token_after_a_fragment_mark_is_blanked(self):
         self.assertEqual(redact.url(f'https://a.invalid/done#{JWT}'), 'https://a.invalid/done#<token>')
 

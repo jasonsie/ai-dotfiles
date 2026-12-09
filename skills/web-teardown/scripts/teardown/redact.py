@@ -7,7 +7,7 @@ from urllib.parse import parse_qsl, unquote_plus, urlencode, urlsplit, urlunspli
 
 SECRET = '<redacted>'
 TOKEN_MARK = '<token>'  # in a path, where the rest stays readable
-JWT = re.compile(r'eyJ[\w-]{4,}(?:\.[\w-]*){1,4}')  # a JWS has three parts, a JWE five; the first is base64 of '{"'
+JWT = re.compile(r'(?<![A-Za-z0-9])eyJ[\w-]{4,}(?:\.[\w-]*){1,4}')  # three parts, a JWE five; the first is base64 of '{"'; not inside a word
 OPAQUE = re.compile(r'[\w-]{24,}')
 HEX = re.compile(r'[0-9a-fA-F]{32,}')
 UUID = re.compile(r'[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}')
