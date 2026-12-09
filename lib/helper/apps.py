@@ -9,7 +9,9 @@ settings file (format json, the default, or toml), which gets config.json's sett
 keeps MCP servers (`path`, `format`, `key`) and, when it has them, the `add` and `remove` commands, with `{name}`,
 `{command}` and `{args}` filled in per server. `hooks` names its hook file and the id the door knows it by;
 `feature_settings`, the settings keys a core feature adds, per feature. A kind the app does not declare is one
-it cannot load. An app the helper never writes to holds `left_alone` instead: what the plan says about it.
+it cannot load. `home` lists the files a person writes for the app (a path from the home folder, a file or a
+folder), which `init` copies into the person's `home/`; the run never writes them for the app. An app the helper
+never writes to holds `left_alone` instead: what the plan says about it.
 Today's installer keeps its own copy of these paths in config/ai-clis.json until the switch.
 """
 from __future__ import annotations
@@ -24,7 +26,7 @@ from .adapt import FORMATS
 
 DECLARATIONS = Path(__file__).with_name('apps')
 KINDS = {**FORMATS, 'rules': ('markdown',), 'settings': ('json', 'toml')}
-FIELDS = {'name', 'command', 'left_alone', 'mcp', 'hooks', 'feature_settings', *KINDS}
+FIELDS = {'name', 'command', 'left_alone', 'mcp', 'hooks', 'feature_settings', 'home', *KINDS}
 
 
 class Read(NamedTuple):
@@ -59,6 +61,12 @@ class App:
     mcp: Mcp | None = None
     hooks: Hooks | None = None
     feature_settings: dict = field(default_factory=dict)  # {core feature: {settings key: value}}
+    home: tuple[str, ...] = ()  # the files a person writes for it, from the home folder: what init copies
+
+    @property
+    def takes_plugins(self):
+        """Whether it reads a kind a plugin or rules.md brings; an app with only `home` files does not."""
+        return any(where.kind in (*FORMATS, 'rules') for where in self.reads)
 
 
 def declared():
@@ -74,7 +82,7 @@ def declared():
         found[path.stem] = App(path.stem, data['name'], data.get('command'),
                                tuple(where_it_reads(path, kind, data[kind]) for kind in KINDS if kind in data),
                                data.get('left_alone'), mcp_of(path, data.get('mcp')), hooks_of(path, data.get('hooks')),
-                               data.get('feature_settings', {}))
+                               data.get('feature_settings', {}), home_of(path, data.get('home', [])))
     return found
 
 
@@ -85,6 +93,12 @@ def where_it_reads(path, kind, where):
     if form not in KINDS[kind]:
         raise ValueError(f'{path}: "{kind}" takes the format {" or ".join(KINDS[kind])}, not {form}')
     return Read(kind, folder.removeprefix('~/'), form)
+
+
+def home_of(path, home):
+    if not isinstance(home, list) or not all(isinstance(each, str) and each.startswith('~/') for each in home):
+        raise ValueError(f'{path}: "home" is a list of paths that start with ~/')
+    return tuple(each.removeprefix('~/') for each in home)
 
 
 def mcp_of(path, mcp):
