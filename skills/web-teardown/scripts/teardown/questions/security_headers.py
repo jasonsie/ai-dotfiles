@@ -99,7 +99,7 @@ def main_document(entries: list[dict], page: dict) -> dict | None:
 
 def documents(entries: list[dict]) -> list[dict]:
     return [e for e in entries if e.get('_resourceType') == 'Document'
-            or e['response'].get('content', {}).get('mimeType', '').startswith('text/html')]
+            or hars.response_mime(e).startswith('text/html')]
 
 
 def answered(entry: dict) -> bool:

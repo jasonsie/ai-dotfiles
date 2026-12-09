@@ -54,12 +54,12 @@ def redacted(entry: dict) -> dict:
                       'queryString': [{'name': n, 'value': v} for n, v in query], 'cookies': [], 'headersSize': -1,
                       'bodySize': -1}
     sent = request.get('postData') or {}
-    sent_body = body(sent.get('text'), sent.get('mimeType', ''))
+    sent_body = body(sent.get('text'), hars.mime(sent))
     if sent_body is not None:
-        copied_request['postData'] = {'mimeType': sent.get('mimeType', ''), 'text': sent_body}
-    content = response.get('content', {})
-    copied_content = {'mimeType': content.get('mimeType', ''), 'size': 0}
-    answer = body(content.get('text'), content.get('mimeType', ''))
+        copied_request['postData'] = {'mimeType': hars.mime(sent), 'text': sent_body}
+    content = response.get('content') or {}
+    copied_content = {'mimeType': hars.mime(content), 'size': 0}
+    answer = body(content.get('text'), hars.mime(content))
     if answer is not None:
         copied_content['text'] = answer
     return {'startedDateTime': entry.get('startedDateTime', ''), 'time': 0, 'request': copied_request,
