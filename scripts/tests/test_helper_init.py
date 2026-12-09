@@ -63,7 +63,7 @@ class Init(unittest.TestCase):
         self.assertEqual(list(core.CORE['features']), config['features'])
         self.assertEqual(([], ['security-check', 'adapter']), (config['plugins'], config['pipe']))
         self.assertEqual({'source': 'github:jasonsie/ai-dotfiles', 'version': VERSION}, config['installer'])
-        self.assertEqual('.local/\n', (self.person / '.gitignore').read_text())
+        self.assertEqual('.local/\nbundle.tgz*\n', (self.person / '.gitignore').read_text())
 
     def test_the_same_rules_everywhere_give_that_text(self):
         report = self.init()

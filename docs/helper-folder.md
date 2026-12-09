@@ -22,6 +22,7 @@ it to fetch one). An older npm is refused: it runs a package's `prepare` script 
 npx ai-dotfiles init     in an empty folder: write config.json, rules.md, home/ and .gitignore
 npx ai-dotfiles          fetch, plan, wait when a file is replaced or removed, write
 npx ai-dotfiles check    fetch and plan; nothing written; exit 1 while the plan is not empty
+npx ai-dotfiles pack     fetch everything into bundle.tgz, for a machine with no network; nothing installed
 ```
 
 `init` uses the installer it came with and fetches nothing. Its `config.json` names the apps it finds (the
@@ -41,14 +42,45 @@ folder source as it is; a registry name at its exact version. A fetched installe
 one named stops the run. Windows is refused in one line; so is a `python3` older than 3.11, before anything
 is written.
 
-`install.sh` is one file with two callers: the command, and a person who runs it from their folder with the
-fetched plugins beside it in `plugins/` (`<that folder>/install.sh [run|check]`). The installer's package is
+`install.sh` is one file with two callers: the command, and a person who unpacked a bundle (below) and runs it
+from their folder (`<that folder>/install.sh [run|check]`). By hand it runs only from a bundle: with no
+`plugins/bundle.json` it refuses, since nothing there could be checked. The installer's package is
 `ai-dotfiles` on npm, its version in `package.json`; a release is the tag `v<version>`.
 
 In a cloud session (`docs/how-it-works.md`, Cloud sessions) the setup runs it with `AI_DOTFILES_CLOUD=1`: the
 skills in `config/cloud.json`'s `local_only` are not placed, a plugin's of the same name too, nor is a core feature
 whose skills are all in that list. Until the switch, `AI_DOTFILES_REPLACE_LINKS` names the old installer's checkout,
 and a link into it is taken out where the run places a file.
+
+### Without a network
+
+`npx ai-dotfiles pack`, on a machine with a network, writes `bundle.tgz` into your folder. It holds one folder,
+`ai-dotfiles-<version>/`: the installer at the version `installer` names, with its `install.sh`, and every plugin
+`config.json` names (also one that exists on this machine) in `plugins/`. It holds nothing of your folder, so one
+bundle serves every folder that names the same versions; your folder travels by itself, with its lock. `init`'s
+`.gitignore` leaves `bundle.tgz` out of git, and a killed pack's partial one with it.
+
+```text
+with a network   cd ~/my-config && npx ai-dotfiles pack     -> bundle.tgz
+without          tar -xzf bundle.tgz -C <any folder>        unpack it anywhere
+                 cd ~/my-config && <any folder>/ai-dotfiles-<version>/install.sh [run|check]
+                 delete <any folder>/ai-dotfiles-<version>
+```
+
+The run opens no connection and gives the plan and the files a run with a network gives. Beside the plugins the
+bundle holds `checksums.json`, each plugin's checksum as every fetch records it, and `bundle.json`, which only
+`pack` writes: the installer's version and each of its files' checksums, and each plugin's version. A run from a
+bundle holds every item to them, whatever `pipe` names:
+
+- An installer that differs from the one recorded, or whose version is not the one `config.json` names, stops
+  the run before anything is written; the first changed, extra or missing file is named.
+- A plugin whose files differ from its recorded checksum, or that has none, or whose version is the lock's but
+  whose checksum is not, is blocked; the other plugins go on.
+- A plugin `config.json` names and the bundle lacks, or holds at another version, is one `not fetched` line; the
+  rest installs.
+
+The checksums catch an item that changed after the bundle was made. They do not say who made the bundle: carry
+it as you would carry the installer itself.
 
 ## `config.json`
 
