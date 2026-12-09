@@ -94,6 +94,29 @@ def roles(base: str, entries: list[dict], server: Node, rendered: Node) -> list[
     return found
 
 
+def deferred_in(entries: list[dict], new: set[str], names: dict[str, tuple[dict, dict]]) -> list[dict]:
+    """The deferred blocks of the scripts at the `new` addresses, read for nothing else. The others
+    matter only for the names a new one may import from them; `names` keeps what each script was
+    found to hold, so a large bundle is searched once however often it is passed."""
+    scripts = scripts_of('', entries, Node('', {}))
+    for script in scripts:
+        if script.url not in names:
+            names[script.url] = (dict.fromkeys(boot.defer_functions(script.text), True),
+                                 boot.trigger_functions(script.text))
+    read = [script for script in scripts if redact.url(script.url) in new or any(names[script.url])]
+    instructions = across(read, {s.name: names[s.url][0] for s in read})
+    triggers = across(read, {s.name: names[s.url][1] for s in read})
+    found = []
+    for script in read:
+        if redact.url(script.url) not in new:
+            continue
+        blocks = [{**item, 'loads': [target(script, spec) for spec in item['loads']], 'line': script.line(at)}
+                  for at, item in boot.deferred(script.text, set(instructions[script.name]), triggers[script.name])]
+        if blocks:
+            found.append({'name': script.name, 'url': redact.url(script.url), 'deferred': blocks[:LIMITS['deferred']]})
+    return found
+
+
 def target(script: Script, specifier: str) -> str:
     return redact.url(urljoin(script.base, specifier))
 

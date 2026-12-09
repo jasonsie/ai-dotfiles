@@ -11,9 +11,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import dom, hars, redact, script_roles, step_traffic, timeline
+from . import hars, redact, script_roles, step_traffic, timeline
 from .files import read_json
 from .paths import private_folder
+from .questions.code import scripts
 from .questions.security_headers import asked_document
 from .triggers import Attribution, Served, moment
 
@@ -23,6 +24,7 @@ VIEWS = 'anatomy/steps'
 def analyze_run(run: Path, evidence) -> None:
     pages = read_json(run / 'capture/pages.json') or []
     earlier: dict[str, list[dict]] = {}  # journey: what its steps so far loaded
+    names: dict = {}  # script address: the defer names it holds
     for step in step_traffic.steps(run):
         before = earlier.setdefault(step.id.split('/')[0], [])
         page = continued(pages, step.address)
@@ -34,19 +36,17 @@ def analyze_run(run: Path, evidence) -> None:
                      'requests': rows(loaded + before, step, document)}
             folder = private_folder(run / VIEWS / step.id.replace('/', '-'))
             (folder / 'timeline.json').write_text(json.dumps(timeline.redacted(found), indent=1, ensure_ascii=False) + '\n')
-            blocks = {'scripts': deferred(loaded + before, step, document)}
+            blocks = {'scripts': deferred(loaded + before, step, names)}
             (folder / 'scripts.json').write_text(json.dumps(blocks, indent=1, ensure_ascii=False) + '\n')
         before += step.entries
 
 
-def deferred(loaded: list[dict], step: step_traffic.Step, document: dict) -> list[dict]:
-    """The deferred blocks of the scripts the step loaded. Read together with what was loaded before:
-    a chunk may import the defer instruction from a script of the first load."""
-    new = {redact.url(e['request']['url']) for e in step.entries} - {redact.url(e['request']['url']) for e in loaded}
-    server = dom.parse(document['response'].get('content', {}).get('text') or '')
-    roles = script_roles.roles(document['request']['url'], loaded + step.entries, server, dom.parse(''))
-    return [{key: script[key] for key in ('name', 'url', 'deferred')}
-            for script in roles if script['url'] in new and script['deferred']]
+def deferred(loaded: list[dict], step: step_traffic.Step, names: dict) -> list[dict]:
+    """The deferred blocks of the scripts the step loaded first. A chunk may import the defer
+    instruction from a script loaded before it, so those are looked up too."""
+    new = {redact.url(e['request']['url']) for e in scripts(step.entries)} \
+        - {redact.url(e['request']['url']) for e in scripts(loaded)}
+    return script_roles.deferred_in(loaded + step.entries, new, names) if new else []
 
 
 def continued(pages: list[dict], address: str) -> dict | None:
