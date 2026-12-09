@@ -6,7 +6,7 @@
 // holds key names, lengths and the shape of a JSON value with every value replaced by a type stand-in.
 (() => {
   if (window.__wt) return;
-  const log = (window.__wt = { nav: [], ws: [], sse: [], calls: [], sends: [] });
+  const log = (window.__wt = { nav: [], ws: [], sse: [], calls: [], sends: [], missed: {} });
   const SAMPLES = 3;
   const SAMPLE_CHARACTERS = 2048;
   const now = () => Math.round(performance.now());
@@ -148,6 +148,8 @@
           const kept = [];
           sample(kept, data);
           log.sends.push({ url: entry.url, data: kept[0], at: now() });
+        } else {
+          log.missed[entry.url] = (log.missed[entry.url] || 0) + 1;  // so a step never undercounts unsaid
         }
         return send.apply(this, arguments);
       };

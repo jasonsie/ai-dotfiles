@@ -21,6 +21,7 @@ STATE = ('/* web-teardown state */ (() => { let local = [], session = []; '
          'return {url: location.href, title: document.title, origin: performance.timeOrigin, '
          'text: document.body ? document.body.innerText.length : 0, nav: window.__wt ? window.__wt.nav : [], '
          'calls: window.__wt ? window.__wt.calls : [], sends: window.__wt ? window.__wt.sends : [], '
+         'missed: window.__wt ? window.__wt.missed : {}, '
          'frames: [...document.querySelectorAll("iframe")].slice(0, 30).map(f => ({src: f.src, '
          'sandbox: f.getAttribute("sandbox"), allow: f.getAttribute("allow")})), '
          'local: local, session: session}; })()')
@@ -98,6 +99,7 @@ def end() -> int:
         send['data'] = redact.scrub_body(str(send.get('data', '')))
     (folder / 'sends.json').write_text(json.dumps(sends, indent=1, ensure_ascii=False) + '\n')  # messages: private
     (folder / 'calls.json').write_text(json.dumps(calls, indent=1, ensure_ascii=False) + '\n')  # call stacks: private
+    missed = turned_away(before, after)
     for frame in after.get('frames') or []:
         frame['src'] = redact.scrub_address(str(frame.get('src') or ''))
     (folder / 'after.json').write_text(json.dumps(after, indent=1, ensure_ascii=False) + '\n')
@@ -116,6 +118,8 @@ def end() -> int:
         or any(set(after.get(area) or []) - set(before.get(area) or []) for area in ('local', 'session'))
     if notes.get('sign_in') and record['by'] == 'owner' and gained_session:
         notes['signed_in'] = True  # the owner's step left a cookie or a storage key behind
+    if missed:
+        record['sends_missed'] = missed
     record['ended'] = datetime.now().isoformat(timespec='seconds')
     (folder / 'step.json').write_text(json.dumps(record, indent=1, ensure_ascii=False) + '\n')
     notes['open_step'] = None
@@ -132,6 +136,14 @@ def own(before: dict, after: dict, log: str) -> list:
     found = after.pop(log, None) or []
     # else a new document, whose log holds only its own
     return found[before.get(log) or 0:] if before.get('origin') == after.get('origin') else found
+
+
+def turned_away(before: dict, after: dict) -> dict[str, int]:
+    """Per socket, the step's sends the recorder's full log did not take; taken out of the state."""
+    found = after.pop('missed', None) or {}
+    earlier = (before.get('missed') or {}) if before.get('origin') == after.get('origin') else {}
+    return {redact.scrub_address(url): count - earlier.get(url, 0)
+            for url, count in found.items() if count > earlier.get(url, 0)}
 
 
 def state(run) -> tuple[dict, list]:

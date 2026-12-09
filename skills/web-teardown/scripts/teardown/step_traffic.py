@@ -43,7 +43,8 @@ def analyze_run(run: Path, evidence) -> None:
     served = None
     for step in steps(run):
         sends = read_json(step.folder / 'sends.json') or []
-        if not step.entries and not sends:
+        missed = (read_json(step.folder / 'step.json') or {}).get('sends_missed') or {}
+        if not step.entries and not sends and not missed:
             continue
         served = served or step_triggers.Steps(run)
         page = {'page': '', 'url': step.address or read_json(run / 'run.json')['url'], 'load': step.load}
@@ -51,12 +52,12 @@ def analyze_run(run: Path, evidence) -> None:
         asked = served.found(step.folder)
         facts.triggers = {id(entry): asked(entry) for entry in step.entries if api.is_call(entry)}
         calls.add(page, {'har': {'log': {'entries': step.entries}}}, facts)
-        add_sends(calls, page, sends)
+        add_sends(calls, page, sends, missed)
         evidence.replace(api.QUESTION, api.KINDS, calls.items())
 
 
-def add_sends(calls: api.Calls, page: dict, sends: list[dict]) -> None:
-    by_socket: dict[str, list[str]] = {}
+def add_sends(calls: api.Calls, page: dict, sends: list[dict], missed: dict[str, int]) -> None:
+    by_socket: dict[str, list[str]] = {url: [] for url in missed}
     for send in sends:
         by_socket.setdefault(str(send.get('url', '')), []).append(str(send.get('data', '')))
     for url, messages in by_socket.items():
@@ -66,4 +67,5 @@ def add_sends(calls: api.Calls, page: dict, sends: list[dict]) -> None:
             calls.sockets[address]['source'] = {'load': page['load'], 'file': 'sends.json'}
         found = calls.sockets[address]
         found['step_sent'] = found.get('step_sent', 0) + len(messages)
+        found['step_missed'] = found.get('step_missed', 0) + missed.get(url, 0)
         calls.shapes({'shapes': found.setdefault('step_shapes', [])}, messages)

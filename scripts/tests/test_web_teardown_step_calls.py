@@ -49,6 +49,16 @@ class StepCalls(unittest.TestCase):
         self.assertEqual(api['Rename']['flags']['in-steps'], 1)
         self.assertEqual(api['draft.rename']['flags']['in-steps'], 1)
 
+    def test_sends_a_full_log_turned_away_are_said(self):
+        step = self.teardown.step('type on', [])
+        record = self.teardown.folder / f'capture/journeys/{step}/step.json'
+        record.write_text(json.dumps({**json.loads(record.read_text()),
+                                      'sends_missed': {f'wss://shop.invalid/live?token={SECRET}': 9}}))
+        socket = next(i for i in self.teardown.analyze()['api'] if i['kind'] == 'websocket')
+        self.assertEqual(socket['flags']['sent in steps'], 2)
+        self.assertEqual(socket['flags']['step sends not logged'], "9 (the recorder's log was full)")
+        self.assertNotIn(SECRET, self.teardown.written())
+
     def test_step_calls_score_the_product_markers(self):
         self.teardown.analyze()
         editor = next(row for row in self.teardown.product()['product']['ranking'] if row['type'] == 'editor')

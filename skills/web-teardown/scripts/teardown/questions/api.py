@@ -441,6 +441,8 @@ class Calls:
                 value += f" (subprotocol {', '.join(found['protocols'])})"
             sends = {'sent in steps': found['step_sent'], 'step shapes': found['step_shapes']} \
                 if found.get('step_sent') else {}
+            if found.get('step_missed'):
+                sends['step sends not logged'] = f"{found['step_missed']} (the recorder's log was full)"
             add('websocket', name, found, value, sent=found['sent'], received=found['received'], shapes=found['shapes'],
                 **sends)
         for name, found in sorted(self.streams.items()):
