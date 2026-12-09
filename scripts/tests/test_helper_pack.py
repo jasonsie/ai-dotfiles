@@ -202,6 +202,19 @@ class Pack(unittest.TestCase):
         after = {path: data for path, data in tree(self.person).items() if not path.startswith(f'{TOP}/')}
         self.assertEqual(before, after)
 
+    def test_a_bundle_without_its_record_installs_nothing(self):
+        bundle = self.unpack()
+        (bundle / 'plugins/bundle.json').unlink()
+        (bundle / 'plugins/checksums.json').unlink()
+        (bundle / 'plugins/kit/skills/alpha/SKILL.md').write_text('altered\n')
+        (bundle / 'lib/helper/added.py').write_text('x = 1\n')
+        person, home = self.other_machine('offline')
+        before = tree(home)
+        result = self.offline(bundle, person=person, home=home)
+        self.assertEqual(1, result.returncode, result.stdout)
+        self.assertIn('bundle.json is missing', result.stderr)
+        self.assertEqual(before, tree(home))
+
     def test_an_altered_item_is_blocked_by_install_sh(self):
         bundle = self.unpack()
         (bundle / 'plugins/kit/skills/alpha/SKILL.md').write_text('altered\n')

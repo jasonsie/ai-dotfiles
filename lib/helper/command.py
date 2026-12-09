@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 import sys
 
@@ -29,7 +30,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.command in ('run', 'check'):
-            bundle.check_installer(args.person, args.fetched, run.file_checksum)
+            bundle.check_installer(args.person, args.fetched, run.file_checksum,
+                                   os.environ.get(bundle.FETCHED_BY_NPX))
         return COMMANDS[args.command](args)
     except (ConfigError, ValueError, OSError, RuntimeError) as error:
         print(f'ai-dotfiles: {error}', file=sys.stderr)

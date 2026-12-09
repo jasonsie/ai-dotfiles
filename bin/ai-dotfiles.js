@@ -53,7 +53,9 @@ function main(argv) {
       const recorded = spawnSync('sh', [installSh, 'record'], { cwd: person, stdio: 'inherit' });
       if (recorded.status !== 0) return recorded.status ?? 1;
     }
-    const ran = spawnSync('sh', [installSh, command], { cwd: person, stdio: 'inherit' });
+    // Says the folder is this run's own fetch: install.sh refuses any other that holds no bundle record.
+    const env = { ...process.env, AI_DOTFILES_FETCHED: bundle };
+    const ran = spawnSync('sh', [installSh, command], { cwd: person, stdio: 'inherit', env });
     return ran.status ?? 130;
   } finally {
     fs.rmSync(temp, { recursive: true, force: true });

@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import unittest
+from unittest import mock
 
 from support import ROOT
 from test_helper_run import Folders, tree
@@ -17,9 +18,12 @@ from helper import command, run  # noqa: E402  (test_helper_run puts lib/ on the
 
 class Command(Folders):
 
+    fetched_by_npx = True  # the mark npx puts on the folder it fetched into
+
     def command(self, *argv):
         out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        mark = {'AI_DOTFILES_FETCHED': str(self.fetched.parent)} if self.fetched_by_npx else {}
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), mock.patch.dict(os.environ, mark):
             status = command.main([*argv, '--person', str(self.person), '--fetched', str(self.fetched),
                                    '--home', str(self.home)])
         return status, out.getvalue(), err.getvalue()
@@ -87,7 +91,8 @@ class Command(Folders):
 
 
 class InstallScript(Folders):
-    """install.sh as a person runs it: from their folder, the fetched items beside it in plugins/."""
+    """install.sh run from a person's folder, the fetched items beside it in plugins/, marked as npx marks its own
+    temporary folder."""
 
     def setUp(self):
         super().setUp()
@@ -103,8 +108,10 @@ class InstallScript(Folders):
         (self.fakes / name).write_text(f'#!/bin/sh\n{script}\n')
         (self.fakes / name).chmod(0o755)
 
-    def install(self, *argv):
+    def install(self, *argv, fetched_by_npx=True):
         env = {**os.environ, 'HOME': str(self.home), 'PATH': f'{self.fakes}{os.pathsep}{os.environ["PATH"]}'}
+        if fetched_by_npx:
+            env['AI_DOTFILES_FETCHED'] = str(self.bundle)
         return subprocess.run(['sh', str(self.bundle / 'install.sh'), *argv], cwd=self.person, env=env,
                               capture_output=True, text=True)
 
@@ -116,6 +123,19 @@ class InstallScript(Folders):
         self.assertEqual(0, self.install().returncode)
         self.assertTrue((self.home / '.claude/skills/alpha/SKILL.md').is_file())
         self.assertEqual(0, self.install('check').returncode)
+
+    def test_by_hand_without_a_bundle_record_it_refuses_in_one_line(self):
+        for argv in ((), ('check',)):
+            result = self.install(*argv, fetched_by_npx=False)
+            self.assertEqual((1, '', 1), (result.returncode, result.stdout, len(result.stderr.splitlines())))
+            self.assertIn('bundle.json is missing', result.stderr)
+        self.assertEqual(({}, False), (tree(self.home), (self.person / 'config.lock.json').exists()))
+
+    def test_a_mark_naming_another_folder_does_not_count(self):
+        env = {**os.environ, 'HOME': str(self.home), 'AI_DOTFILES_FETCHED': str(self.person)}
+        result = subprocess.run(['sh', str(self.bundle / 'install.sh')], cwd=self.person, env=env,
+                                capture_output=True, text=True)
+        self.assertEqual((1, {}), (result.returncode, tree(self.home)))
 
     def test_without_python_3_11_it_says_so_in_one_line_and_writes_nothing(self):
         self.fake('python3', 'exit 1')

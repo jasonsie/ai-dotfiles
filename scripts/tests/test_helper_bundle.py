@@ -17,6 +17,7 @@ class Sealed(Folders):
     """The folders of a run from an unpacked bundle: two plugins, sealed as `pack` seals them."""
 
     command = test_helper_command.Command.command
+    fetched_by_npx = False
 
     def setUp(self):
         super().setUp()
@@ -121,6 +122,11 @@ class Installer(Sealed):
         self.write_config(plugins=[KIT], installer={'source': 'x', 'version': '1.1.0'})
         self.assertIn('the bundle holds installer 1.0.0; config.json names 1.1.0', self.refused())
 
+    def test_a_run_with_no_record_is_refused(self):
+        (self.fetched / 'bundle.json').unlink()
+        (self.fetched / 'kit/skills/alpha/SKILL.md').write_text('altered\n')
+        self.assertIn('bundle.json is missing', self.refused())
+
     def test_a_record_that_cannot_be_read_is_one_line(self):
         (self.fetched / 'bundle.json').write_text(json.dumps([]))
         self.assertIn('is not a bundle record', self.refused())
@@ -129,6 +135,7 @@ class Installer(Sealed):
 class Named(Folders):
 
     command = test_helper_command.Command.command
+    fetched_by_npx = False
 
     def test_named_lists_every_plugin_also_one_that_exists(self):
         status, before, _ = self.command('named')

@@ -42,8 +42,9 @@ folder source as it is; a registry name at its exact version. A fetched installe
 one named stops the run. Windows is refused in one line; so is a `python3` older than 3.11, before anything
 is written.
 
-`install.sh` is one file with two callers: the command, and a person who runs it from their folder with the
-fetched plugins beside it in `plugins/` (`<that folder>/install.sh [run|check]`). The installer's package is
+`install.sh` is one file with two callers: the command, and a person who unpacked a bundle (below) and runs it
+from their folder (`<that folder>/install.sh [run|check]`). By hand it runs only from a bundle: with no
+`plugins/bundle.json` it refuses, since nothing there could be checked. The installer's package is
 `ai-dotfiles` on npm, its version in `package.json`; a release is the tag `v<version>`.
 
 ### Without a network

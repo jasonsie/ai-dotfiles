@@ -3,7 +3,8 @@
 A bundle is one folder: the installer's package with the fetched plugins in plugins/. Beside them are
 checksums.json (each plugin's tree checksum, as every fetch records it) and bundle.json (the installer's version and
 each of its files' checksums, each plugin's version), which only `pack` writes: a fetched folder that holds it is a bundle's. The checksums catch an
-item that changed after the bundle was made; they do not say who made it.
+item that changed after the bundle was made; they do not say who made it. A folder without bundle.json is run only
+when npx has just fetched it.
 """
 from __future__ import annotations
 
@@ -15,6 +16,9 @@ from . import apps, security
 from .folder import CONFIG, ConfigError, read_config, write_json
 
 RECORD = 'bundle.json'
+# bin/ai-dotfiles.js names here the temporary folder it fetched into: the one place with no record to check. It is a
+# variable, not an option, so an installer of another version ignores it.
+FETCHED_BY_NPX = 'AI_DOTFILES_FETCHED'
 PLUGINS = 'plugins'
 IGNORED = {'.DS_Store'}  # Finder writes one into any folder it shows
 
@@ -62,11 +66,15 @@ def read(fetched):
     raise ValueError(f'{record} is not a bundle record; make the bundle again')
 
 
-def check_installer(person, fetched, checksum):
-    """Stop a run from a bundle whose installer is not the one sealed, or not the version config.json names."""
+def check_installer(person, fetched, checksum, by_npx):
+    """Stop a run whose items cannot be checked, or whose installer is not the one sealed, or not the version
+    config.json names. `by_npx` is the folder npx says it has just fetched, or None."""
     record = read(fetched)
     if record is None:
-        return
+        if by_npx and Path(by_npx).resolve() == Path(fetched).parent.resolve():
+            return
+        raise ValueError(f'{Path(fetched) / RECORD} is missing, so nothing here can be checked; unpack the bundle '
+                         'again, or run npx ai-dotfiles')
     named, held = configured(person).installer_version, record['installer']['version']
     if named and named != held:
         raise ConfigError(f'the bundle holds installer {held}; {CONFIG} names {named}: make a new bundle')
