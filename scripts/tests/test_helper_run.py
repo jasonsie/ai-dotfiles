@@ -577,6 +577,10 @@ class Refused(Folders):
         self.write_config(plugins=self.entry(name='kit-2.x_y'))
         self.plan()
 
+    def test_two_plugins_that_differ_only_in_case_are_one_name(self):
+        other = {'name': 'Kit', 'source': 'github:someone/other', 'version': '1.0.0'}
+        self.assertIn('is named twice', self.refusal(plugins=[*self.entry(), other]))
+
     def test_a_plugin_or_server_names_known_apps(self):
         self.assertIn('plugins[0].apps', self.refusal(plugins=self.entry(apps=['notepad'])))
         self.assertIn('plugins[0].apps', self.refusal(plugins=self.entry(apps=[])))
@@ -898,8 +902,8 @@ class Adapter(Folders):
             'agents/safe.md': '---\nname: safe\ndisallowedTools: Bash, Write\n---\nCareful.\n'})
 
         self.assertEqual([r.detail for r in self.records() if r.action == 'not carried'],
-                         ['disallowedTools of the persona safe, for Gemini CLI: there it keeps every tool it would '
-                          'have had taken away'])
+                         ['disallowedTools of the persona safe, for Gemini CLI: there it loses none of the tools it '
+                          'names to take away'])
 
     def test_an_app_added_later_is_told_what_it_goes_without(self):
         self.write_config(apps=['claude-code'], plugins=[self.KIT])

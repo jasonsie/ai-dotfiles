@@ -232,7 +232,7 @@ def without(app, name, keys):
     """The line for a persona that reaches `app` without `keys`, and what that means there."""
     means = {'tools': 'has every tool' if app.all_tools else "has the app's default tools",
              'model': "runs on the session's model",
-             'disallowedTools': 'keeps every tool it would have had taken away'}
+             'disallowedTools': 'loses none of the tools it names to take away'}
     return (f'{" and ".join(keys)} of the persona {name}, for {app.name}: there it '
             f'{" and ".join(means[key] for key in keys)}')
 
