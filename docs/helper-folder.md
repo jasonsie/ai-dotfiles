@@ -10,13 +10,13 @@ names every field of the three. The installer's code that reads them is `lib/hel
 
 The installer is being built (spec #191). Today it places three kinds of thing from each plugin, its skills,
 commands and personas, the person's `rules.md` and `home/` files, the settings keys and the MCP servers, for
-four apps: Claude Code, Codex, Pi and Antigravity. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
+six apps: Claude Code, Codex, Pi, Antigravity, Gemini CLI and Copilot CLI. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
 working as later tickets give them their effect.
 
 ## Running it
 
-In your folder, with Node and npm, Python 3.11 as `python3`, and `git` for a repo source (npm runs it to
-fetch one):
+In your folder, with Node and npm 11 or newer, Python 3.11 as `python3`, and `git` for a repo source (npm runs
+it to fetch one). An older npm is refused: it runs a package's `prepare` script while fetching it.
 
 ```text
 npx ai-dotfiles init     in an empty folder: write config.json, rules.md, home/ and .gitignore
@@ -47,14 +47,18 @@ from their folder (`<that folder>/install.sh [run|check]`). By hand it runs only
 `plugins/bundle.json` it refuses, since nothing there could be checked. The installer's package is
 `ai-dotfiles` on npm, its version in `package.json`; a release is the tag `v<version>`.
 
+In a cloud session (`docs/how-it-works.md`, Cloud sessions) the setup runs it with `AI_DOTFILES_CLOUD=1`: the
+skills in `config/cloud.json`'s `local_only` are not placed, a plugin's of the same name too, nor is a core feature
+whose skills are all in that list. Until the switch, `AI_DOTFILES_REPLACE_LINKS` names the old installer's checkout,
+and a link into it is taken out where the run places a file.
+
 ### Without a network
 
 `npx ai-dotfiles pack`, on a machine with a network, writes `bundle.tgz` into your folder. It holds one folder,
 `ai-dotfiles-<version>/`: the installer at the version `installer` names, with its `install.sh`, and every plugin
 `config.json` names (also one that exists on this machine) in `plugins/`. It holds nothing of your folder, so one
 bundle serves every folder that names the same versions; your folder travels by itself, with its lock. `init`'s
-`.gitignore` leaves
-`bundle.tgz` out of git, and a killed pack's partial one with it.
+`.gitignore` leaves `bundle.tgz` out of git, and a killed pack's partial one with it.
 
 ```text
 with a network   cd ~/my-config && npx ai-dotfiles pack     -> bundle.tgz
@@ -102,7 +106,7 @@ An example:
 | Field | Holds | Today |
 |---|---|---|
 | `installer` | The installer's own entry: `source` and `version`, as a plugin entry has, without `name`. Its version names the core's folder. It is not a plugin: it runs first, and its version decides which fields are valid. | acts when a feature is named |
-| `apps` | The apps to set up, by id: `claude-code`, `codex`, `pi`, `antigravity`, `claude-desktop`. An app is on when its key is present; its block is described below. | acts |
+| `apps` | The apps to set up, by id: `claude-code`, `codex`, `pi`, `antigravity`, `gemini`, `copilot`, `claude-desktop`. An app is on when its key is present; its block is described below. | acts |
 | `features` | The core features that are on, by name: `small-commits`, `worktree-guard`, `git`, `herdr-title`, `statusline`, `upstream-docs` (below, under the apps). | acts |
 | `plugins` | The plugins, in order. Each entry is described below. | acts |
 | `pipe` | The steps each plugin goes through, in order: `security-check`, your scripts under `nodes/` (below), `adapter` last. Without it, `["security-check", "adapter"]`. | acts |
@@ -116,7 +120,7 @@ A plugin entry:
 | `source` | Where it is fetched from: an npm spec, such as `github:owner/repo` or a registry name. |
 | `version` | An exact version, such as `1.3.1`. |
 | `tag` | Optional. The tag of a repo source to fetch; without it, the tag is `v<version>`. |
-| `apps` | Optional. The app ids the plugin goes to; without it, every app that is on. Codex and Pi read one skill folder, so a plugin named for one of them is read by both. |
+| `apps` | Optional. The app ids the plugin goes to; without it, every app that is on. Codex, Pi, Gemini CLI and Copilot CLI read one skill folder, so a plugin named for one of them is read by all four. |
 
 An app's block:
 
@@ -221,17 +225,33 @@ personas. Each app gets each kind in its own place and format, from its mirrored
 | Codex | `~/.agents/skills/` | `~/.codex/prompts/`; arguments counted from `$1` | `~/.codex/agents/<name>.toml` | `~/.codex/AGENTS.md` |
 | Pi | `~/.agents/skills/` | `~/.pi/agent/prompts/`; arguments counted from `$1` | none | `~/.pi/agent/AGENTS.md` |
 | Antigravity | `~/.gemini/config/skills/` | `~/.gemini/config/global_workflows/` | `~/.gemini/config/agents/`, name and description | `~/.gemini/GEMINI.md` |
+| Gemini CLI | `~/.agents/skills/` | `~/.gemini/commands/<name>.toml`; `$ARGUMENTS` becomes `{{args}}` | `~/.gemini/agents/`, name and description | `~/.gemini/GEMINI.md` |
+| Copilot CLI | `~/.agents/skills/` | none | `~/.copilot/agents/<name>.agent.md`, name and description | `~/.copilot/copilot-instructions.md` |
+
+Gemini CLI's formats are from `gemini/cli/skills.md`, `gemini/cli/custom-commands.md`, `gemini/core/subagents.md`
+and `gemini/cli/gemini-md.md` under `docs/upstream/`. Gemini CLI has no positional argument, so `$0` or
+`$ARGUMENTS[0]` stays as written. In a command's body it runs `!{…}` as a shell command and puts a file's content
+in place of `@{…}`, and its docs give no escape, so a command whose body holds `!{` or `@{` is not written for it:
+the plan names the command and says why. A persona's name there holds lowercase letters, digits, `-` and `_` only,
+so one with any other is not written for it and the plan says so. For skills it reads the shared
+`~/.agents/skills/`, which its docs call the interoperable path (`gemini/cli/skills.md`), and nothing is written to
+`~/.gemini/skills/`: a copy in both would make it warn of a conflict for each skill. Copilot CLI's are from
+`copilot/reference/copilot-cli-reference/cli-command-reference.md`, `cli-config-dir-reference.md` beside it and
+`copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions.md`; they document commands for a
+repository only, so it gets none.
 
 The person's global rules are one file, `rules.md`, beside `config.json`. Each named app gets a copy, a real
-file and not a link, at its rules path; an edit of `rules.md` lands on the next run with no wait. Gemini CLI
-reads `~/.gemini/GEMINI.md` too, so that one file has every app that reads it as an owner and goes only when
-the last leaves (Antigravity is the one declared so far). A rules file the installer did not write is backed up and
+file and not a link, at its rules path; an edit of `rules.md` lands on the next run with no wait. Antigravity
+and Gemini CLI both read `~/.gemini/GEMINI.md`, so that one file has each of them that is named as an owner and
+goes only when the last leaves. A rules file the installer did not write is backed up and
 replaced after the wait, and comes back when its app leaves `config.json`. With no `rules.md`, no rules file is
 written or removed, and the plan says so; the receipt keeps the rules files it had, so even an app that
 leaves keeps its rules file until `rules.md` is back. An app with no global rules file is named in the plan.
 
 An app's `settings` holds the keys merged into that app's settings file: Claude Code `~/.claude/settings.json`,
-Codex `~/.codex/config.toml`, Pi `~/.pi/agent/settings.json`, Antigravity `~/.gemini/antigravity-cli/settings.json`.
+Codex `~/.codex/config.toml`, Pi `~/.pi/agent/settings.json`, Antigravity `~/.gemini/antigravity-cli/settings.json`,
+Gemini CLI `~/.gemini/settings.json` (`gemini/reference/configuration.md`), Copilot CLI `~/.copilot/settings.json`
+(`cli-config-dir-reference.md`; it may hold comments, and a file with comments is not merged).
 Only the keys of an app that is on are merged. A key is a dotted path, `statusLine` or `permissions.defaultMode`; in Codex's
 TOML it is a top-level key or `table.key`, and its value is a plain value or a list of them. Each key is written in the file's own
 format and every other key stays as it was; a missing file is created with the named keys only. A file that does
@@ -249,10 +269,14 @@ that is itself an object, such as a status line, is never mistaken for the wrapp
 another mode is refused, and the error names the key.
 
 `mcp` names each server once: a name of letters, digits, `-` and `_`, its `command`, its `args` and optionally
-`apps`, the app ids it goes to. Every app that is on, or each one `apps` names, gets it: through the app's own `mcp add` when the app is on PATH (Claude Code, Codex, Pi), and written into
+`apps`, the app ids it goes to. Every app that is on, or each one `apps` names, gets it: through the app's own
+`mcp add` when the app is on PATH (Claude Code, Codex, Pi, Gemini CLI, Copilot CLI), and written into
 the app's file when it is missing, since a missing app has no running session that could rewrite that file:
 Claude Code `~/.claude.json`, Codex `~/.codex/config.toml` (`[mcp_servers.<name>]`), Pi `~/.pi/agent/mcp.json`,
-Antigravity `~/.gemini/config/mcp_config.json`. Antigravity has no such command, so it always gets its file.
+Antigravity `~/.gemini/config/mcp_config.json`, Gemini CLI `~/.gemini/settings.json`
+(`gemini/tools/mcp-server.md`), Copilot CLI `~/.copilot/mcp-config.json`
+(`copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers.md`). Antigravity has no such command, so it
+always gets its file. Gemini CLI's docs advise against `_` in a server's name.
 After a command the installer reads the app's file back, not `mcp list` or `mcp get`, which connect to every
 server; the installer never fetches a server's package and never starts one. A server started through `npx -y`
 fetches its package at each start, so the plan marks it as needing the network. An entry that holds each field
@@ -275,8 +299,14 @@ skill folder into that folder, as they run code beside them, and the plan marks 
 run; one that another needs (the git steps and the guard use each other's code) is copied without its
 declaration. A new version replaces the folder; naming no feature takes out the folder, the command, the links
 and every door entry, and the backups stay. Pi has no hook file and takes its status line from an extension, so
-it gets only the skills. `ai-dotfiles install`, `update`, `uninstall` and `check` belong to the old installer, `lib/install/`, and do
+it gets only the skills. So do Gemini CLI and Copilot CLI, whose hooks the door does not speak yet; neither gets
+a status line key. `ai-dotfiles install`, `update`, `uninstall` and `check` belong to the old installer, `lib/install/`, and do
 not run from the copied folder.
+
+A persona keeps its `tools` and `model` for Claude Code only: the names are Claude Code's own. So a persona meant
+to be limited, such as a read-only reviewer, is not limited elsewhere: in Codex, Gemini CLI and Copilot CLI it has
+every tool, and in Antigravity the app's default tools; in all four it runs on the session's model. The plan names
+each such persona and app when the plugin is installed or updated, or the app is new to it.
 
 A kind an app cannot load, such as Pi's personas, is named in the plan and nothing is written for it. Codex
 marks its prompts deprecated, and Antigravity its workflows; both still load them. Hooks, MCP servers,
@@ -349,7 +379,7 @@ out of git, because one machine's paths mean nothing on another. An example:
 | `plugins.<name>.items` | The names it holds in each folder (a skill folder, a command, a persona), which a later plugin gives way to. |
 | `plugins.<name>.skills` | Each of its skills' `description` and whether only a person starts it, for `which-skill`. |
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
-| `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex and Pi read one skill folder, so a file there has both. |
+| `plugins.<name>.files.<path>.apps` | The apps that read that file. Codex, Pi, Gemini CLI and Copilot CLI read one skill folder, so a file there has each of them that is named. |
 | `plugins.<name>.files.<path>.backup` | Only when the installer replaced a file that was there: where the old file is kept, from the home folder. It stays while the file is the installer's, and holds the first file replaced, the one from before the installer. |
 | `settings.<app>` | The settings file (`path`, `format`); under `keys`, each key the installer wrote with the value it wrote; under `was`, the person's value a key replaced, put back when the key leaves. |
 | `mcp.<app>` | The app's MCP file (`path`) and, under `servers`, each server the installer added with the entry it added. |

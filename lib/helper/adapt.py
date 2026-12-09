@@ -10,9 +10,14 @@ The formats, by what they write (the apps' declarations pick one per kind):
 - `prompt` (commands): frontmatter `description` and `argument-hint` only, and each positional argument counted
   from 1, where Claude Code counts from 0 (`$0`, `$ARGUMENTS[0]` become `$1`).
 - `workflow` (commands): frontmatter `description` only; the body as it is.
+- `args-toml` (commands): a TOML file of `description` and the body as `prompt`, with `$ARGUMENTS` written
+  `{{args}}`. The format has no positional argument, so one stays as written (gemini/cli/custom-commands.md in
+  docs/upstream/). It does act on `!{` and `@{` and has no escape, so a body holding one is not written.
 - `toml` (personas): `name`, `description` and the body as `developer_instructions`.
 - `name-description` (personas): frontmatter `name` and `description` only; the body as it is. Tool names and
-  model names are Claude Code's own, so no other key is carried.
+  model names are Claude Code's own, so no other key is carried (gemini/core/subagents.md too).
+- `agent-file` (personas): as `name-description`, in a file named `<name>.agent.md`
+  (copilot/reference/copilot-cli-reference/cli-config-dir-reference.md).
 """
 from __future__ import annotations
 
@@ -26,8 +31,11 @@ KIND_NAMES = {'skills': 'skills', 'commands': 'commands', 'agents': 'personas'}
 KIND_SINGULAR = {'skills': 'skill', 'commands': 'command', 'agents': 'persona'}
 WHICH_SKILL = 'which-skill'
 POSITIONAL = re.compile(r'\$ARGUMENTS\[(\d+)\]|\$(\d+)')
+EVERY_ARGUMENT = re.compile(r'\$ARGUMENTS(?![\[\w])')
 # A persona's name becomes a file name in the app's folder, so it may not hold a path.
 FILE_NAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]*')
+# What a format's reader acts on inside a command's body, with no way to escape it, and what it does with it.
+ACTS_ON = {'args-toml': {'!{': 'runs as a shell command', '@{': "replaces with a file's content"}}
 
 
 def folder_of(item, name):
@@ -73,6 +81,11 @@ def workflow(name, fields, body):
     return f'{name}.md', markdown(only(fields, 'description'), body)
 
 
+def args_toml(name, fields, body):
+    return f'{name}.toml', toml({**only(fields, 'description'),
+                                 'prompt': EVERY_ARGUMENT.sub('{{args}}', body.strip()) + '\n'})
+
+
 def toml_persona(name, fields, body):
     return f'{name}.toml', toml({'name': name, 'description': fields.get('description', ''),
                                  'developer_instructions': body.strip() + '\n'})
@@ -82,9 +95,14 @@ def name_description(name, fields, body):
     return f'{name}.md', markdown({'name': name, **only(fields, 'description')}, body)
 
 
-CONVERTERS = {'prompt': prompt, 'workflow': workflow, 'toml': toml_persona, 'name-description': name_description}
-FORMATS = {'skills': ('markdown',), 'commands': ('markdown', 'prompt', 'workflow'),
-           'agents': ('markdown', 'toml', 'name-description')}
+def agent_file(name, fields, body):
+    return f'{name}.agent.md', name_description(name, fields, body)[1]
+
+
+CONVERTERS = {'prompt': prompt, 'workflow': workflow, 'args-toml': args_toml, 'toml': toml_persona,
+              'name-description': name_description, 'agent-file': agent_file}
+FORMATS = {'skills': ('markdown',), 'commands': ('markdown', 'prompt', 'workflow', 'args-toml'),
+           'agents': ('markdown', 'toml', 'name-description', 'agent-file')}
 
 
 def adapted(form, name, files):
@@ -94,6 +112,30 @@ def adapted(form, name, files):
     (_, source), = files
     inside, text = CONVERTERS[form](name, *frontmatter(source.read_text()))
     return [(inside, text.encode(), source.stat().st_mode & 0o666)]
+
+
+def acted_on(form, files, reader):
+    """What `reader`, the app, would do with text of a command that the format `form` cannot hold as text; '' when
+    it holds none."""
+    marks = ACTS_ON.get(form)
+    if not marks:
+        return ''
+    (_, source), = files
+    body = frontmatter(source.read_text())[1]
+    found = ' and '.join(f'{mark}, which {reader} {does}' for mark, does in marks.items() if mark in body)
+    return f'its text holds {found}' if found else ''
+
+
+def left_out(form, files):
+    """Which of `tools` and `model` a persona names that the format `form` does not carry."""
+    if form == 'markdown':
+        return []
+    (_, source), = files
+    text = source.read_text().replace('\r\n', '\n')
+    end = text.find('\n---', 3)
+    head = text[4:end] if text.startswith('---\n') and end != -1 else ''
+    keys = {line.partition(':')[0].rstrip() for line in head.splitlines() if ':' in line}
+    return [key for key in ('tools', 'model') if key in keys]
 
 
 def skill_card(skill_md):

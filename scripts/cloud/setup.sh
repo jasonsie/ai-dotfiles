@@ -7,6 +7,9 @@
 #   install  install.sh --cloud: ~/.claude/CLAUDE.md, the settings keys, context7, the skills a
 #            cloud session can run, small-commits' hook (docs/how-it-works.md, Cloud sessions)
 #   command  ai-dotfiles linked into $AI_DOTFILES_BIN (/usr/local/bin, on every PATH)
+#   folder   the SessionStart hook that, with AI_DOTFILES_FOLDER set on the environment, clones that
+#            person's folder and runs `npx ai-dotfiles` there (scripts/cloud_session.py folder). A hook,
+#            since this script does not see the environment's variables
 #   clone    each plugin config/plugins.json gives Claude, at its release tag, into $AI_PLUGINS_DIR
 #            (/opt/ai-plugins)
 #   plugin   each plugin's own cloud/setup.sh, when it ships one, with every pin as <NAME>_REF
@@ -55,6 +58,7 @@ PY
 
 step install "install.sh --cloud" bash "$ROOT/scripts/install.sh" --cloud
 step command "$BIN/ai-dotfiles" ln -sfn "$ROOT/scripts/ai-dotfiles" "$BIN/ai-dotfiles"
+step folder "session-start hook for AI_DOTFILES_FOLDER" "$PYTHON" "$ROOT/scripts/cloud_session.py" register
 
 DIRS=()
 CLONED=()
@@ -79,5 +83,6 @@ for name in ${CLONED[@]+"${CLONED[@]}"}; do
   fi
 done
 
+report info folder "optional: AI_DOTFILES_FOLDER=<git URL of your config folder>"
 report info env "CLAUDE_CODE_PLUGIN_DIRS=$(IFS=:; printf '%s' "${DIRS[*]-}")"
 exit 0

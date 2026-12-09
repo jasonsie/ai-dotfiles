@@ -4,7 +4,8 @@ reads things. Adding an app is adding its file.
 A declaration holds `name`, the app's own name; `command`, the command on PATH that tells the app is installed;
 and, per kind of thing it reads (`skills`, `commands`, `agents`), where it reads it: a path from the home folder,
 or `{"path": ..., "format": ...}` when the app wants a format other than the plugin's own (the formats are in
-adapt.py). `rules` is the path of its global rules file, which gets the person's rules.md; `settings`, of its
+adapt.py). `agents` may add `names`, the pattern a persona's name must match for the app to take it, and `unnamed_tools: "all"` when its docs
+give a persona that names no tools every tool. `rules` is the path of its global rules file, which gets the person's rules.md; `settings`, of its
 settings file (format json, the default, or toml), which gets config.json's settings keys. `mcp` says where it
 keeps MCP servers (`path`, `format`, `key`) and, when it has them, the `add` and `remove` commands, with `{name}`,
 `{command}` and `{args}` filled in per server. `hooks` names its hook file and the id the door knows it by;
@@ -19,6 +20,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
+import re
 import shutil
 from typing import NamedTuple
 
@@ -62,6 +64,8 @@ class App:
     hooks: Hooks | None = None
     feature_settings: dict = field(default_factory=dict)  # {core feature: {settings key: value}}
     home: tuple[str, ...] = ()  # the files a person writes for it, from the home folder: what init copies
+    persona_names: str = ''  # the pattern a persona's name must match; '' takes any
+    all_tools: bool = False  # a persona that names no tools gets every one
 
     @property
     def takes_plugins(self):
@@ -82,7 +86,8 @@ def declared():
         found[path.stem] = App(path.stem, data['name'], data.get('command'),
                                tuple(where_it_reads(path, kind, data[kind]) for kind in KINDS if kind in data),
                                data.get('left_alone'), mcp_of(path, data.get('mcp')), hooks_of(path, data.get('hooks')),
-                               data.get('feature_settings', {}), home_of(path, data.get('home', [])))
+                               data.get('feature_settings', {}), home_of(path, data.get('home', [])),
+                               names_of(path, data.get('agents')), all_tools_of(path, data.get('agents')))
     return found
 
 
@@ -93,6 +98,22 @@ def where_it_reads(path, kind, where):
     if form not in KINDS[kind]:
         raise ValueError(f'{path}: "{kind}" takes the format {" or ".join(KINDS[kind])}, not {form}')
     return Read(kind, folder.removeprefix('~/'), form)
+
+
+def names_of(path, agents):
+    pattern = agents.get('names', '') if isinstance(agents, dict) else ''
+    try:
+        re.compile(pattern)
+    except (re.error, TypeError):
+        raise ValueError(f'{path}: "names" of "agents" is not a pattern') from None
+    return pattern
+
+
+def all_tools_of(path, agents):
+    value = agents.get('unnamed_tools') if isinstance(agents, dict) else None
+    if value not in (None, 'all'):
+        raise ValueError(f'{path}: "unnamed_tools" of "agents" is "all" or left out')
+    return value == 'all'
 
 
 def home_of(path, home):
