@@ -1569,6 +1569,25 @@ class Mcp(Folders):
                 (self.home / '.gemini/settings.json').unlink()
                 (self.person / '.local/installed.json').unlink()
 
+    def test_a_commented_settings_file_does_not_stop_a_present_app_from_adding_through_its_command(self):
+        settings = self.home / '.gemini/settings.json'
+        settings.parent.mkdir(parents=True)
+        settings.write_text('{\n  // my banner\n  "ui": {"hideBanner": true}\n}\n')
+        self.install('gemini')
+        self.want({'context7': self.SERVER}, 'gemini')
+        records = [r for r in self.records() if r.path == '.gemini/settings.json']
+        self.assertEqual([r.action for r in records if r.detail.startswith('MCP file not changed')], [])
+        [added] = [r for r in records if r.action == 'mcp']
+        self.assertTrue(added.steps)
+        self.assertIn('gemini mcp add', added.detail)
+
+    def test_a_commented_settings_file_still_blocks_when_the_app_is_missing(self):
+        settings = self.home / '.gemini/settings.json'
+        settings.parent.mkdir(parents=True)
+        settings.write_text('{\n  // my banner\n  "ui": {}\n}\n')
+        self.want({'context7': self.SERVER}, 'gemini')
+        self.assertTrue([r for r in self.records() if r.detail.startswith('MCP file not changed')])
+
     def test_antigravity_present_still_gets_its_file_having_no_command(self):
         (self.bin / 'agy').write_text('#!/bin/sh\nexit 1\n')
         (self.bin / 'agy').chmod(0o755)

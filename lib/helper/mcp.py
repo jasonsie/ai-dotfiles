@@ -56,9 +56,15 @@ def app_plan(home, app, declared, wanted, written, present, pending, backups):
     target = home / declared.path
     try:
         existed, text = current_text(home, declared.path, pending)
-        live = parsed(text, declared.format).get(declared.key, {})
     except ValueError as error:
         return [blocked(declared.path, app, error)], written
+    try:
+        live = parsed(text, declared.format).get(declared.key, {})
+    except ValueError as error:
+        # A file we cannot parse (comments, say) is the app's own to rewrite through its command; we never write it.
+        if not (present and declared.add):
+            return [blocked(declared.path, app, error)], written
+        return by_command(declared, app, wanted, [], {}, written), dict(wanted)
     adds, removes, records = {}, [], []
     for name, entry in wanted.items():
         current = live.get(name, MISSING)
