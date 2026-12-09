@@ -787,6 +787,230 @@ class StackedTest(OriginRepo):
         self.assertNotIn('base:', plain)
 
 
+class CapTest(OriginRepo):
+    """No new worktree while the repo holds the limit of ones not shipped (#249)."""
+
+    def setUp(self):
+        super().setUp()
+        switch_on(self.repo)
+
+    def new(self, name, *options):
+        return self.cli('new', name, *options, '--repo', str(self.repo))
+
+    def fill(self, *names):
+        for name in names or ('fix/a', 'fix/b', 'fix/c'):
+            status, out = self.new(name)
+            self.assertEqual(status, 0, out)
+
+    def commit(self, folder):
+        linked = self.linked(folder)
+        (linked / 'a.txt').write_text(f'{folder}\n')
+        git(linked, 'commit', '-q', '-am', f'work in {folder}')
+        return linked
+
+    def ship(self, folder):
+        git(self.commit(folder), 'push', '-q', 'origin', f'HEAD:refs/heads/{folder}-pushed')
+
+    def create(self, name='agent-x'):
+        """Claude's WorktreeCreate hook, as the CLI runs it: (status, stdout, stderr)."""
+        out, err = io.StringIO(), io.StringIO()
+        data = {'session_id': 's1', 'cwd': str(self.repo), 'hook_event_name': 'x', 'name': name}
+        with patch('sys.stdin', io.StringIO(json.dumps(data))), redirect_stdout(out), redirect_stderr(err):
+            status = door.main(['hook', 'create', '--cli', 'claude'])
+        return status, out.getvalue(), err.getvalue()
+
+    def test_a_fourth_is_refused_naming_each_one_and_why_it_counts(self):
+        self.fill()
+        self.commit('fix-b')
+        (self.linked('fix-c') / 'new.txt').write_text('x\n')
+        status, out = self.new('fix/d')
+        self.assertEqual(status, 1, out)
+        self.assertFalse(self.linked('fix-d').exists())
+        self.assertIn('cannot start fix/d: 3 worktrees here are not shipped (the limit is 3)', out)
+        for name, why in (('a', 'nothing pushed yet'), ('b', '1 commit not pushed'), ('c', '1 file uncommitted')):
+            self.assertRegex(out, rf'fix-{name}  fix/{name} \(no branch\)  from origin/main .*owner: none.*\n +counts: .*{why}')
+        self.assertEqual(self.advice(out, 'fix-a'), 'no session owns it: take it over (enter it and finish it) '
+                         'or remove it (ai-dotfiles worktree rm fix-a)')
+        self.assert_holds_work(self.advice(out, 'fix-b'), '1 commit not pushed')
+        self.assert_holds_work(self.advice(out, 'fix-c'), '1 file uncommitted')
+        self.assertIn('Only the person can pass the limit, once: --over-cap.', out)
+
+    def claim(self, folder, session, pid):
+        guard.take(self.linked(folder), {'session': session, 'cli': 'claude', 'pid': pid, 'started': guard.started(pid)},
+                   guard.process_table())
+
+    def advice(self, out, folder):
+        """The advice line of one row of a refusal."""
+        lines = out.splitlines()
+        row = next(n for n, line in enumerate(lines) if line.startswith(f'  {folder}  '))
+        self.assertTrue(lines[row + 2].startswith('    advice: '), out)
+        return lines[row + 2].removeprefix('    advice: ')
+
+    def assert_leaves_alone(self, advice):
+        self.assertEqual(advice, 'another session works there: leave it alone; ship your own work or ask the user')
+        for word in ('worktree rm', '--force'):
+            self.assertNotIn(word, advice)
+
+    def assert_holds_work(self, advice, held):
+        self.assertEqual(advice, f'no session owns it, but it holds work ({held}): take it over and ship it; '
+                         'remove it only after that, or if the user says so')
+        for word in ('worktree rm', '--force'):
+            self.assertNotIn(word, advice)
+
+    def test_an_unowned_one_holding_both_kinds_of_work_names_both(self):
+        self.fill()
+        (self.commit('fix-a') / 'new.txt').write_text('x\n')
+        status, out = self.new('fix/d')
+        self.assertEqual(status, 1, out)
+        self.assert_holds_work(self.advice(out, 'fix-a'), '1 commit not pushed, 1 file uncommitted')
+
+    def test_each_rows_advice_follows_who_owns_it(self):
+        self.fill('fix/live', 'fix/gone')
+        self.claim('fix-live', 's9', ME)
+        (self.linked('fix-gone') / 'new.txt').write_text('x\n')  # or the sweep takes it
+        self.claim('fix-gone', 's8', dead_pid())
+        self.assertEqual(self.create('mine')[0], 0)  # owned by the hook's session, s1
+        status, _, err = self.create('agent-y')
+        self.assertNotEqual(status, 0)
+        self.assert_leaves_alone(self.advice(err, 'fix-live'))
+        self.assert_holds_work(self.advice(err, 'fix-gone'), '1 file uncommitted')
+        self.assertEqual(self.advice(err, 'mine'), 'yours: ship it (ship-pr)')
+        self.assertNotIn('--force', err)
+
+    def test_the_command_knows_its_own_sessions_rows_and_a_person_has_none(self):
+        self.fill()
+        self.claim('fix-a', 'aaaa1111', ME)
+        self.claim('fix-b', 's9', ME)
+        status, out = self.new('fix/d')  # no hook saw it: a person at a terminal
+        self.assert_leaves_alone(self.advice(out, 'fix-a'))
+        self.shell('claude', 'aaaa1111', ME, 'ai-dotfiles worktree new fix/d')
+        status, out = self.new('fix/d')
+        self.assertEqual(status, 1, out)
+        self.assertEqual(self.advice(out, 'fix-a'), 'yours: ship it (ship-pr)')
+        self.assert_leaves_alone(self.advice(out, 'fix-b'))
+
+    def test_a_shipped_one_frees_a_slot_even_while_its_session_still_owns_it(self):
+        self.fill()
+        self.ship('fix-a')
+        guard.take(self.linked('fix-a'), {'session': 's9', 'cli': 'claude', 'pid': ME, 'started': guard.started(ME)},
+                   guard.process_table())
+        status, out = self.new('fix/d')
+        self.assertEqual(status, 0, out)
+        self.assertTrue(self.linked('fix-a').exists())
+
+    def test_a_shipped_one_with_an_uncommitted_file_still_counts(self):
+        self.fill()
+        self.ship('fix-a')
+        (self.linked('fix-a') / 'new.txt').write_text('x\n')
+        status, out = self.new('fix/d')
+        self.assertEqual(status, 1, out)
+        self.assertIn('counts: 1 file uncommitted\n', out)
+
+    def test_an_untouched_stacked_one_counts(self):
+        self.fill('fix/a')
+        self.ship('fix-a')
+        git(self.linked('fix-a'), 'push', '-q', 'origin', 'HEAD:refs/heads/fix/a')
+        status, out = self.new('fix/top', '--on', 'fix/a')
+        self.assertEqual(status, 0, out)
+        self.fill('fix/b', 'fix/c')
+        status, out = self.new('fix/d')
+        self.assertEqual(status, 1, out)
+        self.assertRegex(out, r'fix-top  .*base: fix/a.*\n +counts: nothing pushed yet\n')
+
+    def test_a_removed_one_frees_a_slot(self):
+        self.fill()
+        self.assertEqual(self.cli('rm', 'fix-a', '--repo', str(self.repo))[0], 0)
+        status, out = self.new('fix/d')
+        self.assertEqual(status, 0, out)
+
+    def test_a_repo_that_is_off_is_never_refused(self):
+        switch_off(self.repo)
+        self.fill('fix/a', 'fix/b', 'fix/c', 'fix/d', 'fix/e')
+        status, out, err = self.create()
+        self.assertEqual(status, 0, err)
+
+    def test_the_person_passes_the_cap_once(self):
+        self.fill()
+        status, out = self.new('fix/d', '--over-cap')
+        self.assertEqual(status, 0, out)
+        self.assertEqual(self.new('fix/e')[0], 1)
+
+    def test_over_cap_is_not_taken_abbreviated_which_the_hook_would_miss(self):
+        self.fill()
+        self.assertEqual(self.new('fix/d', '--over')[0], 2)
+
+    def test_an_agent_cannot_pass_the_cap_in_any_cli(self):
+        refused = ('ai-dotfiles worktree new fix/d --over-cap', 'ai-dotfiles worktree new --over-cap fix/d',
+                   'cd /x && ai-dotfiles worktree pr 7 --over-cap', "bash -c 'ai-dotfiles worktree new a/b --over-cap'",
+                   'python3 skills/worktree-guard/scripts/worktree_guard.py new a/b --over-cap')
+        allowed = ('ai-dotfiles worktree new fix/d', 'ai-dotfiles worktree new fix/d && echo --over-cap',
+                   'echo ai-dotfiles worktree new fix/d --over-cap')
+        for command in refused:
+            self.assertTrue(guard.person_only(command), command)
+        for command in allowed:
+            self.assertFalse(guard.person_only(command), command)
+        for cli in ('claude', 'codex', 'pi'):
+            reply = self.shell(cli, 'aaaa1111', ME, refused[0])
+            self.assertIn('--over-cap', json.dumps(reply), cli)
+            self.assertIn('for a person', json.dumps(reply), cli)
+        reply = self.run_hook('agy', {'conversationId': 's', 'workspacePaths': [str(self.repo)], 'pid': ME,
+                                     'toolCall': {'name': 'run_command',
+                                                  'args': {'CommandLine': refused[0], 'Cwd': str(self.repo)}}})
+        self.assertIn('for a person', json.dumps(reply))
+
+    def test_claudes_own_worktree_is_refused_too_but_one_already_there_is_given_again(self):
+        self.fill('fix/a', 'fix/b')
+        first = self.create()
+        self.assertEqual(first[0], 0, first[2])
+        status, out, err = self.create('agent-y')
+        self.assertNotEqual(status, 0)
+        self.assertEqual(out, '')
+        self.assertIn('3 worktrees here are not shipped', err)
+        self.assertIn('fix-a  fix/a', err)
+        self.assertIn('Only the person can pass the limit, once, from a terminal: '
+                      'ai-dotfiles worktree new <type>/<slug> --over-cap', err)
+        self.assertFalse(self.linked('agent-y').exists())
+        self.assertEqual(self.create()[:2], first[:2])
+
+    def test_the_limit_is_read_from_the_file_beside_the_feature(self):
+        self.assertEqual(json.loads(guard.LIMITS.read_text()), {'unshipped_worktrees': 3})
+        self.assertEqual(guard.LIMITS.parent, GUARD.folder)
+        other = self.repo.parent / 'limits.json'
+        other.write_text('{"unshipped_worktrees": 1}')
+        with patch.object(guard, 'LIMITS', other):
+            self.fill('fix/a')
+            status, out = self.new('fix/b')
+        self.assertEqual(status, 1, out)
+        self.assertIn('(the limit is 1)', out)
+
+    def test_a_bad_limit_file_warns_in_one_line_and_checks_nothing(self):
+        self.fill()
+        bad = {'missing': None, 'malformed': '{', 'no key': '{}', 'string': '{"unshipped_worktrees": "3"}',
+               'boolean': '{"unshipped_worktrees": true}', 'a list': '[3]'}
+        for n, (what, text) in enumerate(bad.items()):
+            with self.subTest(what):
+                limits = self.repo.parent / f'limits-{n}.json'
+                if text is not None:
+                    limits.write_text(text)
+                with patch.object(guard, 'LIMITS', limits):
+                    status, out = self.new(f'fix/bad-{n}')
+                self.assertEqual(status, 0, out)
+                self.assertTrue(self.linked(f'fix-bad-{n}').exists())
+                warnings = [line for line in out.splitlines() if str(limits) in line]
+                self.assertEqual(len(warnings), 1, out)
+                self.assertIn('not checked', warnings[0])
+
+    def test_a_bad_limit_file_does_not_stop_the_hooks_creation(self):
+        self.fill()
+        limits = self.repo.parent / 'absent.json'
+        with patch.object(guard, 'LIMITS', limits):
+            status, out, err = self.create()
+        self.assertEqual(status, 0, err)
+        self.assertTrue(self.linked('agent-x').exists())
+        self.assertIn(str(limits), err)
+        self.assertNotIn(str(limits), out)  # stdout is the new worktree's path alone
+
+
 CLIS = ('claude', 'codex', 'pi', 'agy')
 
 
@@ -816,6 +1040,11 @@ class BoundTest(OriginRepo):
         return reply is None or reply == {'decision': 'allow'}
 
     def test_every_cli_is_told_or_steered_and_its_edits_never_land_in_the_main_checkout(self):
+        limits = self.repo.parent / 'limits.json'
+        limits.write_text(json.dumps({'unshipped_worktrees': len(CLIS)}))  # one worktree per CLI
+        patcher = patch.object(guard, 'LIMITS', limits)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         for cli in CLIS:
             session, name = f'{cli}-sess', f'fix/{cli}'
             linked = self.linked(f'fix-{cli}')
@@ -1316,6 +1545,30 @@ class PrTest(OriginRepo):
 
     def pr(self, number=7):
         return self.cli('pr', str(number), '--repo', str(self.repo))
+
+    def test_it_is_refused_at_the_limit_of_unshipped_worktrees_unless_the_person_passes_it(self):
+        for name in ('fix/a', 'fix/b', 'fix/c'):
+            self.assertEqual(self.cli('new', name, '--repo', str(self.repo))[0], 0)
+        status, out = self.pr()
+        self.assertEqual(status, 1, out)
+        self.assertIn('cannot fix PR #7: 3 worktrees here are not shipped', out)
+        self.assertFalse(self.linked('feat-thing').exists())
+        status, out = self.cli('pr', '7', '--over-cap', '--repo', str(self.repo))
+        self.assertEqual(status, 0, out)
+        self.assertEqual(self.cli('rm', 'fix-a', '--repo', str(self.repo))[0], 0)
+        self.assertEqual(self.cli('new', 'fix/d', '--repo', str(self.repo))[0], 0)  # the pr one is pushed: no slot taken
+
+    def test_a_pr_checkout_with_a_commit_takes_a_slot(self):
+        status, out = self.pr()
+        self.assertEqual(status, 0, out)
+        linked = self.linked('feat-thing')
+        (linked / 'a.txt').write_text('fix\n')
+        git(linked, 'commit', '-q', '-am', 'fix the pr')
+        for name in ('fix/a', 'fix/b'):
+            self.assertEqual(self.cli('new', name, '--repo', str(self.repo))[0], 0)
+        status, out = self.cli('new', 'fix/c', '--repo', str(self.repo))
+        self.assertEqual(status, 1, out)
+        self.assertRegex(out, r'feat-thing  .*\n +counts: 1 commit not pushed\n')
 
     def announce(self, cli, session):
         """The pre-hook call for the shell command `worktree pr 7`, which notes who runs it."""
