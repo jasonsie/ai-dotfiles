@@ -5,8 +5,8 @@ Addresses come from the links on every captured page, the route manifests, and t
 robots.txt the capture kept (its Allow and Disallow lines are addresses too: the owner chose no
 polite limits, so robots.txt is read, not obeyed, and there are no pauses). They are grouped into
 kinds as the routing answer groups them; each kind not yet captured gets one page, captured like any
-other but opened once, so crawled pages feed every answer but the second visit's. The crawl stops when no new kind turns up, when the page budget
-is spent, or when the owner says stop (Ctrl-C, or `crawl --stop` from another shell). Its log stays
+other, second load included, so crawled pages feed every answer. The crawl stops when no new kind
+turns up, when the page budget is spent, or when the owner says stop (Ctrl-C, or `crawl --stop` from another shell). Its log stays
 in the private folder: crawl/log.json.
 """
 from __future__ import annotations
@@ -75,7 +75,7 @@ def crawl(budget: int | None, stop: bool) -> int:
                 log['stopped'] = f'budget spent ({budget} pages)'
                 break
             address = kinds[waiting[0]][0]
-            capture.capture([address], announce=False, revisit=False)
+            capture.capture([address], announce=False)
             log['visited'].append({'kind': waiting[0], 'address': address, 'source': found[address]})
             log['kinds'] = len(kinds)
             (folder / 'log.json').write_text(json.dumps(log, indent=1, ensure_ascii=False) + '\n')

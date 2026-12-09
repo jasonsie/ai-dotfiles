@@ -17,7 +17,7 @@ def markdown(found: dict) -> str:
              + (f" (asked for {shown_page(found['asked'])})" if found.get('asked') else '')
              + f", first load; the template's pages: {', '.join(found['pages'])}. "
              'Times are milliseconds from the start of the navigation. '
-             + ('Traced.' if found['traced'] else 'Not traced: every trigger but a recorded call is inferred.'), '']
+             + ('Traced.' if found['traced'] else f"Not traced ({found['untraced']}): every trigger but a recorded call is inferred."), '']
     if found['warm_after']:
         lines += [f"Warm cache: {', '.join(found['warm_after'])} of the same site had been loaded in this browser, so "
                   "this load's weight and times are not a first visit's.", '']

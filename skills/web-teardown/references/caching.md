@@ -41,8 +41,9 @@ deep dive and its verdict line ([report.md](report.md)).
   cross-origin resource whose host sends no `Timing-Allow-Origin` reports no sizes). Flags say the
   basis. With `resource timing`, the page's own record is read; the HAR cannot show this, since
   Chrome records a revalidated resource as a 200. With only `HAR statuses`, just literal 304s are
-  counted and the rest are `other`. Absent when no second load was recorded. A page the crawl opened
-  is loaded once and has none.
+  counted and the rest are `other`. Absent when no second load was recorded. Every captured page has
+  its own, a page the crawl opened too: a template's row stands for its pages and `differs on` names
+  those that read otherwise, so rest a claim on all of them, not on the first page.
 - `service-worker`: each registration's scope (the name), its script and state, whether the script
   handles `fetch` and whether it is Workbox. Absent when none is registered.
 - `cache-storage`: the name of each Cache Storage cache the page can see and its entry count.
@@ -84,7 +85,7 @@ second. Every fact gets its anchor ([report.md](report.md), "Anchors").
    growing, shows a shared cache in front of the origin. DYNAMIC or BYPASS on documents with HIT on
    assets is the usual split. `Vary` lists what the cache keys on; `Vary: Cookie` or a wide `Vary`
    fragments it, and a platform header in `Vary` (`x-fh-requested-host`) shows the host routing.
-6. **The second visit.** `second-load`, `all` first and then per type. Write what answered each
+6. **The second visit.** `second-load`, `all` first and then per type, on every template. Write what answered each
    type: from cache (no request), from Cache Storage (the worker), revalidated (304), fetched, not
    measurable. Explain every revalidation and every full fetch with the policy behind it (a
    `no-cache` call revalidates by design; a fetched stylesheet with `private, max-age=86400` was
