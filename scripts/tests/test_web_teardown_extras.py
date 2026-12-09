@@ -52,6 +52,30 @@ class Extras(unittest.TestCase):
         self.assertEqual(step['source']['load'], f'journey step {self.step}')
         self.assertIn('no sandbox', step['value'])
 
+    def test_frames_of_one_origin_keep_their_own_attributes(self):
+        html = ('<html><body><iframe src="https://pay.invalid/controller" sandbox=""></iframe>'
+                '<iframe src="https://pay.invalid/card" sandbox="allow-scripts"></iframe></body></html>')
+        run = Run(self)
+        run.page('/pay', [document(f'{SITE}/pay', html)], rendered=html)
+        step = run.step('check out', [], frames=[
+            {'src': 'https://pay.invalid/controller', 'sandbox': '', 'allow': None},
+            {'src': 'https://pay.invalid/field', 'sandbox': None, 'allow': 'payment'}])
+        found = [(i['page'], i['source']['load'], i['flags']['sandbox'], i['flags']['allow'])
+                 for i in run.analyze()['security-headers'] if i['kind'] == 'iframe']
+        self.assertEqual(sorted(found, key=repr), sorted([
+            ('p01', 'first', [], 'not set'), ('p01', 'first', ['allow-scripts'], 'not set'),
+            ('', f'journey step {step}', 'not set', ['payment'])], key=repr))
+
+    def test_allow_is_read_directive_by_directive(self):
+        html = ('<html><body><iframe src="https://pay.invalid/card" '
+                f'allow="payment https://pay.invalid/p?k={SECRET}; camera \'self\'"></iframe></body></html>')
+        run = Run(self)
+        run.page('/pay', [document(f'{SITE}/pay', html)], rendered=html)
+        frame = by_name(run.analyze()['security-headers'], 'iframe')['https://pay.invalid']
+        self.assertEqual(frame['flags']['allow'], ["camera 'self'", 'payment https://pay.invalid'])
+        self.assertIn("allow: camera 'self'; payment https://pay.invalid", frame['value'])
+        self.assertNotIn(SECRET, run.written())
+
     def test_json_ld_and_microdata_prices(self):
         prices = by_name(self.questions['seo'], 'price')
         self.assertEqual(prices['JSON-LD']['flags']['prices'], ['19.99 USD', '24 USD'])

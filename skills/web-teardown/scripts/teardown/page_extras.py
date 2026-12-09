@@ -22,6 +22,7 @@ from .questions.security_headers import main_document
 from .questions.stack import site
 
 TOKEN = re.compile(r'[a-z][a-z-]{1,40}')
+ALLOWLIST_WORDS = ('*', "'self'", "'src'", "'none'")
 NUMBER = re.compile(r'\d{1,9}(?:[.,]\d{1,4})?')
 CURRENCY = re.compile(r'[A-Z]{3}')
 SHOWN = 8
@@ -60,25 +61,46 @@ def analyze_run(run: Path, evidence) -> None:
 
 
 def tokens(value) -> list[str] | str:
-    """An attribute's words; 'not set' without the attribute."""
+    """A sandbox attribute's words; 'not set' without the attribute."""
     return 'not set' if value is None else sorted(set(TOKEN.findall(str(value).lower())))
 
 
+def web_origin(address: str) -> str | None:
+    parts = urlsplit(address)
+    return f"{parts.scheme}://{parts.netloc.rsplit('@', 1)[-1]}" if parts.scheme in ('http', 'https') and parts.netloc else None
+
+
+def permissions(value) -> list[str] | str:
+    """An allow attribute, directive by directive, each with its allowlist: keywords and origins only,
+    so no path or query a frame was given stays."""
+    if value is None:
+        return 'not set'
+    found = set()
+    for part in str(value).split(';'):
+        words = part.split()
+        if words and TOKEN.fullmatch(words[0].lower()):
+            listed = (word.lower() if word.lower() in ALLOWLIST_WORDS else web_origin(word) for word in words[1:])
+            found.add(' '.join([words[0].lower(), *filter(None, listed)]))
+    return sorted(found)
+
+
 def add_frames(evidence, frames: list[dict], own: str, page: str, source: dict) -> None:
-    seen = {(item['name'], item['page']) for item in evidence.items['security-headers'] if item['kind'] == 'iframe'}
-    grouped: dict[str, list[dict]] = {}
+    """One item per origin and attribute set: two frames of one origin may be kept apart differently."""
+    shown = {(item['name'], repr(item['flags']['sandbox']), repr(item['flags']['allow']), item['page'])
+             for item in evidence.items['security-headers'] if item['kind'] == 'iframe'}
+    grouped: dict[tuple[str, str, str], list[tuple]] = {}
     for frame in frames:
-        parts = urlsplit(str(frame.get('src') or ''))
-        origin = f'{parts.scheme}://{parts.netloc}' if parts.scheme in ('http', 'https') and parts.netloc else 'no address (srcdoc or blank)'
-        grouped.setdefault(origin, []).append(frame)
-    for origin, found in grouped.items():
-        if (origin, page) in seen or not page and origin in {name for name, _ in seen}:
+        origin = web_origin(str(frame.get('src') or '')) or 'no address (srcdoc or blank)'
+        sandbox, allow = tokens(frame.get('sandbox')), permissions(frame.get('allow'))
+        grouped.setdefault((origin, repr(sandbox), repr(allow)), []).append((sandbox, allow))
+    for key, found in grouped.items():
+        if (*key, page) in shown or not page and key in {item[:3] for item in shown}:
             continue  # a step's frame that a load or an earlier step already showed
-        sandbox, allow = tokens(found[0].get('sandbox')), tokens(found[0].get('allow'))
+        origin, (sandbox, allow) = key[0], found[0]
         host = urlsplit(origin).hostname
         party = 'none' if not host else 'first party' if site(host) == site(urlsplit(own).hostname or '') else 'third party'
         words = ('no sandbox' if sandbox == 'not set' else f"sandbox: {' '.join(sandbox) or 'everything off'}",
-                 'no allow' if allow == 'not set' else f"allow: {' '.join(allow) or 'empty'}")
+                 'no allow' if allow == 'not set' else f"allow: {'; '.join(allow) or 'empty'}")
         evidence.add('security-headers', kind='iframe', page=page, name=origin, present=True,
                      value=f"{party}; {'; '.join(words)}",
                      flags={'party': party, 'sandbox': sandbox, 'allow': allow, 'frames': len(found)}, source=source)
