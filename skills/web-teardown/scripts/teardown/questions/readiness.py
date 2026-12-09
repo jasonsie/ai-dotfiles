@@ -20,6 +20,8 @@ NOT_AN_END = re.compile(r'before|start|begin|dehydrat', re.I)  # marks that name
 
 def analyze(page: dict, capture: dict, evidence) -> None:
     def add(kind, name, file, **item):
+        if file not in (page.get('files') or []):
+            file = 'pages.json'  # never cite a file this page did not keep
         evidence.add(QUESTION, kind=kind, page=page['page'], name=name, present=True,
                      source={'load': 'first', 'file': file}, **item)
 
@@ -35,22 +37,28 @@ def analyze(page: dict, capture: dict, evidence) -> None:
     add('input-delay', 'early input', 'trace-summary.json', value=value, flags=flags)
 
 
+def number(value) -> bool:
+    return isinstance(value, (int, float))
+
+
 def hydration(log: dict | None) -> tuple[str, int | None]:
     """(what to say, when hydration ended in milliseconds or None) from the page recorder's signals."""
-    if log is None:
+    if not isinstance(log, dict):
         return 'not measured: the page recorder kept no log', None
     found = log.get('hydration')
-    if found is None:
+    if not isinstance(found, dict):
         return 'not measured: the capture recorded no hydration signals', None
     ends, points = [], []
-    entries = [entry for entry in found.get('marks') or [] if not NOT_AN_END.search(str(entry.get('name')))]
+    kept = found.get('marks')
+    entries = [entry for entry in (kept if isinstance(kept, list) else []) if isinstance(entry, dict)
+               and number(entry.get('end')) and not NOT_AN_END.search(str(entry.get('name')))]
     for kind, verb, into in (('measure', 'ends', ends), (None, 'marked', points)):
         # a record without a type is an older run's: it cannot show a measured end
         own = [entry for entry in entries if (entry.get('type') == 'measure') == (kind == 'measure')]
         if own:
             last = max(own, key=lambda entry: entry['end'])
             into.append((round(last['end']), f"the page's own {public_words(str(last['name']))[:80]} {verb}"))
-    if found.get('removed') and found.get('last') is not None:
+    if found.get('removed') and number(found.get('last')):
         ends.append((round(found['last']), f"the last of {found['removed']} ngh annotations removed left the DOM"))
     said = '; '.join(f'{what} at {at} ms' for at, what in ends + points)
     if ends:
@@ -62,10 +70,11 @@ def hydration(log: dict | None) -> tuple[str, int | None]:
 
 
 def input_delay(summary: dict | None, untraced: str | None, hydrated: int | None) -> tuple[str, dict]:
-    if untraced:
+    if untraced or not isinstance(summary, dict):
         return f'not measured: no load trace ({untraced})', {'measured': False}
-    painted = summary.get('paint', {}).get('first_contentful_paint')
-    if painted is None:
+    paint = summary.get('paint')
+    painted = paint.get('first_contentful_paint') if isinstance(paint, dict) else None
+    if not number(painted):
         return 'not measured: the trace holds no first contentful paint', {'measured': False}
     tasks = [(task['start_ms'], task['start_ms'] + task['ms']) for task in summary.get('long_tasks') or []]
     waiting = [(start, end) for start, end in tasks if end > painted]

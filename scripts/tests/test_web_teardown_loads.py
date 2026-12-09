@@ -303,6 +303,25 @@ class Readiness(Case):
             self.assertIn(delay, found['input-delay']['value'])
             self.assertEqual(found['input-delay']['flags'], {'measured': False})
 
+    def test_a_malformed_recorded_value_is_skipped_not_fatal(self):
+        self.page(1, trace_summary=traced(), page_log={'calls': [], 'hydration': {
+            'marks': [{'type': 'measure', 'name': 'hydration'}, 'hydration', {'type': 'measure', 'name': 'hydrated', 'end': 400}],
+            'removed': 3, 'last': 'soon'}})
+        self.page(2, '/about', trace_summary={**TRACED, 'paint': None}, page_log={'calls': [], 'hydration': []})
+        found = {(item['page'], item['kind']): item for item in self.analyze()['rendering']}
+        self.assertEqual(found['p01', 'hydration-end']['flags'], {'measured': True, 'end_ms': 400})
+        self.assertIn('recorded no hydration signals', found['p02', 'hydration-end']['value'])
+        self.assertIn('no first contentful paint', found['p02', 'input-delay']['value'])
+
+    def test_an_item_names_only_a_file_the_page_kept(self):
+        self.page(1)
+        self.page(2, '/about', page_log=log(), trace_summary=traced())
+        found = {(item['page'], item['kind']): item['source']['file'] for item in self.analyze()['rendering']
+                 if item['kind'] in ('hydration-end', 'input-delay')}
+        self.assertEqual(found, {('p01', 'hydration-end'): 'pages.json', ('p01', 'input-delay'): 'pages.json',
+                                 ('p02', 'hydration-end'): 'page-log.json',
+                                 ('p02', 'input-delay'): 'trace-summary.json'})
+
     def test_a_mark_name_carrying_a_secret_is_not_quoted(self):
         self.page(1, page_log=log(measures=[('hydrate https://fixture.invalid/?token=FAKE-TOKEN', 40)],
                                   marks=[('hydrated person@fixture.invalid', 50)]))
