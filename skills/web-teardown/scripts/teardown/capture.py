@@ -88,7 +88,7 @@ def loaded_before(index: dict, url: str) -> list[str]:
 
 
 def starts_a_template(pages: list[str], url: str) -> bool:
-    """Whether no page listed before this one has its kind of address: layouts names a template's first page so."""
+    """Whether no page listed before this one has its kind of address: analyze builds each kind's anatomy from that page."""
     earlier = pages[:pages.index(url) + 1]
     position = str(len(earlier) - 1)
     return any(members[0] == position for members in addresses.templates(

@@ -1,6 +1,7 @@
 """Anatomy: per page template, how the document is built, for the report and for the agent.
 
-A page template is a layout among the captured pages (see layouts); its first page stands for it. The
+A page template is a layout among the captured pages (see layouts); the first page of each of its kinds
+of address stands for that kind. The
 Markdown goes to anatomy/<page>/ in the report folder, the same facts as JSON to anatomy/<page>/
 in the run's private folder. Both hold names, shapes, counts and flags: no script text, no
 attribute values that carry data, no body values.
@@ -30,19 +31,20 @@ def analyze_run(run: Path, evidence) -> None:
     notes = runs.notes(run)
     report = Path(notes['report_dir'])
     quote = not (notes.get('sign_in') or notes.get('signed_in'))
-    for template, members in layouts.page_templates(run, json.loads(pages_path.read_text())):
-        first = load(run, members[0])
-        if first is None:
-            continue
-        head = {'page': members[0]['page'], 'template': template, 'pages': [m['page'] for m in members],
-                'url': redact.url(first.url)}
-        document = {**head, **document_anatomy(first)}
-        roles = {**head, 'scripts': script_roles.roles(first.base, first.entries, first.server, first.rendered)}
-        write(run, report, head['page'], 'document', document, document_markdown(document))
-        write(run, report, head['page'], 'scripts', roles, scripts_markdown(roles))
-        diff = {**head, **server_against_rendered(first, quote)}
-        write(run, report, head['page'], 'diff', diff, diff_markdown(diff, quote))
-        file_evidence(evidence, document, roles, diff, first)
+    for found in layouts.grouped(run, json.loads(pages_path.read_text())):
+        for page in layouts.kind_firsts(found):
+            first = load(run, page)
+            if first is None:
+                continue
+            head = {'page': page['page'], 'template': found['template'], 'pages': [m['page'] for m in found['pages']],
+                    'url': redact.url(first.url)}
+            document = {**head, **document_anatomy(first)}
+            roles = {**head, 'scripts': script_roles.roles(first.base, first.entries, first.server, first.rendered)}
+            write(run, report, head['page'], 'document', document, document_markdown(document))
+            write(run, report, head['page'], 'scripts', roles, scripts_markdown(roles))
+            diff = {**head, **server_against_rendered(first, quote)}
+            write(run, report, head['page'], 'diff', diff, diff_markdown(diff, quote))
+            file_evidence(evidence, document, roles, diff, first)
 
 
 class Page:

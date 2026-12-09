@@ -89,12 +89,33 @@ class Layouts(Run):
             {'template': '/pricing', 'pages': ['p2'], 'kinds': {'/pricing': ['p2']}}])
         table = (self.report / 'evidence.md').read_text()
         self.assertIn('| /guide/signals (+1 kind) | /guide/signals (p1); /api/core/signal (p3) | p1 p3 |', table)
-        self.assertTrue((self.report / 'anatomy/p1/timeline.md').is_file())
-        self.assertFalse((self.report / 'anatomy/p3').exists())
+        for page in ('p1', 'p3'):
+            self.assertTrue((self.report / f'anatomy/{page}/timeline.md').is_file())
         self.assertIn("the template's pages: p1, p3", self.command('inspect', 'anatomy', '/api/core/signal'))
         merged = [item for items in found['questions'].values() for item in items
                   if item.get('template') == '/guide/signals (+1 kind)']
         self.assertTrue(merged and all(item['pages'] == 2 for item in merged))
+
+    def test_each_kind_of_a_merged_template_keeps_its_own_anatomy_and_timeline(self):
+        for path, script in (('/guide/how-signals-work', 'guide.js'), ('/guide/why-effects-run', 'later.js'),
+                             ('/api/core/signal', 'reference.js')):
+            self.page(path, GUIDE, server=f'<script src="/{script}"></script>{GUIDE}',
+                      entries=[entry(f'{SITE}/{script}', 'Script', at=1)])
+        found = self.analyze()
+        self.assertEqual([t['pages'] for t in found['run']['templates']], [['p1', 'p2', 'p3']])
+        for page in ('p1', 'p3'):
+            for name in ('document', 'scripts', 'diff', 'timeline'):
+                self.assertTrue((self.report / f'anatomy/{page}/{name}.md').is_file(), f'{page} {name}')
+        self.assertFalse((self.report / 'anatomy/p2').exists())
+        for view in ('anatomy', 'timeline', 'diff'):
+            for argument in ('/api/core/signal', 'p3'):
+                self.assertIn(f'{view} of p3,', self.command('inspect', view, argument))
+        for argument in ('/guide/*', 'p2', '/guide/* (+1 kind)'):
+            self.assertIn('anatomy of p1,', self.command('inspect', 'anatomy', argument))
+        shown = self.command('inspect', 'anatomy', SITE + '/api/core/signal')
+        self.assertIn('reference.js', shown)
+        self.assertNotIn('guide.js', shown)
+        self.assertIn('first load of p3', self.command('inspect', 'why', SITE + '/reference.js'))
 
     def test_too_little_structure_or_another_host_keeps_kinds_apart(self):
         self.page('/about', PLAIN)

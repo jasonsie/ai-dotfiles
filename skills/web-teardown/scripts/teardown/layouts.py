@@ -18,11 +18,6 @@ BELOW_MAIN, BELOW_BODY = 2, 4  # container levels compared; deeper ones follow t
 TELLING = 2  # named containers it takes to compare two pages at all
 
 
-def page_templates(run: Path, pages: list[dict]) -> list[tuple[str, list[dict]]]:
-    """The run's page templates as (name, its page records in capture order), by each one's first page."""
-    return [(found['template'], found['pages']) for found in grouped(run, pages)]
-
-
 def grouped(run: Path, pages: list[dict]) -> list[dict]:
     """Each template with its page records and, under each kind of address, the ids of its pages. It is
     named by its first page's kind, as capture picks the page it traces."""
@@ -40,6 +35,13 @@ def grouped(run: Path, pages: list[dict]) -> list[dict]:
         name = kinds[0][0] + (f" (+{more} kind{'s' if more != 1 else ''})" if more else '')
         out.append({'template': name, 'pages': [page for page in pages if page['page'] in ids], 'kinds': dict(kinds)})
     return out
+
+
+def kind_firsts(found: dict) -> list[dict]:
+    """The page record that stands for each kind of address in a template: anatomy and timeline are
+    built per kind, so a kind merged into a layout keeps its own."""
+    by_id = {page['page']: page for page in found['pages']}
+    return [by_id[ids[0]] for ids in found['kinds'].values()]
 
 
 def signature(run: Path, page: dict) -> frozenset | None:
