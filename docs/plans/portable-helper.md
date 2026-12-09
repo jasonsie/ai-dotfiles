@@ -229,7 +229,7 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
   | `journal` | 1: daily-log | 3 files, 836 lines | a scheduled job (`launchd.py` is an install step today), a command on PATH, `agent_sessions` | launchd, `claude -p`, a journal folder |
   | `docs` | 2: upstream-docs, collect-docs | 4 files, 1,153 lines; the mirror, 24 MB | nothing at run time; a weekly GitHub workflow | `gh`, `curl`, `pandoc` (sync only) |
   | `authoring` | 6: portable-plugin, house-style, learn, tutor, onboard, which-skill | 1 file, 936 lines (`onboard/facts.py`) | skill links only | nothing seen |
-  | `statusline` | none | 2 files, 812 lines | two enforced settings keys, a Pi extension, the `statusline` command | a local gateway for limits (optional) |
+  | `statusline` | none | 2 files, 812 lines | two enforced settings keys, a Pi extension, the `statusline` command | nothing seen |
 
   What the list shows:
   - A plugin has to be able to declare seven things the core applies: skills, hooks through the
