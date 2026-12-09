@@ -4,7 +4,7 @@ import sys
 import unittest
 
 from support import ROOT
-from test_web_teardown_layouts import GUIDE, REFERENCE, Run, docs
+from test_web_teardown_layouts import GUIDE, PLAIN, PRICING, REFERENCE, Run, docs, utility
 from web_teardown_run import SITE, Run as StepRun, document, script
 
 
@@ -96,6 +96,25 @@ class ProductReadsEachKind(Run):
         product = json.loads((self.run_folder / 'design/product.json').read_text())['product']
         markers = {m['marker'] for ranked in product['ranking'] if ranked['type'] == 'search' for m in ranked['markers']}
         self.assertIn('result-list', markers)
+
+
+class SharedPartsCountTemplates(Run):
+    def test_parts_shared_across_four_templates_count_templates_not_kinds(self):
+        self.page('/guide/signals', GUIDE)
+        self.page('/api/core/signal', REFERENCE)
+        self.page('/tutorials/one', docs('<h1>One</h1><doc-tabs><p>t</p></doc-tabs>'))
+        self.page('/shoes/red', utility('<div><h1>Ship faster</h1><p>words</p><a>Start</a></div>'))
+        self.page('/pricing', PRICING)
+        self.page('/about', PLAIN)
+        found = self.analyze()
+        self.assertEqual(len(found['run']['templates']), 4)
+        text = (self.report / 'design/components.md').read_text()
+        rows = {line.split('|')[2].strip(): line.split('|')[1].strip() for line in text.splitlines()
+                if line.startswith('| ') and ' of ' in line.split('|')[1]}
+        self.assertEqual(rows['main'], '4 of 4')
+        self.assertEqual(rows['header'], '3 of 4')
+        self.assertNotIn('of 6', text)
+        self.assertIn('in 6 sections of 4 templates', self.command('inspect', 'design', 'components'))
 
 
 class StepChunkTotal(unittest.TestCase):
