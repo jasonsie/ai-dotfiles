@@ -2,7 +2,8 @@
 
 The page probe answers counts and flags only, never the dialog's words. A dialog asks to sign in
 when it holds a password field, a "Continue with <provider>" button, or a name or email field beside
-sign-in words; it blocks the page when clicks cannot reach the page, or the page cannot scroll under a
+"log in" or "sign in". "Sign up" beside an email field is a newsletter box as often, so it is no wall. A
+dialog blocks the page when clicks cannot reach the page, or the page cannot scroll under a
 dialog that takes a good part of the screen.
 """
 from __future__ import annotations
@@ -18,7 +19,7 @@ def read(answer) -> dict | None:
     locked = bool(answer.get('scroll_locked'))
     for dialog in answer.get('dialogs') or []:
         password, providers = bool(dialog.get('password')), dialog.get('providers') or 0
-        if not (password or providers or dialog.get('identifier') and dialog.get('asks_sign_in')):
+        if not (password or providers or dialog.get('identifier') and dialog.get('signs_in')):
             continue
         intercepted = (dialog.get('blocked_points') or 0) >= BLOCKED_SHARE * (dialog.get('points') or 1)
         if not (intercepted or locked and (dialog.get('covers') or 0) >= LOCKING_COVER):

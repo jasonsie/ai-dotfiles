@@ -5,12 +5,16 @@ Each test writes into a throwaway home what a step's snapshots would hold, then 
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
 import unittest
 
 from support import ROOT
+
+sys.path.insert(0, str(ROOT / 'skills/web-teardown/scripts'))
+from teardown import page_probes  # noqa: E402
 
 SCRIPT = ROOT / 'skills/web-teardown/scripts/web_teardown.py'
 SITE = 'https://studied.invalid'
@@ -92,7 +96,7 @@ class CardCounts(Run):
 
 def wall(**changes):
     """What the page probe answers for one open dialog."""
-    dialog = {'kind': 'dialog', 'password': 1, 'identifier': 1, 'providers': 2, 'asks_sign_in': True,
+    dialog = {'kind': 'dialog', 'password': 1, 'identifier': 1, 'providers': 2, 'signs_in': True,
               'covers': 0.4, 'blocked_points': 5, 'points': 5, **changes}
     return {'wall.json': {'scroll_locked': True, 'dialogs': [dialog]}}
 
@@ -126,7 +130,8 @@ class SignInWall(Run):
 
     def test_what_does_not_ask_to_sign_in_or_does_not_block_is_no_wall(self):
         for what, changes, locked in (
-                ('a newsletter box', {'password': 0, 'providers': 0, 'asks_sign_in': False}, True),
+                ('a newsletter box that says "Sign up for our newsletter" over an email field',
+                 {'password': 0, 'providers': 0, 'identifier': 1, 'signs_in': False, 'signs_up': True}, True),
                 ('a sign-in popover the page works around', {'blocked_points': 0}, False),
                 ('a small sign-up box beside a locked app shell', {'blocked_points': 0, 'covers': 0.05}, True),
                 ('a dialog without a form', {'password': 0, 'identifier': 0, 'providers': 0}, True)):
@@ -135,6 +140,21 @@ class SignInWall(Run):
                 answer['scroll_locked'] = locked
                 self.write('capture/p01/wall.json', answer)
                 self.assertEqual(self.walls(), [])
+
+    def test_an_email_field_beside_sign_in_words_is_a_wall(self):
+        self.write('capture/p01/wall.json', wall(password=0, providers=0, signs_up=True)['wall.json'])
+        [found] = self.walls()
+        self.assertEqual(found['flags']['password field'], False)
+
+    def test_the_probe_reads_sign_up_words_apart_from_sign_in_words(self):
+        signs_in = re.compile(page_probes.SIGN_IN_WORDS, re.I)
+        for text in ('Sign up for our newsletter', 'Signup and save 10%', 'Subscribe', 'Design in the open'):
+            self.assertIsNone(signs_in.search(text), text)
+        for text in ('Log in to continue', 'Already a member? Sign in', 'LOGIN', 'Signin'):
+            self.assertIsNotNone(signs_in.search(text), text)
+        self.assertIsNotNone(re.search(page_probes.SIGN_UP_WORDS, 'Sign up for our newsletter', re.I))
+        self.assertIn(f'signs_in: /{page_probes.SIGN_IN_WORDS}/i', page_probes.WALL)
+        self.assertNotIn('asks_sign_in', page_probes.WALL)
 
 
 if __name__ == '__main__':

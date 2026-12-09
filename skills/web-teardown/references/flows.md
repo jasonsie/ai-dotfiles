@@ -53,7 +53,8 @@ Each step keeps the requests it caused (from the browser's request log, cleared 
   page or appearing during a step (`scroll locked`, `clicks intercepted`, `password field`,
   `provider buttons`). The `step` item then says `blocked`: `blocked by sign-in`, or `… since before
   the step`. Write the journey as blocked by sign-in and cite the item in the coverage table. Name and
-  email forms are recognised by English sign-in words; none found is no proof of no wall.
+  email forms are recognised by English "log in" or "sign in"; "sign up" beside an email field is taken
+  for a newsletter box, so a sign-up-only wall is missed. None found is no proof of no wall.
 - The same step seen by the other questions: `step-flow` (data flow: writes, `repeated` calls,
   `served by`), `navigation` and `chunks` (routing: History API calls, the route chunks a
   client-side step loaded), `hop` (authentication, for a sign-in journey).

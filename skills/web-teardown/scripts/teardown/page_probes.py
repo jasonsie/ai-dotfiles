@@ -15,6 +15,10 @@ MARKUP = ('/* web-teardown markup */ (() => { const copy = document.implementati
           'return copy.outerHTML; })()')
 
 
+# "Sign up" is a newsletter box's wording as often as an account's, so it is read apart and makes no wall.
+SIGN_IN_WORDS = r'\b(log ?in|sign ?in)\b'
+SIGN_UP_WORDS = r'\b(sign ?up|subscribe|register|create (an )?account)\b'
+
 # A dialog is one the page marks as such, or the fixed layer over a sampled point. A point is blocked
 # when the dialog's layer, or an empty backdrop over the whole viewport, is what a click there would hit.
 WALL = r"""/* web-teardown wall */ (() => {
@@ -34,7 +38,8 @@ WALL = r"""/* web-teardown wall */ (() => {
       password: dialog.querySelectorAll('input[type=password]').length,
       identifier: dialog.querySelectorAll('input[type=email], input[type=tel], input[autocomplete~=username], input[name*=user i], input[name*=email i]').length,
       providers: controls.filter((text) => /(continue|sign ?(in|up)|log ?in) with (google|apple|facebook|microsoft|github|twitter|x\b|line|sso)/i.test(text)).length,
-      asks_sign_in: /\b(log ?in|sign ?in|sign ?up|password)\b/i.test(dialog.innerText || ''),
+      signs_in: /SIGN_IN_WORDS/i.test(dialog.innerText || ''),
+      signs_up: /SIGN_UP_WORDS/i.test(dialog.innerText || ''),
       covers: Math.round(covers(dialog) * 100) / 100,
       points: points.length,
       blocked_points: points.filter((hit) => hit && (layer.contains(hit) || fixed(hit) && covers(hit) > .9 && !hit.textContent.trim())).length,
@@ -43,7 +48,7 @@ WALL = r"""/* web-teardown wall */ (() => {
   const locked = [document.documentElement, document.body].some((node) => node
     && (/hidden|clip/.test(getComputedStyle(node).overflowY) || getComputedStyle(node).position === 'fixed'));
   return {scroll_locked: locked, dialogs};
-})()"""
+})()""".replace('SIGN_IN_WORDS', SIGN_IN_WORDS).replace('SIGN_UP_WORDS', SIGN_UP_WORDS)
 
 
 def evaluate(run: Path, script: str):
