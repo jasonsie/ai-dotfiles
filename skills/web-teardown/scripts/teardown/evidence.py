@@ -80,7 +80,9 @@ def merged(items: list[dict], template_of: dict[str, str], templates: dict[str, 
             groups[position] = [item]
             continue
         found = item.get('flags') or {}
-        what = (item['kind'], item['name'], (item.get('source') or {}).get('load'), found.get('host'))
+        # one origin files a frame item per attribute set: like pairs with like, whatever their order
+        attributes = repr((found.get('sandbox'), found.get('allow'))) if item['kind'] == 'iframe' else None
+        what = (item['kind'], item['name'], (item.get('source') or {}).get('load'), found.get('host'), attributes)
         seen[item['page'], what] += 1  # a page may file one name twice: the second pairs with the second
         groups.setdefault((template, what, seen[item['page'], what]), []).append(item)
     out = []

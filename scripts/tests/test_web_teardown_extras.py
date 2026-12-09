@@ -67,6 +67,19 @@ class Extras(unittest.TestCase):
             ('p01', 'first', [], 'not set'), ('p01', 'first', ['allow-scripts'], 'not set'),
             ('', f'journey step {step}', 'not set', ['payment'])], key=repr))
 
+    def test_frames_pair_with_like_frames_across_a_templates_pages(self):
+        controller = '<iframe src="https://pay.invalid/controller" sandbox=""></iframe>'
+        card = '<iframe src="https://pay.invalid/card" sandbox="allow-scripts"></iframe>'
+        run = Run(self)
+        for number, frames in enumerate((controller + card, card, card + controller), 1):
+            html = f'<html><body>{frames}</body></html>'
+            run.page(f'/product/{number}', [document(f'{SITE}/product/{number}', html)], rendered=html)
+        found = {tuple(i['flags']['sandbox']): i for i in run.analyze()['security-headers'] if i['kind'] == 'iframe'}
+        self.assertEqual(set(found), {(), ('allow-scripts',)})
+        self.assertEqual((found[()]['pages'], found[()]['on']), (2, ['p01', 'p03']))
+        self.assertEqual(found['allow-scripts',]['pages'], 3)
+        self.assertFalse([i for i in found.values() if 'differs' in i])
+
     def test_allow_is_read_directive_by_directive(self):
         html = ('<html><body><iframe src="https://pay.invalid/card" '
                 f'allow="payment https://pay.invalid/p?k={SECRET}; camera \'self\'"></iframe></body></html>')
