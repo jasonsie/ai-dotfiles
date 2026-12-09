@@ -30,6 +30,7 @@ naming what is missing, and the exit is always 0. It builds Claude Code's hookSp
 itself: scripts/agent_hooks.py has no SessionStart kind, and a cloud session is always Claude
 Code. Standard library only; reads no network.
 """
+import contextlib
 import json
 import os
 from pathlib import Path
@@ -44,6 +45,7 @@ CHECKOUT = Path(__file__).resolve().parents[1]
 FOLDER, FOLDER_DIR = 'AI_DOTFILES_FOLDER', 'AI_DOTFILES_FOLDER_DIR'
 HOOK_TIMEOUT = 600  # seconds the hook may take; the clone and the command stop short of it
 CLONE_TIMEOUT, RUN_TIMEOUT = 120, 420
+STOP_WAIT = 5  # between TERM and KILL; both timeouts and both waits fit in HOOK_TIMEOUT
 CONTEXT_LIMIT = 8000  # a hook's context is cut at 10,000 characters
 
 
@@ -128,6 +130,12 @@ def register():
     settings.write_text(json.dumps(data, indent=2, ensure_ascii=False) + '\n')
 
 
+def signal_group(group, number):
+    # Already gone: Linux says no such process; macOS says not permitted when only an unreaped one is left.
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(group, number)
+
+
 def finished(command, log, timeout, **options):
     """Whether `command` ended with 0 in time. It gets no terminal and no input, so nothing in it can wait for a
     person, and its output goes to `log`."""
@@ -136,7 +144,10 @@ def finished(command, log, timeout, **options):
     try:
         return process.wait(timeout) == 0
     except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
+        signal_group(process.pid, signal.SIGTERM)
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            process.wait(STOP_WAIT)
+        signal_group(process.pid, signal.SIGKILL)  # children may outlive the command
         process.wait()
         print(f'ai-dotfiles: stopped after {timeout} seconds', file=log, flush=True)
         return False

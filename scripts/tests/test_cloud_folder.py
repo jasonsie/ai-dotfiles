@@ -8,12 +8,17 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 from support import ROOT
+
+sys.path.insert(0, str(ROOT / 'scripts'))
+import cloud_session
 
 NODE = shutil.which('node') and shutil.which('npm') and shutil.which('npx')
 VERSION = json.loads((ROOT / 'package.json').read_text())['version']
@@ -195,6 +200,43 @@ class CloudFolder(unittest.TestCase):
         self.assertIsNone(self.start_session())
         self.assertIsNone(self.start_session(self.folder, CLAUDE_CODE_REMOTE='false'))
         self.assertFalse(self.clone.exists())
+
+
+class TimeoutStop(unittest.TestCase):
+    """The kill at a timeout, with stand-in commands and short waits."""
+
+    def setUp(self):
+        self.temp = Path(tempfile.mkdtemp(prefix='cloud stop '))
+        self.addCleanup(shutil.rmtree, self.temp, ignore_errors=True)
+        self.log = self.temp / 'log'
+
+    def test_a_command_gone_at_the_timeout_leaves_no_half_clone_and_says_the_timeout(self):
+        stub = self.temp / 'git'
+        stub.write_text('#!/bin/sh\nfor last; do :; done\nmkdir -p "$last/.git"\nexec sleep 30\n')
+        stub.chmod(0o755)
+        clone, real = self.temp / 'clone', os.killpg
+
+        def gone(group, number):
+            real(group, signal.SIGKILL)
+            raise ProcessLookupError(3, 'No such process')
+
+        with mock.patch.dict(os.environ, {'PATH': f'{self.temp}:/usr/bin:/bin'}), \
+                mock.patch.object(cloud_session, 'CLONE_TIMEOUT', 1), mock.patch.object(os, 'killpg', gone):
+            failed = cloud_session.set_up('the address', clone, self.log)
+        self.assertEqual('could not clone the address: ai-dotfiles: stopped after 1 seconds', failed)
+        self.assertFalse(clone.exists())
+
+    def test_term_is_sent_first_and_kill_only_after_a_wait(self):
+        sent, real = [], os.killpg
+
+        def record(group, number):
+            sent.append(number)
+            real(group, number)
+
+        with self.log.open('w') as out, mock.patch.object(cloud_session, 'STOP_WAIT', 0.2, create=True), \
+                mock.patch.object(os, 'killpg', record):
+            self.assertFalse(cloud_session.finished(['/bin/sh', '-c', 'trap "" TERM; sleep 30'], out, 0.5))
+        self.assertEqual([signal.SIGTERM, signal.SIGKILL], sent)
 
 
 if __name__ == '__main__':
