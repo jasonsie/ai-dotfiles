@@ -36,7 +36,7 @@ def analyze(page: dict, capture: dict, evidence) -> None:
         add_isolation(page, str(isolated).lower() == 'true', document, evidence)
     for content in meta_policies(rendered or ''):
         evidence.add(QUESTION, kind='meta', page=page['page'], name='content-security-policy', present=True,
-                     value=content, source={'load': 'first', 'file': 'rendered.html'})
+                     value=redact.header('content-security-policy', content), source={'load': 'first', 'file': 'rendered.html'})
     cookies, seen_cors = {}, set()
     for entry in entries:
         headers = header_map(entry['response'].get('headers', []))

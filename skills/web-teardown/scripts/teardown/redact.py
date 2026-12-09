@@ -11,8 +11,8 @@ JWT = re.compile(r'(?<![A-Za-z0-9])eyJ[\w-]{4,}(?:\.[\w-]*){1,4}')  # three part
 OPAQUE = re.compile(r'[\w-]{24,}')
 HEX = re.compile(r'[0-9a-fA-F]{32,}')
 KNOWN = re.compile(  # formats a vendor documents, whatever their case; a value that merely starts alike is shorter
-    r'(?:AKIA|ASIA)[A-Z0-9]{16}|ya29\.[\w-]{10,}|gh[pousr]_[A-Za-z0-9]{20,}|xox[abpr]-[\w-]{10,}'
-    r'|[sr]k_live_[A-Za-z0-9]{16,}|AIza[\w-]{35}', re.I)
+    r'(?:(?:AKIA|ASIA)[A-Z0-9]{16}|ya29\.[\w-]{30,}|gh[pousr]_[A-Za-z0-9]{36,}|xox[abpr]-\d+-[\w-]{10,}'
+    r'|[sr]k_live_[A-Za-z0-9]{24,}|AIza[\w-]{35})(?![\w-])', re.I)
 BASE64 = re.compile(r'[A-Za-z0-9+/]{24,}={0,2}')  # standard alphabet; a plain path has slashes and none of + =
 UUID = re.compile(r'[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}')
 SECRET_HEADERS = {'authorization', 'proxy-authorization', 'cookie', 'set-cookie', 'api-key', 'x-api-key',
@@ -24,6 +24,7 @@ NAMES_NOT_VALUES = {'www-authenticate', 'access-control-allow-headers', 'access-
 URL_HEADERS = {'content-security-policy', 'content-security-policy-report-only', 'report-to', 'reporting-endpoints',
                'link', 'location', 'refresh', 'content-location', 'nel'}  # values that hold addresses
 URL_IN_TEXT = re.compile(r'https?://[^\s\'"<>]+')
+URL_IN_HEADER = re.compile(r'https?://[^\s;,\'"<>]+')  # a header value's `;` and `,` separate its parts
 SECRET_PARAMS = re.compile(r'(access_|id_|refresh_)?token|code|state|sid|nonce|_?csrf|xsrf|api_?key|key|signature|sig'
                            r'|password|passwd|pass|secret|session(id)?|auth|jwt|ticket'
                            r'|client_id|client[-_]request[-_]id|code_(?:challenge|verifier)|login_hint|id_token_hint|assertion|client_assertion'
@@ -40,7 +41,9 @@ def header(name: str, value: str) -> str:
     if name in SECRET_HEADERS or SECRET_HEADER_WORDS.search(name):
         return SECRET
     if name in URL_HEADERS:
-        return url(value) if name in ('location', 'content-location') and value.startswith('/') else text(value)
+        if name in ('location', 'content-location') and value.startswith('/'):
+            return url(value)
+        return URL_IN_HEADER.sub(lambda found: url(found.group(0)), value)
     return value
 
 
@@ -48,7 +51,7 @@ def url(address: str) -> str:
     """The address with each credential-like query or fragment parameter's value redacted."""
     try:
         parts = urlsplit(address)
-        port = parts.port
+        port = '*' if parts.netloc.endswith(':*') else parts.port  # a CSP source's any-port
     except ValueError:
         return SECRET
     query = redact_params(parts.query)
@@ -56,7 +59,7 @@ def url(address: str) -> str:
         '/'.join(blank_tokens(segment, TOKEN_MARK) for segment in parts.fragment.split('/'))  # a hash route reads as a path
     netloc = parts.hostname or ''
     if port:
-        netloc += f':{port}'
+        netloc += f':{port}'  # '*' too: a CSP source's any-port
     path = '/'.join(blank_tokens(segment, TOKEN_MARK) for segment in parts.path.split('/'))
     return urlunsplit((parts.scheme, netloc, path, query, fragment))  # user:password@ dropped
 
@@ -64,7 +67,7 @@ def url(address: str) -> str:
 def blank_tokens(value: str, mark: str) -> str:
     """The value as a token, or each part after a `;`, `=` or `:` that is one (;jsessionid=…, share:…).
     A token beside a file extension (`<token>.pdf`) is not split, so it stays."""
-    if credential_like(value) or credential_like(unquote(value)):
+    if credential_like(value):
         return mark
     return ''.join(mark if credential_like(part) or credential_like(unquote(part)) else part
                    for part in re.split(r'([;=:])', value))
@@ -75,7 +78,7 @@ def credential_like(value: str) -> bool:
     cases, or 32 or more hex digits. A UUID, a slug or a hashed file name is an id, not a secret."""
     if JWT.search(value) or KNOWN.match(value):
         return True
-    if BASE64.fullmatch(value) and ('+' in value or value.endswith('=')) and re.search(r'\d', value) \
+    if BASE64.fullmatch(value) and ('+' in value or value.endswith('=')) and value.count('+') * 16 <= len(value) and re.search(r'\d', value) \
             and re.search(r'[a-z]', value) and re.search(r'[A-Z]', value):
         return True
     if UUID.fullmatch(value) or not OPAQUE.fullmatch(value) or not re.search(r'\d', value):

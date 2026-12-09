@@ -113,5 +113,70 @@ class Routes(unittest.TestCase):
             self.assertEqual(redact.url(address), address)
 
 
+class LookAlikes(unittest.TestCase):
+    def test_a_word_that_starts_like_a_known_format_but_has_no_vendor_length_stays(self):
+        for address in (f'{H}/regions/asiapacificsustainability', f'{H}/x/akiapolaauhawaiibirdpage',
+                        f'{H}/news/aizawl-municipal-corporation-election-results-2024',
+                        f'{H}/people/aizawa-shota-my-hero-academia-character-profile',
+                        f'{H}/r/ya29.release-notes-final', f'{H}/tv/xoxb-gossip-girl-episode-guide',
+                        f'{H}/p/ghs_announcementsforeveryone2024', f'{H}/p/sk_live_demonstrationpagenow',
+                        f'{H}/sales?region=AsiaPacificAndJapanSales'):
+            with self.subTest(address):
+                self.assertEqual(redact.url(address), address)
+
+    def test_a_known_prefix_inside_a_word_or_a_longer_word_stays(self):
+        for address in (f'{H}/blog/skyscraper_sk_live_demo', f'{H}/x/wakiakiosfodnn7example12',
+                        f'{H}/x?w=wakiaIOSFODNN7EXAMPLE'):
+            with self.subTest(address):
+                self.assertEqual(redact.url(address), address)
+
+    def test_words_joined_by_plus_are_not_base64(self):
+        for address in (f'{H}/search/Nike+Air+Max+270+React+Black', f'{H}/maps/place/Empire+State+Building+350+5th+Ave',
+                        f'{H}/image/l_text:Arial_60:Hello+World+2024+Edition+Big', f'{H}/tags/Notepad%2B%2B8Plugins2024Release'):
+            with self.subTest(address):
+                self.assertEqual(redact.url(address), address)
+
+    def test_base64_needs_a_digit_and_both_cases(self):
+        no_digit = 'qLxKmPvRtYnBwZcDfGhJsAbVXeUqLxKmPv+Ab='
+        one_case = 'ql9xk2mp7vr4ty8nb3wz6cd1fg+hj0sa'
+        for address in (f'{H}/s/{no_digit}', f'{H}/s/{one_case}'):
+            self.assertEqual(redact.url(address), address)
+
+    def test_a_percent_encoded_token_is_found_by_the_decoded_value_alone(self):
+        decoded_only = quote('qL9xK2mP7vR4tY8nB3wZ6cD1fG5hJ0sA+Vb/Xe2Uq==', safe='')
+        self.assertEqual(redact.url(f'{H}/v/{decoded_only}'), f'{H}/v/<token>')
+        self.assertEqual(redact.url(f'{H}/v?x={decoded_only}'), f'{H}/v?x=<redacted>')
+        self.assertEqual(redact.url(f'{H}/v/ref;{decoded_only}'), f'{H}/v/ref;<token>')
+
+
+class CspSources(unittest.TestCase):
+    def test_an_any_port_source_stays_and_a_bad_port_is_blanked(self):
+        self.assertEqual(redact.header('Content-Security-Policy', "connect-src 'self' https://api.example.com:*; img-src https:"),
+                         "connect-src 'self' https://api.example.com:*; img-src https:")
+        self.assertEqual(redact.header('Content-Security-Policy', 'connect-src https://api.example.com:abc'),
+                         'connect-src <redacted>')
+
+    def test_a_directive_separator_and_a_comma_do_not_end_up_inside_an_address(self):
+        self.assertEqual(redact.header('Content-Security-Policy', f"script-src {H}/lib.js?v=3; upgrade-insecure-requests"),
+                         f"script-src {H}/lib.js?v=3; upgrade-insecure-requests")
+        self.assertEqual(redact.header('Link', 'https://x.invalid/a,https://y.invalid/b'), 'https://x.invalid/a,https://y.invalid/b')
+
+    def test_a_meta_policy_reaches_the_evidence_with_its_address_redacted(self):
+        from teardown.questions import security_headers
+
+        class Evidence:
+            def __init__(self):
+                self.items = []
+
+            def add(self, question, **item):
+                self.items.append(item)
+
+        evidence = Evidence()
+        html = (f'<meta http-equiv="Content-Security-Policy" content="default-src \'self\'; report-uri {H}/csp/{TOKEN}">')
+        security_headers.analyze({'page': 1, 'url': f'{H}/'}, {'har': {'log': {'entries': []}}, 'rendered': html}, evidence)
+        values = [item['value'] for item in evidence.items if item.get('kind') == 'meta']
+        self.assertEqual(values, [f"default-src 'self'; report-uri {H}/csp/<token>"])
+
+
 if __name__ == '__main__':
     unittest.main()
