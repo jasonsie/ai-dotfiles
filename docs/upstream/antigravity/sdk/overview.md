@@ -1,125 +1,260 @@
 > Source: https://antigravity.google/docs/sdk/overview
 > Mirror maintained by .github/workflows/sync-cli-docs.yml — do not edit by hand.
 
-# Google Antigravity SDK
+# Antigravity SDK overview
 
-The Google Antigravity SDK is a Python SDK for building autonomous AI agents powered by Antigravity and Gemini. It provides a secure, stateful runtime harness that handles tool execution, context management, safety policies, and subagent delegation.
+The Google Antigravity SDK (`google-antigravity`) is an open-source Python library for embedding the Antigravity agent loop directly in your applications, developer tools, and evaluation pipelines. It pairs an async Python API with a stateful runtime harness that manages tool execution, workspace access, context compaction, safety policies, and multi-agent delegation across Gemini and local models.
 
-If you’re looking for the managed cloud REST/gRPC API instead of the local Python SDK runtime, check out the [Gemini API Antigravity Agent documentation](https://ai.google.dev/gemini-api/docs/antigravity-agent).
+| Package | Runtime | License | Release status |
+| --- | --- | --- | --- |
+| [`google-antigravity` on PyPI](https://pypi.org/project/google-antigravity/) (`v0.1.24`) | Python 3.10+ (macOS, Linux, Windows wheels) | [Apache-2.0](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/LICENSE) | Alpha (`0.1.x`) |
 
-## Quickstart
+Looking for the managed cloud API?
 
-Install the SDK package using `pip` and configure your API key to get started:
+The Python SDK runs the Antigravity agent harness as a local process under your application’s control. If you need a managed cloud REST or gRPC endpoint instead, see the [Gemini API Antigravity Agent documentation](https://ai.google.dev/gemini-api/docs/antigravity-agent).
+
+## Run your first agent
+
+Install the wheel from PyPI (which bundles the compiled `localharness` runtime), export a Gemini API key, and start an `Agent` session:
 
 ```bash
 pip install google-antigravity
-```
-
-Set your Gemini API key in your environment:
-
-```bash
 export GEMINI_API_KEY="your_api_key_here"
 ```
 
-Initialize an `Agent` and start a conversation:
-
 ```python
 import asyncio
 from google.antigravity import Agent, LocalAgentConfig
 
-async def main():
-    config = LocalAgentConfig()
-    async with Agent(config) as agent:
-        response = await agent.chat("What files are in the current directory?")
+
+async def main() -> None:
+    async with Agent(LocalAgentConfig()) as agent:
+        response = await agent.chat("Summarize README.md in three bullets.")
         print(await response.text())
 
-if __name__ == "__main__":
-    asyncio.run(main())
+
+asyncio.run(main())
 ```
 
-## Gemini Enterprise
+Follow the [Quickstart](/docs/sdk/quickstart) to set up streaming, multi-turn conversations, workspace permissions, and the interactive terminal loop, or go straight to [Authentication](/docs/sdk/authentication) to connect to Gemini Enterprise Agent Platform (formerly Vertex AI) or [Local models](/docs/sdk/local-models).
 
-To connect the SDK to Gemini Enterprise, set `vertex=True` in `LocalAgentConfig` alongside your GCP `project` and `location`:
+* * *
 
-```python
-from google.antigravity import Agent, LocalAgentConfig
+## Three-layer architecture
 
-config = LocalAgentConfig(
-    vertex=True,
-    project="your-gcp-project",
-    location="us-central1",
-)
+The SDK organizes its public surface into three layers so you can start with a single context manager and drop down only when you need custom session or transport control:
 
-async with Agent(config) as agent:
-    response = await agent.chat("Hello!")
-    print(await response.text())
+```text
+Your Python app (tools, hooks, policies, triggers)
+  |
+  v
+Layer 1: Agent               Async lifecycle, runner wiring, safety defaults
+  |
+  v
+Layer 2: Conversation        ChatResponse streams, Step history, usage, runners
+  |
+  v
+Layer 3: Connection          ConnectionStrategy <-> localharness (Go binary)
+                             over local WebSocket (JSON-serialized protobuf)
 ```
 
-Environment variables are also supported:
+| Layer | Role | Key classes |
+| --- | --- | --- |
+| **Layer 1: Simplified** | High-level entry point that validates safety policies, wires custom tools, hooks, and triggers, and owns the async session lifecycle. | `Agent` |
+| **Layer 2: Session** | Stateful conversation interface that tracks `Step` trajectories, token usage, compaction events, and independent streaming cursors. | `Conversation`, `ChatResponse`, `Step`, `ToolCall`, `ToolResult`, `AgentConfig`, `HookRunner`, `ToolRunner`, `TriggerRunner` |
+| **Layer 3: Adapter** | Transport and backend abstraction that launches the bundled Go `localharness` binary, exchanges JSON-serialized protobuf events over a local WebSocket, and routes model inference to Gemini, on-device LiteRT, or local OpenAI-compatible servers. | `Connection`, `ConnectionStrategy`, `LocalConnection`, `LocalConnectionStrategy` |
+
+All configuration subclasses (`LocalAgentConfig`, `LiteRTAgentConfig`, and `LocalOpenAIAgentConfig`) work with the same `Agent` class and automatically select the matching `ConnectionStrategy` when the session starts.
+
+* * *
+
+## Install the SDK skill for coding agents
+
+The SDK repository ships an official `google-antigravity-sdk` skill (see [`skills/README.md`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/skills/README.md)) with API references and runnable patterns that AI coding agents (including the Antigravity App and Antigravity CLI) can load while helping you write SDK code:
 
 ```bash
-export GOOGLE_GENAI_USE_VERTEXAI=True
-export GOOGLE_CLOUD_PROJECT="your-gcp-project"
-export GOOGLE_CLOUD_LOCATION="us-central1"
-gcloud auth application-default login
+# Install with the skills CLI
+npx skills add Google-Antigravity/antigravity-sdk-python --skill google-antigravity-sdk --global
+
+# Or install with the Context7 skills CLI
+npx ctx7 skills install /Google-Antigravity/antigravity-sdk-python google-antigravity-sdk
 ```
 
-> **Note:** Setting `vertex=True` (or `GOOGLE_GENAI_USE_VERTEXAI=True`) configures the SDK to route requests through the Gemini Enterprise API (`aiplatform.googleapis.com`) using Google Cloud credentials.
+* * *
 
-## Core agent foundations
+## Explore the SDK documentation
 
-The `Agent` class manages binary discovery, tool execution, and session lifecycles behind an async context manager.
+### Start here
 
-For example, you can configure an agent with custom system instructions to interact using a specific persona:
+Install the SDK, authenticate against cloud or on-device backends, and configure models, reasoning effort, and presets.
 
-```python
-import asyncio
-from google.antigravity import Agent, LocalAgentConfig
+[
 
-async def main():
-    config = LocalAgentConfig(
-        system_instructions=(
-            "You are a helpful pirate assistant. Speak like a pirate."
-        ),
-    )
-    async with Agent(config) as agent:
-        response = await agent.chat("Explain the repository layout.")
-        print(await response.text())
+Setup
 
-if __name__ == "__main__":
-    asyncio.run(main())
-```
+Quickstart
 
-## Next steps
+Install google-antigravity, run multi-turn and streaming chats, configure workspaces, and launch an interactive REPL.
 
-Explore the guides below to learn more about building and customizing agents with the Python SDK:
+](/docs/sdk/quickstart/)[
 
-*   **[Local models](/docs/sdk/local-models)**: Run agents on-device with LiteRT or local OpenAI-compatible servers.
-*   **[Personas](/docs/sdk/personas)**: Customize agent identity using templated or custom system instructions.
-*   **[Tools and skills](/docs/sdk/tools)**: Register custom Python functions, use built-in tools, and load skills.
-*   **[MCP](/docs/sdk/mcp)**: Connect external Model Context Protocol (MCP) servers to your agents.
-*   **[Policies](/docs/sdk/policies)**: Enforce explicit tool execution policies and interactive approval flows.
-*   **[Subagents](/docs/sdk/subagents)**: Build multi-agent systems using dynamic self-cloning or static subagents.
-*   **[Structured output](/docs/sdk/structured-output)**: Handle multimodal input, stream model thoughts, and validate output.
-*   **[Lifecycle and hooks](/docs/sdk/lifecycle)**: Manage background event triggers, session persistence, and custom hooks.
+Auth
 
-## Sample code and examples
+Authentication
 
-You can find full, runnable Python scripts for each SDK feature in the [getting\_started directory](https://github.com/google-antigravity/antigravity-sdk-python/tree/main/examples/getting_started) on GitHub:
+Authenticate with Gemini API keys, Gemini Enterprise Express or Standard ADC, custom gateways, or offline local models.
 
-*   [`hello_world.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/hello_world.py): Basic agent setup and single-turn chat.
-*   [`local_models.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/local_models.py): On-device execution with LiteRT and OpenAI-compatible local servers.
-*   [`streaming.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/streaming.py): Token streaming and reasoning thoughts.
-*   [`persona_config.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/persona_config.py): Templated and custom system instructions.
-*   [`policies.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/policies.py): Declarative tool access policies.
-*   [`human_in_the_loop.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/human_in_the_loop.py): Interactive user approval.
-*   [`multimodal.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/multimodal.py): Image and PDF attachment handling.
-*   [`structured_output.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/structured_output.py): Pydantic schema validation.
-*   [`custom_tools.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/custom_tools.py): Custom Python function tools.
-*   [`agent_skills.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/agent_skills.py): Filesystem SKILL.md integration.
-*   [`mcp_tools.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/mcp_tools.py): Model Context Protocol tools.
-*   [`subagents.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/subagents.py): Multi-agent delegation and isolation.
-*   [`web_tools.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/web_tools.py): Web search and URL context.
-*   [`hooks.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/hooks.py): Lifecycle and error handling hooks.
-*   [`triggers.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/triggers.py): Background event triggers.
-*   [`persistence.py`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/examples/getting_started/persistence.py): Saving and restoring session state.
+](/docs/sdk/authentication/)[
+
+Config
+
+Models and configuration
+
+Configure ModelTarget routing, ThinkingLevel, ServiceTier, retries, .lightweight() and .eval() presets, and LocalAgentConfig.
+
+](/docs/sdk/models/)[
+
+On-device
+
+Local models
+
+Run agents offline with Gemma 4 and LiteRT (including on-device vision and KV prefix caching) or Ollama, LM Studio, and vLLM.
+
+](/docs/sdk/local-models/)
+
+### Work with agents
+
+Shape agent behavior, stream real-time output and multimodal content, validate structured responses, and persist long-running sessions.
+
+[
+
+Behavior
+
+Personas and instructions
+
+Customize system instructions with templated or replacement prompts, select AgentBehavior modes, and invoke slash commands.
+
+](/docs/sdk/personas/)[
+
+I/O
+
+Streaming and multimodal
+
+Stream tokens, thoughts, tool calls, and chunks, attach images, documents, audio, and video, and cancel in-flight turns.
+
+](/docs/sdk/streaming/)[
+
+Schemas
+
+Structured output
+
+Constrain final responses with Pydantic models or JSON Schema through response\_schema and retrieve validated payloads.
+
+](/docs/sdk/structured-output/)[
+
+State
+
+Sessions and context
+
+Inspect Conversation trajectories, persist and resume sessions, tune CompactionConfig thresholds, and enforce BudgetConfig limits.
+
+](/docs/sdk/sessions/)
+
+### Extend
+
+Connect built-in and custom Python tools, reusable skills, MCP servers, specialized subagents, multi-agent workflows, and event-driven hooks.
+
+[
+
+Tools
+
+Tools and skills
+
+Select BuiltinTools groups, register sync or async Python tools with ToolContext, and load SKILL.md or InlineSkill definitions.
+
+](/docs/sdk/tools/)[
+
+Protocol
+
+MCP
+
+Attach stdio and Streamable HTTP Model Context Protocol servers with tool filtering, eager or lazy loading, and scoped policies.
+
+](/docs/sdk/mcp/)[
+
+Agents
+
+Subagents
+
+Delegate subtasks with dynamic self-cloning or static SubagentConfig definitions with isolated tools, models, and skills.
+
+](/docs/sdk/subagents/)[
+
+Beta
+
+Workflows
+
+Orchestrate deterministic multi-agent pipelines, parallel fan-out, and programmatic tool calls with beta.workflows.
+
+](/docs/sdk/workflows/)[
+
+Events
+
+Lifecycle hooks and triggers
+
+Intercept session, turn, tool, interaction, compaction, and stop events, and push proactive messages from background triggers.
+
+](/docs/sdk/lifecycle/)
+
+### Security and operations
+
+Enforce deterministic runtime boundaries, trace agent execution with OpenTelemetry, run reproducible evaluations, and handle errors.
+
+[
+
+Security
+
+Policies and sandboxing
+
+Control tool execution with allow, deny, ask\_user, workspace\_only, and auto policies plus OS-level command sandboxing.
+
+](/docs/sdk/policies/)[
+
+Operations
+
+Observability, evals, and errors
+
+Track UsageMetadata, export OpenTelemetry spans, standardize benchmarks with .eval(), and handle SDK exceptions.
+
+](/docs/sdk/observability/)
+
+### Reference
+
+Look up public exports, signatures, and runnable end-to-end sample scripts.
+
+[
+
+Reference
+
+API reference
+
+Consolidated index of top-level and submodule exports, classes, functions, enums, exceptions, and environment variables.
+
+](/docs/sdk/reference/)[
+
+Samples
+
+Examples
+
+Catalog of runnable getting-started scripts and deep-dive applications in the official Python SDK repository.
+
+](/docs/sdk/examples/)
+
+* * *
+
+## Additional resources
+
+*   **[GitHub repository](https://github.com/google-antigravity/antigravity-sdk-python)**: Browse the `google-antigravity` source code, runnable examples, agent skills, and issue tracker.
+*   **[PyPI package](https://pypi.org/project/google-antigravity/)**: View published versions, supported platform wheels, and dependency metadata.
+*   **[Changelog](/docs/changelog)**: Track new features, model defaults, and breaking changes across Antigravity SDK releases (also available in [`CHANGELOG.md`](https://github.com/google-antigravity/antigravity-sdk-python/blob/main/google/antigravity/CHANGELOG.md)).
+*   **[Gemini API Antigravity Agent](https://ai.google.dev/gemini-api/docs/antigravity-agent)**: Use the managed cloud REST and gRPC Antigravity Agent API instead of the local Python SDK runtime.

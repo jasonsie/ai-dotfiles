@@ -5,7 +5,7 @@ Pi coding agent docs from the earendil-works/pi repository: usage, configuration
 
 Consult through the `upstream-docs` skill (`find`, `outline`, `show`): read a section, not a file.
 
-Pages: 42
+Pages: 43
 
 - [cli-integration.md](cli-integration.md)
 - [cli.md](cli.md)
@@ -41,6 +41,7 @@ Pages: 42
 - [shell-aliases.md](shell-aliases.md)
 - [skills.md](skills.md)
 - [slash-commands.md](slash-commands.md)
+- [subscriptions.md](subscriptions.md)
 - [terminal-setup.md](terminal-setup.md)
 - [termux.md](termux.md)
 - [themes.md](themes.md)

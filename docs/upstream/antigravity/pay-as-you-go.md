@@ -1,7 +1,7 @@
 > Source: https://antigravity.google/docs/pay-as-you-go
 > Mirror maintained by .github/workflows/sync-cli-docs.yml — do not edit by hand.
 
-# Pay As You Go with a Google Cloud project
+# Pay as you go with a Google Cloud project
 
 With the **Pay As You Go** billing model, Antigravity sends requests to Gemini Enterprise Agent Platform in your own Google Cloud project. You pay only for the tokens you use, billed to the project’s Cloud Billing account at [Agent Platform generative AI pricing](https://cloud.google.com/gemini-enterprise-agent-platform/generative-ai/pricing). You don’t need a Gemini Enterprise license.
 
@@ -49,9 +49,9 @@ Use Antigravity App `v2.31.0` or later, or Antigravity CLI `v1.4.11` or later.
 
 To switch to a different project or region later, sign out and sign in again. For headless environments, you can authenticate with [Application Default Credentials](/docs/enterprise#application-default-credentials-adc) instead.
 
-Using the Antigravity CLI only?
+Using a personal Google Account?
 
-The Antigravity CLI can also run with a [Gemini API key](/docs/install?tab=cli#using-a-gemini-api-key) from Google AI Studio, billed at Gemini API pricing.
+Personal Google Accounts can also run Gemini models with a personal Gemini API key from Google AI Studio, billed at Gemini API pricing—either in the desktop [Antigravity App](/docs/models#bring-your-own-gemini-api-key) (`v2.38.0+`, for local conversations) or in [Antigravity CLI](/docs/install?tab=cli#using-a-gemini-api-key).
 
 ## Troubleshooting
 

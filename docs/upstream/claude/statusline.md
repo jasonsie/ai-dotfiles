@@ -170,7 +170,7 @@ To fit your status line to the terminal, read the size that Claude Code passes t
 
 To keep a line from being cut off with `…`, make it at least four columns narrower than the terminal. Those four columns leave room for the spacing Claude Code adds on each side.
 
-This Bash example calculates the widest your output can be:
+This Bash example subtracts those four columns from the terminal width:
 
 ```bash theme={null}
 max_width=$((COLUMNS - 4))
@@ -198,8 +198,8 @@ Claude Code sends the following JSON fields to your script via stdin:
 | `cost.total_lines_added`, `cost.total_lines_removed` | Lines of code changed |
 | `context_window.total_input_tokens`, `context_window.total_output_tokens` | Token counts currently in the context window, from the most recent API response. Input includes cache reads and writes |
 | `context_window.context_window_size` | Maximum context window size in tokens |
-| `context_window.used_percentage` | Pre-calculated percentage of context window used |
-| `context_window.remaining_percentage` | Pre-calculated percentage of context window remaining |
+| `context_window.used_percentage` | Pre-calculated percentage of context used, described in [context window fields](#context-window-fields) |
+| `context_window.remaining_percentage` | `100` minus `used_percentage` |
 | `context_window.current_usage` | Token counts from the last API call, described in [context window fields](#context-window-fields) |
 | `exceeds_200k_tokens` | Whether the total token count (input, cache, and output tokens combined) from the most recent API response exceeds 200k. This is a fixed threshold regardless of actual context window size. |
 | `fast_mode` | Whether [fast mode](https://code.claude.com/docs/en/fast-mode.md) is enabled for the session |
@@ -382,9 +382,7 @@ The `current_usage` object contains:
 
 For what the cache fields mean and how they're billed, see [check cache performance](https://code.claude.com/docs/en/prompt-caching.md#check-cache-performance).
 
-The `used_percentage` field is calculated from input tokens only: `input_tokens + cache_creation_input_tokens + cache_read_input_tokens`.
-
-If you calculate context percentage manually from `current_usage`, use the same input-only formula to match `used_percentage`.
+In a local session, `used_percentage` is `total_input_tokens` as a percentage of your [auto-compact window](https://code.claude.com/docs/en/model-config.md#context-window-and-auto-compaction), or of `context_window_size` when auto-compact is off. To track usage against the model's full context window, calculate `total_input_tokens * 100 / context_window_size`. Before v2.1.336, `used_percentage` was a percentage of `context_window_size`.
 
 ### Spend limit fields
 
@@ -413,7 +411,7 @@ The table lists each field with its meaning. Timestamps are Unix epoch seconds, 
 | `misses` | Requests that re-processed content the cache already held: more than 5% and at least 2,000 tokens of what the request could have read from cache, with no compaction or tool-result clearing to explain the shortfall in cache reads |
 | `expected_rebuilds` | Cache rebuilds that followed a compaction or a clearing of old tool results |
 | `hit_ratio` | Cache read tokens as a fraction of all input tokens this session, from 0 to 1. The denominator counts cache reads, cache writes, and uncached input. `null` while those counts are all zero |
-| `cache_write_tokens` | All tokens written to the cache this session, the first request's initial write included |
+| `cache_write_tokens` | All tokens written to the cache this session |
 | `miss_recache_tokens` | Tokens written to the cache by the requests counted as misses |
 | `last_miss_at` | When the last miss happened, in epoch seconds. `null` while the session has no misses |
 | `last_miss_cause` | What Claude Code identified as the likely cause of the last miss, described under [Last miss cause](#last-miss-cause). Requires Claude Code v2.1.260 or later |
@@ -439,11 +437,13 @@ These examples show common status line patterns. To use any example:
 2. Make it executable: `chmod +x ~/.claude/statusline.sh`
 3. Add the path to your [settings](#manually-configure-a-status-line)
 
-The Bash examples use [`jq`](https://jqlang.org/) to parse JSON. Python and Node.js have built-in JSON parsing.
+The Bash examples use [`jq`](https://jqlang.org/) to parse JSON.
 
 ### Context window usage
 
-Display the current model and context window usage with a visual progress bar. Each script reads JSON from stdin, extracts the `used_percentage` field, and builds a 10-character bar where filled blocks (▓) represent usage:
+Display the current model and context usage with a visual progress bar.
+
+Each script reads JSON from stdin, extracts the `used_percentage` field, and builds a 10-character bar where filled blocks (▓) represent usage:
 
 ![A status line showing model name and a progress bar with percentage](https://mintcdn.com/claude-code/HDAmBwgbrZVk0pOt/images/statusline-context-window-usage.png?fit=max\&auto=format\&n=HDAmBwgbrZVk0pOt\&q=85\&s=f3918a549912dc47e90f2b69e68bc847)
 

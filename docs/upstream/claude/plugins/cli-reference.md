@@ -37,7 +37,7 @@ In a terminal, success lines leave out `Successfully`, as in `Installed plugin:`
 
 ### plugin init
 
-Scaffold a new plugin at `~/.claude/skills/<name>/`. Unless your administrator has [blocked skills-directory plugins](https://code.claude.com/docs/en/plugins/loading.md#skills-directory-plugins-blocked-by-managed-settings), it loads in your next session as `<name>@skills-dir` with no install step.
+Scaffold a new plugin at `~/.claude/skills/<name>/`. Unless your administrator has [blocked skills-directory plugins](https://code.claude.com/docs/en/plugins/loading.md#skills-directory-plugins-blocked-by-managed-settings), it loads in your next session as `<name>@skills-dir`.
 
 `new` is an alias for `init`.
 
@@ -295,7 +295,7 @@ Before v2.1.281, the command used `user` when you omitted `--scope`, so updating
 
 #### Update by bare name
 
-You can pass a bare plugin name, which the command matches against your installed plugins. When installed plugins from different marketplaces share the name, the command refuses the update and lists the qualified `plugin-name@marketplace-name` commands to run instead. Updating by bare name requires Claude Code v2.1.246 or later.
+You can pass a bare plugin name, which the command matches against your installed plugins. When installed plugins from different marketplaces share the name, the command refuses the update and lists the qualified `plugin-name@marketplace-name` commands to run instead.
 
 #### Retry an unfinished dependency install
 
@@ -341,11 +341,13 @@ With `--json`, Claude Code prints an array with one object per installation. Eac
 | `lastUpdated` | string | ISO timestamp of the last update. Marketplace installs only |
 | `projectPath` | string | Project the install belongs to. `project` and `local` scope only |
 | `mcpServers` | object | The plugin's MCP server definitions, when a marketplace-installed plugin has any |
+| `mcpServerNamespace` | string | The `<plugin-name>` part of each [`plugin:<plugin-name>:<server-name>` server name](https://code.claude.com/docs/en/mcp#plugin-provided-mcp-servers). Present with the `mcpServers` field. Requires Claude Code v2.1.335 or later |
 | `errors` | array of strings | Load errors, when the plugin failed to load |
 | `notes` | array of strings | Warnings that aren't load errors, such as authoring issues or [packages that aren't installed](https://code.claude.com/docs/en/plugins/loading.md#when-the-dependency-install-fails-or-is-skipped) |
 | `errorDetails` | array of objects | One object per `errors` entry, giving its diagnostic `type` and the names it refers to, such as the plugin, marketplace, server, or file. Requires Claude Code v2.1.268 or later |
 | `noteDetails` | array of objects | The same detail objects for each `notes` entry. Requires Claude Code v2.1.268 or later |
 | `hasUserConfig` | boolean | Present and `true` when the plugin loaded and its manifest declares [`userConfig` options](https://code.claude.com/docs/en/plugins/manifest-reference#user-configuration). Absent for a plugin that failed to load, whatever its manifest declares. Requires Claude Code v2.1.285 or later |
+| `requiredByOrganization` | boolean | Present and `true` for a synced plugin that [your organization requires](https://code.claude.com/docs/en/plugins/loading.md#control-which-synced-plugins-load). Requires Claude Code v2.1.335 or later |
 | `projectEnabled` | boolean | Whether the project's shared `.claude/settings.json` turns the plugin on. Marketplace installs only. Requires Claude Code v2.1.285 or later |
 | `dataDirSize` | object | With `--data-size`, the size of the plugin's [saved data directory](#what-an-uninstall-deletes-and-keeps) as `bytes` and `human`; absent when the directory is missing or empty. Marketplace installs only. Requires Claude Code v2.1.285 or later |
 | `dataDirUnreadable` | boolean | With `--data-size`, `true` when the saved data directory exists but couldn't be measured. Marketplace installs only. Requires Claude Code v2.1.285 or later |
@@ -496,7 +498,7 @@ The optional `target` defaults to the current directory and takes any of these f
 * An installed plugin as `name` or `name@marketplace`
 * `name@skills-dir`
 
-Put the target before `--tag`, `--allow-tools`, and `--json`. Each of these options takes the words that follow it as its value, so a target written after one of them is read as a tag, a tool name, or the JSON output path instead of as the target.
+Put the target before `--tag`, `--allow-tools`, [`--disallow-tools`](https://code.claude.com/docs/en/plugin-evals#disallow-tools), and `--json`. A target written after one of them can be read as a tag, a tool name, or the JSON output path.
 
 This table lists the options most runs use. Run `claude plugin eval --help` for the complete set, including `--case`, `--tag`, `--output-dir`, `--report`, `--allow-real-servers`, `--keep-temp`, and `--verbose`.
 
@@ -697,7 +699,7 @@ On exit `2`, the command writes nothing to stdout. The error message goes to std
 
 #### Advice on the README
 
-An `Advice` block in the output of `claude plugin validate` means a plugin's README has no line that installs the plugin from a marketplace, and it gives you a line to add. Advice isn't an error or a warning. It doesn't change the verdict line or the exit code, with or without `--strict`. It requires Claude Code v2.1.295 or later.
+An `Advice` block in the output of `claude plugin validate` means a plugin's README has no line that installs the plugin from a marketplace, and it gives you a line to add. Advice isn't an error or a warning. It requires Claude Code v2.1.295 or later.
 
 For example, validating the `acme-tools` marketplace's directory prints this advice for its `deploy-helper` plugin:
 

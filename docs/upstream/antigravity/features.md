@@ -3,11 +3,11 @@
 
 # Antigravity features
 
-Available on: Antigravity App, Antigravity CLI
+Available on: Antigravity App, Antigravity CLI, Web
 
 The Antigravity App and the Antigravity CLI run the same agent, so most features work on both. This page starts with the features they share, and then covers the features that are specific to the [Antigravity App](#antigravity-app-features) and the [Antigravity CLI](#antigravity-cli-features).
 
-## Features in the App and CLI
+## Features in the app and CLI
 
 Where a feature works differently in the App and the CLI, select your surface in the tabs. Your choice applies to every tab on this page and is remembered across the docs.
 
@@ -26,7 +26,7 @@ Agents work in **projects**, which define the folders an agent can access and th
 
 *   **Default project**: Conversations run in the `default-cli-project` unless you start the CLI with `--project=<project_id>` or `--new-project`.
 *   **Resumed conversations**: When you resume a conversation with `/resume` or `--conversation`, the CLI uses that conversation’s project.
-*   **Fork a conversation**: Run `/fork <project_id>` to continue a copy of the current conversation in another project.
+*   **Fork a conversation**: Run [`/fork <project_id>`](/docs/fork?tab=cli) to continue a copy of the current conversation in another project.
 
 [Learn more about projects](/docs/projects).
 
@@ -41,9 +41,9 @@ By default, agents ask before sensitive actions and limit their file access to y
 
 ### Antigravity CLI
 
-*   **Interactive approvals**: The default `request-review` permission asks before the agent writes files, runs shell commands, or uses web tools, unless one of your allow rules matches. In [`auto` mode](/docs/cli/modes), the CLI approves workspace file edits, runs shell commands inside the [terminal sandbox](/docs/sandbox), and evaluates commands outside the sandbox so only risky or irreversible actions ask for your approval.
+*   **Interactive approvals**: The default `request-review` permission asks before the agent writes files, runs shell commands, or uses web tools, unless one of your allow rules matches. In [`auto` mode](/docs/cli/modes), the CLI approves workspace file edits, allows reading files outside your workspace (`v1.5.14+`), runs shell commands inside the [terminal sandbox](/docs/sandbox), and evaluates commands outside the sandbox so only risky or irreversible actions ask for your approval.
 *   **Terminal sandbox**: The [terminal sandbox](/docs/sandbox) is off by default. Turn it on with `enableTerminalSandbox` in `settings.json` or the `--sandbox` flag. `auto` mode turns it on automatically.
-*   **Files outside your workspace**: The agent asks before it reads or edits files outside your workspace folders. To treat those files like workspace files, turn on `allowNonWorkspaceAccess`.
+*   **Files outside your workspace**: In `auto` mode (`v1.5.14+`), the agent can read files outside your workspace folders without prompting (subject to your `ask` and `deny` rules, protected configuration files, and organization policies), and asks before creating or editing files outside your workspace. In other modes, the agent asks before reading or editing files outside your workspace unless you turn on `allowNonWorkspaceAccess`.
 
 [Learn more about permissions](/docs/permissions) and [the terminal sandbox](/docs/sandbox).
 
@@ -159,19 +159,21 @@ In **Settings**, open **Application** and turn on **Enable Remote Control**. You
 
 Remote Agents run your agent sessions and tools in an isolated, Google-managed remote environment so tasks continue executing even when your local machine is asleep or offline:
 
-*   **Remote workspaces and resources**: Create remote projects connected to GitHub repositories, Google Drive files, and uploaded files.
+*   **Workspaces and resources**: Connect projects to GitHub repositories, Google Drive files, and uploaded files, and connect [Marketplace plugins](/docs/marketplace) such as GitHub, Google Workspace apps, and partner integrations.
+*   **Repeatable environments, credentials, and skills**: Configure setup scripts via `/env-setup` (`.agents/environment.json` or **Project Settings** > **Environment**), store global or per-project **Network secrets** and **Environment variables**, and use repository rules (`AGENTS.md` / `GEMINI.md`), `.agents/skills`, and uploaded personal skills.
+*   **Source control, terminal, previews, browser, and automations**: Stage, commit, and push Git changes, open an interactive terminal, inspect live app and interactive HTML previews, run browser automation, schedule recurring automations, and coordinate parallel `/swarm` teams.
 *   **Access from anywhere**: Start and monitor remote conversations from the Antigravity App, the Antigravity CLI, or any desktop or mobile browser at [antigravity.google.com](https://antigravity.google.com).
-*   **Availability**: Available to **Google AI Pro** and **Google AI Ultra** subscribers signed in with a personal Google Account.
+*   **Availability**: Available to **Google AI Pro** and **Google AI Ultra** subscribers signed in with a personal Google Account (rolling out gradually).
 
 To start a remote conversation:
 
 ### Antigravity App
 
-In the left sidebar, click **+** next to **Projects** and select **New Remote Project**, or open [antigravity.google.com](https://antigravity.google.com) in any browser.
+In the left sidebar, click the new-project button next to **Projects** to create a remote project, or open [antigravity.google.com](https://antigravity.google.com) in any browser.
 
 ### Antigravity CLI
 
-Start the CLI with the `--remote-agent` flag. Add `--project` to open a specific remote project, and run `/projects` to create remote projects and attach resources.
+Start the CLI with `agy --remote-agent`. Add `--project` to open a specific project, and run `/projects` to create projects and attach resources.
 
 [Learn more about Remote Agents](/docs/remote-agents).
 

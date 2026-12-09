@@ -29,7 +29,7 @@ As its GitHub App, a PR Steward session acts on GitHub with these repositories, 
 
 ### PR Steward's session environment
 
-Check where a PR Steward session runs, how it handles permission prompts, and which comments and instruction files it reads:
+The following table shows where a PR Steward session runs, how it handles permission prompts, and which comments and instruction files it reads:
 
 | Topic | How a session works |
 | :- | :- |
@@ -55,7 +55,7 @@ Anthropic's service refuses these requests from a PR Steward session that acts a
 
 ### Requests left to GitHub's branch rules
 
-Anthropic's service allows requests such as these. GitHub's branch rules control them, on the branches that have rules:
+Anthropic's service allows requests such as these. You control them with GitHub's branch rules, on the branches that have rules:
 
 * **Merging, turning on auto-merge, and force-pushing**: before GitHub's branch rules apply, two checks run on the commands that Claude runs
 * **Pushing to a branch other than the pull request's**: a session can push to any branch in that repository that GitHub lets the Claude GitHub App push to

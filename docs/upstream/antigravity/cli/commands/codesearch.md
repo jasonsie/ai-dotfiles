@@ -24,7 +24,7 @@ To search your workspace from the TUI, follow these steps:
 /codesearch UserSession
 ```
 
-The **Code Search** panel opens with the results grouped by file. The header shows your query and the number of matches, and each match is displayed with one line of context above and below. The matched text is highlighted:
+The **Code Search** panel opens and streams results progressively as matches are found, showing a live result count in the header and grouping matches by file. Each match is displayed with one line of context above and below, with the matched text highlighted:
 
 ![The Code Search panel showing matches for a query grouped by file with highlighted results](/assets/image/docs/cli/codesearch-results.png)
 
@@ -34,11 +34,11 @@ The panel is keyboard-driven:
 
 | Key | Action |
 | --- | --- |
-| ↑ / ↓ | Move between individual matches |
+| ↑ / ↓ (or K / J) | Move between individual matches |
 | ← / → | Jump to the previous / next file group |
 | Enter | Open the highlighted result in the file viewer at the matching line |
 | Ctrl + G | Open the highlighted result in your external editor at the matching line |
-| Esc | Close the panel and return to the prompt |
+| Esc | Close the panel and return to the prompt, canceling any search still in progress |
 
 ## Query syntax
 

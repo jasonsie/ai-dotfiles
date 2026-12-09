@@ -13,7 +13,7 @@ PR Steward is an agent that works on your team's open GitHub pull requests. It p
 
 > [!TIP]
 >
-> To turn on PR Steward, follow [Set up PR Steward](https://code.claude.com/docs/en/pr-steward-setup.md), which takes an Owner role in your Claude organization.
+> To turn on PR Steward, follow [Set up PR Steward](https://code.claude.com/docs/en/pr-steward-setup.md), which requires an Owner role in your Claude organization.
 
 PR Steward picks up a problem on GitHub, works on it in a cloud session, and reports back on the pull request:
 
@@ -31,7 +31,7 @@ While PR Steward watches a pull request, it pushes commits and replies to commen
 
 In a repository where an Owner set PR Steward to **On**, it starts when you open a pull request, reopen one, or mark a draft as ready for review. It also starts at the next push to an open pull request that it hasn't started on before.
 
-PR Steward skips drafts, pull requests from forks, pull requests that a bot opened, and authors without write access to the repository. An Owner can [change the repository's setting](https://code.claude.com/docs/en/pr-steward-setup.md#choose-when-pr-steward-starts-in-each-repository) so that PR Steward includes drafts, or normally starts only when someone asks it to.
+PR Steward skips drafts, pull requests from forks, and pull requests opened by a bot or by someone without write access to the repository. An Owner can [change the repository's setting](https://code.claude.com/docs/en/pr-steward-setup.md#choose-when-pr-steward-starts-in-each-repository) so that PR Steward includes drafts, or normally starts only when someone asks it to.
 
 ### What PR Steward fixes
 
@@ -45,7 +45,7 @@ PR Steward works on failing checks, merge conflicts, review feedback, and the Cl
 
 ### Stop or limit PR Steward
 
-To stop PR Steward on one pull request, remove the `claude-pr-steward-watching` label or [comment `@claude stop`](https://code.claude.com/docs/en/pr-steward-pull-requests#start-or-stop-pr-steward-on-one-pull-request). To turn off or limit PR Steward on the pull requests that you open later, go to [**PR Steward**](https://claude.ai/settings/claude-code#pr-steward) in **Settings > Code** or **Settings > Claude Code**.
+To stop PR Steward on one pull request, remove the `claude-pr-steward-watching` label or [comment `@claude stop`](https://code.claude.com/docs/en/pr-steward-pull-requests#start-or-stop-pr-steward-on-one-pull-request). To turn off or limit PR Steward on the pull requests that you open later, go to [**PR Steward**](https://claude.ai/settings/claude-code#pr-steward) in **Settings > Code** on claude.ai.
 
 ## Decide whether PR Steward fits your team
 
@@ -69,7 +69,7 @@ PR Steward's usage is billed by tokens to your organization's [usage credits](ht
 
 ## Next steps
 
-* [Set up PR Steward](https://code.claude.com/docs/en/pr-steward-setup.md), which takes an Owner
+* [Set up PR Steward](https://code.claude.com/docs/en/pr-steward-setup.md), which requires an Owner role
 * [Work with PR Steward](https://code.claude.com/docs/en/pr-steward-pull-requests.md) on your pull requests
 * [What PR Steward can access](https://code.claude.com/docs/en/pr-steward-security.md)
 * [Troubleshoot PR Steward](https://code.claude.com/docs/en/pr-steward-troubleshooting.md)

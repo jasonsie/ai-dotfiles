@@ -87,8 +87,7 @@ ChatGPT Work and Codex share pricing, credits, and usage limits.
       >
 
         - Plans at $100, $200, or $500 USD per month
-        - [Ultrafast mode](https://learn.chatgpt.com/docs/agent-configuration/speed#ultrafast-mode)
-          access on Pro $500
+        - [Ultrafast](https://learn.chatgpt.com/docs/agent-configuration/speed#ultrafast-mode) (on eligible tiers)
         - Other [ChatGPT features](https://chatgpt.com/pricing) as part of the
           Pro plan
 
@@ -371,9 +370,8 @@ tokens](https://help.openai.com/en/articles/4936856-what-are-tokens-and-how-to-c
 Codex credit billing has no separate cache-write charge. API-key usage follows
 [API pricing](https://developers.openai.com/api/docs/pricing).
 
-GPT-5.6 Sol, Terra, and Luna rates remain unchanged. Credit prices alone don't determine
-included subscription usage; check your
-[usage dashboard](#where-can-i-see-my-current-usage-limits) for current limits.
+Check your [usage dashboard](#where-can-i-see-my-current-usage-limits) for your
+plan's current limits.
 
 A small subset of Enterprise customers should continue using the legacy rate
 card until we migrate you to the new token-based pricing. For more information,
@@ -442,15 +440,15 @@ sales](https://chatgpt.com/contact-sales?utm_internal_source=openai_developers_c
       </tr>
       <tr>
         <td>GPT-5.6 Sol</td>
-        <td style="text-align:center">100 credits</td>
-        <td style="text-align:center">10 credits</td>
-        <td style="text-align:center">500 credits</td>
+        <td style="text-align:center">125 credits</td>
+        <td style="text-align:center">12.5 credits</td>
+        <td style="text-align:center">750 credits</td>
       </tr>
       <tr>
         <td>Daybreak Blue</td>
-        <td style="text-align:center">100 credits</td>
-        <td style="text-align:center">10 credits</td>
-        <td style="text-align:center">500 credits</td>
+        <td style="text-align:center">125 credits</td>
+        <td style="text-align:center">12.5 credits</td>
+        <td style="text-align:center">750 credits</td>
       </tr>
       <tr>
         <td>Daybreak Red</td>
@@ -471,7 +469,19 @@ sales](https://chatgpt.com/contact-sales?utm_internal_source=openai_developers_c
         <td style="text-align:center">30 credits</td>
       </tr>
       <tr>
-        <td>GPT-Rosalind-Research</td>
+        <td>GPT-6 Rosalind Research *</td>
+        <td style="text-align:center">250 credits</td>
+        <td style="text-align:center">25 credits</td>
+        <td style="text-align:center">1,250 credits</td>
+      </tr>
+      <tr>
+        <td>GPT-5.5 Rosalind Research</td>
+        <td style="text-align:center">125 credits</td>
+        <td style="text-align:center">12.5 credits</td>
+        <td style="text-align:center">625 credits</td>
+      </tr>
+      <tr>
+        <td>GPT-5.5 Rosalind Discovery</td>
         <td style="text-align:center">125 credits</td>
         <td style="text-align:center">12.5 credits</td>
         <td style="text-align:center">625 credits</td>
@@ -492,7 +502,7 @@ sales](https://chatgpt.com/contact-sales?utm_internal_source=openai_developers_c
     <tfoot>
       <tr>
         <td colspan="4" style="text-align:center">
-          A typical GPT-5.6 Sol task may use 2-15 credits.
+          A typical Codex task with GPT-6.2 Sol may use 2–15 credits.
         </td>
       </tr>
       <tr>
@@ -518,7 +528,11 @@ sales](https://chatgpt.com/contact-sales?utm_internal_source=openai_developers_c
 
 
 
-_GPT-5.6 Sol’s promotional pricing is available at least through November 21, 2026._
+\* GPT‑6 Rosalind Research promotional pricing is available at least through December 31, 2026.
+
+The GPT-5.6 Sol promotion for purchased credits ran at least through
+November 21, 2026, and has now ended. For past usage, the rates in effect at
+the time still apply.
 
 [Learn more about credits in ChatGPT Plus and
 Pro.](https://help.openai.com/en/articles/12642688)
@@ -548,7 +562,11 @@ invitation.
 
 ### How much does Sites cost?
 
-Sites is available in public beta on eligible plans. Availability depends on your region and workspace settings. Hosting is free through December 31, 2026. See [Sites usage and cost](https://learn.chatgpt.com/docs/sites/usage-and-cost) for plan allowances, hosting rates, and a monthly cost estimate.
+Sites is available in public beta on eligible plans. Availability depends on your region and workspace settings.
+
+We plan to show your Sites hosting usage in the app starting January 1, 2027. Hosting is free through January 31, 2027. We plan to start charging Plus, Pro, and Business customers for hosting usage above their monthly allowance on February 1, 2027. Enterprise billing follows your organization’s agreement.
+
+See [Sites usage and cost](https://learn.chatgpt.com/docs/sites/usage-and-cost) for plan allowances, hosting rates, and a monthly cost estimate.
 
 ### How much does Voice cost?
 

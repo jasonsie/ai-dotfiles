@@ -9,7 +9,7 @@
 
 > Where Claude Code reads CLAUDE.md, settings.json, hooks, skills, commands, subagents, workflows, rules, and auto memory. Explore the .claude directory in your project and ~/.claude in your home directory.
 
-Claude Code reads instructions, settings, skills, subagents, and memory from your project directory and from `~/.claude` in your home directory. Commit project files to git to share them with your team; files in `~/.claude` are personal configuration that applies across all your projects.
+Claude Code reads instructions, settings, skills, subagents, and memory from your project directory and from `~/.claude` in your home directory. Commit project files to git to share them; files in `~/.claude` are personal configuration that applies across all your projects.
 
 On Windows, `~/.claude` resolves to `%USERPROFILE%\.claude`. If you set [`CLAUDE_CONFIG_DIR`](https://code.claude.com/docs/en/env-vars), every `~/.claude` path on this page lives under that directory instead. The same applies to `.claude.json`, which otherwise sits at `~/.claude.json`.
 
@@ -41,7 +41,7 @@ Lists gitignored files to copy from your main repository into each new worktree.
 
 **`.claude/`**
 
-Project settings, rules, skills, subagents, and other configuration. If you use git, commit most of these files so your team shares them, and keep personal ones such as `settings.local.json` out of your commits.
+Project settings, rules, skills, subagents, and other configuration. If you use git, commit most of these files to share them, and keep personal ones such as `settings.local.json` out of your commits.
 
 **`.claude/settings.json`**
 
@@ -81,7 +81,7 @@ Holds single-file commands: a prompt saved as `.claude/commands/deploy.md` runs 
 
 **When it loads**: Read at startup in the terminal, so restart Claude Code after you add or edit a style
 
-Each Markdown file defines an [output style](https://code.claude.com/docs/en/output-styles.md#how-output-styles-work), a set of instructions that adjusts how Claude works. Put a style here if your team shares it, like a review mode everyone uses. See [`~/.claude/output-styles/`](#ce-global-output-styles) for how to select one.
+Each Markdown file defines an [output style](https://code.claude.com/docs/en/output-styles.md#how-output-styles-work), a set of instructions that adjusts how Claude works. To share a style, such as a review mode, with everyone on the project, commit it here. See [`~/.claude/output-styles/`](#ce-global-output-styles) for how to select one.
 
 **`.claude/agents/`**
 
@@ -220,7 +220,9 @@ The explorer covers files you author and edit. A few related files live elsewher
 
 ## Choose the right file
 
-Different kinds of customization live in different files. Use this table to find where a change belongs.
+Different kinds of customization live in different files.
+
+The following table shows where common changes belong:
 
 | You want to | Edit | Scope | Reference |
 | :- | :- | :- | :- |
@@ -355,7 +357,7 @@ To check that the machines in your organization run the sweep with the retention
 
 The scratchpad is a per-session directory that Claude Code gives Claude for temporary files: intermediate results, helper scripts, and drafts that don't belong in your project. When Claude says it saved something "to the scratchpad", the file is there. Claude uses it instead of `/tmp`, and can create, edit, and read files in it without a permission prompt.
 
-The scratchpad lives under Claude Code's temp directory rather than `~/.claude`. Find the current session's path for your platform:
+The scratchpad lives under Claude Code's temp directory rather than `~/.claude`. These are the paths on each platform:
 
 * **macOS**: `/private/tmp/claude-<uid>/<project>/<session-id>/scratchpad/`
 * **Linux**: `/tmp/claude-<uid>/<project>/<session-id>/scratchpad/`, or the same shape under `$TMPDIR` when your system sets one
@@ -380,6 +382,7 @@ Apart from the rows that say otherwise, the retention cleanup sweep doesn't remo
 | `history.jsonl` | Prompts you've typed, with timestamp and project path. Used for up-arrow recall, `Ctrl+R` history search, and `!` shell-command completion. Each sweep removes the entries older than `cleanupPeriodDays` when the [HIPAA configuration applies to your sessions](https://code.claude.com/docs/en/hipaa-setup.md#check-how-developers-sign-in-and-connect). |
 | `stats-cache.json` | Aggregated token and cost counts shown by `/usage` |
 | `remote-settings.json` | Cached copy of [server-managed settings](https://code.claude.com/docs/en/server-managed-settings.md) for your organization, or `{}` when your organization has configured none. Only present when the session [fetches them](https://code.claude.com/docs/en/server-managed-settings.md#platform-availability). Claude Code checks for updates at startup and hourly during a session. Claude Code deletes it when you log out. |
+| `remote-settings-consent.json` | Per-organization or per-gateway hash of the server-managed settings that need approval, such as hooks, that you [approved](https://code.claude.com/docs/en/server-managed-settings.md#approval-memory) or Claude Code [applied without asking](https://code.claude.com/docs/en/server-managed-settings.md#security-approval-dialogs) |
 | `cache/changelog.md` | Cached copy of the Claude Code changelog, shown by `/release-notes`. Refreshed in the background. |
 | `policy-limits.json` | Cached feature policy settings for your organization. Only present for some account types. Refreshed automatically. A `policy-limits.json.stamp.json` sidecar records which account or API key the cache belongs to. Claude Code deletes both files when you log out. |
 
@@ -393,7 +396,7 @@ Depending on which features you use, `~/.claude/` also holds files that the tabl
 
 ### Plaintext storage
 
-Transcripts and history are not encrypted at rest. OS file permissions are the only protection. If a tool reads a `.env` file or a command prints a credential, that value is written to `projects/<project>/<session>.jsonl`. To reduce exposure:
+Transcripts and history are not encrypted at rest. OS file permissions are the only protection. If a tool reads a `.env` file or a command prints a credential, that value is written to `projects/<project>/<session>.jsonl`. You can reduce exposure in the following ways:
 
 * Lower `cleanupPeriodDays` to shorten how long Claude Code keeps transcripts
 * Set [`desktopSessionCleanupPeriodDays`](https://code.claude.com/docs/en/settings-reference#desktopsessioncleanupperioddays) to give Claude Desktop and Cowork transcripts an age limit too

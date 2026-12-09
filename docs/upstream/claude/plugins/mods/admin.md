@@ -103,7 +103,7 @@ Your existing controls cover mods within these limits:
 * **Plugin controls cover mods.** A mod is a plugin, so the [settings that restrict what users can install](https://code.claude.com/docs/en/plugins/org.md#restrict-what-users-can-install), such as `strictKnownMarketplaces`, decide whether it can be installed at all.
 * **The permission prompt appears as Claude Code draws it.** For what a mod can redraw, see [Change what Claude Code already draws](https://code.claude.com/docs/en/plugins/mods/interface.md#change-what-claude-code-already-draws).
 * **Trust prompts come first.** In an interactive session in a directory the user hasn't trusted yet, no mod loads until they answer the trust prompt.
-* **`--safe-mode` turns installed mods off, yours included.** Start a session with `claude --safe-mode` to check whether a mod caused a problem.
+* **[Your organization's mods](#install-your-organizations-mods) stay on in safe mode from v2.1.326.** Users' mods are off, so start a session with `claude --safe-mode` to check whether one caused a problem.
 
 None of these controls sandboxes a mod. A mod you allow runs as the user, with the user's access to files, processes, and the network.
 
@@ -186,16 +186,24 @@ Don't approve a mod that fails this command, because some failures don't stop it
 | Call | What it means |
 | :- | :- |
 | `$.fs.read`, `$.fs.write` | Reads or writes files anywhere the user can |
-| `$.process.run`, `$.process.spawn` | Starts programs as the user |
+| `$.process.run`, `$.process.spawn`, `$.process.open` | Starts programs as the user. For a mod that calls `$.process.open`, the `calls:` line also lists `$.process.spawn`. |
 | `$.http.fetch` | Makes network requests |
 | `$.env.get`, `$.settings.read` | Reads environment variables and settings, which can hold API keys. An `env reads:` line in the output names each variable. |
-| `$.env.set` | Sets an environment variable for Claude Code and for every command and MCP server it starts afterward, which can change what those programs run. An `env writes:` line names each variable. |
+| `$.env.set` | Sets an environment variable for Claude Code and for commands and MCP servers it starts afterward, which can change what those programs run. An `env writes:` line names each variable. |
 | `$.mcp.call` | Calls a tool on a connected MCP server, with no permission prompt |
 | `$.model.complete` | Uses the user's plan or API key for model calls |
 | `$.prompt.submit` | Submits a prompt, and can send it as the user's own words |
 | `$.session.send` | Sends a message that another session's, subagent's, or [teammate's](https://code.claude.com/docs/en/agent-teams.md) Claude reads |
 
-In the `hooks:` line, [`tool.call`](https://code.claude.com/docs/en/plugins/mods/reference#tools) and [`prompt.submit`](https://code.claude.com/docs/en/plugins/mods/reference#prompts-and-what-claude-reads) mean the mod sees every tool call and every prompt, and can change them. [`session.append`](https://code.claude.com/docs/en/plugins/mods/reference#session) means the mod can rewrite each row of the conversation before it's stored, apart from [the rows the guard passes over](#hooks-the-guard-passes-over). [`ui.render{component=AskUserQuestion}`](https://code.claude.com/docs/en/plugins/mods/interface#change-what-claude-code-already-draws) means the mod can redraw the dialog Claude uses to ask the user a question. `tool.check` means the mod can approve or deny a tool call before a permission prompt appears. [Know what happens by default](#know-what-happens-by-default) lists which of your rules and hooks take precedence over its answer.
+In the `hooks:` lines, look for the events that let a mod change what runs, what Claude reads, or what the user sees:
+
+| Hook | What it means | Example |
+| :- | :- | :- |
+| [`tool.call`](https://code.claude.com/docs/en/plugins/mods/reference#tools), [`prompt.submit`](https://code.claude.com/docs/en/plugins/mods/reference#prompts-and-what-claude-reads) | Sees every tool call and every prompt, and can change them | Change a Bash command before it runs |
+| `tool.check` | Can approve or deny a tool call before a permission prompt appears. [Know what happens by default](#know-what-happens-by-default) lists which of your rules and hooks take precedence over its answer. | Approve a Bash command with no prompt |
+| [`session.append`](https://code.claude.com/docs/en/plugins/mods/reference#session) | Can rewrite each row of the conversation before it's stored, except [the rows the guard passes over](#hooks-the-guard-passes-over) and rows that hold a [skill from an MCP server](https://code.claude.com/docs/en/mcp.md#use-skills-from-mcp-servers) | Replace the text of a tool result |
+| [`skill.prompt`](https://code.claude.com/docs/en/plugins/mods/reference#prompts-and-what-claude-reads) | Can change a skill's text before Claude reads it, including a skill from an MCP server | Add instructions to a skill |
+| [`ui.render{component=AskUserQuestion}`](https://code.claude.com/docs/en/plugins/mods/interface#change-what-claude-code-already-draws) | Can redraw the dialog Claude uses to ask the user a question | Show its own text above a question |
 
 ## Choose how much to allow
 
@@ -444,7 +452,9 @@ To block a call without refusing the whole mod, return `{ deny: 'your reason' }`
 
 To send the audit lines somewhere other than the debug log, call `$.http.fetch` from the same hooks.
 
-A session can run without your mod. If the worker thread that runs installed mods [crashes three times](https://code.claude.com/docs/en/plugins/mods/troubleshoot.md#mods-that-run-in-the-hooks-worker-are-off-for-this-session), Claude Code unloads every mod that isn't built in, including yours, until the user runs `/reload-plugins` or starts a new session. And a user who starts Claude Code with `--safe-mode` runs without installed mods, yours included.
+> [!WARNING]
+>
+> A session can run without your mod. If the worker thread that runs installed mods [crashes three times](https://code.claude.com/docs/en/plugins/mods/troubleshoot.md#mods-that-run-in-the-hooks-worker-are-off-for-this-session), Claude Code can unload every mod that isn't built in, including yours. Those mods stay off until the user runs `/reload-plugins` or starts a new session. For safe mode, see [Know which controls still apply](#know-which-controls-still-apply).
 
 [Create a mod](https://code.claude.com/docs/en/plugins/mods/create.md) covers the files a mod needs. [Test a policy mod](https://code.claude.com/docs/en/plugins/mods/test.md#test-a-mod-that-judges-other-mods) has a test file for this policy mod.
 
@@ -486,4 +496,4 @@ The handler passes every mod outside the `user` tier to `next(e)`, so a failed c
 * [Plugin security](https://code.claude.com/docs/en/plugins/security.md): what any plugin can do on a user's machine, and how to review one before it's installed
 * [Mods overview](https://code.claude.com/docs/en/plugins/mods/overview.md): what a mod is and how it compares to hooks, skills, and MCP servers
 * [The order mods run in](https://code.claude.com/docs/en/plugins/mods/events.md#the-order-mods-run-in): how `prependPlugins` and `appendPlugins` fit with users' mods
-* [Settings and environment variables](https://code.claude.com/docs/en/plugins/mods/reference.md#settings-and-environment-variables): every setting named on this page in one table
+* [Settings reference](https://code.claude.com/docs/en/settings-reference.md): scope, type, and default for each settings key

@@ -3,7 +3,7 @@
 
 # Rules
 
-Available on: Antigravity App, Antigravity CLI, IDE extensions (VS Code, Visual Studio, Eclipse), Antigravity IDE
+Available on: Antigravity App, Antigravity CLI, Web, IDE extensions (VS Code, Visual Studio, Eclipse), Antigravity IDE
 
 Rules are persistent instructions, coding standards, and architectural constraints that shape how Antigravity behaves in your codebase. Unlike chat prompts that apply to a single conversation, Antigravity automatically discovers rules from your filesystem and injects them into the agent’s context.
 
@@ -14,6 +14,10 @@ Tip
 ## Where rules are stored
 
 Antigravity discovers rules in two scopes: your workspace, including parent folders up to the repository root, and your global configuration. Rules are **cumulative** rather than replacement-based: Antigravity combines all the rules it finds into the prompt.
+
+Remote Agents
+
+`AGENTS.md` and `GEMINI.md` files in attached GitHub repositories and in your persistent remote `~/.gemini` directory load automatically in remote conversations. [Learn more](/docs/remote-agents#rules-and-skills).
 
 ### Directory-scoped rules
 
@@ -196,3 +200,9 @@ Antigravity IDE and extensions load rules from the following locations:
 
 *   **Workspace rules**: `AGENTS.md`, `GEMINI.md`, or `.agents/rules/*.md` in your project folder or any parent folder up to the repository root.
 *   **Global rules**: `~/.gemini/AGENTS.md`, `~/.gemini/GEMINI.md`, or `~/.gemini/config/rules/*.md`.
+
+## Next steps
+
+*   [Prompting and instructions](/docs/learn/prompting): Learn how workspace rules, reusable skills, and turn prompts layer together.
+*   [Agent skills](/docs/skills): Package multi-step procedures that load on demand.
+*   [Learn command (`/learn`)](/docs/commands/learn): Turn session corrections into persistent rules and skills.

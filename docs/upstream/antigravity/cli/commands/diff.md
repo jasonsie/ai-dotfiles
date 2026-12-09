@@ -52,11 +52,12 @@ When you run `/diff`, it opens in the **All Changes** view, which lists modified
 
 ![The All Changes view of /diff listing one changed file, file1.txt, with one added line](/assets/image/docs/cli/diff-vcs-list.png)
 
-Press Enter on a file to open its **Detail View**, which shows the unified diff. To move around the diff:
+Press Enter on a file to open its **Detail View**, which shows a syntax-highlighted unified diff matching your color scheme, with word-level highlights on modified lines and automatic line wrapping. The top-right header tracks your position as `change A/B · file X/Y` (or `match A/B` while a search is active; `file X/Y` is omitted when only one file changed). To move around the diff, use the following keys:
 
-*   Use ↑/↓ to move the cursor from line to line.
-*   Use ←/→ to quickly swap between files without returning to the list.
-*   Use N/Shift + N to jump to the next/previous change.
+*   Use ↑/↓ (or K/J) to move the cursor from line to line.
+*   Use ←/→ to switch between files without returning to the list. Each file opens at its first change with leading context in view and remembers your cursor and scroll position when you switch files or go back to the file list.
+*   Use N/Shift + N to jump to the next or previous change block, continuing automatically into the next or previous file’s changes and wrapping around the file list.
+*   In **Per Turn** view, use \[/\] to jump to the previous or next turn’s diff without leaving the detail view.
 
 ![The detail view of /diff showing the diff of file1.txt with the cursor on line 4, an added line, and the key hints below it](/assets/image/docs/cli/diff-detail.png)
 
@@ -101,6 +102,7 @@ Highlight any commit and press Enter to list the files it changed in the **All C
 | --- | --- |
 | ← / → (or Tab) | Switch views (All Changes > Per Turn > Commit Tree) |
 | ↑ / ↓ (or K / J) | Navigate file list |
+| \[ / \] | Jump to the first file of the previous or next turn (Per Turn view) |
 | Enter | Open selected file’s Detail View |
 | / | Search the diffs of all listed files, and then open the first match |
 | Esc | Clear the search, or exit Diff Viewer |
@@ -112,8 +114,9 @@ Highlight any commit and press Enter to list the files it changed in the **All C
 | ↑ / ↓ (or K / J) | Move the cursor up or down one line |
 | Shift + ↑ / ↓ (or Ctrl + U / Ctrl + D) | Scroll diff by half a page |
 | PgUp / PgDn | Scroll diff by page |
-| → / ← | Switch to next / previous file |
-| N / Shift + N | Jump to next / previous change, or to the next / previous match while a search is active |
+| → / ← | Switch to the next or previous file (preserving each file’s cursor and scroll position) |
+| \[ / \] | Open the previous or next turn’s diff (Per Turn view) |
+| N / Shift + N | Jump to the next or previous change block across files, or to the next or previous match while a search is active |
 | / | Search the diff |
 | F | Switch between the changes only and the full file |
 | Ctrl + O | Show or hide the unchanged lines folded nearest the cursor |

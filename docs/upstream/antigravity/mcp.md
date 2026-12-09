@@ -52,14 +52,53 @@ To manage an MCP server, click **More actions** (**⋮**) next to it, and then c
 
 ### Antigravity CLI
 
-Antigravity CLI supports both local `stdio` processes and remote host MCP server configurations. The simplest path to installing an MCP server on Antigravity CLI is by using the **Interactive MCP Manager**. You can also manually edit your global server setup or workspace-level `mcp_config.json`.
+Antigravity CLI supports both local `stdio` processes and remote Streamable HTTP MCP servers. You can manage MCP servers interactively with `/mcp`, from your terminal with `agy mcp`, or by editing your global or workspace `mcp_config.json` directly.
 
 #### Interactive MCP manager
 
-Type `/mcp` inside the prompt panel and press Enter to open the interactive **MCP Manager Overlay**. This panel lets you perform the following actions:
+Type `/mcp` inside the prompt panel and press Enter to open the interactive **MCP Manager** panel. The panel reloads your configuration and lists servers grouped under **Configured** (`~/.gemini/config/mcp_config.json`) and **Plugins** (`~/.gemini/config/plugins`), displaying each server’s connection status (`✓` connected, `initializing...`, `✗` error, or `-` disabled), authentication badge (`[Authed]` or `[Auth Needed]`), and enabled tools.
 
-*   View live status rings for active, disconnected, or loading servers.
-*   Manually reload server configurations or inspect real-time connection logs.
+Use the following keyboard controls inside `/mcp`:
+
+*   ↑ / ↓: Select a configured or plugin MCP server.
+*   Enter: Open the inline action menu for the selected server, or confirm the highlighted action.
+*   ← / →: Cycle through the available actions for the selected server:
+    *   **Restart**: Reconnect and reload the server (or enable and start a disabled server).
+    *   **Disable** / **Enable**: Toggle the server’s `disabled` state in `mcp_config.json` without removing its configuration.
+    *   **Authenticate**: Start the interactive [OAuth](/docs/mcp#oauth) sign-in flow in your browser (or copy the authorization URL in remote terminals) and paste the authorization code directly in the CLI.
+    *   **Sign Out**: Clear the stored OAuth token for an authenticated server (confirm with y or cancel with n).
+*   Esc: Close the inline action menu or exit the `/mcp` panel.
+
+#### Manage MCP servers from the terminal (`agy mcp`)
+
+You can also add, inspect, enable, disable, or remove MCP servers in `~/.gemini/config/mcp_config.json` directly from your shell using `agy mcp`:
+
+| Subcommand | Description |
+| --- | --- |
+| **`agy mcp add [flags] <name> <commandOrUrl> [args...]`** | Add or update an MCP server in `~/.gemini/config/mcp_config.json`. |
+| **`agy mcp remove <name>`** | Remove a configured MCP server. |
+| **`agy mcp list`** | List all configured MCP servers with their transport type, status, and command or URL. |
+| **`agy mcp enable <name>`** | Enable a disabled MCP server. |
+| **`agy mcp disable <name>`** | Disable an MCP server (including plugin-provided servers) without deleting its entry. |
+
+`agy mcp add` accepts the following flags before `<name>`:
+
+| Flag | Description |
+| --- | --- |
+| **`-t`, `--type <stdio|http>`** | Transport type (`stdio` by default). Targets starting with `http://` or `https://` are detected as `http` automatically. |
+| **`-e`, `--env <KEY=value>`** | Set an environment variable for a local `stdio` server (repeatable). |
+| **`-H`, `--header <Key: Value>`** | Attach an HTTP request header to a remote `http` server (repeatable; accepts `Key: Value` or `Key=Value`). |
+| **`--`** | Stop flag parsing so commands or arguments starting with `-` are passed to the `stdio` server executable. |
+
+For example, to register a local `stdio` server with environment variables and flags, or a remote Streamable HTTP server with a bearer token:
+
+```bash
+# Add a local stdio server (use -- before server arguments that start with -)
+agy mcp add -e GITHUB_PERSONAL_ACCESS_TOKEN=ghp_xxx github -- npx -y @modelcontextprotocol/server-github
+
+# Add a remote Streamable HTTP server with a custom header
+agy mcp add --type http -H "Authorization: Bearer YOUR_API_TOKEN" my-remote-server https://api.example.com/mcp/
+```
 
 #### Global and workspace server configs
 
@@ -88,7 +127,7 @@ Edit either file directly using the standard [MCP server configuration structure
 
 Remote servers
 
-Remote MCP servers must use the Streamable HTTP transport. Set the server’s endpoint in `serverUrl` (`url` also works). The legacy HTTP+SSE transport and the `httpUrl` field aren’t supported.
+Remote MCP servers must use the Streamable HTTP transport. Set the server’s endpoint in `serverUrl` (`url` also works). The legacy HTTP+SSE transport and the `httpUrl` and `sseUrl` fields aren’t supported.
 
 ### Antigravity IDE
 
@@ -113,7 +152,7 @@ The configuration file is located globally at `~/.gemini/config/mcp_config.json`
 
 Antigravity SDK
 
-In Python applications built using the [Antigravity SDK](/docs/sdk/overview), you can connect MCP servers (`stdio`, `SSE`, or `HTTP`) programmatically under a unified execution pipeline alongside built-in tools and custom Python functions. The SDK automatically discovers servers configured in your workspace’s `.agents/mcp_config.json` file. For dedicated documentation and examples, refer to the [Antigravity SDK MCP guide](/docs/sdk/mcp).
+In Python applications built with the [Antigravity SDK](/docs/sdk/overview), configure MCP servers programmatically using `mcp_servers=[...]` on `LocalAgentConfig` (or other `AgentConfig` subclasses). The SDK supports local `stdio` servers (`McpStdioServer`) and remote Streamable HTTP servers (`McpStreamableHttpServer`) in the same tool execution pipeline as built-in tools and custom Python functions, and does not automatically load user (`~/.gemini/config/mcp_config.json`) or workspace (`.agents/mcp_config.json`) files. For configuration options, tool filtering, and policy rules, see the [Antigravity SDK MCP guide](/docs/sdk/mcp).
 
 ## MCP configuration structure
 
@@ -240,6 +279,10 @@ To eagerly load specific tools from an MCP server, add a `tools` map to the serv
 
 Any enabled tools on the server not listed with `"eager": true` remain lazy-loaded by default. Eager vs. lazy loading is evaluated after `enabledTools` and `disabledTools` are applied, so `"eager": true` only affects enabled tools; a tool marked `"eager": true` that is also in `disabledTools`, or missing from a non-empty `enabledTools` list, stays hidden.
 
+### Dynamic tool updates
+
+Antigravity listens for MCP `notifications/tools/list_changed` events from connected servers. When a server adds, removes, or updates its tools at runtime and emits `notifications/tools/list_changed`, Antigravity automatically re-fetches `tools/list`, validates the updated schemas, and refreshes the tools available to the agent without requiring you to restart the server.
+
 ## MCP authentication
 
 Connected MCP servers can securely authenticate against external services using built-in Google credentials, automatic OAuth flows, or custom HTTP headers.
@@ -271,6 +314,8 @@ If you previously logged in, ensure your quota project is set by running:
 gcloud auth application-default set-quota-project {QUOTA_PROJECT}
 ```
 
+To protect your credentials, Antigravity only attaches Google Application Default Credentials when `serverUrl` points to a trusted Google domain (such as `*.googleapis.com` or `*.google.com`), `localhost`, or a local `unix://` socket.
+
 ### OAuth
 
 Antigravity automatically handles OAuth 2.0 with Proof Key for Code Exchange (PKCE) for remote MCP servers that support [Client ID Metadata Documents (CIMD)](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-client-id-metadata-document) or [Dynamic Client Registration (DCR)](https://datatracker.ietf.org/doc/html/rfc7591). For these servers, no additional client configuration is needed:
@@ -287,19 +332,34 @@ Antigravity automatically handles OAuth 2.0 with Proof Key for Code Exchange (PK
 
 When connecting to an OAuth-protected MCP server, Antigravity discovers the server’s Protected Resource Metadata (`/.well-known/oauth-protected-resource`, whose `resource` value must match the MCP server URL) and the first entry in `authorization_servers` (`/.well-known/oauth-authorization-server` or `/.well-known/openid-configuration`), then resolves client credentials in the following order:
 
-1.  **Manual client credentials**: Uses `oauth.clientId` (and optional `oauth.clientSecret`) if specified in `mcp_config.json`.
-2.  **Client ID Metadata Document (CIMD)**: Uses Antigravity’s hosted metadata URL as the `client_id` if the authorization server metadata includes `"client_id_metadata_document_supported": true` (for a few built-in integrations, Antigravity uses its own pre-registered client before trying CIMD).
-3.  **Dynamic Client Registration (DCR)**: Registers a client dynamically if the authorization server metadata includes a `registration_endpoint`.
+1.  **Manual or pre-registered client credentials**: Uses `oauth.clientId` (and optional `oauth.clientSecret`) if specified in `mcp_config.json`, or a pre-registered OAuth client configured for a built-in or Marketplace integration.
+2.  **Client ID Metadata Document (CIMD)** _(local surfaces only)_: Uses Antigravity’s hosted metadata URL as the `client_id` if the authorization server metadata includes `"client_id_metadata_document_supported": true` (supported in Antigravity App, Antigravity CLI, and Antigravity IDE 2.6.0 or later; not used by [Remote Agents](/docs/remote-agents)).
+3.  **Dynamic Client Registration (DCR)**: Registers a client dynamically via [RFC 7591](https://datatracker.ietf.org/doc/html/rfc7591) if the authorization server metadata includes a `registration_endpoint`.
+
+#### Redirect URIs and Dynamic Client Registration
+
+Antigravity uses different OAuth redirect URIs and DCR client names on local surfaces versus [Remote Agents](/docs/remote-agents):
+
+| Antigravity surface | OAuth redirect URI | DCR `client_name` | Supported client registration |
+| --- | --- | --- | --- |
+| **Antigravity App, CLI, and IDE** (local) | `https://antigravity.google/oauth-callback` | `Google Antigravity` | Manual `oauth` credentials, CIMD, or DCR |
+| **[Remote Agents](/docs/remote-agents)** (`antigravity.google.com`) | `https://antigravity.google.com/oauth/callback` | `Google Antigravity Remote` | Pre-registered OAuth client or DCR |
+
+Configure your OAuth authorization server based on how it handles client registration and redirect URIs:
+
+*   **Open Dynamic Client Registration (RFC 7591)**: If your authorization server exposes a `registration_endpoint` and accepts any `https://` redirect URI, no manual allowlist entry or pre-registered client is needed. Antigravity dynamically registers its own client (`Google Antigravity` locally and `Google Antigravity Remote` on Remote Agents) and sends the matching callback URI automatically.
+*   **Dynamic Client Registration with a redirect URI allowlist**: If your authorization server restricts `redirect_uris` during registration, allowlist **both** `https://antigravity.google/oauth-callback` (local surfaces) and `https://antigravity.google.com/oauth/callback` (Remote Agents) so sign-in succeeds across every surface.
+*   **No Dynamic Client Registration**: Register **both** redirect URIs (`https://antigravity.google/oauth-callback` and `https://antigravity.google.com/oauth/callback`) on your OAuth client. On local surfaces, you can alternatively support [CIMD](#client-id-metadata-document-cimd) or provide manual `oauth` credentials in `mcp_config.json`. Because Remote Agents does not use CIMD, servers without DCR require a pre-registered OAuth client for Remote Agents (for published Marketplace plugins, see [OAuth for local surfaces and Remote Agents](/docs/build-plugins#oauth-for-local-surfaces-and-remote-agents)).
 
 #### Client ID Metadata Document (CIMD)
 
-Antigravity publishes its OAuth Client ID Metadata Document at the following URL. In the Antigravity IDE, CIMD support requires version 2.6.0 or later:
+Antigravity publishes its OAuth Client ID Metadata Document for local surfaces (Antigravity App, Antigravity CLI, and Antigravity IDE 2.6.0 or later) at the following URL (Remote Agents uses Dynamic Client Registration or a pre-registered OAuth client instead of CIMD):
 
 ```text
 https://antigravity.google/oauth/client-metadata.json
 ```
 
-MCP servers and OAuth authorization servers can use CIMD to authenticate Antigravity clients without requiring dynamic client registration or manual per-user `clientId` setup:
+MCP servers and OAuth authorization servers can use CIMD to authenticate local Antigravity clients without requiring dynamic client registration or manual per-user `clientId` setup:
 
 1.  Advertise `"client_id_metadata_document_supported": true`, `"code_challenge_methods_supported": ["S256"]` (PKCE is required), and a non-empty `issuer` in your authorization server metadata (`/.well-known/oauth-authorization-server` or `/.well-known/openid-configuration`).
 2.  When initiating the OAuth flow, Antigravity sends `client_id=https://antigravity.google/oauth/client-metadata.json`, `redirect_uri=https://antigravity.google/oauth-callback`, an `S256` PKCE challenge, and the RFC 8707 `resource` parameter in the authorization and token requests.
@@ -345,10 +405,14 @@ If the server supports neither CIMD nor dynamic client registration, you can pro
 }
 ```
 
-If you provide client credentials manually, ensure the following URL is registered as a redirect URI in your OAuth provider:
+If you provide client credentials manually or register a pre-registered OAuth client, ensure the matching redirect URI is registered in your OAuth provider (register both if your MCP server is also used with [Remote Agents](/docs/remote-agents)):
 
 ```text
+# Antigravity App, Antigravity CLI, and Antigravity IDE
 https://antigravity.google/oauth-callback
+
+# Antigravity Remote Agents (antigravity.google.com)
+https://antigravity.google.com/oauth/callback
 ```
 
 #### Authenticate a server
@@ -370,7 +434,7 @@ To connect to an OAuth-enabled server:
     ![The bookmarks-docs server in the MCP Servers section with an Enter authorization code field and Submit and Cancel buttons](/assets/image/docs/tools/mcp-oauth-paste-code.png)
     
 
-Once authenticated, the server reconnects automatically.
+Once authenticated, the server reconnects automatically. In **Antigravity CLI**, run `/mcp`, select the server marked `[Auth Needed]`, press Enter, and choose **Authenticate** to launch the browser flow and paste the authorization code directly in your terminal.
 
 ![The bookmarks-docs server in the MCP Servers section with a green status dot, a Sign out button, and 2 tools enabled](/assets/image/docs/tools/mcp-oauth-authenticated.png)
 
@@ -403,105 +467,17 @@ Access to Model Context Protocol tools and resources is governed by Antigravity�
 
 ## Supported MCP servers
 
-The MCP Store features direct integrations for a wide variety of developer platforms, databases, and productivity services:
+Browse and install pre-configured MCP integrations across databases, developer tools, CI/CD, design, security, cloud, and productivity services in the [Antigravity Marketplace](/docs/marketplace/#browse-marketplace-plugins) or from the built-in MCP Store in Antigravity IDE:
 
-**Databases and storage (15 servers):**
-
-*   [AlloyDB for PostgreSQL](https://cloud.google.com/alloydb/docs/ai/use-alloydb-mcp)
-*   [BigQuery](https://cloud.google.com/bigquery/docs/use-bigquery-mcp)
-*   [Bigtable Admin remote MCP](https://docs.cloud.google.com/bigtable/docs/use-bigtable-mcp)
-*   [ClickHouse](https://clickhouse.com/docs/use-cases/AI/MCP)
-*   [Cloud SQL (MySQL, PostgreSQL, SQL Server, Managed)](https://docs.cloud.google.com/sql/docs/mysql/use-cloudsql-mcp)
-*   [Dataplex](https://docs.cloud.google.com/dataplex/docs/use-remote-mcp)
-*   [MCP Toolbox for Databases](https://mcp-toolbox.dev/documentation/introduction/)
-*   [MongoDB](https://github.com/mongodb-js/mongodb-mcp-server)
-*   [Neo4j](https://neo4j.com/docs/mcp/current/)
-*   [Neon](https://github.com/neondatabase-labs/mcp-server-neon)
-*   [Pinecone](https://github.com/pinecone-io/pinecone-mcp)
-*   [Prisma](https://github.com/prisma/prisma?tab=readme-ov-file#mcp-server)
-*   [Redis](https://github.com/redis/mcp-redis)
-*   [Spanner](https://docs.cloud.google.com/spanner/docs/use-spanner-mcp)
-*   [Supabase](https://github.com/supabase-community/supabase-mcp)
-
-**Developer tools and CI/CD (17 servers):**
-
-*   [Apigee MCP](https://docs.cloud.google.com/apigee/docs/reference/apis/apihub/mcp)
-*   [Atlassian](https://support.atlassian.com/atlassian-rovo-mcp-server/docs/getting-started-with-the-atlassian-remote-mcp-server/)
-*   [Cloud CLI Execution](https://docs.cloud.google.com/sdk/use-gcloud-mcp)
-*   [Forge](https://app.softwareforge.ai/docs/introduction)
-*   [GitHub](https://github.com/github/github-mcp-server)
-*   [GitLab Orbit](https://docs.gitlab.com/orbit/remote/access/mcp/)
-*   [GKE OneMCP](https://docs.cloud.google.com/kubernetes-engine/docs/how-to/use-gke-mcp)
-*   [Harness](https://github.com/harness/mcp-server)
-*   [Heroku](https://github.com/heroku/heroku-mcp-server)
-*   [Home Developer MCP](https://developers.home.google.com/mcp/developer)
-*   [Linear](https://linear.app/changelog/2025-05-01-mcp)
-*   [mabl](https://help.mabl.com/hc/en-us/articles/47299375773844-mabl-MCP-overview)
-*   [Netlify](https://github.com/netlify/netlify-mcp)
-*   [Opsera AI Agents](https://docs.agents.opsera.ai/)
-*   [Postman](https://github.com/postmanlabs/postman-mcp-server)
-*   [SonarQube](https://github.com/SonarSource/sonarqube-mcp-server)
-*   [Vercel](https://vercel.com/docs/agent-resources/vercel-mcp)
-
-**Frontend and design (8 servers):**
-
-*   [Canva](https://www.canva.dev/docs/mcp/)
-*   [Chrome DevTools](https://github.com/ChromeDevTools/chrome-devtools-mcp)
-*   [Dart](https://dart.dev/tools/mcp-server)
-*   [Figma Dev Mode MCP](https://help.figma.com/hc/en-us/articles/32132100833559-Guide-to-the-Dev-Mode-MCP-Server)
-*   [Locofy](https://www.locofy.ai/docs/export-and-deployment/locofy-mcp/)
-*   [Lovable MCP](https://docs.lovable.dev/integrations/lovable-mcp-server)
-*   [Miro](https://developers.miro.com/docs/miro-mcp)
-*   [Mobbin MCP](https://mobbin.com/mcp)
-
-**Security (4 servers):**
-
-*   [CrowdStrike](https://github.com/CrowdStrike/falcon-mcp)
-*   [Endor Labs](https://docs.endorlabs.com/setup-deployment/mcp/antigravity)
-*   [Splunk](https://splunkbase.splunk.com/app/7931)
-*   [Wiz](https://www.wiz.io/blog/introducing-wiz-mcp)
-
-**Analytics, AI, and cloud (33 servers):**
-
-*   [Airweave](https://github.com/airweave-ai/airweave)
-*   [Antimetal](https://docs.antimetal.com/connect)
-*   [Arize](https://github.com/Arize-ai/arize-tracing-assistant)
-*   [Cloud Audit Manager](https://docs.cloud.google.com/audit-manager/docs/reference/auditmanager/mcp)
-*   [Courtroom5](https://courtroom5.com/)
-*   [Daloopa](https://docs.daloopa.com/docs/mcp)
-*   [Docusign](https://developers.docusign.com/platform/mcp-server/)
-*   [Exa](https://docs.exa.ai/reference/exa-mcp)
-*   [FactSet AI-Ready Data](https://developer.factset.com/mcp/factset-ai-ready-data-mcp)
-*   [Finnhub](https://finnhub.io/mcp)
-*   [Firebase](https://firebase.google.com/docs/ai-assistance/mcp-server)
-*   [Fiscal.ai](https://docs.fiscal.ai/docs/guides/mcp-integration)
-*   [Google Cloud Quotas](https://cloud.google.com/docs/quotas/overview)
-*   [Google Developer Knowledge](https://developers.google.com/knowledge/mcp)
-*   [Grafana Cloud](https://github.com/grafana/ai-marketplace/tree/main/plugins/grafana-cloud-mcp)
-*   [Guidepoint](https://github.com/guidepointglobal/mcp-skills-plugins)
-*   [Harvey](https://developers.harvey.ai/guides/harvey_mcp)
-*   [iManage](https://docs.imanage.com/ai/mcpserver-user-help/en-US/iManage_MCP_Server_Help.html)
-*   [LegalZoom](https://www.legalzoom.com/ai)
-*   [Looker](https://mcp-toolbox.dev/documentation/connect-to/ides/looker_mcp/)
-*   [LSEG](https://developers.lseg.com/)
-*   [NetDocuments](https://docs.cloud.google.com/gemini/enterprise/docs/connectors/netdocuments)
-*   [Notion](https://github.com/makenotion/notion-mcp-server)
-*   [Parallel Search](https://docs.parallel.ai/search/search-mcp)
-*   [PayPal](https://developer.paypal.com/tools/mcp-server/)
-*   [Perplexity Ask](https://github.com/ppl-ai/modelcontextprotocol)
-*   [PostHog](https://posthog.com/mcp)
-*   [Relativity](https://docs.cloud.google.com/gemini/enterprise/docs/connectors/relativity)
-*   [S&P Global](https://github.com/kensho-technologies/kfinance)
-*   [Salesforce](https://developer.salesforce.com/docs/platform/hosted-mcp-servers/guide/sobject-all.html)
-*   [Sequential Thinking](https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking)
-*   [Stripe](https://github.com/stripe/agent-toolkit/tree/main/modelcontextprotocol)
-*   [Windsor AI](https://windsor.ai/documentation/windsor-mcp/)
+[Open Marketplace in Antigravity](antigravity://customizations/marketplaces "Open Customizations > Marketplace in the Antigravity App")[Browse all Marketplace plugins](/docs/marketplace/#browse-marketplace-plugins)
 
 ### Example: search Google developer docs
 
 The [Google Developer Knowledge MCP server](https://developers.google.com/knowledge/mcp) lets Antigravity search and read official, up-to-date Google developer documentation, including Android, Firebase, Google Cloud, Google Maps Platform, and the Antigravity docs on this site, so the agent can check the current API before it writes code rather than relying only on its training data. It exposes three tools: `search_documents`, `get_documents`, and `answer_query`.
 
-Install **Google Developer Knowledge** from the MCP Store as described in [Getting started by surface](#getting-started-by-surface). It connects with your Google credentials, so no API key is needed. For other setups, such as Antigravity CLI or a shared workspace config, follow the [Antigravity steps](https://developers.google.com/knowledge/mcp?tab=google-antigravity#configure-ide) in the Developer Knowledge documentation.
+Open the **Google Developer Knowledge** plugin directly in the Antigravity App, install it from the MCP Store as described in [Getting started by surface](#getting-started-by-surface), or run its CLI install command below. It connects with your Google credentials, so no API key is needed. For a shared workspace config, follow the [Antigravity steps](https://developers.google.com/knowledge/mcp?tab=google-antigravity#configure-ide) in the Developer Knowledge documentation.
+
+[Open in Antigravity](antigravity://customizations/marketplaces/antigravity-plugins-official/plugins/google-developer-knowledge "Open Google Developer Knowledge in the Antigravity App")
 
 Once connected, you can ask the agent to ground its work in the docs. For example:
 
@@ -512,3 +488,9 @@ Look up the current Antigravity hooks documentation and add a PreToolUse hook th
 Tip
 
 Pair the server with the [`retrieving-developer-knowledge`](https://developers.google.com/knowledge/mcp#agent-skill) agent skill, which tells the agent which tool to pick and how to fall back to the [Developer Knowledge API](https://developers.google.com/knowledge/api) if the MCP server isn’t available.
+
+## Next steps
+
+*   [How AI agents work](/docs/learn/how-agents-work): See how MCP tool calls fit into the agent loop alongside built-in tools and swarms.
+*   [MCP Apps](/docs/mcp-apps): Attach interactive HTML views to MCP tools in the Antigravity App.
+*   [Build with Google](/docs/build-with-google): Enable curated Google ecosystem bundles that combine skills and MCP servers.

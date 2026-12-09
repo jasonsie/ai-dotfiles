@@ -15,19 +15,19 @@ Welcome to Google Antigravity! Follow the instructions in this guide to get star
     
     macOSmacOS 13 (Ventura) or later (Apple Silicon or 64-bit Intel)
     
-    [Download for Apple Silicon](https://storage.googleapis.com/antigravity-public/antigravity-hub/2.35.0-6394266482769920/darwin-arm/Antigravity.dmg)[Download for Intel](https://storage.googleapis.com/antigravity-public/antigravity-hub/2.35.0-6394266482769920/darwin-x64/Antigravity.dmg)
+    [Download for Apple Silicon](https://storage.googleapis.com/antigravity-public/antigravity-hub/2.38.0-4725664708952064/darwin-arm/Antigravity.dmg)[Download for Intel](https://storage.googleapis.com/antigravity-public/antigravity-hub/2.38.0-4725664708952064/darwin-x64/Antigravity.dmg)
     
     Open the downloaded `Antigravity.dmg` disk image and drag **Antigravity** into your **Applications** folder. If you are upgrading an existing installation, select **Replace** when prompted instead of **Keep Both**.
     
     WindowsWindows 10 (64-bit) or Windows 11
     
-    [Download for x64](https://storage.googleapis.com/antigravity-public/antigravity-hub/2.35.0-6394266482769920/windows-x64/Antigravity-x64.exe)[Download for ARM64](https://storage.googleapis.com/antigravity-public/antigravity-hub/2.35.0-6394266482769920/windows-arm/Antigravity-arm64.exe)
+    [Download for x64](https://storage.googleapis.com/antigravity-public/antigravity-hub/2.38.0-4725664708952064/windows-x64/Antigravity-x64.exe)[Download for ARM64](https://storage.googleapis.com/antigravity-public/antigravity-hub/2.38.0-4725664708952064/windows-arm/Antigravity-arm64.exe)
     
     Run the downloaded `.exe` installer and follow the guided setup wizard.
     
     Linuxglibc >= 2.28, glibcxx >= 3.4.25 (Ubuntu 20+, Debian 10+, Fedora 36+, RHEL 8+)
     
-    [Download for x64](https://storage.googleapis.com/antigravity-public/antigravity-hub/2.35.0-6394266482769920/linux-x64/Antigravity.tar.gz)[Download for ARM64](https://storage.googleapis.com/antigravity-public/antigravity-hub/2.35.0-6394266482769920/linux-arm/Antigravity.tar.gz)
+    [Download for x64](https://storage.googleapis.com/antigravity-public/antigravity-hub/2.38.0-4725664708952064/linux-x64/Antigravity.tar.gz)[Download for ARM64](https://storage.googleapis.com/antigravity-public/antigravity-hub/2.38.0-4725664708952064/linux-arm/Antigravity.tar.gz)
     
     Extract the archive with `tar -xzf Antigravity.tar.gz` and launch `./Antigravity`.
     
@@ -49,7 +49,7 @@ Welcome to Google Antigravity! Follow the instructions in this guide to get star
         
         ![Home message box in Antigravity App with three starter prompts for Google Calendar, Google Drive, and Google Slides](/assets/image/docs/onboarding-starter-suggestions.png)
         
-        No plugins are installed when you pick a role—clicking a starter prompt installs its paired [Marketplace](/docs/marketplace) plugin in the background if needed, prefills `@<Plugin>` and the prompt without sending it, and selects the first `<...>` placeholder so you can edit it first (connected services such as Google Calendar, Drive, Slides, or Figma prompt you to sign in when you run the prompt). Selecting **Software Engineering** also includes **Bring over my setup from other Agentic Developer Tools** to import MCP servers, skills, rules, and instructions from Claude Code, Codex, Cursor, and Gemini CLI. You can dismiss any suggestion or switch layouts anytime in **Settings** > **General** > **[Interface Layout](/docs/settings#interface-layout)**.
+        No plugins are installed when you pick a role—clicking a starter prompt installs its paired [Marketplace](/docs/marketplace) plugin in the background if needed, prefills `@<Plugin>` and the prompt without sending it, and selects the first `<...>` placeholder so you can edit it first (connected services such as Google Calendar, Drive, Slides, or Figma prompt you to sign in when you run the prompt). Selecting **Software Engineering** also includes **Bring over my setup from other Agentic Developer Tools** to import MCP servers, skills, rules, and instructions from [Claude Code](/docs/migration/claude-code), [Codex](/docs/migration/codex), [Cursor](/docs/migration/cursor), and [Gemini CLI](/docs/cli/gcli-migration). You can dismiss any suggestion or switch layouts anytime in **Settings** > **General** > **[Interface Layout](/docs/settings#interface-layout)**.
         
     *   **Gemini Enterprise & Google Cloud accounts**: Choose **Use Business Account** during [sign-in](/docs/install) and select your assigned license and Google Cloud project, or pay as you go with your own project. Using a Google Workspace account? Refer to [Google Workspace accounts](/docs/workspace).
 
@@ -167,13 +167,13 @@ For authentication options or enterprise configurations, consult the **[Authenti
 
 ### Antigravity SDK
 
-1.  Install the official Antigravity Python package inside a Python 3.10+ virtual environment:
+1.  Install `google-antigravity` from PyPI inside a Python 3.10+ virtual environment. Always install from PyPI rather than cloning the repository directly, because the platform wheels for macOS, Linux, and Windows bundle the compiled local runtime binary:
     
     ```bash
     pip install google-antigravity
     ```
     
-    If you use Poetry or uv for package management:
+    To use Poetry or uv, or to include optional OpenTelemetry tracing dependencies:
     
     ```bash
     # Poetry
@@ -181,11 +181,14 @@ For authentication options or enterprise configurations, consult the **[Authenti
     
     # uv
     uv add google-antigravity
+    
+    # Optional OpenTelemetry extra
+    pip install "google-antigravity[otel]"
     ```
     
-2.  Authenticate and configure your environment:
+2.  Configure authentication before starting an agent (see [SDK authentication](/docs/sdk/authentication)):
     
-    Configure your API credentials in your environment before initializing the agent harness:
+    For the Gemini Developer API, export `GEMINI_API_KEY` (or pass `LocalAgentConfig(api_key="...")`):
     
     ```bash
     export GEMINI_API_KEY="your_api_key_here"
@@ -193,14 +196,17 @@ For authentication options or enterprise configurations, consult the **[Authenti
     
     Note
     
-    **Enterprise & Google Cloud**: To authenticate using Gemini Enterprise or Vertex AI, set your project configuration:
+    **Gemini Enterprise Agent Platform and local models**: For Gemini Enterprise Agent Platform (formerly Vertex AI), use Express Mode with `LocalAgentConfig(vertex=True, api_key="your_api_key_here")`, or configure Standard Mode with Application Default Credentials:
     
     ```bash
+    # Either GOOGLE_GENAI_USE_VERTEXAI or GOOGLE_GENAI_USE_ENTERPRISE enables Standard Mode.
     export GOOGLE_GENAI_USE_VERTEXAI=True
     export GOOGLE_CLOUD_PROJECT="your-gcp-project"
     export GOOGLE_CLOUD_LOCATION="us-central1"
     gcloud auth application-default login
     ```
+    
+    To run offline without an API key, use `LiteRTAgentConfig` (with `litert-lm`) or `LocalOpenAIAgentConfig` (Ollama, LM Studio, or vLLM). See [Local models](/docs/sdk/local-models).
 
 ## Start a project
 
@@ -263,24 +269,27 @@ Navigate to any codebase directory in your terminal and start a session:
 
 ### Antigravity SDK
 
-1.  Create a file named `hello_agent.py` to instantiate and run an autonomous agent:
+1.  Create a file named `hello_agent.py` to initialize `LocalAgentConfig` and run an `Agent` session (see the [SDK quickstart](/docs/sdk/quickstart)):
     
     ```python
     import asyncio
     from google.antigravity import Agent, LocalAgentConfig
     
+    
     async def main():
-        # Initialize the local agent harness
         config = LocalAgentConfig()
         async with Agent(config) as agent:
-            response = await agent.chat("What files are in the current directory and what is their purpose?")
+            response = await agent.chat(
+                "Summarize README.md and highlight the main entry points."
+            )
             print(await response.text())
+    
     
     if __name__ == "__main__":
         asyncio.run(main())
     ```
     
-2.  Execute the agent script in your terminal:
+2.  Run the agent script in your terminal:
     
     ```bash
     python hello_agent.py
@@ -288,16 +297,15 @@ Navigate to any codebase directory in your terminal and start a session:
     
 3.  Configure declarative tool policies:
     
-    Use `LocalAgentConfig` and `google.antigravity.hooks.policy` to define explicit tool execution rules:
+    By default, `LocalAgentConfig` applies `policy.confirm_run_command()`, which allows built-in tools except `run_command` (denied unless you pass an approval handler). Use `from google.antigravity import policy` to tighten or customize access:
     
     ```python
-    from google.antigravity import LocalAgentConfig
-    from google.antigravity.hooks.policy import allow, deny
+    from google.antigravity import LocalAgentConfig, policy
     
     config = LocalAgentConfig(
         policies=[
-            deny("*"),
-            allow("view_file"),
+            policy.deny_all(),
+            policy.allow("view_file"),
         ]
     )
     ```
@@ -381,18 +389,30 @@ For more about searching conversations, files, and commands, see [Search and com
 
 #### Common SDK methods and configuration
 
-| Method / Command | Description |
+| Method / Configuration | Description |
 | --- | --- |
-| `await agent.chat(prompt)` | Sends a user prompt to the agent and returns the turn response. |
-| `LocalAgentConfig(policies=...)` | Configures declarative tool execution policies (`allow`, `deny`, `ask_user`). |
-| `LocalAgentConfig(system_instructions=...)` | Customizes the agent persona and system instructions. |
-| `export GEMINI_API_KEY="..."` | Sets Gemini API credentials in the environment. |
+| `await agent.chat(prompt)` | Starts a turn and returns a streamable `ChatResponse` (`async for token in response` or `await response.text()`). |
+| `LocalAgentConfig(model=..., workspaces=...)` | Configures the target model (`str` or `ModelTarget`) and workspace directories (defaults to the current directory). |
+| `LocalAgentConfig(policies=...)` | Sets declarative tool policies with `google.antigravity.policy` (defaults to `policy.confirm_run_command()`). |
+| `LocalAgentConfig(system_instructions=...)` | Sets a plain string, `TemplatedSystemInstructions`, or `CustomSystemInstructions` persona. |
+| `LocalAgentConfig(vertex=True, ...)` | Connects to Gemini Enterprise Agent Platform using `api_key` (Express Mode) or `project` and `location` (Standard Mode with ADC). |
+| `LiteRTAgentConfig` / `LocalOpenAIAgentConfig` | Runs agents offline with on-device `.litertlm` checkpoints or local OpenAI-compatible servers. |
+
+Continue with the [SDK quickstart](/docs/sdk/quickstart), [authentication](/docs/sdk/authentication), [models and configuration](/docs/sdk/models), and the [API reference](/docs/sdk/reference).
 
 ## Additional resources
 
 ### Antigravity App
 
 [
+
+Learn
+
+Learn with Antigravity
+
+AI engineering fundamentals and hands-on build guides with runnable prompts.
+
+](/docs/learn/)[
 
 Core
 
@@ -410,14 +430,6 @@ Local security boundaries, sandboxing, and execution gates.
 
 ](/docs/permissions/)[
 
-Config
-
-Settings
-
-Configuration options for projects, models, and agent behavior.
-
-](/docs/settings/)[
-
 Models
 
 Choose a model
@@ -429,6 +441,14 @@ Reasoning effort levels, thinking budgets, and supported frontier models.
 ### Antigravity CLI
 
 [
+
+Learn
+
+Learn with Antigravity
+
+Prompting, context hygiene, and hands-on build guides you can run in the CLI.
+
+](/docs/learn/)[
 
 Workflow
 
@@ -452,15 +472,7 @@ CLI reference
 
 Catalog of commands, keybindings, and JSON schemas.
 
-](/docs/cli/reference/)[
-
-Navigation
-
-Vim editor mode
-
-Modal navigation and keybindings within the terminal user interface.
-
-](/docs/cli/vim-editor-mode/)
+](/docs/cli/reference/)
 
 ### For IDEs
 
@@ -502,34 +514,34 @@ Configure Gemini Enterprise sign-in, IAM policies, and VPC Service Controls.
 
 [
 
-Architecture
+Start here
 
-SDK overview
+SDK quickstart
 
-Architectural overview of the Python runtime harness and async session manager.
+Install google-antigravity and run your first single-turn, streaming, or interactive agent.
 
-](/docs/sdk/overview/)[
+](/docs/sdk/quickstart/)[
 
-Agent API
+Auth
 
-Personas and directives
+Authentication
 
-System prompt configuration and specialized agent personas.
+Configure Gemini API keys, Gemini Enterprise Express and Standard modes, or offline execution.
 
-](/docs/sdk/personas/)[
+](/docs/sdk/authentication/)[
 
-Extensibility
+Configuration
 
-Tools and skills API
+Models and configuration
 
-Register custom Python tools, shell executors, and skills.
+Select models, endpoints, thinking levels, service tiers, and LocalAgentConfig options.
 
-](/docs/sdk/tools/)[
+](/docs/sdk/models/)[
 
-MCP
+Reference
 
-Model Context Protocol
+API reference
 
-Integrate external MCP servers and resources into SDK pipelines.
+Look up exported classes, configuration types, tools, policies, hooks, triggers, and errors.
 
-](/docs/sdk/mcp/)
+](/docs/sdk/reference/)

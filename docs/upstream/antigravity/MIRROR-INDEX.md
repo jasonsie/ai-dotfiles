@@ -5,7 +5,7 @@ Antigravity CLI and IDE docs: agent settings, rules, skills, MCP, artifacts, bro
 
 Consult through the `upstream-docs` skill (`find`, `outline`, `show`): read a section, not a file.
 
-Pages: 117
+Pages: 136
 
 - [agent-settings.md](agent-settings.md): Learn about Agent settings.
 - [artifact-review.md](artifact-review.md): Learn about Artifact review.
@@ -62,6 +62,7 @@ Pages: 117
 - [faq.md](faq.md): Learn about FAQ.
 - [features.md](features.md): Learn about Feature overview.
 - [firebase-studio-migration.md](firebase-studio-migration.md): Learn about Firebase Studio migration.
+- [fork.md](fork.md): Learn about Fork conversations.
 - [getting-started.md](getting-started.md): Learn about Get started.
 - [hooks.md](hooks.md): Learn about Hooks.
 - [ide/agent-side-panel.md](ide/agent-side-panel.md): Learn about Side panel.
@@ -84,13 +85,22 @@ Pages: 117
 - [implementation-plan.md](implementation-plan.md): Learn about Plan.
 - [install.md](install.md): Learn about Authenticate.
 - [jupyter-notebooks.md](jupyter-notebooks.md): Learn about Jupyter notebooks.
+- [learn.md](learn.md): Learn about Learn overview.
+- [learn/build-3d-browser-world.md](learn/build-3d-browser-world.md): Learn about Build a playable 3D browser world.
+- [learn/context-and-tokens.md](learn/context-and-tokens.md): Learn about Context windows and tokens.
+- [learn/how-agents-work.md](learn/how-agents-work.md): Learn about How AI agents work.
+- [learn/prompting.md](learn/prompting.md): Learn about Prompting and instructions.
+- [learn/verification-and-guardrails.md](learn/verification-and-guardrails.md): Learn about Verification and guardrails.
 - [marketplace.md](marketplace.md): Learn about Marketplace.
 - [mcp-apps.md](mcp-apps.md): Learn about MCP Apps.
 - [mcp.md](mcp.md): Learn about MCP.
+- [migration/claude-code.md](migration/claude-code.md): Learn about Migrate from Claude Code.
+- [migration/codex.md](migration/codex.md): Learn about Migrate from Codex.
+- [migration/cursor.md](migration/cursor.md): Learn about Migrate from Cursor.
 - [migration/workflows-to-skills.md](migration/workflows-to-skills.md): Learn about Workflows to skills migration.
 - [models.md](models.md): Learn about Choose a model.
 - [overview.md](overview.md): Learn about Choose your Antigravity.
-- [pay-as-you-go.md](pay-as-you-go.md): Learn about Pay As You Go.
+- [pay-as-you-go.md](pay-as-you-go.md): Learn about Pay as you go.
 - [permissions.md](permissions.md): Learn about Permissions.
 - [plan.md](plan.md): Learn about Plan (/plan).
 - [plans.md](plans.md): Learn about Plans.
@@ -102,15 +112,24 @@ Pages: 117
 - [rules.md](rules.md): Learn about Rules.
 - [sandbox.md](sandbox.md): Learn about Terminal sandbox.
 - [screenshots.md](screenshots.md): Learn about Screenshots.
-- [sdk/lifecycle.md](sdk/lifecycle.md): Learn about Lifecycle and hooks.
+- [sdk/authentication.md](sdk/authentication.md): Learn about Authentication.
+- [sdk/examples.md](sdk/examples.md): Learn about Examples.
+- [sdk/lifecycle.md](sdk/lifecycle.md): Learn about Lifecycle hooks and triggers.
 - [sdk/local-models.md](sdk/local-models.md): Learn about Local models.
 - [sdk/mcp.md](sdk/mcp.md): Learn about MCP.
+- [sdk/models.md](sdk/models.md): Learn about Models and configuration.
+- [sdk/observability.md](sdk/observability.md): Learn about Observability, evals, and errors.
 - [sdk/overview.md](sdk/overview.md): Learn about Antigravity SDK overview.
-- [sdk/personas.md](sdk/personas.md): Learn about Personas.
-- [sdk/policies.md](sdk/policies.md): Learn about Policies.
+- [sdk/personas.md](sdk/personas.md): Learn about Personas and instructions.
+- [sdk/policies.md](sdk/policies.md): Learn about Policies and sandboxing.
+- [sdk/quickstart.md](sdk/quickstart.md): Learn about Quickstart.
+- [sdk/reference.md](sdk/reference.md): Learn about API reference.
+- [sdk/sessions.md](sdk/sessions.md): Learn about Sessions and context.
+- [sdk/streaming.md](sdk/streaming.md): Learn about Streaming and multimodal.
 - [sdk/structured-output.md](sdk/structured-output.md): Learn about Structured output.
 - [sdk/subagents.md](sdk/subagents.md): Learn about Subagents.
 - [sdk/tools.md](sdk/tools.md): Learn about Tools and skills.
+- [sdk/workflows.md](sdk/workflows.md): Learn about Workflows.
 - [search.md](search.md): Learn about Search and command palette.
 - [settings.md](settings.md): Learn about Settings.
 - [side-panel.md](side-panel.md): Learn about Side panel and Overview panel.

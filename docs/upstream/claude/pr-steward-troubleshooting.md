@@ -31,7 +31,7 @@ Check whether your pull request is one that PR Steward skips:
 | Cause | What to do |
 | :- | :- |
 | The pull request is a draft | Mark it ready for review. For work on drafts, see [**Include my draft PRs**](https://code.claude.com/docs/en/pr-steward-pull-requests.md#choose-what-pr-steward-works-on) |
-| The pull request comes from a fork, a bot opened it, or its author lacks write access to the repository | PR Steward doesn't start on these |
+| The pull request comes from a fork, a bot opened it, or its author lacks write access to the repository | Fix failing checks and answer review comments yourself |
 | The description contains `<!-- claude-pr-steward-disable -->` | Remove the marker from the description, then comment `@claude steward` |
 | Another Claude session is already watching the pull request, for example a cloud session with [auto-fix](https://code.claude.com/docs/en/claude-code-on-the-web.md#auto-fix-pull-requests) on | Turn off auto-fix in that session, then comment `@claude steward` again |
 
@@ -53,30 +53,33 @@ If PR Steward started on many pull requests in your organization in a short time
 
 ## PR Steward posted a comment that says why
 
-Find the words of PR Steward's comment in one of these tables.
+The following tables list comments PR Steward posts when it can't start, stops, or pauses, and what to do about each.
 
 ### Comments when PR Steward can't start
 
-If PR Steward commented and didn't start, find the comment's words here:
+This table gives the next step for comments PR Steward posts when it doesn't start:
 
 | Comment says | What to do |
 | :- | :- |
 | `PR Steward didn't start: only someone with write access` | Have a person with write access add the `claude-pr-steward-watching` label or comment `@claude steward` |
 | `PR Steward hasn't started: your organization has no extra usage available` | Ask an Owner to add usage credits or raise the spend limit in [**Organization settings > Usage**](https://claude.ai/admin-settings/usage). If you asked PR Steward to start, it then starts when you ask again. Otherwise, it starts at the next push |
 | `PR Steward hasn't started: billing for PR Steward isn't set up` | Ask an Owner to pick a repository where PR Steward is on and [change its **Steward** setting](https://code.claude.com/docs/en/pr-steward-setup.md#choose-when-pr-steward-starts-in-each-repository) to another option than **Off**. They can change it back straight away |
+| `PR Steward hasn't started: your Claude organization hasn't picked where it runs yet` | Ask an Owner to [select an environment for PR Steward](https://code.claude.com/docs/en/pr-steward-setup.md#choose-the-environment-pr-steward-runs-in), then comment `@claude steward` |
+| `PR Steward hasn't started: it can't use the environment that your Claude organization picked for it` | Ask an Owner to [select another environment for PR Steward](https://code.claude.com/docs/en/pr-steward-setup.md#choose-the-environment-pr-steward-runs-in), then comment `@claude steward` |
+| `PR Steward hasn't started: the self-hosted runners it would run on need Claude Code 2.1.317 or newer` | Ask whoever runs your [self-hosted environment](https://code.claude.com/docs/en/pr-steward-setup.md#run-pr-steward-in-a-self-hosted-environment) to [update its runners](https://code.claude.com/docs/en/self-hosted-environments-deploy.md#pin-the-version), then comment `@claude steward` |
 | `Claude PR Steward couldn't start, so it isn't watching this pull request` | Add the label or comment `@claude steward` to try again |
 | `Claude PR Steward couldn't start on this pull request because the setup script` | Ask someone who can edit the [environment that PR Steward runs in](https://code.claude.com/docs/en/pr-steward-setup.md#choose-the-environment-pr-steward-runs-in) to fix its setup script, then start PR Steward again |
 | `this repository has PR Steward enabled in more than one Claude workspace` | Ask the Owners to keep the repository in one Claude organization and remove it from the others |
 
 ### Comments when PR Steward stops or pauses
 
-If PR Steward commented and then stopped or paused, find the comment's opening words here:
+Comments PR Steward posts when it stops or pauses are listed here by their opening words, with what they mean and what to do:
 
 | Comment says | What it means | What to do |
 | :- | :- | :- |
 | `PR Steward is paused on this pull request` | Usage credits ran out while PR Steward was working, or billing setup is unfinished, as the comment says | Ask an Owner to add usage credits or raise the spend limit, or to finish billing setup as the comment describes. PR Steward picks up again at the next push or comment |
 | `Claude PR Steward stopped watching this pull request: this session's spend reached the repository's PR Steward budget` | This session reached the [spend cap](https://code.claude.com/docs/en/pr-steward-setup.md#set-pr-steward’s-spend-limits) that's set for the repository | Finish the remaining work yourself, or add the `claude-pr-steward-watching` label again to start a new session |
-| `Claude PR Steward stopped watching this pull request because your organization's PR Steward settings no longer cover it` | An Owner turned off PR Steward, or removed the repository or the author | After the settings cover the pull request again, add the label or comment `@claude steward` |
+| `Claude PR Steward stopped watching this pull request because your organization's PR Steward settings no longer cover it` | An Owner turned off PR Steward, or removed the repository or the author | Ask an Owner to change the settings back. After they do, add the label or comment `@claude steward` |
 | `Claude PR Steward stopped watching this pull request because for <N> days no person has commented or reviewed here` | No person has commented or reviewed, and nobody but PR Steward has pushed, for the number of days that the comment gives | Add the label or comment `@claude steward` |
 
 ## Auto-fix is unavailable

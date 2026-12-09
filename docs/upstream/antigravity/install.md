@@ -5,7 +5,7 @@
 
 Available on: Antigravity App, Antigravity CLI, IDE extensions (VS Code, Visual Studio, Eclipse, JetBrains, Android Studio, Zed, Xcode)
 
-Antigravity uses a unified authentication layer across **Antigravity App**, **Antigravity CLI**, **Antigravity for IDEs**, and the **Antigravity SDK**. Signing in on one local surface shares your credentials across your local environment.
+Antigravity uses a unified authentication layer across **Antigravity App**, **Antigravity CLI**, and **Antigravity for IDEs**, so signing in on one local surface shares your credentials across your local environment. The **Antigravity SDK** authenticates per application using API keys, Google Cloud Application Default Credentials (ADC), or local models.
 
 Need to install Antigravity first?
 
@@ -30,12 +30,18 @@ Signing in with a Google Workspace account?
 
 Google Workspace plans don’t include Antigravity plans. To compare your options, including paying as you go with your own Google Cloud project, refer to [Google Workspace accounts](/docs/workspace).
 
-#### Gemini Enterprise & Google Cloud Account
+Bring your own Gemini API key
+
+After signing in with a personal Google Account in the desktop **Antigravity App** (`v2.38.0+`), you can optionally add a personal Gemini API key under **Settings** > **Models** > **API Keys** to bill local conversations to your Gemini Developer API account instead of your Antigravity plan quota. This option is for personal Google Accounts only and isn’t available for Google Workspace or Gemini Enterprise accounts. Refer to [Bring your own Gemini API key](/docs/models#bring-your-own-gemini-api-key) for setup steps and limitations.
+
+#### Gemini Enterprise and Google Cloud account
 
 Google Antigravity uses a single sign-on (SSO) flow for business accounts. You can use a Gemini Enterprise license or pay as you go with your own Google Cloud project:
 
 1.  Start **Antigravity App** and select **Use Business Account** _(subject to the Google Cloud Terms of Service)_. If you’ve signed in before, select **Other sign-in options** first.
-2.  Select **Continue with Google Cloud** (or select **Use Advanced SSO Config** and enter your organization’s **WIF Configuration String** for Bring Your Own Identity / Workforce Identity Federation).
+2.  Under **Business Account Sign In**, choose your organization’s sign-in method:
+    *   **Standard Google Cloud, Google Workspace, or Cloud Identity accounts**: Click **Continue with Google Cloud**.
+    *   **BYOID / Workforce Identity Federation (WIF)**: Skip **Continue with Google Cloud** (selecting it can route you to the wrong tenant). Expand **Use Advanced SSO Config**, paste your administrator’s provider resource name into **WIF Config**, and click **Sign In with SSO**.
 3.  Complete authentication in your browser.
 4.  In **Select Billing Model**, choose how you pay:
     *   **Subscription**: Select the Gemini Enterprise license linked to your project. If it isn’t listed, select **Other License** to self-assign a license by entering your Google Cloud Project ID and selecting a location (`global`, `us`, or `eu`).
@@ -77,8 +83,11 @@ When launching `agy` on your local machine, the CLI attempts to access your oper
 
 If no saved session is found:
 
-1.  The CLI automatically launches your local default web browser.
-2.  Sign in using your approved account credentials: select **Google OAuth** for a personal Google Account, or **Use a Google Cloud project** → **Continue with Google Cloud** / **Use advanced SSO config** for [Gemini Enterprise](/docs/enterprise) or pay-as-you-go billing. If you use a Google Workspace account without Gemini Enterprise, refer to [Google Workspace accounts](/docs/workspace).
+1.  Run `agy` and select your login method: **Google OAuth** for a personal Google Account, or **Use a Google Cloud project** for [Gemini Enterprise](/docs/enterprise) or pay-as-you-go billing. _(If you’ve signed in before, select **Other sign-in options** first. If you use a Google Workspace account without Gemini Enterprise, refer to [Google Workspace accounts](/docs/workspace).)_
+2.  If you selected **Use a Google Cloud project**, choose your sign-in method:
+    *   **Standard Google Cloud, Google Workspace, or Cloud Identity accounts**: Select **Continue with Google Cloud**.
+    *   **BYOID / Workforce Identity Federation (WIF)**: Skip **Continue with Google Cloud** (selecting it can route you to the wrong tenant). Select **Use advanced SSO config**, enter your administrator’s provider resource name at the **SSO Endpoint:** prompt, and press Enter.
+3.  Complete authentication in the web browser window that opens automatically.
 
 #### Remote SSH OAuth flow
 
@@ -194,7 +203,16 @@ When executing the CLI installation scripts (see [Quickstart](/docs/getting-star
 Antigravity uses a unified authentication system across all [IDE extensions](/docs/ide/extensions) ([Visual Studio Code](/docs/ide/extensions/vscode), [IntelliJ-based IDEs](/docs/ide/extensions/jetbrains), [Visual Studio](/docs/ide/extensions/visual-studio), [Zed](/docs/ide/extensions/zed), [Xcode](/docs/ide/extensions/xcode), and [Eclipse](/docs/ide/extensions/eclipse)), the Antigravity CLI, and Antigravity App.
 
 *   **Individual developers**: Click the Antigravity icon in your editor’s activity bar or tool window (or select **Antigravity** and use the **…** button under **Xcode** > **Settings** > **Intelligence** in Xcode) and click **Sign In** to complete authentication in your default web browser.
-*   **Enterprise teams & organizations**: Click **Sign In** and select **Sign in with Gemini Enterprise** (or choose **Business account** → **Continue with Google Cloud** / BYOID), then select your target **Google Cloud Project** and **Region** (`global`, `us`, or `eu`).
+*   **Enterprise teams & organizations**:
+    *   **[VS Code](/docs/ide/extensions/vscode), [Visual Studio](/docs/ide/extensions/visual-studio), and [Eclipse](/docs/ide/extensions/eclipse)**: Select **Use Business Account**, then under **Business Account Sign In**:
+        
+        *   **Standard Google Cloud, Google Workspace, or Cloud Identity accounts**: Click **Continue with Google Cloud**.
+        *   **BYOID / Workforce Identity Federation (WIF)**: Skip **Continue with Google Cloud**, expand **Use Advanced SSO Config**, paste your administrator’s provider resource name into **WIF Config**, and click **Sign In with SSO**.
+        
+        After authenticating in your browser, select your billing model and license (or your **Google Cloud Project** and **Region** `global`, `us`, or `eu` when prompted).
+        
+    *   **[IntelliJ-based IDEs](/docs/ide/extensions/jetbrains), [Zed](/docs/ide/extensions/zed), and [Xcode](/docs/ide/extensions/xcode)**: Configure your authentication method and Google Cloud project in JSON settings below.
+        
 
 #### Agent configuration (`auth.type`)
 
@@ -260,15 +278,26 @@ Authenticate with Gemini Enterprise using an API Key or Application Default Cred
 
 #### Programmatic authentication
 
-The **Google Antigravity SDK** (`google-antigravity`) supports the following authentication methods for Python 3.10+ applications (see [SDK Overview](/docs/sdk/overview)):
+The **Google Antigravity SDK** (`google-antigravity`) supports the following authentication methods for Python 3.10+ applications. For endpoint precedence, `GeminiAPIEndpoint`, and `VertexEndpoint` options, see [SDK authentication](/docs/sdk/authentication) and the [SDK overview](/docs/sdk/overview):
 
-1.  **Gemini API Key**: Set your Gemini API key in the environment before initializing `Agent`:
+1.  **Gemini Developer API key**: Export `GEMINI_API_KEY` in your environment (or pass `LocalAgentConfig(api_key="...")`) before initializing `Agent`:
     
     ```bash
     export GEMINI_API_KEY="your_api_key_here"
     ```
     
-2.  **Gemini Enterprise (Google Cloud / Vertex AI)**: Set `vertex=True` in `LocalAgentConfig` alongside your GCP `project` and `location` to route requests through the Gemini Enterprise API (`aiplatform.googleapis.com`):
+2.  **Gemini Enterprise Agent Platform (Express Mode)**: Pass `vertex=True` with an `api_key` on `LocalAgentConfig` (or configure `VertexEndpoint(api_key="...")` inside `ModelTarget`) to authenticate without setting a Google Cloud project, location, or Application Default Credentials:
+    
+    ```python
+    from google.antigravity import Agent, LocalAgentConfig
+    
+    config = LocalAgentConfig(
+        vertex=True,
+        api_key="your_api_key_here",
+    )
+    ```
+    
+3.  **Gemini Enterprise Agent Platform (Standard Mode with ADC)**: Pass `vertex=True` with your Google Cloud `project` and `location` on `LocalAgentConfig` (or configure `VertexEndpoint(project="...", location="...")`) to route requests to a regional endpoint using Application Default Credentials:
     
     ```python
     from google.antigravity import Agent, LocalAgentConfig
@@ -280,16 +309,17 @@ The **Google Antigravity SDK** (`google-antigravity`) supports the following aut
     )
     ```
     
-    Or configure Gemini Enterprise via environment variables and Application Default Credentials:
+    You can also configure Standard Mode through environment variables (explicit `LocalAgentConfig` arguments take precedence):
     
     ```bash
+    # Either GOOGLE_GENAI_USE_VERTEXAI or GOOGLE_GENAI_USE_ENTERPRISE enables Gemini Enterprise.
     export GOOGLE_GENAI_USE_VERTEXAI=True
     export GOOGLE_CLOUD_PROJECT="your-gcp-project"
     export GOOGLE_CLOUD_LOCATION="us-central1"
     gcloud auth application-default login
     ```
     
-3.  **Local models (offline, no API key required)**: Run agents directly on-device using `LiteRTAgentConfig` or connect to a local OpenAI-compatible server (`Ollama`, `LM Studio`, `vLLM`) using `LocalOpenAIAgentConfig`. See [Local models](/docs/sdk/local-models).
+4.  **Local models (offline, no API key required)**: Run agents directly on-device using `LiteRTAgentConfig` or connect to a local OpenAI-compatible server (`Ollama`, `LM Studio`, `vLLM`) using `LocalOpenAIAgentConfig`. See [Local models](/docs/sdk/local-models).
 
 * * *
 
@@ -297,7 +327,7 @@ The **Google Antigravity SDK** (`google-antigravity`) supports the following aut
 
 [
 
-Get Started
+Get started
 
 Quickstart
 
@@ -309,7 +339,7 @@ Models
 
 Choose a model
 
-Configure Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Argon, Gemini 4 Hydrogen, Gemini 3.8 Flash, Gemini 3.1 Pro, Claude, and reasoning effort.
+Configure Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen, Claude, and reasoning effort.
 
 ](/docs/models)[
 

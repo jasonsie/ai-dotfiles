@@ -17,7 +17,7 @@ Antigravity offers significant enhancements over the web-based Code view in Fire
 
 To help you settle in, here is where you can find your favorite Firebase Studio features in Antigravity:
 
-Cloud IDE Code view
+Cloud IDE code view
 
 Enjoy the familiar interface of VS Code, enhanced with AI and running locally on your hardware.
 

@@ -126,7 +126,7 @@ Some features can seem similar. For a deeper walkthrough of choosing between the
 >
 > **Use an output style** if it's about the response itself and you might want it off again: length, format, how much Claude explains, or a different role such as a writing assistant. Claude Code includes [built-in styles](https://code.claude.com/docs/en/output-styles.md#built-in-output-styles), and you can write your own.
 >
-> **They combine.** CLAUDE.md stays loaded whichever style you pick. Claude follows both as instructions, so neither is enforced. For anything that has to happen every time, use a [hook](https://code.claude.com/docs/en/hooks-guide.md).
+> **They combine.** Claude follows both as instructions, so neither is enforced. For anything that has to happen every time, use a [hook](https://code.claude.com/docs/en/hooks-guide.md).
 
 > [tab] CLAUDE.md vs Rules vs Skills
 >
@@ -225,7 +225,7 @@ Each feature has a different loading strategy and context cost:
 
 | Feature | When it loads | What loads | Context cost |
 | - | - | - | - |
-| **CLAUDE.md** | Session start | Full content of each file that loads at session start | Every request |
+| **CLAUDE.md** | Session start | Content of each file that loads at session start | Every request |
 | **Output styles** | Session start, and again when you switch styles | The active style's full instructions; nothing for the Default style | Every request |
 | **Skills** | Session start + when used | Descriptions at start, full content when used | Low (descriptions every request)\* |
 | **MCP servers** | Session start | Tool names; full schemas on demand | Low until a tool is used |
@@ -245,7 +245,7 @@ Each feature loads at different points in your session. The tabs below explain w
 >
 > **When:** Session start
 >
-> **What loads:** Full content of each CLAUDE.md file that loads at session start (managed, user, and project levels).
+> **What loads:** Content of each CLAUDE.md file that loads at session start (managed, user, and project levels).
 >
 > **Inheritance:** Claude reads CLAUDE.md files from your working directory up to the root, and discovers nested ones in subdirectories as it accesses those files. See [How CLAUDE.md files load](https://code.claude.com/docs/en/memory.md#how-claude-md-files-load) for details. If a nested CLAUDE.md is over its [per-file size limit](https://code.claude.com/docs/en/memory.md#claude-ignores-the-end-of-my-subdirectory-claude-md), Claude receives only the start of the file.
 >
@@ -255,7 +255,7 @@ Each feature loads at different points in your session. The tabs below explain w
 
 > [tab] Skills
 >
-> Skills are extra capabilities in Claude's toolkit. They can be reference material (like an API style guide) or invocable workflows you trigger with `/<name>` (like `/deploy`). Claude Code includes [bundled skills](https://code.claude.com/docs/en/commands.md) like `/code-review`, `/batch`, and `/debug` that work without setup. You can also create your own.
+> Skills are extra capabilities in Claude's toolkit. They can be reference material (like an API style guide) or invocable workflows you trigger with `/<name>` (like `/deploy`). Claude Code includes [bundled skills](https://code.claude.com/docs/en/commands.md) like `/code-review`, `/batch`, and `/debug`. You can also create your own.
 >
 > **When:** Depends on the skill's configuration. By default, descriptions load at session start and full content loads when used. For user-only skills (`disable-model-invocation: true`), nothing loads until you invoke them.
 >

@@ -132,7 +132,25 @@ Editing commands fall into three groups: single keys that act immediately, opera
 | `p` `P` | Paste after or before the cursor |
 | `u` `U` | Undo, redo. Ctrl + R does not redo; it opens artifact review |
 
-Commands take no count prefix, so `3dd` deletes one line. To act on several lines at once, select them with `V` and press the operator. There is also no `.` to repeat the last change.
+In NORMAL mode, you can prefix motions, operators, single-key actions, and text objects with a numeric count (up to `9999`). Counts also work with motions in VISUAL mode, such as `3w` to extend the selection by three words. Standalone `0` still moves to the start of the line, while `0` after another digit continues a multi-digit count (such as `10l`). In NORMAL mode, press Esc to cancel a pending count.
+
+The following examples show common count multipliers in NORMAL mode:
+
+```text
+3w     Move forward three words
+5j     Move down five lines
+2fx    Jump to the second "x" on the line
+3dd    Delete three lines
+3dw    Delete three words
+2d3w   Multiply operator and motion counts (deletes six words)
+3x     Delete three characters
+3rX    Replace three characters with "X"
+3p     Paste three times
+3u     Undo three changes
+2di(   Delete inside the second enclosing (or next) parenthesized pair
+```
+
+Count prefixes also work with `G`, `gg`, and `$` (for example, `3G` or `3gg` jumps to line 3). Repeating the last change with `.` isn’t supported.
 
 There is one unnamed register rather than the usual `"a`–`"z` set. Deletes fill it, so `x`, `D`, `C`, `d`, and `c` all leave text you can paste back with `p`.
 

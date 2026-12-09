@@ -166,7 +166,6 @@ To receive a reply from a session on another of your machines, connect your sess
 When session A messages session B, Claude Code tells B's Claude that the message came from another session, not from you, and limits what the message can do:
 
 * **It can't approve anything**: a message from another session never counts as your consent, so it can't answer a pending permission prompt on your behalf.
-* **It can't change configuration**: Claude Code instructs the receiving Claude never to change permission settings, `CLAUDE.md`, or other configuration because another session asked.
 * **Commands don't run**: a command in the message's text, such as `/compact`, arrives as plain text. Claude Code never executes it.
 * **Permission prompts still fire**: if acting on the message requires a permission the receiving session doesn't have, you see the same prompt you'd see for any other work.
 
@@ -257,7 +256,7 @@ On macOS and Linux, Claude Code also refuses to create the socket in a directory
 
 Alongside the socket's path, Claude Code exports a per-session token as [`CLAUDE_CODE_MESSAGING_TOKEN`](https://code.claude.com/docs/en/env-vars#variables). A script posting to its own session's socket can send `{"type":"auth","token":"<token>"}` as the first line of its connection, where `<token>` is the value of `CLAUDE_CODE_MESSAGING_TOKEN`. Whether Claude Code requires the line depends on the platform:
 
-* **macOS and Linux, including WSL 2**: the line is optional. Claude Code accepts a connection with or without it.
+* **macOS and Linux, including WSL 2**: the line is optional.
 * **Native Windows**: the line is required. Claude Code closes any connection whose first line isn't a valid auth line and delivers nothing from that connection.
 
 Open the connection only when the message you're posting is ready. Claude Code closes a connection that hasn't sent a complete line within 30 seconds, so capture a slow command's output first and then open the connection to send it.
@@ -284,7 +283,7 @@ Set [`isolatePeerMachines`](https://code.claude.com/docs/en/settings-reference#i
 }
 ```
 
-With this set, Claude Code asks for your approval before Claude's message to a session beyond this machine leaves, even in `bypassPermissions` mode, which skips ordinary permission prompts. A `true` from any settings scope applies, so a checked-in project file can turn the requirement on but not off. Claude Code doesn't prompt for messages between sessions on the same machine.
+With this set, Claude Code asks for your approval before Claude's message to a session beyond this machine leaves, even in `bypassPermissions` mode, which skips ordinary permission prompts. A `true` from any settings scope applies, so a checked-in project file can turn the requirement on but not off.
 
 ### Turn off cross-session messaging
 

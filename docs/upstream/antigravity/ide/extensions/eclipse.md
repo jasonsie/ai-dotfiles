@@ -35,7 +35,14 @@ To open or hide the **Antigravity** view at any time, select **Antigravity** > *
 On first launch, follow the sign-in prompt in the Antigravity panel to authenticate in your browser:
 
 *   **Individual accounts**: sign in with your personal Google Account.
-*   **Enterprise accounts**: click **Sign in with Gemini Enterprise**, authenticate with your corporate identity (including BYOID and Workforce Identity Federation), then select your organization’s **Google Cloud Project** and **Region** when prompted.
+    
+*   **Enterprise accounts**: Select **Use Business Account**, then under **Business Account Sign In**:
+    
+    *   **Standard Google Cloud, Google Workspace, or Cloud Identity accounts**: Click **Continue with Google Cloud**.
+    *   **BYOID / Workforce Identity Federation (WIF)**: Skip **Continue with Google Cloud**, expand **Use Advanced SSO Config**, paste your administrator’s provider resource name into **WIF Config**, and click **Sign In with SSO**.
+    
+    After authenticating in your browser, select your billing model and license (or **Google Cloud Project** and **Region** when prompted).
+    
 
 To switch accounts, change authentication methods, or configure AI model and MCP server preferences later, select **Antigravity** > **Settings…** in the top menu bar.
 

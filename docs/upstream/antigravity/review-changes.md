@@ -3,9 +3,13 @@
 
 # Review changes
 
-Available on: Antigravity App, Antigravity CLI
+Available on: Antigravity App, Antigravity CLI, Web
 
 Check what the agent changed before you keep it. Review the diffs file by file, send line-by-line feedback to the agent, and, in the Antigravity App, commit the result to Git without leaving Antigravity.
+
+Remote Agents
+
+Git source control (status, diffs, staging, discarding, committing, and pushing) also works in projects connected to GitHub repositories in Remote Agents from the Antigravity App and `antigravity.google.com`. [Learn more](/docs/remote-agents#git-source-control).
 
 ## Antigravity App
 
@@ -155,6 +159,7 @@ For every key, see [Diff command (`/diff`)](/docs/cli/commands/diff).
 
 Explore related documentation:
 
+*   [Verification and guardrails](/docs/learn/verification-and-guardrails): Combine diff review with automated tests, live browser checks, and sandboxing.
 *   [Diff command (`/diff`)](/docs/cli/commands/diff): Review changes, turns, and commits in the Antigravity CLI.
 *   [Artifacts](/docs/artifacts): Review and comment on plans, walkthroughs, and other deliverables from the agent.
 *   [Projects](/docs/projects): Choose whether the agent works in your local checkout or in a new Git worktree.
