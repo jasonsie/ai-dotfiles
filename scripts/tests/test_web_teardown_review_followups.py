@@ -1,7 +1,9 @@
 """Follow-ups of the layouts and step-calls reviews (#282): hand-written runs, no browser."""
 import json
+import sys
 import unittest
 
+from support import ROOT
 from test_web_teardown_layouts import GUIDE, REFERENCE, Run
 from web_teardown_run import SITE, Run as StepRun, document, script
 
@@ -54,6 +56,29 @@ class Prices(unittest.TestCase):
         self.assertEqual(flags['prices'], ['5.00 USD (written "€5.00"; the text names EUR)',
                                            '5.00 GBP (written "£5.00")', '5.00 CAD (written "$5.00")'])
         self.assertEqual(flags['contradicted'], 1)
+
+
+class StepStateScrubbing(unittest.TestCase):
+    def setUp(self):
+        sys.path.insert(0, str(ROOT / 'skills/web-teardown/scripts'))
+        self.addCleanup(sys.path.remove, str(ROOT / 'skills/web-teardown/scripts'))
+        from teardown import journeys
+        self.journeys = journeys
+
+    def test_a_state_before_a_step_keeps_no_frame_or_socket_secret(self):
+        state = {'origin': 1, 'frames': [{'src': 'https://pay.invalid/embed?password=abc123&lang=en', 'sandbox': None}],
+                 'missed': {'wss://live.invalid/ws?password=abc123': 2}}
+        self.journeys.scrub_state(state)
+        self.assertNotIn('abc123', json.dumps(state))
+        self.assertIn('lang=en', state['frames'][0]['src'])
+
+    def test_sends_the_recorder_missed_before_a_step_are_still_taken_off(self):
+        address = 'wss://live.invalid/ws?password=abc123'
+        before = {'origin': 1, 'missed': {address: 2}}
+        after = {'origin': 1, 'missed': {address: 5}}
+        self.journeys.scrub_state(before)
+        self.assertEqual(list(self.journeys.turned_away(before, after).values()), [3])
+        self.assertNotIn('abc123', json.dumps(before))
 
 
 if __name__ == '__main__':

@@ -64,6 +64,7 @@ def begin(label: str, by: str) -> int:
     before = state(run)[0]
     for log in ('calls', 'sends'):
         before[log] = len(before.get(log) or [])  # where the step's own start in the recorder's log
+    scrub_state(before)
     (folder / 'before.json').write_text(json.dumps(before, indent=1, ensure_ascii=False) + '\n')
     page_probes.save_markup(run, folder / 'before.html')
     page_probes.save_wall(run, folder / 'before-wall.json')
@@ -102,8 +103,7 @@ def end() -> int:
     (folder / 'sends.json').write_text(json.dumps(sends, indent=1, ensure_ascii=False) + '\n')  # messages: private
     (folder / 'calls.json').write_text(json.dumps(calls, indent=1, ensure_ascii=False) + '\n')  # call stacks: private
     missed = turned_away(before, after)
-    for frame in after.get('frames') or []:
-        frame['src'] = redact.scrub_address(str(frame.get('src') or ''))
+    scrub_state(after)
     (folder / 'after.json').write_text(json.dumps(after, indent=1, ensure_ascii=False) + '\n')
     page_probes.save_markup(run, folder / 'after.html')
     page_probes.save_wall(run, folder / 'after-wall.json')
@@ -144,10 +144,25 @@ def own(before: dict, after: dict, log: str) -> list:
 
 def turned_away(before: dict, after: dict) -> dict[str, int]:
     """Per socket, the step's sends the recorder's full log did not take; taken out of the state."""
-    found = after.pop('missed', None) or {}
-    earlier = (before.get('missed') or {}) if before.get('origin') == after.get('origin') else {}
-    return {redact.scrub_address(url): count - earlier.get(url, 0)
-            for url, count in found.items() if count > earlier.get(url, 0)}
+    found = by_scrubbed_address(after.pop('missed', None) or {})
+    earlier = by_scrubbed_address(before.get('missed') or {}) if before.get('origin') == after.get('origin') else {}
+    return {url: count - earlier.get(url, 0) for url, count in found.items() if count > earlier.get(url, 0)}
+
+
+def by_scrubbed_address(counts: dict) -> dict[str, int]:
+    found: dict[str, int] = {}
+    for url, count in counts.items():
+        key = redact.scrub_address(str(url))
+        found[key] = found.get(key, 0) + count
+    return found
+
+
+def scrub_state(found: dict) -> None:
+    """The addresses a state keeps, in place: frame sources and socket addresses."""
+    for frame in found.get('frames') or []:
+        frame['src'] = redact.scrub_address(str(frame.get('src') or ''))
+    if isinstance(found.get('missed'), dict):
+        found['missed'] = by_scrubbed_address(found['missed'])
 
 
 def state(run) -> tuple[dict, list]:
