@@ -114,7 +114,10 @@ def deferred_in(entries: list[dict], new: set[str], names: dict) -> list[dict]:
         blocks = [{**item, 'loads': [target(script, spec) for spec in item['loads']], 'line': script.line(at)}
                   for at, item in boot.deferred(script.text, set(instructions), triggers)]
         if blocks:
-            found.append({'name': script.name, 'url': redact.url(script.url), 'deferred': blocks[:LIMITS['deferred']]})
+            record = {'name': script.name, 'url': redact.url(script.url), 'deferred': blocks[:LIMITS['deferred']]}
+            if len(blocks) > len(record['deferred']):
+                record['deferred_total'] = len(blocks)
+            found.append(record)
     return found
 
 

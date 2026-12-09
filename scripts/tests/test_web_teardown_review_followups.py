@@ -3,6 +3,7 @@ import json
 import unittest
 
 from test_web_teardown_layouts import GUIDE, REFERENCE, Run
+from web_teardown_run import SITE, Run as StepRun, document, script
 
 
 class MergedTemplateComponents(Run):
@@ -18,6 +19,17 @@ class MergedTemplateComponents(Run):
         self.assertNotIn('doc-callout', ' '.join(by_page['p2']))
         self.assertEqual([t['kinds'] for t in drafted], [['/guide/signals'], ['/api/core/signal']])
         self.assertIn('p2', (self.report / 'design/components.md').read_text())
+
+
+class StepChunkTotal(unittest.TestCase):
+    def test_more_blocks_than_the_analysis_keeps_are_counted_in_full(self):
+        teardown = StepRun(self)
+        teardown.page('/', [document(f'{SITE}/', '<html></html>')])
+        blocks = ''.join(f'function V{n}(rf){{ɵɵdefer({n},0);}}\n' for n in range(55))
+        teardown.step('open', [script(f'{SITE}/many.js', blocks, at=9)])
+        teardown.analyze()
+        shown = teardown.command('inspect', 'code', 'many.js', '--find', 'V0(')
+        self.assertIn('… 43 more, not shown', shown)
 
 
 if __name__ == '__main__':
