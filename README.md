@@ -28,7 +28,9 @@ npx ai-dotfiles             # shows the plan, waits for Enter when it replaces a
 
 `init` names the apps it finds, turns every core feature on and adds no plugin. Its `rules.md` is the first
 global rules file it finds. Its `home/` holds your Ghostty, Herdr and Neovim config. Run `npx ai-dotfiles check`
-to see the plan without writing anything. Every field of the folder is in
+to see the plan without writing anything. For a machine with no network, `npx ai-dotfiles pack` makes a
+`bundle.tgz` to carry beside the folder; unpacked there, its `install.sh` does the same install. Every field of the
+folder is in
 [docs/helper-folder.md](docs/helper-folder.md).
 
 The package is not on npm yet, and its first release tag, `v0.1.0`, is not made. Until then the commands above

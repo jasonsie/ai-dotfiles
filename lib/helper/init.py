@@ -15,7 +15,7 @@ from . import apps, core
 from .folder import CONFIG, HOME, RULES, ConfigError
 from .pipe import DEFAULT
 
-GITIGNORE = '.local/\n'  # the receipt is one machine's
+GITIGNORE = '.local/\nbundle.tgz\n'  # the receipt is one machine's; a bundle is made here and carried
 # Kept out of a copied folder: what a tool writes beside a person's files, and what may hold a credential.
 SKIPPED_NAMES = {'.git', '.DS_Store'}
 SKIPPED_SUFFIXES = ('.log', '.sock', '.pem', '.key')

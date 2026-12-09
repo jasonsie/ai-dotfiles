@@ -51,7 +51,8 @@ fetched plugins beside it in `plugins/` (`<that folder>/install.sh [run|check]`)
 `npx ai-dotfiles pack`, on a machine with a network, writes `bundle.tgz` into your folder: the installer at the
 version `installer` names, with its `install.sh` at the top, and every plugin `config.json` names (also one that
 exists on this machine) in `plugins/`. It holds nothing of your folder, so one bundle serves every folder that
-names the same versions; your folder travels by itself, with its lock. Keep `bundle.tgz` out of git.
+names the same versions; your folder travels by itself, with its lock. `init`'s `.gitignore` leaves
+`bundle.tgz` out of git.
 
 ```text
 with a network   cd ~/my-config && npx ai-dotfiles pack     -> bundle.tgz
