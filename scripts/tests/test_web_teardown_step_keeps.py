@@ -24,12 +24,14 @@ class Browser:
     def __init__(self):
         self.asked, self.sends = [], [{'url': SOCKET, 'data': 'before the step'}]
         self.missed = {SOCKET: 4}  # sends the recorder's full log turned away
+        self.frames, self.address, self.nav = [], 'https://shop.invalid/', []
 
     def __call__(self, run, args, timeout=90, stdin=None):
         self.asked.append(args)
         answer = {}
         if args[:2] == ['--json', 'eval']:
-            answer = {'result': {'url': 'https://shop.invalid/', 'origin': 1, 'sends': list(self.sends), 'missed': dict(self.missed)}}
+            answer = {'result': {'url': self.address, 'origin': 1, 'sends': list(self.sends), 'missed': dict(self.missed),
+                                 'frames': [dict(frame) for frame in self.frames], 'nav': [dict(n) for n in self.nav]}}
         elif args[1:] == ['cookies']:
             answer = {'cookies': []}
         elif args[:3] == ['network', 'har', 'stop']:
@@ -61,6 +63,26 @@ class StepKeeps(unittest.TestCase):
             self.assertNotIn('hunter2', (step / 'sends.json').read_text() + (step / 'step.har').read_text())
             self.assertEqual(json.loads((step / 'step.json').read_text())['sends_missed'], {SOCKET: 3})
             self.assertNotIn('sends', json.loads((step / 'after.json').read_text()))
+
+    def test_the_state_files_keep_no_password_in_a_frame_or_socket_address(self):
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, HOME=home):
+            run = Path(home).resolve() / '.local/state/web-teardown/runs/fixture'
+            run.mkdir(parents=True)
+            (run.parent.parent / 'current').write_text('fixture\n')
+            runs.save_notes(run, {'run': 'fixture', 'url': 'https://shop.invalid/'})
+            fake = Browser()
+            fake.missed = {f'{SOCKET}?password=hunter2': 4}
+            fake.frames = [{'src': 'https://pay.invalid/e?password=hunter2', 'sandbox': None}]
+            with mock.patch.object(browser, 'run', fake), redirect_stdout(io.StringIO()):
+                journeys.journey('save')
+                journeys.begin('type', 'agent')
+                fake.missed[f'{SOCKET}?password=hunter2'] = 7
+                journeys.end()
+            step = run / 'capture/journeys/j01/s01'
+            for name in ('before.json', 'after.json'):
+                self.assertNotIn('hunter2', (step / name).read_text(), name)
+            self.assertEqual(json.loads((step / 'step.json').read_text())['sends_missed'],
+                             {f'{SOCKET}?password=<redacted>': 3})
 
 
 if __name__ == '__main__':
