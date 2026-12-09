@@ -54,6 +54,8 @@ def plan(home, apps, named, wanted, receipt, present, pending, backups):
 def app_plan(home, app, declared, wanted, written, present, pending, backups):
     """(records, the servers the helper now owns) for one app's MCP file."""
     target = home / declared.path
+    if not (wanted or written):  # no server named, none to take out: the file is not this step's to read
+        return [], written
     try:
         existed, text = current_text(home, declared.path, pending)
     except ValueError as error:

@@ -109,9 +109,11 @@ def app_plan(home, path, form, app, keys, fills, before, backups):
     helper (`was`), or out; a key turned into a default is left to the app."""
     written, was = (before or {}).get('keys', {}), (before or {}).get('was', {})
     target = home / path
+    if not (keys or fills or written):  # nothing named: the file is not this step's, so it is not read
+        return [], before
     try:
         existed, text = current_text(home, path, {})
-        current = parsed(text, form)
+        current = parsed(text, form, tolerant=True)
         sets = {key: merged_into(get_dotted(current, key), value) for key, value in keys.items()
                 if not holds(get_dotted(current, key), value)}
         filled = {key: value for key, value in fills.items()
@@ -121,6 +123,11 @@ def app_plan(home, path, form, app, keys, fills, before, backups):
         restores = {key: was[key] for key in unchanged if key in was}
         unsets = [key for key in unchanged if key not in was]
         changed = sets or filled or unchanged
+        if changed and form == 'json':
+            try:
+                parse_json(text)
+            except ValueError:  # read past its comments above; a write through the JSON data would drop them
+                raise ValueError('it holds comments, which a write would lose; remove them or the keys') from None
         result = edited(text, form, {**sets, **filled, **restores}, unsets) if changed else text
     except ValueError as error:  # a value written across lines, too, which the line edits cannot take out
         return [Record('blocked', path, app, f'settings file not merged: {error}'.replace('\n', ' '))], before
