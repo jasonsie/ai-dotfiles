@@ -80,6 +80,15 @@ class Extras(unittest.TestCase):
         self.assertEqual(found['allow-scripts',]['pages'], 3)
         self.assertFalse([i for i in found.values() if 'differs' in i])
 
+    def test_allow_accepts_commas_and_digits(self):
+        html = ('<html><body><iframe src="https://a.invalid/" allow="autoplay, fullscreen"></iframe>'
+                '<iframe src="https://b.invalid/" allow="ch-ua-wow64 *"></iframe></body></html>')
+        run = Run(self)
+        run.page('/p', [document(f'{SITE}/p', html)], rendered=html)
+        found = by_name(run.analyze()['security-headers'], 'iframe')
+        self.assertEqual(found['https://a.invalid']['flags']['allow'], ['autoplay', 'fullscreen'])
+        self.assertEqual(found['https://b.invalid']['flags']['allow'], ['ch-ua-wow64 *'])
+
     def test_allow_is_read_directive_by_directive(self):
         html = ('<html><body><iframe src="https://pay.invalid/card" '
                 f'allow="payment https://pay.invalid/p?k={SECRET}; camera \'self\'"></iframe></body></html>')

@@ -23,6 +23,7 @@ from .questions.security_headers import main_document
 from .questions.stack import site
 
 TOKEN = re.compile(r'[a-z][a-z-]{1,40}')
+DIRECTIVE = re.compile(r'[a-z][a-z0-9-]{1,40}')
 ALLOWLIST_WORDS = ('*', "'self'", "'src'", "'none'")
 # A number, with or without grouping, between an optional currency sign or code.
 PRICE = re.compile(r"(?P<before>[A-Z]{3}|[A-Z]{0,2}[$€£¥₩₹])?\s*(?P<number>\d{1,3}(?:[\s']\d{3})+(?:[.,]\d{1,4})?"
@@ -79,11 +80,11 @@ def permissions(value) -> list[str] | str:
     if value is None:
         return 'not set'
     found = set()
-    for part in str(value).split(';'):
+    for part in re.split(r'[;,]', str(value)):  # a comma is the legacy separator
         words = part.split()
-        if words and TOKEN.fullmatch(words[0].lower()):
+        if words and DIRECTIVE.fullmatch(words[0].lower()):
             listed = (word.lower() if word.lower() in ALLOWLIST_WORDS else web_origin(word) for word in words[1:])
-            found.add(' '.join([words[0].lower(), *filter(None, listed)]))
+            found.add(' '.join([words[0].lower(), *sorted(filter(None, listed))]))
     return sorted(found)
 
 
