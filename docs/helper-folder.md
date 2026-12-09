@@ -45,6 +45,11 @@ is written.
 fetched plugins beside it in `plugins/` (`<that folder>/install.sh [run|check]`). The installer's package is
 `ai-dotfiles` on npm, its version in `package.json`; a release is the tag `v<version>`.
 
+In a cloud session (`docs/how-it-works.md`, Cloud sessions) the setup runs it with `AI_DOTFILES_CLOUD=1`: the
+skills in `config/cloud.json`'s `local_only` are not placed, a plugin's of the same name too, nor is a core feature
+whose skills are all in that list. Until the switch, `AI_DOTFILES_REPLACE_LINKS` names the old installer's checkout,
+and a link into it is taken out where the run places a file.
+
 ## `config.json`
 
 An example:

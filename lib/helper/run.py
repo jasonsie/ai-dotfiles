@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import adapt, apps, core, mcp, pipe, security, settings
+from . import adapt, apps, cloud, core, mcp, pipe, security, settings
 from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, read_config, read_lock, read_receipt, through_link,
                      write_bytes, write_json)
 from .record import Record
@@ -41,6 +41,7 @@ UPDATE = 'update'
 NOT_OURS = 'not ours'
 CHANGED_HERE = 'changed on this machine since the last run'
 BLOCKED = 'a link, a file or a folder in the way'
+LINKED = "in place of the old installer's link"
 REPLACED = (NOT_OURS, CHANGED_HERE)  # backed up first, and the run waits for a key when a terminal is attached
 
 
@@ -70,6 +71,8 @@ def placement(home, path, data, ours):
     """How writing `data` to `path` under `home` stands: NEW, UPDATE, one of REPLACED, BLOCKED, or None when it is
     there. A link is never written through or backed up, so it blocks."""
     target = Path(home) / path
+    if cloud.replaced_link(home, path):
+        return LINKED
     if through_link(home, target.parent):
         return BLOCKED
     parent = target.parent
@@ -110,6 +113,7 @@ class Plan:
     existing: list[tuple[str, str]] = field(default_factory=list)  # (name, version) of each plugin skipped
     rules_missing: bool = False  # no rules.md in the person's folder: rules files are neither written nor removed
     no_rules_file: tuple[str, ...] = ()  # the named apps that read no global rules file
+    cloud_features: tuple[str, ...] = ()  # the features named that a cloud session leaves out
 
     @property
     def waits(self):
@@ -195,7 +199,8 @@ def existing(config, lock, receipt, plugin_reads, signature):
 def needed(person):
     """The plugins config.json names that a run has to fetch: all but those that exist. Read before any fetch."""
     declared = apps.declared()
-    config = read_config(person, tuple(declared))
+    config, _ = cloud.narrowed(read_config(person, tuple(declared)), cloud.local_only(core.SOURCE),
+                               core.CORE['features'])
     plugin_reads = plugin_folders([declared[app] for app in config.apps])
     skipped = existing(config, read_lock(person), read_receipt(person), plugin_reads,
                        pipe_signature(person, config.pipe))
@@ -233,7 +238,8 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     """The plan over the three folders; nothing is written. `path` is the PATH presence is asked of (default: this
     process's)."""
     declared = apps.declared()
-    config = read_config(person, tuple(declared))
+    local = cloud.local_only(source)
+    config, cloud_features = cloud.narrowed(read_config(person, tuple(declared)), local, core.CORE['features'])
     named = [declared[app] for app in config.apps]
     reads = folders(named)
     plugin_reads = plugin_folders(named)
@@ -262,7 +268,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         backup = f'{backups}/{target}' if state in REPLACED else ''
         if state is not None:
             places.append(Record('place', target, source, state, data, mode, tuple(owners), backup))
-        if state in (NEW, UPDATE, *REPLACED) or (state is None and (target in ours or claim_equal)):
+        if state in (NEW, LINKED, UPDATE, *REPLACED) or (state is None and (target in ours or claim_equal)):
             # The first backup is the person's own file from before the helper; a removal restores it.
             kept = previous.get(target, {}).get('backup') or backup
             files[target] = {'checksum': file_checksum(data), 'apps': owners, **({'backup': kept} if kept else {})}
@@ -316,6 +322,11 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
             continue
         new_lock['plugins'][plugin.name] = entry
         held = {kind: adapt.held(copy, kind) for kind in adapt.FORMATS}
+        left = sorted(local & set(held['skills']))
+        held['skills'] = {name: files for name, files in held['skills'].items() if name not in local}
+        if receipt['plugins'].get(plugin.name, {}).get('checksum') != entry['checksum']:
+            checks += [Record('not carried', plugin.name, plugin.name, f'its skill {name} stays out of a cloud session')
+                       for name in left]
         cards = {name: adapt.skill_card(copy / 'skills' / name / 'SKILL.md') for name in held['skills']}
         if locked != entry:  # shown when the plugin is adapted, so a plan over a matching machine stays empty
             checks += findings(plugin.name, copy, [app for app in named if app.id in config.plugin_apps(plugin)],
@@ -418,7 +429,8 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 search_path, the_core.change, existing_plugins,
                 rules_missing=bool(rule_reads) and not rules.is_file(),
                 no_rules_file=tuple(app.name for app in named if app.takes_plugins
-                                    and 'rules' not in {where.kind for where in app.reads}))
+                                    and 'rules' not in {where.kind for where in app.reads}),
+                cloud_features=cloud_features)
 
 
 def active_skills(folder, owner_of_item, core_cards, plugins):
@@ -550,12 +562,17 @@ def apply(plan, ask=key_at_terminal):
     kept = [(plan.home / record.backup, *contents(plan.home / record.path))
             for record in places + removals if record.backup]
     writes = [(plan.home / record.path, record.data, record.mode) for record in places]
-    undo, taken_back, core_undo = [], [], []
+    undo, taken_back, core_undo, unlinked = [], [], [], []
     try:
         if plan.core:
             core.apply(plan.home, plan.core, core_undo)
         for target, data, mode in kept:
             write_bytes(target, data, mode)
+        for record in places:
+            link = cloud.replaced_link(plan.home, record.path)
+            if link:
+                unlinked.append((link, os.readlink(link)))
+                link.unlink()
         for target, data, mode in writes:
             undo.append(before_writing(target))
             write_bytes(target, data, mode)
@@ -580,6 +597,7 @@ def apply(plan, ask=key_at_terminal):
         # Every path and command is tried: one that cannot be put back must not keep the others from it.
         stuck = [' '.join(back) for back in reversed(taken_back) if not ran(plan, back)]
         stuck += [str(target) for target, before in reversed(undo) if not put_back(target, before)]
+        stuck += [str(link) for link, was in unlinked if not relinked(link, was)]
         for step in reversed(core_undo):
             step()
         if stuck:
@@ -615,6 +633,18 @@ def ran(plan, command):
     try:
         run_command(plan, command)
     except (OSError, subprocess.SubprocessError):
+        return False
+    return True
+
+
+def relinked(link, was):
+    """Put back a link taken out for a file, over the empty folders the write left there; False when that fails."""
+    try:
+        if link.is_dir() and not link.is_symlink():
+            for folder, _, _ in os.walk(link, topdown=False):
+                os.rmdir(folder)
+        link.symlink_to(was)
+    except OSError:
         return False
     return True
 
@@ -672,4 +702,6 @@ def render(plan):
     if plan.rules_missing:
         lines.append(f'rules    no {RULES} in the folder: no rules file is written or removed')
     lines += [f'rules    {name} reads no global rules file' for name in plan.no_rules_file]
+    if plan.cloud_features:
+        lines.append(f'cloud    features left out: {", ".join(plan.cloud_features)}')
     return '\n'.join(lines) if plan.records else '\n'.join(['nothing to do', *lines])

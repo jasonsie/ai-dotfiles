@@ -15,7 +15,7 @@ Every CLI reads this file as the project's instructions; there is no `CLAUDE.md`
 | `config/mcp-servers.json` | Shared MCP servers | `lib/install/mcp.py` |
 | `config/plugins.json` | The plugin list: each plugin's GitHub source, pin (exact version) and target CLIs; daily-log, the daily logger's command, writer and session reader, is one ([daily-log plugin](https://github.com/jasonsie/daily-log-plugin)) | `lib/install/plugins.py` |
 | `config/cloud.json` | The skills cloud sessions leave out, each with the reason | `scripts/cloud_session.py` (links the rest in a cloud session) |
-| `scripts/cloud/` | A cloud environment's setup: `environment.sh`, pasted on claude.ai, clones this repo and runs `setup.sh` (`install.sh --cloud`, the plugins at their pins) | the cloud environment |
+| `scripts/cloud/` | A cloud environment's setup: `environment.sh`, pasted on claude.ai, clones this repo and runs `setup.sh` (`install.sh --cloud`, the plugins at their pins, and the hook by which a session with `AI_DOTFILES_FOLDER` set runs the helper on that folder) | the cloud environment |
 | `.claude/settings.json` | The hooks a cloud session on this repo runs ("Cloud sessions" in how-it-works) | the cloud session |
 | `config/upstream-docs.json` | The documentation sources mirrored for agents: each CLI's docs, Google's and Meta's style and docs-writing guides, a `when` label per page | `scripts/upstream/sync-upstream.py` (weekly workflow) |
 | `skills/` | Shared skills; `skills.lock` pins adapted upstream skills | `lib/install/skills.py` |
