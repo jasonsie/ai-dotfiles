@@ -128,7 +128,7 @@ def receipt_owners(receipt):
 def folders(named):
     """{(kind, folder, format): the ids of the named apps that read it}, in the order config.json names the apps.
 
-    Codex and Pi read one skill folder, so its files are written once, for both."""
+    Apps that read one folder share it, so its files are written once, for all of them."""
     owners = {}
     for app in named:
         for where in app.reads:
@@ -322,8 +322,8 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                                held)
         files, items = {}, []
         after = [each.name for each in config.plugins[:config.plugins.index(plugin)]]
-        # A folder two apps read (Codex and Pi: ~/.agents/skills) is still read by both; the receipt names only the
-        # plugin's own.
+        # A folder several apps read (~/.agents/skills) is still read by all; the receipt names only the plugin's
+        # own.
         mine = own_reads(config, plugin, plugin_reads)
         # What an app goes without is said when the plugin is adapted for it: a new release, or an app new to it.
         news = locked != entry or receipt['plugins'].get(plugin.name, {}).get('reads') != placed_for(mine)
