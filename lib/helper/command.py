@@ -1,5 +1,6 @@
 """The installer's command, as install.sh runs it in a person's folder.
 
+  init     write a person's folder (config.json, rules.md, home/, .gitignore) from this machine
   run      plan, show it, wait when it replaces or removes a file, write
   check    plan and show it; write nothing; exit 1 when the plan is not empty
   needed   the plugins a run has to fetch, one JSON entry per line (name, source, version, tag)
@@ -14,7 +15,7 @@ import json
 from pathlib import Path
 import sys
 
-from . import bundle, run, security
+from . import bundle, init, run, security
 from .folder import ConfigError
 
 
@@ -82,5 +83,10 @@ def seal_command(args):
     return 0
 
 
-COMMANDS = {'run': run_command, 'check': check_command, 'needed': needed_command, 'record': record_command,
-            'named': named_command, 'seal': seal_command}
+def init_command(args):
+    print('\n'.join(init.init(args.person, args.home)))
+    return 0
+
+
+COMMANDS = {'init': init_command, 'run': run_command, 'check': check_command, 'needed': needed_command,
+            'record': record_command, 'named': named_command, 'seal': seal_command}

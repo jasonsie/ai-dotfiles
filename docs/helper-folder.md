@@ -19,10 +19,20 @@ In your folder, with Node and npm, Python 3.11 as `python3`, and `git` for a rep
 fetch one):
 
 ```text
+npx ai-dotfiles init     in an empty folder: write config.json, rules.md, home/ and .gitignore
 npx ai-dotfiles          fetch, plan, wait when a file is replaced or removed, write
 npx ai-dotfiles check    fetch and plan; nothing written; exit 1 while the plan is not empty
 npx ai-dotfiles pack     fetch everything into bundle.tgz, for a machine with no network; nothing installed
 ```
+
+`init` uses the installer it came with and fetches nothing. Its `config.json` names the apps it finds (the
+app's command on PATH, or one of its declared files there), every core feature, no plugin and the default
+pipe. `rules.md` is the first global rules file it finds, in the order of the apps' declarations; a rules file
+with other text is named, since the first run backs it up and replaces it. `home/` gets the files each found
+app's declaration lists under `home`: a file as it is, a folder's regular files without `.git`, logs, sockets,
+links, `.env`, `.pem` or `.key` files. It reads nothing else: no settings file, no MCP file, nothing of the
+Claude desktop app. In a folder that holds a `config.json` it refuses. The first run after it replaces nothing
+it copied, since each file equals its source.
 
 The command reads `config.json`, fetches the installer `installer` names and each plugin that does not exist
 yet into one temporary folder, runs that installer's `install.sh` on your folder, and removes the temporary

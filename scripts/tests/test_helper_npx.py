@@ -145,6 +145,20 @@ class Npx(unittest.TestCase):
         self.assertEqual((1, 1), (result.returncode, len(result.stderr.splitlines())))
         self.assertIn('names no installer', result.stderr)
 
+    def test_init_writes_a_folder_with_this_package_and_fetches_nothing(self):
+        (self.person / 'config.json').unlink()
+        (self.home / '.claude').mkdir()
+        (self.home / '.claude/CLAUDE.md').write_text('# Mine\n')
+        result = self.npx('init')
+        self.assertEqual(0, result.returncode, result.stderr)
+        config = json.loads((self.person / 'config.json').read_text())
+        self.assertEqual(VERSION, config['installer']['version'])
+        self.assertIn('claude-code', config['apps'])
+        self.assertEqual('# Mine\n', (self.person / 'rules.md').read_text())
+        again = self.npx('init')
+        self.assertEqual((1, ['ai-dotfiles: config.json is already here; init writes a new folder only']),
+                         (again.returncode, again.stderr.splitlines()))
+
     def test_this_repo_packed_is_an_installer_that_places_the_core(self):
         self.configure(installer={'source': str(ROOT), 'version': VERSION}, plugins=[], features=['small-commits'])
         result = self.npx()
