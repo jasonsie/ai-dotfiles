@@ -1,7 +1,7 @@
 """Page templates: captured pages grouped by layout, each keeping its kinds of address.
 
 The signal is the page's structure in its rendered body, the containers that wrap the page and what
-the main region holds: it is there on every site, while a route's chunk is named differently by each
+its content region holds (<main>, else what content_region reaches): it is there on every site, while a route's chunk is named differently by each
 framework and a load also fetches chunks for the content. Kinds of address on one host whose first
 pages have one structure are one template; a kind is never split, and one with too few containers to
 compare stays its own.
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+import re
 from urllib.parse import urlsplit
 
 from . import addresses, dom
@@ -24,6 +25,10 @@ BUTTONS = {'hidden', 'submit', 'button', 'reset', 'image'}  # input types that t
 FORM_FIELDS = 3  # fewer are a search box or an "add" control beside other content
 CARD_PARTS = {'img', 'picture', 'figure', 'h2', 'h3', 'h4', 'div'}  # what sets a card apart from a prose list item
 ALIKE = 3  # siblings of one name that make a repeated structure
+NAV_ROLES = {'navigation', 'banner', 'contentinfo', 'complementary', 'search'}
+NAV_NAME = re.compile(r'(?:^|[-_])(?:side-?bar|side-?nav|top-?bar|nav-?bar|nav|menu|drawer|breadcrumbs?)(?:$|[-_])', re.I)
+HEADINGS = {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}
+LINK_LIST = 3  # links in a block with no heading, text, table, image or field make it a menu
 
 
 def grouped(run: Path, pages: list[dict]) -> list[dict]:
@@ -53,7 +58,7 @@ def kind_firsts(found: dict) -> list[dict]:
 
 
 def signature(run: Path, page: dict) -> frozenset | None:
-    """The container paths of a page's rendered body and what its main region holds, or None where the
+    """The container paths of a page's rendered body and what its content region holds, or None where the
     containers are too few to tell layouts apart."""
     rendered = run / 'capture' / page['page'] / 'rendered.html'
     if addresses.moved(page) or not rendered.is_file():
@@ -83,20 +88,58 @@ def structure(rendered: Path, changed: int, size: int) -> frozenset | None:
     if named < TELLING:
         return None
     around = {('around', node.tag) for node in body.elements() if node.tag in CHROME} if main is not None else set()
-    return frozenset(paths | around | {('holds', trait) for trait in holds(root)})
+    region, aside = (main, set()) if main is not None else content_region(body)
+    return frozenset(paths | around | {('holds', trait) for trait in holds(region, aside)})
 
 
-def holds(region: dom.Node) -> set[str]:
-    """What the main region holds, in coarse terms that more text or more of the same does not change:
-    a form or a few fields, one article or several, and the largest set of repeated cards. Sections,
-    text and tables are left out, as pages of one layout differ in them."""
-    fields = articles = 0
-    repeated: list[tuple[int, str]] = []  # (elements the set holds, its name)
+def content_region(body: dom.Node) -> tuple[dom.Node, set[int]]:
+    """Where a page with no <main> keeps its content, and the id() of the blocks set aside on the way.
+    From the body down: empty blocks and, where others remain, navigation-like ones are set aside; the
+    walk goes on while one wrapper is left."""
+    node, aside = body, set()
+    while True:
+        children = [child for child in node.children if isinstance(child, dom.Node) and child.tag not in UNREAD
+                    and any(isinstance(part, dom.Node) or part.strip() for part in child.children)]
+        kept = [child for child in children if not navigation(child)]
+        if kept:
+            aside |= {id(child) for child in children if child not in kept}
+            children = kept
+        if len(children) != 1 or children[0] not in containers(node):
+            return node, aside
+        node = children[0]
+
+
+def navigation(node: dom.Node) -> bool:
+    """A sidebar, top bar or menu: by its role or its class and id names, as a block of links, or as the
+    block that holds the search box and no other field."""
+    names = [*node.attrs.get('class', '').split(), node.attrs.get('id', '')]
+    if node.attrs.get('role') in NAV_ROLES or any(NAV_NAME.search(name) for name in names):
+        return True
+    inside = [node, *node.elements()]
+    tags = [found.tag for found in inside]
+    if HEADINGS.intersection(tags) or 'table' in tags:
+        return False
+    fields = [found for found in inside if found.tag in FIELDS]
+    if fields:
+        return all('search' in ' '.join(found.attrs.get(key, '') for key in
+                                        ('type', 'name', 'placeholder', 'aria-label')).lower() for found in fields)
+    return tags.count('a') >= LINK_LIST and not {'p', 'img'}.intersection(tags)
+
+
+def holds(region: dom.Node, aside: set[int]) -> set[str]:
+    """What a content region holds, in coarse buckets: no field, 1-2 or 3 and more; no article, one or
+    several; and, where they are at least half of the region's elements, a table or the set of repeated
+    cards with the most members. Pages move between buckets as these counts do (2 fields to 3, 1 article
+    to 2, 2 cards to 3); more text, sections or cards beyond that changes nothing."""
+    fields = articles = total = 0
+    repeated: list[tuple[int, int, str]] = []  # (members, elements the set holds, its name)
     stack = [region]
     while stack:
         node = stack.pop()
-        children = [child for child in node.children if isinstance(child, dom.Node) and child.tag not in UNREAD]
+        children = [child for child in node.children
+                    if isinstance(child, dom.Node) and child.tag not in UNREAD and id(child) not in aside]
         stack += children
+        total += len(children)
         fields += node.tag in FIELDS and node.attrs.get('type', '').lower() not in BUTTONS
         articles += node.tag == 'article'
         alike: dict[str, list[int]] = {}
@@ -105,16 +148,28 @@ def holds(region: dom.Node) -> set[str]:
                 inside = [found.tag for found in child.elements()]
                 if CARD_PARTS.intersection(inside):
                     alike.setdefault(name_of(child), []).append(len(inside))
-        repeated += [(sum(sizes), name) for name, sizes in alike.items()
+        repeated += [(len(sizes), sum(sizes) + len(sizes), name) for name, sizes in alike.items()
                      if len(sizes) >= ALIKE and 2 * len(sizes) > len(children)]
     found = set()
     if fields:
         found.add('form' if fields >= FORM_FIELDS else 'few fields')
     if articles:
         found.add('one article' if articles == 1 else 'articles')
-    if repeated:
-        found.add(f'repeated {max(repeated)[1]}')
+    dominant = [group for group in repeated if 2 * group[1] >= total]
+    if dominant:
+        found.add(f'repeated {max(dominant)[2]}')
+    if any(2 * (1 + sum(1 for _ in table.elements())) >= total for table in tables(region)):
+        found.add('table')
     return found
+
+
+def tables(node: dom.Node):
+    """The tables a region holds directly or in plain wrappers; one inside a section or an article is content."""
+    for child in node.children:
+        if isinstance(child, dom.Node) and child.tag == 'table':
+            yield child
+        elif isinstance(child, dom.Node) and (child.tag == 'div' or '-' in child.tag):
+            yield from tables(child)
 
 
 def containers(node: dom.Node) -> list[dom.Node]:

@@ -406,14 +406,17 @@ post published on one of them cannot be cited: note it as an open point.
 
 Pages of one layout are one template (`run.templates`; `kinds` lists each kind of address in it
 with its pages). The kinds on one host whose first pages match are one template: the same names of
-containers near the top of the rendered body, and the same coarse content in its main region (a
-form or a few fields, one article or several, the largest set of repeated cards). Another host's
-kinds carry its name. A template is named by the kind of its first captured page, with how many more
-kinds it holds. A kind is never split, and pages with too few containers stay with their kind. The
-match is of structure alone, so before saying one component serves a template of several kinds,
-compare them with `inspect anatomy <kind>` on each: every kind keeps the anatomy and timeline of its
-own first page, in `anatomy/<that page>/`. `design/components.md` reads only the template's first
-page. Items that repeat across its pages are one item: the reading most pages share, `pages`
+containers near the top of the rendered body, and the same coarse content in one region of it. That
+region is `<main>`; with no `<main>`, it is reached from the body by setting aside empty and
+navigation-like blocks (sidebar, top bar, menu, the search box) while one wrapper is left. Read there:
+fields (1-2, or 3 and more), articles (one or several), and a table or a set of repeated cards where
+it is at least half of the region. Another host's kinds carry its name. A template is named by the
+kind of its first captured page, with how many more kinds it holds. A kind is never split, and pages
+with too few containers stay with their kind. The match is of structure alone, and a page captured
+while it still showed a spinner or skeleton can match unlike routes, so before saying one component
+serves a template of several kinds, compare them with `inspect anatomy <kind>` on each: every kind keeps the anatomy and timeline of its
+own first page, in `anatomy/<that page>/`. `design/components.md`, and the product type's markers read
+from it, take only the template's first page. Items that repeat across its pages are one item: the reading most pages share, `pages`
 (how many it was read on), `on` (which, when not all) and `differs` (the pages that read otherwise,
 with what differs). An item with no `template` speaks for its own page only; a technology, library
 or bundle filed once for the run is one of those. Explain the mechanism on the template's first

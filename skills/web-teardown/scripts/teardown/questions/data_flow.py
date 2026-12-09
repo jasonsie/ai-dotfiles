@@ -53,6 +53,7 @@ EMBEDDED_BY = {  # what of a page the server filled for a library: (a payload's 
     'Apollo Client': (r'APOLLO', r'^(?:initialApolloState|apolloState|__APOLLO_STATE__)'),
     'TanStack Query': ('', r'^dehydratedState'), 'Vuex': (r'INITIAL_STATE|NUXT', ''), 'Pinia': (r'NUXT|PINIA', '')}
 ID_PART = re.compile(r'[0-9a-f]{8}-[0-9a-f-]{27}|[0-9a-f]{16,}|\d{5,}|[^@\s:]+@[^@\s]+\.[a-z]{2,}', re.I)
+ACCESS_KEY_ID = re.compile(r'(?:AKIA|ASIA)[0-9A-Z]{16}')  # AWS: too short and plain for public_words
 POLL_CALLS, POLL_SPREAD, POLL_MIN_SECONDS = 3, 0.5, 0.5  # three calls, each gap within half the median, a median over 0.5 s
 KEYS_SHOWN = 20
 REPLAYS_FILED = 40  # a state payload can hold hundreds of answers
@@ -220,7 +221,7 @@ def transfer_entries(html: str) -> list[tuple[str, str, dict]]:
 def private_words(text: str) -> bool:
     """Whether a path segment or query value holds an email, a token or key, or a long id."""
     words = unquote(text)
-    return bool(ID_PART.search(words)) or regions.public_words(words) != words
+    return bool(ID_PART.search(words) or ACCESS_KEY_ID.search(words)) or regions.public_words(words) != words
 
 
 def replayed_address(address: str) -> str:

@@ -69,6 +69,21 @@ SAME_WRAPPERS = {
                             '<button>Buy</button></div>')}}
 
 
+def shell(content, tail=''):
+    items = 8 * '<div class="nav-item"><div class="icon"></div><span>Go</span></div>'
+    return (f'<body><div id="root"><div class="app-shell"><div class="sidebar">{items}</div><div class="main-area">'
+            '<div class="topbar"><input type="search" placeholder="Search"></div>'
+            f'<div class="page-content">{content}</div></div></div></div>{tail}</body>')
+
+
+STAT = '<div class="stat-card"><div class="value">9</div><span>Orders</span></div>'
+ROW = '<tr><td>a</td><td>b</td><td>c</td></tr>'
+PANEL = '<div class="panel"><h2>Part</h2><p>words</p></div>'
+SHELL = {'/dashboard': shell(f'<div class="stats">{4 * STAT}</div><div class="chart"><canvas></canvas></div>'),
+         '/customers': shell(f'<h1>Customers</h1><table><tbody>{6 * ROW}</tbody></table>'),
+         '/customers/detail': shell(f'<h1>Name</h1>{2 * PANEL}', tail='<div class="toasts"></div>')}
+
+
 def entry(address, resource, text='', method='GET', at=0):
     return {'startedDateTime': f'2026-01-02T10:00:00.{at:03d}Z', 'time': 5, '_resourceType': resource,
             'request': {'method': method, 'url': address, 'headers': []},
@@ -189,6 +204,21 @@ class Layouts(Run):
                 self.page('/second', second)
                 self.assertEqual([t['pages'] for t in self.analyze()['run']['templates']], [['p1', 'p2']])
 
+    def test_a_shell_with_no_main_is_compared_by_its_content_not_its_sidebar_and_top_bar(self):
+        for path, rendered in SHELL.items():
+            self.page(path, rendered)
+        self.page('/orders', SHELL['/customers'].replace('Customers', 'Orders').replace(ROW, 2 * ROW, 1))
+        templates = self.analyze()['run']['templates']
+        self.assertEqual([t['pages'] for t in templates], [['p1'], ['p2', 'p4'], ['p3']])
+
+    def test_a_listing_is_not_a_detail_page_with_a_strip_of_related_items(self):
+        item = '<li class="product"><img src="a.png"><h3>Name</h3></li>'
+        wrap = lambda content: f'<body><main><div class="page"><div class="wrap">{content}</div></div></main></body>'
+        self.page('/shoes', wrap(f'<h1>Shoes</h1><ul>{12 * item}</ul>'))
+        self.page('/shoe', wrap('<h1>Shoe</h1><div class="gallery">' + 6 * '<img src="b.png">' + '</div>'
+                                + '<div class="about">' + 12 * '<p>words</p>' + f'</div><ul>{4 * item}</ul>'))
+        self.assertEqual([t['pages'] for t in self.analyze()['run']['templates']], [['p1'], ['p2']])
+
     def test_too_little_structure_or_another_host_keeps_kinds_apart(self):
         self.page('/about', PLAIN)
         self.page('/terms', PLAIN)
@@ -297,15 +327,17 @@ class TransferCache(Run):
 
     def test_a_replayed_address_keeps_its_route_and_loses_what_names_a_person_or_a_key(self):
         key = 'sk_' + 'live_FIXTUREonly0123456789'
+        access = 'AKIA' + 'FIXTUREKEYIDONLY'
         host = 'https://internal.corp.invalid:8080'
         found = self.replays([
             f'{host}/v1/users/jane.doe@corp.invalid/{key}',
             f'{host}/v1/users/jane.doe%40corp.invalid/orders/4815162342',
-            f'{host}/v1/files/0f8fad5b-d9cb-469f-a165-70867728950e/content/signals.md.html?owner=jane%40corp.invalid&page=2'])
+            f'{host}/v1/files/0f8fad5b-d9cb-469f-a165-70867728950e/content/signals.md.html?owner=jane%40corp.invalid&page=2',
+            f'{host}/v1/keys/{access}'])
         self.assertEqual([item['flags']['replays'] for item in found.values()], [
             f'{host}/v1/users/<redacted>/<redacted>', f'{host}/v1/users/<redacted>/orders/<redacted>',
-            f'{host}/v1/files/<redacted>/content/signals.md.html?owner=<redacted>&page=2'])
-        for value in ('jane', key, '4815162342', '0f8fad5b'):
+            f'{host}/v1/files/<redacted>/content/signals.md.html?owner=<redacted>&page=2', f'{host}/v1/keys/<redacted>'])
+        for value in ('jane', key, access, '4815162342', '0f8fad5b'):
             self.assertNotIn(value, self.written())
 
     def test_a_replayed_address_names_no_entity_after_a_person(self):
