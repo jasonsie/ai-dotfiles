@@ -15,8 +15,8 @@ working as later tickets give them their effect.
 
 ## Running it
 
-In your folder, with Node and npm, Python 3.11 as `python3`, and `git` for a repo source (npm runs it to
-fetch one):
+In your folder, with Node and npm 11 or newer, Python 3.11 as `python3`, and `git` for a repo source (npm runs
+it to fetch one). An older npm is refused: it runs a package's `prepare` script while fetching it.
 
 ```text
 npx ai-dotfiles          fetch, plan, wait when a file is replaced or removed, write

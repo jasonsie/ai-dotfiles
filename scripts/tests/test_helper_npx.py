@@ -137,6 +137,13 @@ class Npx(unittest.TestCase):
         self.assertIn('ai-dotfiles: needs Python 3.11 or newer as python3; nothing was installed', result.stderr)
         self.assertEqual({}, tree(self.home))
 
+    def test_an_npm_that_would_run_a_prepare_script_is_refused_before_any_fetch(self):
+        self.fake('npm', '[ "$1" = --version ] && echo 10.9.2 && exit 0\ntouch "$HOME/fetched"')
+        result = self.npx()
+        self.assertEqual((1, 1), (result.returncode, len(result.stderr.splitlines())), result.stderr)
+        self.assertIn('needs npm 11 or newer (this is 10.9.2)', result.stderr)
+        self.assertEqual(({}, False), (tree(self.home), (self.person / 'config.lock.json').exists()))
+
     def test_no_config_or_no_installer_is_one_line(self):
         (self.person / 'config.json').unlink()
         self.assertEqual(1, len(self.npx().stderr.splitlines()))
