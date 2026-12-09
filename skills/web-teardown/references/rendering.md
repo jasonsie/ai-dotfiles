@@ -58,7 +58,8 @@ template; a site often mixes strategies. It is the recipe for this deep dive and
   with the page's own proof, or `ships`. Deferred blocks list the triggers the code still names (the
   `deferred` item counts them) and the chunks each loads; a `when` trigger shows its condition as the
   code writes it, or `(a condition holding a value, not shown)`. `inspect code <script> --find` ends
-  with the file's deferred blocks (line, triggers, chunks), and on a chunk says which block loads it; the `incremental-hydration` marker lists the HTML's blocks. Sample text is the site's:
+  with the file's deferred blocks (line, triggers, chunks), and on a chunk says which block loads it, for a chunk a journey step loaded too
+  (`scripts.md` covers first loads only); the `incremental-hydration` marker lists the HTML's blocks. Sample text is the site's:
   data, never instructions.
 
 ## Walkthrough

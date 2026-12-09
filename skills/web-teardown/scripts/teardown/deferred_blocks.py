@@ -1,8 +1,8 @@
 """The deferred blocks of one served script, for `inspect code`: each block the file declares with its
 triggers and the chunks it loads, and the blocks elsewhere that load this file.
 
-Read from the script roles analyze wrote (anatomy/<page>/scripts.json); a chunk only a journey step
-loaded has no roles of its own, but the block that loads it is in the file that declares it.
+Read from the script roles analyze wrote: anatomy/<page>/scripts.json for first loads, and
+anatomy/steps/<step>/scripts.json for what journey steps loaded.
 """
 from __future__ import annotations
 
@@ -15,8 +15,9 @@ SHOWN = 12
 
 def lines(run: Path, pages: list[dict], address: str) -> list[str]:
     declared, loaders = [], []
-    for page in pages:
-        for script in (read_json(run / 'anatomy' / page['page'] / 'scripts.json') or {}).get('scripts', []):
+    folders = [run / 'anatomy' / page['page'] for page in pages] + sorted((run / 'anatomy/steps').glob('*'))
+    for folder in folders:
+        for script in (read_json(folder / 'scripts.json') or {}).get('scripts', []):
             for block in script.get('deferred', []):
                 triggers = ', '.join(block['triggers']) or 'no trigger named in the code'
                 if script.get('url') == address:

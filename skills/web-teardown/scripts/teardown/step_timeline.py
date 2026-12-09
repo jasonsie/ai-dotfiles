@@ -3,14 +3,15 @@
 A step is not traced: a trigger is the recorder's stack for a call, else where the address is
 written in what the page, and the journey's earlier steps, had loaded (inferred). One file per
 step, anatomy/steps/<journey>-<step>/timeline.json in the run's private folder; `inspect timeline`
-and `inspect why` read it.
+and `inspect why` read it. Beside it, scripts.json holds the deferred blocks of the scripts the step
+loaded, for `inspect code`.
 """
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
-from . import hars, redact, step_traffic, timeline
+from . import dom, hars, redact, script_roles, step_traffic, timeline
 from .files import read_json
 from .paths import private_folder
 from .questions.security_headers import asked_document
@@ -33,7 +34,19 @@ def analyze_run(run: Path, evidence) -> None:
                      'requests': rows(loaded + before, step, document)}
             folder = private_folder(run / VIEWS / step.id.replace('/', '-'))
             (folder / 'timeline.json').write_text(json.dumps(timeline.redacted(found), indent=1, ensure_ascii=False) + '\n')
+            blocks = {'scripts': deferred(loaded + before, step, document)}
+            (folder / 'scripts.json').write_text(json.dumps(blocks, indent=1, ensure_ascii=False) + '\n')
         before += step.entries
+
+
+def deferred(loaded: list[dict], step: step_traffic.Step, document: dict) -> list[dict]:
+    """The deferred blocks of the scripts the step loaded. Read together with what was loaded before:
+    a chunk may import the defer instruction from a script of the first load."""
+    new = {redact.url(e['request']['url']) for e in step.entries} - {redact.url(e['request']['url']) for e in loaded}
+    server = dom.parse(document['response'].get('content', {}).get('text') or '')
+    roles = script_roles.roles(document['request']['url'], loaded + step.entries, server, dom.parse(''))
+    return [{key: script[key] for key in ('name', 'url', 'deferred')}
+            for script in roles if script['url'] in new and script['deferred']]
 
 
 def continued(pages: list[dict], address: str) -> dict | None:

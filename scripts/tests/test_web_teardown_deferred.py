@@ -42,5 +42,24 @@ class Deferred(unittest.TestCase):
         self.assertNotIn('Fixture-Value-9x7', self.teardown.written())
 
 
+class DeferredInAStepChunk(unittest.TestCase):
+    def test_inspect_code_lists_the_blocks_of_a_chunk_a_step_loaded(self):
+        teardown = Run(self)
+        teardown.page('/', [
+            document(f'{SITE}/', '<html><head><script type="module" src="/main.js"></script></head></html>'),
+            script(f'{SITE}/main.js', 'function Zt(){return"NgDefer"}function a(){}'
+                   'function Qe(i){Zt(i,"NgDefer")}export{Qe as d};open=()=>import("./route.js")')])
+        teardown.step('open the account', [
+            script(f'{SITE}/route.js', 'import{d as q}from"./main.js";\n'
+                   'function View(rf){if(rf&1){q(1,0,()=>[import("./chunk-orders.js")]);ɵɵdeferOnIdle();}}', at=9),
+            script(f'{SITE}/chunk-orders.js', 'export const Orders = "orders-marker"', at=10)])
+        teardown.analyze()
+        shown = teardown.command('inspect', 'code', 'route.js', '--find', 'View')
+        self.assertIn('deferred blocks in this file', shown)
+        self.assertIn('line 2: Angular @defer block; on idle; loads https://shop.invalid/chunk-orders.js', shown)
+        shown = teardown.command('inspect', 'code', 'chunk-orders.js', '--find', 'orders-marker')
+        self.assertIn('loaded by a deferred block: route.js line 2 (on idle)', shown)
+
+
 if __name__ == '__main__':
     unittest.main()
