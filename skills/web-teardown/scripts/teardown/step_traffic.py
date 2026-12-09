@@ -47,7 +47,7 @@ def analyze_run(run: Path, evidence) -> None:
             continue
         served = served or step_triggers.Steps(run)
         page = {'page': '', 'url': step.address or read_json(run / 'run.json')['url'], 'load': step.load}
-        facts = endpoint_facts.Load(page, {})
+        facts = endpoint_facts.Load(page, {'har': {'log': {'entries': step.entries}}})
         asked = served.found(step.folder)
         facts.triggers = {id(entry): asked(entry) for entry in step.entries if api.is_call(entry)}
         calls.add(page, {'har': {'log': {'entries': step.entries}}}, facts)

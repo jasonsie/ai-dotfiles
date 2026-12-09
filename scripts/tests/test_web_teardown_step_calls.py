@@ -32,6 +32,14 @@ class StepCalls(unittest.TestCase):
         self.assertEqual(socket['flags']['sent in steps'], 2)
         self.assertIn('op', ' '.join(socket['flags']['step shapes']))
 
+    def test_a_preflight_in_the_steps_recording_is_observed(self):
+        address = 'https://api.invalid/api/notes/7'
+        asked = entry(address, 'Preflight', method='OPTIONS', status=204)
+        asked['request']['headers'] = [{'name': 'access-control-request-method', 'value': 'PUT'}]
+        self.teardown.step('rename it', [asked, entry(address, method='PUT', sent='{"title": "x"}', text='{}', at=1)])
+        put = next(i for i in self.teardown.analyze()['api'] if i['name'] == 'PUT api.invalid/api/notes/{id}')
+        self.assertEqual(put['flags']['preflight'], 'yes, recorded')
+
     def test_step_calls_score_the_product_markers(self):
         self.teardown.analyze()
         editor = next(row for row in self.teardown.product()['product']['ranking'] if row['type'] == 'editor')
