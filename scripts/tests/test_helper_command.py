@@ -68,6 +68,16 @@ class Command(Folders):
         self.assertEqual(1, status)
         self.assertNotIn('blocked', out)
 
+    def test_init_prints_its_report_and_refuses_a_folder_with_a_config(self):
+        status, _, err = self.command('init')
+        self.assertEqual((1, ['ai-dotfiles: config.json is already here; init writes a new folder only']),
+                         (status, err.splitlines()))
+        (self.person / 'config.json').unlink()
+        status, out, _ = self.command('init')
+        self.assertEqual(0, status)
+        self.assertTrue(out.startswith('apps '))
+        self.assertTrue((self.person / 'config.json').is_file())
+
     def test_a_bad_config_is_one_line_and_a_failure(self):
         self.write_raw({'apps': {}, 'plugins': [], 'unknown': 1})
         status, out, err = self.command('check')

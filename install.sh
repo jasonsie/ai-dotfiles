@@ -3,7 +3,8 @@
 # which fetches this package and the plugins into a temporary folder, and a person who unpacked a bundle. Both leave
 # the fetched plugins beside this file, in plugins/.
 #
-#   <this folder>/install.sh [run|check]     check writes nothing and exits 1 while the plan is not empty
+#   <this folder>/install.sh [init|run|check]   init writes a new folder from this machine; check writes nothing
+#                                               and exits 1 while the plan is not empty
 set -eu
 
 case "$(uname -s)" in
