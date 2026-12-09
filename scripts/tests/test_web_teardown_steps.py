@@ -147,7 +147,7 @@ class SignInWall(Run):
     def test_what_does_not_ask_to_sign_in_or_does_not_block_is_no_wall(self):
         for what, changes, locked in (
                 ('a newsletter box that says "Sign up for our newsletter" over an email field',
-                 {'password': 0, 'providers': 0, 'identifier': 1, 'signs_in': False, 'signs_up': True}, True),
+                 {'password': 0, 'providers': 0, 'identifier': 1, 'signs_in': False}, True),
                 ('a sign-in popover the page works around', {'blocked_points': 0}, False),
                 ('a small sign-up box beside a locked app shell', {'blocked_points': 0, 'covers': 0.05}, True),
                 ('a dialog without a form', {'password': 0, 'identifier': 0, 'providers': 0}, True)):
@@ -158,17 +158,16 @@ class SignInWall(Run):
                 self.assertEqual(self.walls(), [])
 
     def test_an_email_field_beside_sign_in_words_is_a_wall(self):
-        self.write('capture/p01/wall.json', wall(password=0, providers=0, signs_up=True)['wall.json'])
+        self.write('capture/p01/wall.json', wall(password=0, providers=0)['wall.json'])
         [found] = self.walls()
         self.assertEqual(found['flags']['password field'], False)
 
-    def test_the_probe_reads_sign_up_words_apart_from_sign_in_words(self):
+    def test_the_probes_sign_in_words_leave_sign_up_out(self):
         signs_in = re.compile(page_probes.SIGN_IN_WORDS, re.I)
         for text in ('Sign up for our newsletter', 'Signup and save 10%', 'Subscribe', 'Design in the open'):
             self.assertIsNone(signs_in.search(text), text)
         for text in ('Log in to continue', 'Already a member? Sign in', 'LOGIN', 'Signin'):
             self.assertIsNotNone(signs_in.search(text), text)
-        self.assertIsNotNone(re.search(page_probes.SIGN_UP_WORDS, 'Sign up for our newsletter', re.I))
         self.assertIn(f'signs_in: /{page_probes.SIGN_IN_WORDS}/i', page_probes.WALL)
         self.assertNotIn('asks_sign_in', page_probes.WALL)
 
