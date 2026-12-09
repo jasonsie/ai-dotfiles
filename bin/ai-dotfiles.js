@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `npx ai-dotfiles [check]`, typed in a person's folder: fetch the installer config.json names, and each plugin that
+// `npx ai-dotfiles [check|pack]`, typed in a person's folder: fetch the installer config.json names, and each plugin that
 // does not exist yet, into a temporary folder laid out as a bundle; run that installer's install.sh on this folder;
 // remove the temporary folder, whatever happened. Kept thin: what a run does is install.sh's; this only fetches.
 'use strict';
@@ -9,14 +9,14 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const USAGE = 'usage: npx ai-dotfiles [check]';
+const USAGE = 'usage: npx ai-dotfiles [check|pack]';
 
 class OneLine extends Error {}
 
 function main(argv) {
   if (process.platform === 'win32') throw new OneLine('Windows is not supported; run it in WSL');
   const command = argv[0] ?? 'run';
-  if (argv.length > 1 || !['run', 'check'].includes(command)) throw new OneLine(USAGE);
+  if (argv.length > 1 || !['run', 'check', 'pack'].includes(command)) throw new OneLine(USAGE);
   const person = process.cwd();
   const installer = readConfig(person).installer;
   if (!installer?.source || !installer?.version) {
@@ -33,6 +33,10 @@ function main(argv) {
     const fetched = JSON.parse(fs.readFileSync(path.join(bundle, 'package.json'), 'utf8')).version;
     if (fetched !== installer.version) {
       throw new OneLine(`the installer fetched is ${fetched}; config.json names ${installer.version}`);
+    }
+    if (command === 'pack') {
+      const into = (packageSpec, folder) => fetch(packageSpec, folder, temp);
+      return require('./pack.js')({ person, bundle, fetch: into, spec, OneLine });
     }
     const installSh = path.join(bundle, 'install.sh');
     const needed = spawnSync('sh', [installSh, 'needed'], { cwd: person, encoding: 'utf8',
