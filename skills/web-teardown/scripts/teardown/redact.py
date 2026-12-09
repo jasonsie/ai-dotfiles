@@ -13,6 +13,7 @@ HEX = re.compile(r'[0-9a-fA-F]{32,}')
 KNOWN = re.compile(  # formats a vendor documents, whatever their case; a value that merely starts alike is shorter
     r'(?:(?:AKIA|ASIA)[A-Z0-9]{16}|ya29\.[\w-]{30,}|gh[pousr]_[A-Za-z0-9]{36,}|xox[abpr]-\d+-[\w-]{10,}'
     r'|[sr]k_live_[A-Za-z0-9]{24,}|AIza[\w-]{35})(?![\w-])', re.I)
+MATRIX_PARAM = re.compile(r';([^;=/]+)=([^;/]+)')
 BASE64 = re.compile(r'[A-Za-z0-9+/]{24,}={0,2}')  # standard alphabet; a plain path has slashes and none of + =
 UUID = re.compile(r'[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}')
 SECRET_HEADERS = {'authorization', 'proxy-authorization', 'cookie', 'set-cookie', 'api-key', 'x-api-key',
@@ -68,6 +69,8 @@ def redact_fragment(fragment: str) -> str:
     route, mark, query = fragment.partition('?')
     if '=' in (route if mark else fragment) and not matrix_route(route):
         return redact_params(fragment)
+    if matrix_route(route):
+        route = MATRIX_PARAM.sub(lambda p: f';{p[1]}={SECRET}' if secret_param(p[1]) else p[0], route)
     route = '/'.join(blank_tokens(segment, TOKEN_MARK) for segment in route.split('/'))
     return route + mark + redact_params(query)
 

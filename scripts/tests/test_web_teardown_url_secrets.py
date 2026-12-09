@@ -217,11 +217,15 @@ class MatrixRoutes(unittest.TestCase):
         self.assertEqual(redact.url(f'{H}/#!/s;k={TOKEN}'), f'{H}/#!/s;k=<token>')
         self.assertEqual(redact.url(f'{H}/#/heroes;id=15?tab=2'), f'{H}/#/heroes;id=15?tab=2')
 
+    def test_a_matrix_parameter_is_still_blanked_by_its_name(self):
+        self.assertEqual(redact.url(f'{H}/#/s;auth_token=short1;tab=2/x;sid=ab?p=1'),
+                         f'{H}/#/s;auth_token=<redacted>;tab=2/x;sid=<redacted>?p=1')
+
     def test_a_parameter_list_that_looks_like_a_route_is_still_a_list(self):
         for fragment, shown in (('/cb&access_token=short1', '%2Fcb=&access_token=<redacted>'),
                                 ('/access_token=short1', '%2Faccess_token=<redacted>'),
                                 ('/a;b&access_token=short1', '%2Fa%3Bb=&access_token=<redacted>'),
-                                ('v;api_key=short1', 'v%3Bapi_key=<redacted>')):
+                                ('v;x.api_key=short1', 'v%3Bx.api_key=<redacted>')):
             with self.subTest(fragment):
                 self.assertEqual(redact.url(f'{H}/#{fragment}'), f'{H}/#{shown}')
 
