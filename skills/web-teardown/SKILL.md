@@ -170,8 +170,9 @@ Stated limits: a token in one letter case that is not hex (lowercase, or upperca
 is not a known format is not seen by value, only by name; a token beside a file extension
 (`<token>.pdf`) stays; a header value that is a relative address is read only for `Location` and
 `Content-Location` (not `Link` or `Refresh`); words joined by `+` (`Nike+Air+Max+270`) are not base64,
-but in a query a few long words with a digit and both cases (`Windows11+Professional+Activation`) read
-as one and are blanked; base64 that holds a raw `/` in a path is split into segments and stays, since
+and in a query a value with `+` counts only if it is padded or switches between upper, lower, digit
+and sign as random text does, so stacked model names (`iPhone15Pro+iPhone15ProMax`) can still be
+blanked, and now and then a random token that switches little is not; base64 that holds a raw `/` in a path is split into segments and stays, since
 no rule tells it from an ordinary path. The private folder (HARs, `before.json`, `after.json`) keeps its
 older rule: only password-like names are blanked there.
 

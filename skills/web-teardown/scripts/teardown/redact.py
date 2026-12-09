@@ -104,8 +104,15 @@ def redact_params(text: str) -> str:
         return text
     pairs = parse_qsl(text, keep_blank_values=True)
     written = [chunk.partition('=')[2] for chunk in text.split('&') if chunk]  # parse_qsl reads a raw `+` as a space
-    return urlencode([(k, SECRET if secret_param(k) or structured(v) or ('+' in raw and credential_like(unquote(raw)))
+    return urlencode([(k, SECRET if secret_param(k) or structured(v) or ('+' in raw and random_like(unquote(raw)) and credential_like(unquote(raw)))
                        else blank_tokens(v, SECRET)) for (k, v), raw in zip(pairs, written)], safe='<>')
+
+
+def random_like(raw: str) -> bool:
+    """Padded, or switching between upper, lower, digit and sign as often as random base64 does (about two
+    in three neighbours); words joined by `+` (Windows11+Professional) switch far less."""
+    kinds = ['l' if c.islower() else 'u' if c.isupper() else 'd' if c.isdigit() else 'o' for c in raw]
+    return raw.endswith('=') or sum(a != b for a, b in zip(kinds, kinds[1:])) >= (len(raw) - 1) / 2
 
 
 def secret_param(name: str) -> bool:
