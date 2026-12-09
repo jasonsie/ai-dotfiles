@@ -17,6 +17,7 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 from support import ROOT
 from test_helper_npx import NODE, VERSION
@@ -236,6 +237,16 @@ class Pack(unittest.TestCase):
         self.assertIn('could not fetch', result.stderr)
         self.assertEqual(b'the earlier one', (self.person / 'bundle.tgz').read_bytes())
         self.assertEqual([], [name for name in os.listdir(self.person) if name.endswith('.partial')])
+
+    def test_pack_refuses_npm_10_before_any_fetch(self):
+        fake = self.root / 'old-npm'
+        self.write(fake / 'npm', '#!/bin/sh\n[ "$1" = --version ] && echo 10.9.2 && exit 0\ntouch "$HOME/fetched"\n')
+        (fake / 'npm').chmod(0o755)
+        with mock.patch.dict(os.environ, {'PATH': f'{fake}{os.pathsep}{os.environ["PATH"]}'}):
+            result = self.npx('pack')
+        self.assertEqual((1, 1), (result.returncode, len(result.stderr.splitlines())), result.stderr)
+        self.assertIn('needs npm 11 or newer (this is 10.9.2)', result.stderr)
+        self.assertEqual(({}, False), (tree(self.home), (self.person / 'bundle.tgz').exists()))
 
     def test_a_folder_naming_no_plugin_packs_the_installer_alone(self):
         self.write(self.person / 'config.json', json.dumps(
