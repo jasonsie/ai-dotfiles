@@ -123,6 +123,11 @@ A plugin entry:
 | `tag` | Optional. The tag of a repo source to fetch; without it, the tag is `<name>--v<version>`, which `claude plugin tag` writes. |
 | `apps` | Optional. The app ids the plugin goes to; without it, every app that is on. Codex, Pi, Gemini CLI and Copilot CLI read one skill folder, so a plugin named for one of them is read by all four. |
 
+A plugin's manifest may declare `dependencies` (`.claude-plugin/plugin.json`): names (`name@marketplace`) or
+`{"name", "version"}` objects, the version a range of `^`, `~`, `=`, `>=`, `>`, `<=`, `<` or a version, several
+space-separated meaning all. A plugin whose dependency `plugins` does not name, or names outside the range, is
+blocked, as is one whose range the installer cannot read.
+
 An app's block:
 
 | Field | Holds |
