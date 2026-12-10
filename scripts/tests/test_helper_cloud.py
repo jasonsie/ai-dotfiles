@@ -182,6 +182,17 @@ class CoreLinks(test_helper_run.Folders):
         self.assertEqual(str(self.checkout / 'scripts/ai-dotfiles'), os.readlink(self.command))
         self.untouched()
 
+    def test_a_failed_write_puts_a_link_above_the_skill_back(self):
+        skills = self.home / '.claude/skills'
+        self.skill.unlink()
+        skills.rmdir()
+        skills.symlink_to(self.checkout / 'skills')
+        plan = self.plan()
+        with mock.patch.object(run, 'write_json', side_effect=OSError('disk full')), self.assertRaises(OSError):
+            run.apply(plan, ask=None)
+        self.assertEqual(str(self.checkout / 'skills'), os.readlink(skills))
+        self.assertEqual([], os.listdir(self.checkout / 'skills'))
+
 
 if __name__ == '__main__':
     unittest.main()
