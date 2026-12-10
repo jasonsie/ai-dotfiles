@@ -117,6 +117,28 @@ class Npx(unittest.TestCase):
         self.assertIn('blocked', result.stdout)
         self.assertFalse((self.home / '.claude/skills/alpha').exists())
 
+    def asked(self, *argv, **config):
+        """The repo specs the command asked npm for; the fake fetches none, and npm packs every other source."""
+        self.fake('npm', f'case "$2" in github:*) echo "$2" >> "$HOME/specs"; exit 1;; esac\n'
+                         f'exec "{shutil.which("npm")}" "$@"')
+        self.configure(**config)
+        (self.home / 'specs').unlink(missing_ok=True)
+        self.assertEqual(1, self.npx(*argv).returncode)
+        return (self.home / 'specs').read_text().splitlines()
+
+    def test_a_repo_plugin_is_fetched_at_its_release_tag(self):
+        plugin = {'name': 'kit', 'source': 'github:someone/kit-repo', 'version': '1.3.1'}
+        for argv in ((), ('pack',)):
+            self.assertEqual(['github:someone/kit-repo#kit--v1.3.1'], self.asked(*argv, plugins=[plugin]))
+
+    def test_a_plugin_entrys_own_tag_wins(self):
+        plugin = {'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1', 'tag': 'release-3'}
+        self.assertEqual(['github:someone/kit#release-3'], self.asked(plugins=[plugin]))
+
+    def test_a_repo_installer_is_fetched_at_v_version(self):
+        installer = {'source': 'github:someone/ai-dotfiles', 'version': VERSION}
+        self.assertEqual([f'github:someone/ai-dotfiles#v{VERSION}'], self.asked(installer=installer))
+
     def test_a_failed_fetch_stops_the_run_and_leaves_nothing(self):
         shutil.rmtree(self.kit)
         result = self.npx()
