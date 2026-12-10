@@ -129,6 +129,14 @@ class Hidden(Guarded):
 
                 self.assertEqual(self.blocked(), [])
 
+    def test_a_commented_settings_file_holding_the_default_is_not_blocked(self):
+        (self.home / '.pi/agent').mkdir(parents=True)
+        (self.home / self.FILE).write_text('{\n // mine\n "defaultProvider": "acme", "defaultModel": "big", '
+                                           '"enabledModels": ["acme/big"]\n}')
+        self.want()
+
+        self.assertEqual(self.blocked(), [])
+
     def test_a_key_written_before_keeps_its_value_and_its_claim(self):
         self.settings_file()
         self.want('small')

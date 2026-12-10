@@ -14,6 +14,7 @@ changes it for good, and taking it out of config.json leaves the file as it is.
 """
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 import tomllib
@@ -127,8 +128,12 @@ def app_plan(home, path, form, app, keys, fills, before, backups, scope=None):
         restores = {key: was[key] for key in unchanged if key in was}
         unsets = [key for key in unchanged if key not in was]
         hidden, why = (), ''
-        if scope:
-            merged = parsed(edited(text, form, {**sets, **filled, **restores}, unsets), form)
+        if scope and {scope.provider, scope.name} & {*sets, *filled}:
+            merged = copy.deepcopy(current)  # not an edit of the text, which a commented file refuses
+            for key, value in {**sets, **filled, **restores}.items():
+                set_dotted(merged, key, value)
+            for key in unsets:
+                del_dotted(merged, key)
             hidden, why = guards.hidden_default(scope, merged, {*sets, *filled})
             sets = {key: value for key, value in sets.items() if key not in hidden}
             filled = {key: value for key, value in filled.items() if key not in hidden}
