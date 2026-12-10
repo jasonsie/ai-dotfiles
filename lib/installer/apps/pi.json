@@ -1,1 +1,4 @@
-{"name": "Pi", "command": "pi", "skills": "~/.agents/skills", "commands": {"path": "~/.pi/agent/prompts", "format": "prompt"}, "rules": "~/.pi/agent/AGENTS.md", "settings": "~/.pi/agent/settings.json", "extensions": {"path": "~/.pi/agent/extensions", "cli": "pi"}, "mcp": {"path": "~/.pi/agent/mcp.json", "format": "json", "key": "mcpServers", "add": ["pi", "mcp", "add", "{name}", "--", "{command}", "{args}"], "remove": ["pi", "mcp", "remove", "{name}"]}}
+{"name": "Pi", "command": "pi", "skills": "~/.agents/skills", "commands": {"path": "~/.pi/agent/prompts", "format": "prompt"}, "rules": "~/.pi/agent/AGENTS.md", "settings": "~/.pi/agent/settings.json", "extensions": {"path": "~/.pi/agent/extensions", "cli": "pi"}, "mcp": {"path": "~/.pi/agent/mcp.json", "format": "json", "key": "mcpServers", "add": ["pi", "mcp", "add", "{name}", "--", "{command}", "{args}"], "remove": ["pi", "mcp", "remove", "{name}"]},
+  "rules_override": {"file": "AGENTS.override.md", "empty_hides": true},
+  "folder": {"variable": "PI_CODING_AGENT_DIR", "path": "~/.pi/agent"},
+  "default_scope": {"provider": "defaultProvider", "name": "defaultModel", "within": "enabledModels"}}
