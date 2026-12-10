@@ -149,6 +149,7 @@ class Plan:
     cloud_features: tuple[str, ...] = ()  # the features named that a cloud session leaves out
     seen: dict = field(default_factory=dict)  # {path to write or remove: on_disk() of it when planned}
     warnings: tuple[str, ...] = ()  # what on this machine would undo a write (guards.py)
+    interrupted: str = 'stopped; nothing written'  # what is true if apply is stopped now; apply keeps it so
 
     @property
     def waits(self):
@@ -651,6 +652,8 @@ def apply(plan, ask=key_at_terminal):
     kept = [(plan.home / record.backup, *contents(plan.home / record.path))
             for record in places + removals if record.backup]
     undo, taken_back, core_undo = [], [], []
+    plan.interrupted = 'stopped while putting back; not everything is as it was' + (
+        f'; backups are in ~/{plan.backups}' if kept else '')  # stands only if the rollback is stopped too
     try:
         if plan.core:
             core.apply(plan.home, plan.core, core_undo)
@@ -696,7 +699,9 @@ def apply(plan, ask=key_at_terminal):
             error.add_note(f'not put back: {", ".join(stuck)}' + (f'; backups kept in ~/{plan.backups}' if kept else ''))
         elif kept:
             shutil.rmtree(plan.home / plan.backups, ignore_errors=True)
+        plan.interrupted = 'stopped; what was written is put back'
         raise
+    plan.interrupted = 'stopped; everything was written'
     if plan.core:
         core.finish(plan.home, plan.core)
     return plan

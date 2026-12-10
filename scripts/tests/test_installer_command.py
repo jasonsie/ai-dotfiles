@@ -82,6 +82,54 @@ class Command(Folders):
         self.assertEqual((1, ['ai-dotfiles: disk full', 'ai-dotfiles: not put back: /somewhere/settings.json']),
                          (status, err.splitlines()))
 
+    def interrupted_while_writing(self, save=None):
+        """A run stopped by Ctrl-C at its second skill file; `save` is what an app puts in the first one first."""
+        write, written = run.write_bytes, []
+
+        def writing(target, data, mode):
+            if target.suffix == '.md' and written:
+                if save:
+                    written[0].write_text(save)
+                raise KeyboardInterrupt
+            write(target, data, mode)
+            if target.suffix == '.md':
+                written.append(target)
+
+        with mock.patch.object(run, 'write_bytes', writing):
+            status, _, err = self.command('run')
+        return status, err.split('\n'), written[0]
+
+    def test_ctrl_c_during_the_wait_says_nothing_was_written(self):
+        self.mine_at_alpha()
+        apply = run.apply
+
+        def interrupt():
+            raise KeyboardInterrupt
+
+        with mock.patch.object(run, 'apply', lambda plan: apply(plan, ask=interrupt)):
+            status, _, err = self.command('run')
+
+        self.assertEqual((130, ['stopped; nothing written']), (status, err.strip().splitlines()))
+
+    def test_ctrl_c_during_the_writes_says_they_are_put_back(self):
+        status, err, first = self.interrupted_while_writing()
+
+        self.assertEqual((130, ['', 'stopped; what was written is put back', '']), (status, err))
+        self.assertFalse(first.exists())
+
+    def test_ctrl_c_during_the_writes_names_what_was_not_put_back(self):
+        status, err, first = self.interrupted_while_writing(save='saved meanwhile')
+
+        self.assertEqual((130, 'stopped; what was written is put back',
+                          f'ai-dotfiles: not put back: {first} (changed during the run)'), (status, err[1], err[2]))
+        self.assertEqual('saved meanwhile', first.read_text())
+
+    def test_a_second_ctrl_c_while_putting_back_does_not_say_it_was(self):
+        with mock.patch.object(run, 'put_back', side_effect=KeyboardInterrupt):
+            status, err, _ = self.interrupted_while_writing()
+
+        self.assertEqual((130, 'stopped while putting back; not everything is as it was'), (status, err[1]))
+
     def test_run_writes_what_the_run_called_directly_writes(self):
         self.command('run')
         written = self.state()
