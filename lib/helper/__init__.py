@@ -1,4 +1,4 @@
-"""helper: the portable helper's run, built beside today's installer (lib/install), which it replaces at the switch.
+"""helper: the installer's run, over a person's folder.
 
   run.plan(person, fetched, home)    the plan: its changes, and the apps absent or left alone; nothing written
   run.apply(plan)                    that plan, written

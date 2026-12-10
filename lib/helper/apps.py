@@ -13,7 +13,6 @@ keeps MCP servers (`path`, `format`, `key`) and, when it has them, the `add` and
 it cannot load. `home` lists the files a person writes for the app (a path from the home folder, a file or a
 folder), which `init` copies into the person's `home/`; the run never writes them for the app. An app the helper
 never writes to holds `left_alone` instead: what the plan says about it.
-Today's installer keeps its own copy of these paths in config/ai-clis.json until the switch.
 """
 from __future__ import annotations
 
