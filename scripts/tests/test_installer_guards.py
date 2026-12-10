@@ -127,24 +127,61 @@ class Hidden(Guarded):
 
         self.assertEqual(self.blocked(), [])
 
-    def test_patterns_written_alone_that_hide_the_files_default_warn_and_are_written(self):
-        self.settings_file(defaultProvider='acme', defaultModel='big')
-        patterns = {'enabledModels': {'enforce': ['acme/small']}}
-        self.write_raw({'apps': {'pi': {'settings': patterns}}, 'plugins': []})
+    HIDDEN = ('Pi: enabledModels leaves out acme/big, the default already in ~/.pi/agent/settings.json, '
+              'so it would be hidden')
 
-        self.assertEqual(list(self.plan().warnings), [
-            'Pi: enabledModels leaves out acme/big, the default already in ~/.pi/agent/settings.json, '
-            'so it would be hidden'])
-        self.assertEqual(self.blocked(), [])
+    def patterns(self, *patterns):
+        self.write_raw({'apps': {'pi': {'settings': {'enabledModels': {'enforce': list(patterns)}}}}, 'plugins': []})
+
+    def warnings(self):
+        return list(self.plan().warnings)
+
+    def test_patterns_that_hide_the_files_default_warn_on_every_run_and_are_written(self):
+        self.settings_file(defaultProvider='acme', defaultModel='big')
+        self.patterns('acme/small')
+
+        self.assertEqual((self.warnings(), self.blocked()), ([self.HIDDEN], []))
         self.apply()
         self.assertEqual(self.settings(), {'defaultProvider': 'acme', 'defaultModel': 'big',
                                            'enabledModels': ['acme/small']})
+        self.assertEqual((self.records(), self.warnings()), ([], [self.HIDDEN]))
 
-    def test_patterns_written_alone_that_take_the_files_default_in_say_nothing(self):
+    def test_a_written_default_hidden_later_by_hand_is_named(self):
+        self.settings_file()
+        self.want()
+        self.apply()
+        self.settings_file(**self.settings(), enabledModels=['acme/small'])
+
+        self.assertEqual((self.records(), self.warnings()), ([], [self.HIDDEN]))
+
+    def test_a_commented_file_with_a_hidden_default_warns(self):
+        (self.home / '.pi/agent').mkdir(parents=True)
+        (self.home / self.FILE).write_text('{\n // mine\n "defaultProvider": "acme", "defaultModel": "big", '
+                                           '"enabledModels": ["acme/small"]\n}')
+        self.want()
+
+        self.assertEqual((self.blocked(), self.warnings()), ([], [self.HIDDEN]))
+
+    def test_an_empty_settings_file_stops_nothing(self):
+        (self.home / '.pi/agent').mkdir(parents=True)
+        (self.home / self.FILE).write_text('  \n')
+        self.patterns('acme/small')
+
+        self.assertEqual(self.warnings(), [])
+        self.apply()
+        self.assertEqual(self.settings(), {'enabledModels': ['acme/small']})
+
+    def test_patterns_that_take_the_files_default_in_say_nothing(self):
         self.settings_file(defaultProvider='acme', defaultModel='big')
-        self.write_raw({'apps': {'pi': {'settings': {'enabledModels': {'enforce': ['acme/*']}}}}, 'plugins': []})
+        self.patterns('acme/*')
 
-        self.assertEqual(list(self.plan().warnings), [])
+        self.assertEqual(self.warnings(), [])
+
+    def test_a_model_with_no_provider_is_neither_blocked_nor_named(self):
+        self.settings_file(enabledModels=['acme/small'])
+        self.write_raw({'apps': {'pi': {'settings': {'defaultModel': {'enforce': 'big'}}}}, 'plugins': []})
+
+        self.assertEqual((self.blocked(), self.warnings()), ([], []))
 
     def test_patterns_that_take_the_default_in(self):
         for pattern in ('acme/big', 'big', 'ACME/*', 'acme/big:high', 'bi', 'ACME/bi', 'Big Model'):

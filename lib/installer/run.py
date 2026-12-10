@@ -446,6 +446,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
             records.append(Record('lock', LOCK, name, lock_change(before, entry)))
     if not records and receipt != new_receipt:
         records.append(Record('receipt', RECEIPT))
+    keys = {app.id: {*wanted.get(app.id, {}), *config.defaults.get(app.id, {})} for app in named}
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
                 new_receipt, backups, frozenset(where.path for app in declared.values() for where in app.reads),
                 search_path, the_core.change, existing_plugins,
@@ -453,7 +454,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 no_rules_file=tuple(app.name for app in named if app.takes_plugins
                                     and 'rules' not in {where.kind for where in app.reads}),
                 cloud_features=cloud_features,
-                warnings=tuple(guards.warnings(home, named, rules, merges)))
+                warnings=tuple(guards.warnings(home, named, rules, merges, keys)))
 
 
 def active_skills(folder, owner_of_item, core_cards, plugins):

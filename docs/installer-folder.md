@@ -277,7 +277,9 @@ that the `enabledModels` the merge leaves does not take in is blocked, with its 
 run applies, since Pi would hide the value. A pattern takes it in as a glob or an exact id of `provider/model` or the
 bare model, in any case, with or without a `:<level>` suffix; one with no glob also matches part of the model, alone or
 after `provider/`, and one with a space is taken as a display name, as Pi's
-fuzzy match may. An `enforce` key taken out of `settings`, or whose app leaves `apps`, is taken out of the file while
+fuzzy match may. A default the file holds that the `enabledModels`
+the merge leaves hides, with nothing blocked, is a warning on every run while `config.json` sets one of those three keys.
+A `defaultModel` with no `defaultProvider` is neither: Pi ignores it. An `enforce` key taken out of `settings`, or whose app leaves `apps`, is taken out of the file while
 it still holds the value the installer
 wrote; one changed since, by the app or the person, is left and listed. A value of the person's that the installer
 replaced comes back when its key leaves; one the file already held is never claimed, so never taken out. The installer names no model: none of its own keys sets one, and the keys

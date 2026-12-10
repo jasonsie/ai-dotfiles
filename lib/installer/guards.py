@@ -3,15 +3,16 @@ variable and default scope are is the app's declaration."""
 from __future__ import annotations
 
 from fnmatch import fnmatchcase
-import json
 import os
 from pathlib import Path
 
+from .settings_file import parse_json, without_comments
 
-def warnings(home, named, rules, merges):
+
+def warnings(home, named, rules, merges, keys):
     """A line for each override file that hides a named app's rules (when `rules`, rules.md, is there to write),
-    each variable that moves a named app's folder away from where the installer writes, and each default that the
-    patterns written by `merges`, the settings records, would hide."""
+    each variable that moves a named app's folder away from where the installer writes, and each default hidden in
+    the settings as `merges`, their records, leaves them (`keys`: {app: the keys config.json sets})."""
     home = Path(home)
     found = []
     for app in named:
@@ -23,7 +24,7 @@ def warnings(home, named, rules, merges):
                     remedy = 'removed' if empty_hides else 'empty or gone'
                     found.append(f'{app.name}: ~/{override.as_posix()} hides ~/{where.path}; '
                                  f'the rules take effect once it is {remedy}')
-        found += newly_hidden(home, app, merges)
+        found += still_hidden(home, app, merges, keys.get(app.id, set()))
         value = os.environ.get(app.folder.variable) if app.folder else None
         if value and expanded(value, home) != (home / app.folder.path).resolve():
             found.append(f'{app.name}: {app.folder.variable} is {value}, but the installer writes ~/{app.folder.path}')
@@ -47,28 +48,34 @@ def hidden_default(scope, data, written):
 
 def left_out(scope, data):
     """The default that `data` names and its patterns do not offer, or ''."""
-    name, patterns = data.get(scope.name), data.get(scope.within)
-    if not name or not patterns:
+    provider, name, patterns = (data.get(key) for key in scope)
+    if not provider or not name or not patterns:  # the app ignores a default with no provider
         return ''
-    full = f'{data[scope.provider]}/{name}' if data.get(scope.provider) else str(name)
-    return '' if any(offers(str(pattern), str(data.get(scope.provider, '')).lower(), str(name).lower()) for pattern in patterns) else full
+    offered = any(offers(str(each), str(provider).lower(), str(name).lower()) for each in patterns)
+    return '' if offered else f'{provider}/{name}'
 
 
-def newly_hidden(home, app, merges):
-    """A line when the run writes `app`'s patterns and no default key, and they hide the default its file already
-    holds: a warning only, since the default is the person's and the patterns are what they asked for."""
+def still_hidden(home, app, merges, keys):
+    """A line when config.json sets one of `app`'s default keys (`keys`) and the settings as `merges` leaves them hide
+    the default, whether this run or something later did it. Nothing blocked: that line has said it already."""
     scope = app.default_scope
-    for record in merges:
-        if not (scope and record.plugin == app.id and record.data):
-            continue
-        file = home / record.path
-        before = json.loads(file.read_text()) if file.is_file() else {}  # a commented file is never written
-        after = json.loads(record.data)
-        kept = all(before.get(key) == after.get(key) for key in (scope.provider, scope.name))
-        full = kept and before.get(scope.within) != after.get(scope.within) and left_out(scope, after)
-        if full:
-            yield (f'{app.name}: {scope.within} leaves out {full}, the default already in ~/{record.path}, '
-                   'so it would be hidden')
+    if not scope or not set(scope) & keys:
+        return
+    where = next(where for where in app.reads if where.kind == 'settings')
+    records = [record for record in merges if record.plugin == app.id and record.path == where.path]
+    if any(record.action == 'blocked' for record in records):
+        return
+    file = home / where.path
+    text = next((record.data.decode() for record in records if record.data),
+                file.read_text() if file.is_file() else '')
+    try:
+        data = parse_json(text)
+    except ValueError:  # comments: read past them, as the merge does
+        data = parse_json(without_comments(text))
+    full = left_out(scope, data)
+    if full:
+        yield (f'{app.name}: {scope.within} leaves out {full}, the default already in ~/{where.path}, '
+               'so it would be hidden')
 
 
 def offers(pattern, provider, name):
