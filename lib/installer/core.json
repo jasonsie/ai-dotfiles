@@ -10,7 +10,7 @@
                        "features/git/open-pr", "features/git/prune-branch", "features/git/push-branch", "features/git/ship-pr"]},
     "herdr-title": {"copy": ["features/herdr-title"], "skills": ["features/herdr-title"]},
     "statusline": {"copy": ["scripts/statusline.ts"]},
-    "upstream-docs": {"copy": ["skills/upstream-docs", "docs/upstream"], "skills": ["skills/upstream-docs"]},
+    "upstream-docs": {"copy": ["features/upstream-docs", "docs/upstream"], "skills": ["features/upstream-docs"]},
     "collect-docs": {"copy": ["skills/collect-docs"], "skills": ["skills/collect-docs"]},
     "herdr": {"copy": ["skills/herdr"], "skills": ["skills/herdr"]},
     "house-style": {"copy": ["skills/house-style"], "skills": ["skills/house-style"]},

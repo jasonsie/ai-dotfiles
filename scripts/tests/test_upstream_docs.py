@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-SCRIPT = ROOT / 'skills/upstream-docs/query.py'
+SCRIPT = ROOT / 'features/upstream-docs/query.py'
 spec = importlib.util.spec_from_file_location('upstream_query', SCRIPT)
 assert spec and spec.loader, SCRIPT
 query = importlib.util.module_from_spec(spec)
