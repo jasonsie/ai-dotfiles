@@ -69,6 +69,22 @@ def tree_checksum(folder):
     return 'sha256-tree:' + digest.hexdigest()
 
 
+def on_disk(path):
+    """What is at `path` now, to compare with what the plan saw: a file's checksum, None when nothing is there."""
+    if path.is_symlink():
+        return f'link:{os.readlink(path)}'
+    if path.is_file():
+        return file_checksum(path.read_bytes())
+    return 'folder' if path.exists() else None
+
+
+def written_by(records):
+    """(the records that write a file, those that remove or restore one); an app's own commands are not among them."""
+    return ([record for record in records
+             if record.action in ('place', 'settings', 'hooks', 'mcp') and record.data],
+            [record for record in records if record.action == 'remove'])
+
+
 def placement(home, path, data, ours):
     """How writing `data` to `path` under `home` stands: NEW, UPDATE, NOT_OURS, CHANGED_HERE, BLOCKED, or None when
     it is there. A link is never written through or backed up, so it blocks."""
@@ -114,6 +130,7 @@ class Plan:
     rules_missing: bool = False  # no rules.md in the person's folder: rules files are neither written nor removed
     no_rules_file: tuple[str, ...] = ()  # the named apps that read no global rules file
     cloud_features: tuple[str, ...] = ()  # the features named that a cloud session leaves out
+    seen: dict = field(default_factory=dict)  # {path to write or remove: on_disk() of it when planned}
 
     @property
     def waits(self):
@@ -445,13 +462,15 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     loose = others_can_reach(Path(person) / RECEIPT)
     if not records and (receipt != new_receipt or loose):
         records.append(Record('receipt', RECEIPT, detail='group or others can reach it; made 0o600' if loose else ''))
+    places, removals = written_by(records)
+    seen = {record.path: on_disk(Path(home) / record.path) for record in places + removals}
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
                 new_receipt, backups, frozenset(where.path for app in declared.values() for where in app.reads),
                 search_path, the_core.change, existing_plugins,
                 rules_missing=bool(rule_reads) and not rules.is_file(),
                 no_rules_file=tuple(app.name for app in named if app.takes_plugins
                                     and 'rules' not in {where.kind for where in app.reads}),
-                cloud_features=cloud_features)
+                cloud_features=cloud_features, seen=seen)
 
 
 def others_can_reach(path):
@@ -578,19 +597,25 @@ def key_at_terminal():
 def apply(plan, ask=key_at_terminal):
     """Write the plan: the backups, every placement and settings file, then the lock and the receipt; on a failure
     everything written goes back. When the plan waits, `ask` is called once first (None: no terminal, no wait); an
-    interrupt there writes nothing."""
+    interrupt there writes nothing. A path to write or remove that no longer holds what the plan saw stops the run:
+    all are checked before the first write, and each again just before its own."""
     blocked = [record.path for record in plan.records if record.detail == BLOCKED]
     if blocked:
         raise RuntimeError(f'{BLOCKED}; nothing written: {", ".join(blocked)}')
     if plan.waits and ask is not None:
         ask()
-    places = [record for record in plan.records
-              if record.action in ('place', 'settings', 'hooks', 'mcp') and record.data]
+    expected = dict(plan.seen)  # follows this run's own writes: two records can write one file
+
+    def unchanged(*paths):
+        changed = [f'~/{path}' for path in paths if on_disk(plan.home / path) != expected[path]]
+        if changed:
+            raise RuntimeError(f'{", ".join(changed)} changed since the plan; run again')
+
+    unchanged(*expected)
+    places, removals = written_by(plan.records)
     commands = [record for record in plan.records if record.steps]
-    removals = [record for record in plan.records if record.action == 'remove']
     kept = [(plan.home / record.backup, *contents(plan.home / record.path))
             for record in places + removals if record.backup]
-    writes = [(plan.home / record.path, record.data, record.mode) for record in places]
     undo, taken_back, core_undo = [], [], []
     try:
         if plan.core:
@@ -600,11 +625,15 @@ def apply(plan, ask=key_at_terminal):
             private_folder(plan.home / plan.backups)
         for target, data, mode in kept:
             write_bytes(target, data, mode)
-        for target, data, mode in writes:
+        for record in places:
+            target = plan.home / record.path
+            unchanged(record.path)
             undo.append(before_writing(target))
-            write_bytes(target, data, mode)
+            write_bytes(target, record.data, record.mode)
+            expected[record.path] = file_checksum(record.data)
         for record in removals:
             target = plan.home / record.path
+            unchanged(record.path)
             undo.append(before_writing(target))
             if record.restore:
                 write_bytes(target, *contents(plan.home / record.restore))

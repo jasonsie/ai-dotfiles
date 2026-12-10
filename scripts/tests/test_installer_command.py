@@ -57,6 +57,21 @@ class Command(Folders):
         self.assertEqual((0, True), (status, out.startswith('nothing to do')), out)
         self.assertIn('// my banner', settings.read_text())
 
+    def test_run_fails_and_names_a_file_changed_since_the_plan(self):
+        render, mine = run.render, self.home / '.claude/skills/alpha/SKILL.md'
+
+        def changed_after_the_plan(plan):
+            mine.parent.mkdir(parents=True)
+            mine.write_text('written meanwhile')
+            return render(plan)
+
+        with mock.patch.object(run, 'render', changed_after_the_plan):
+            status, _, err = self.command('run')
+
+        self.assertEqual((1, ['ai-dotfiles: ~/.claude/skills/alpha/SKILL.md changed since the plan; run again']),
+                         (status, err.splitlines()))
+        self.assertEqual('written meanwhile', mine.read_text())
+
     def test_run_writes_what_the_run_called_directly_writes(self):
         self.command('run')
         written = self.state()
