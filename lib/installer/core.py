@@ -136,6 +136,7 @@ def what_to_copy(names):
 
 
 def files_to_copy(source, copies, left_out):
+    seen = set()  # a feature's folder holds the base's statusline.py too
     for path in copies:
         top = Path(source) / path
         if not top.exists():
@@ -143,7 +144,8 @@ def files_to_copy(source, copies, left_out):
         found = [top] if top.is_file() else sorted(each for each in top.rglob('*') if each.is_file())
         for each in found:
             inside = each.relative_to(source).as_posix()
-            if inside not in left_out and not LEFT_OUT & set(Path(inside).parts):
+            if inside not in left_out and inside not in seen and not LEFT_OUT & set(Path(inside).parts):
+                seen.add(inside)
                 yield inside, each
 
 
