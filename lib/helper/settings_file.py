@@ -1,7 +1,7 @@
 """A settings file's text, changed key by key: every key not named stays as it was.
 
 A key is a dotted path into JSON; in TOML it is a top-level key, or `table.key` inside that table, edited line by
-line so the file's comments and layout stay. Shared by today's installer (lib/install/settings.py) and the helper.
+line so the file's comments and layout stay.
 """
 import json
 import re

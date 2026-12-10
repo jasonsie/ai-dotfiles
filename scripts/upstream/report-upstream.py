@@ -27,7 +27,9 @@ WORKSPACE = Path(__file__).resolve().parents[2]
 CATALOGS = 'docs/upstream/catalogs.json'
 PAGES = ('docs/upstream', f':!{CATALOGS}', ':!docs/upstream/INDEX.md', ':!docs/upstream/*/MIRROR-INDEX.*')  # git pathspec: the mirrored pages only
 LOCK = WORKSPACE / 'skills/skills.lock'
-MANAGED = WORKSPACE / 'config/cli-settings.json'
+# Settings keys of the CLIs: a change to a page that names one is worth a look.
+WATCHED_KEYS = ('approval_policy', 'sandbox_mode', 'enableTerminalSandbox', 'skipDangerousModePermissionPrompt',
+                'statusLine', 'tui.status_line')
 COLLECTIONS = (
     'addyosmani/agent-skills',
     'affaan-m/everything-claude-code',
@@ -48,10 +50,6 @@ def git(*args):
 
 def gh_json(path):
     return json.loads(subprocess.run(['gh', 'api', path], check=True, capture_output=True, text=True).stdout)
-
-
-def managed_keys(managed):
-    return sorted({key for cli, spec in managed.items() if cli != 'version' for group in spec.values() for key in group})
 
 
 def terms_in(lines, keys, fixed=FIXED_TERMS):
@@ -163,7 +161,6 @@ def section_skills(lock, added):
 
 
 def report():
-    keys = managed_keys(json.loads(MANAGED.read_text()))
     files = parse_diff(git('diff', '--cached', '--unified=0', '--', *PAGES))
     counts = page_counts(git('diff', '--cached', '--name-status', '--', *PAGES))
     try:
@@ -174,7 +171,7 @@ def report():
     after = json.loads(path.read_text())['collections'] if path.is_file() else {}
     lock = json.loads(LOCK.read_text())
     out = ['## Upstream refresh', '', '### Pages', '', *section_pages(counts), '',
-           '### Changes that touch this setup', '', *section_setup(files, keys), '',
+           '### Changes that touch this setup', '', *section_setup(files, WATCHED_KEYS), '',
            '### Skills', '', *section_skills(lock, new_skills(before, after)), '']
     return '\n'.join(out)
 

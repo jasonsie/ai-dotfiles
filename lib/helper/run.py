@@ -41,7 +41,6 @@ UPDATE = 'update'
 NOT_OURS = 'not ours'
 CHANGED_HERE = 'changed on this machine since the last run'
 BLOCKED = 'a link, a file or a folder in the way'
-LINKED = cloud.LINKED
 REPLACED = (NOT_OURS, CHANGED_HERE)  # backed up first, and the run waits for a key when a terminal is attached
 
 
@@ -73,8 +72,6 @@ def placement(home, path, data, ours):
     """How writing `data` to `path` under `home` stands: NEW, UPDATE, one of REPLACED, BLOCKED, or None when it is
     there. A link is never written through or backed up, so it blocks."""
     target = Path(home) / path
-    if cloud.replaced_link(home, path):
-        return LINKED
     if through_link(home, target.parent):
         return BLOCKED
     parent = target.parent
@@ -272,7 +269,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         backup = f'{backups}/{target}' if state in REPLACED else ''
         if state is not None:
             places.append(Record('place', target, source, state, data, mode, tuple(owners), backup))
-        if state in (NEW, LINKED, UPDATE, *REPLACED) or (state is None and (target in ours or claim_equal)):
+        if state in (NEW, UPDATE, *REPLACED) or (state is None and (target in ours or claim_equal)):
             # The first backup is the person's own file from before the helper; a removal restores it.
             kept = previous.get(target, {}).get('backup') or backup
             files[target] = {'checksum': file_checksum(data), 'apps': owners, **({'backup': kept} if kept else {})}
@@ -579,17 +576,12 @@ def apply(plan, ask=key_at_terminal):
     kept = [(plan.home / record.backup, *contents(plan.home / record.path))
             for record in places + removals if record.backup]
     writes = [(plan.home / record.path, record.data, record.mode) for record in places]
-    undo, taken_back, core_undo, unlinked = [], [], [], []
+    undo, taken_back, core_undo = [], [], []
     try:
         if plan.core:
             core.apply(plan.home, plan.core, core_undo)
         for target, data, mode in kept:
             write_bytes(target, data, mode)
-        for record in places:
-            link = cloud.replaced_link(plan.home, record.path)
-            if link:
-                unlinked.append((link, os.readlink(link)))
-                link.unlink()
         for target, data, mode in writes:
             undo.append(before_writing(target))
             write_bytes(target, data, mode)
@@ -614,7 +606,6 @@ def apply(plan, ask=key_at_terminal):
         # Every path and command is tried: one that cannot be put back must not keep the others from it.
         stuck = [' '.join(back) for back in reversed(taken_back) if not ran(plan, back)]
         stuck += [str(target) for target, before in reversed(undo) if not put_back(target, before)]
-        stuck += [str(link) for link, was in unlinked if not cloud.relinked(link, was)]
         for step in reversed(core_undo):
             step()
         if stuck:
