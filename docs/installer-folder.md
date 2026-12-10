@@ -259,35 +259,34 @@ writes, since the app then reads none of it there. A warning is a line at the en
 `warning  Codex: CODEX_HOME is /elsewhere, but the installer writes ~/.codex`: it neither makes the plan non-empty
 nor changes `check`'s exit code.
 
-An app's `settings` holds the keys merged into that app's settings file: Claude Code `~/.claude/settings.json`,
-Codex `~/.codex/config.toml`, Pi `~/.pi/agent/settings.json`, Antigravity `~/.gemini/antigravity-cli/settings.json`,
-Gemini CLI `~/.gemini/settings.json` (`gemini/reference/configuration.md`), Copilot CLI `~/.copilot/settings.json`
-(`cli-config-dir-reference.md`; it may hold comments).
-Only the keys of an app that is on are merged. A key is a dotted path, `statusLine` or `permissions.defaultMode`; in Codex's
-TOML it is a top-level key or `table.key`, and its value is a plain value or a list of them. Each key is written in the file's own
-format and every other key stays as it was; a missing file is created with the named keys only. An app with no key
-named has its file left unread. A JSON file with comments is read past them, and keys it already holds need no write,
-so it stays as it is; a key that needs a write is one blocked line that names the comments, since a write would lose
-them (TOML edits keep them). A file that does not parse, or holds a value the installer cannot take out (TOML written
-across lines), is never written, and the plan says so. A settings, MCP or hook file the installer creates is
-`0o600`; one already there keeps its mode. An `enforce` key is put back on each run, whatever the file holds. A
-`default` key is written only while the file lacks it and is never claimed: from then on it is the app's, so `/model` changes it for good, and taking it
-out of `config.json`, or turning an `enforce` key into a `default` one, leaves the file as it is. A key holds its value when the file's equals it or, for an
-object, holds each field named: a field the app adds on its own, as Antigravity adds `"enabled": true` to its
-status line, is no difference, so it makes no plan, and a write keeps it. A merge does not wait. A Pi `defaultModel`
-that the `enabledModels` the merge leaves does not take in is blocked, with its `defaultProvider`, and the rest of the
-run applies, since Pi would hide the value. A pattern takes it in as a glob or an exact id of `provider/model` or the
-bare model, in any case, with or without a `:<level>` suffix; one with no glob also matches part of the model, alone or
-after `provider/`, and one with a space is taken as a display name, as Pi's
-fuzzy match may. A default the file holds that the `enabledModels`
-the merge leaves hides, with nothing blocked, is a warning on every run while `config.json` sets one of those three keys.
-A `defaultModel` with no `defaultProvider` is neither: Pi ignores it. An `enforce` key taken out of `settings`, or whose app leaves `apps`, is taken out of the file while
-it still holds the value the installer
-wrote; one changed since, by the app or the person, is left and listed. A value of the person's that the installer
-replaced comes back when its key leaves; one the file already held is never claimed, so never taken out. The installer names no model: none of its own keys sets one, and the keys
-that record consent to a permission dialog are left to the apps. A key's value is always wrapped, so a value
-that is itself an object, such as a status line, is never mistaken for the wrapper; a bare value, both modes or
-another mode is refused, and the error names the key.
+An app's `settings` holds the keys merged into that app's settings file: Claude Code `~/.claude/settings.json`, Codex
+`~/.codex/config.toml`, Pi `~/.pi/agent/settings.json`, Antigravity `~/.gemini/antigravity-cli/settings.json`, Gemini
+CLI `~/.gemini/settings.json` (`gemini/reference/configuration.md`), Copilot CLI `~/.copilot/settings.json`
+(`cli-config-dir-reference.md`; it may hold comments). Only the keys of an app that is on are merged. A key is a dotted
+path, `statusLine` or `permissions.defaultMode`; in Codex's TOML it is a top-level key or `table.key`, and its value is
+a plain value or a list of them. Each key is written in the file's own format and every other key stays as it was; a
+missing file is created with the named keys only. An app with no key named has its file left unread. A JSON file with
+comments is read past them, and keys it already holds need no write, so it stays as it is; a key that needs a write is
+one blocked line that names the comments, since a write would lose them (TOML edits keep them). A file that does not
+parse, or holds a value the installer cannot take out (TOML written across lines), is never written, and the plan says
+so. A settings, MCP or hook file the installer creates is `0o600`; one already there keeps its mode. An `enforce` key is
+put back on each run, whatever the file holds. A `default` key is written only while the file lacks it and is never
+claimed: from then on it is the app's, so `/model` changes it for good, and taking it out of `config.json`, or turning
+an `enforce` key into a `default` one, leaves the file as it is. A key holds its value when the file's equals it or, for
+an object, holds each field named: a field the app adds on its own, as Antigravity adds `"enabled": true` to its status
+line, is no difference, so it makes no plan, and a write keeps it. A merge does not wait. A Pi `defaultModel` that the
+`enabledModels` the merge leaves does not take in is blocked, with its `defaultProvider`, and the rest of the run
+applies, since Pi would hide the value. A pattern takes it in as a glob or an exact id of `provider/model` or the bare
+model, in any case, with or without a `:<level>` suffix; one with no glob also matches part of the model, alone or after
+`provider/`, and one with a space is taken as a display name, as Pi's fuzzy match may. A default the file holds that the
+`enabledModels` the merge leaves hides, with nothing blocked, is a warning on every run while `config.json` sets one of
+those three keys. A `defaultModel` with no `defaultProvider` is neither: Pi ignores it. An `enforce` key taken out of
+`settings`, or whose app leaves `apps`, is taken out of the file while it still holds the value the installer wrote; one
+changed since, by the app or the person, is left and listed. A value of the person's that the installer replaced comes
+back when its key leaves; one the file already held is never claimed, so never taken out. The installer names no model:
+none of its own keys sets one, and the keys that record consent to a permission dialog are left to the apps. A key's
+value is always wrapped, so a value that is itself an object, such as a status line, is never mistaken for the wrapper;
+a bare value, both modes or another mode is refused, and the error names the key.
 
 `mcp` names each server once: a name of letters, digits, `-` and `_`, its `command`, its `args` and optionally
 `apps`, the app ids it goes to. Every app that is on, or each one `apps` names, gets it: through the app's own
@@ -346,10 +345,12 @@ only, such as `.claude-plugin/`, `prompts/`, `rules/` or a root `hooks.json`, is
 ## `home/`, files copied path for path
 
 `home/` in your folder mirrors your home folder path for path: `home/.config/ghostty/config` becomes
-`~/.config/ghostty/config`. Each file is copied, a real file with its own mode and never a link; nothing is
-renamed or generated, and what is not in the tree, such as the logs and sockets beside a config file, is never
-touched. A file that already equals its source is left as it is, and the receipt records it as claimed. Files go
-to their paths whether or not the app is installed.
+`~/.config/ghostty/config`. Each file is copied, a real file and never a link. It takes its source's mode whenever the
+installer writes it (its content changed), so a mode change alone in `home/` is not carried to the machine; onto a file
+already there, group and others get no permission that file did not give them. Nothing is renamed or generated, and what
+is not in the tree, such as the logs and sockets beside a config file, is never touched. A file that already equals its
+source is left as it is, and the receipt records it as claimed. Files go to their paths whether or not the app is
+installed.
 
 A claimed file was yours before the first run. Its first replacement is backed up and waited for. Taken out of
 `home/` unchanged, it stays where it is; taken out after a replacement, your original comes back.
@@ -422,16 +423,16 @@ your settings files. An example:
 | `home.files.<path>` | The files copied from `home/`, with the same `checksum` and `backup` as a plugin's files (`apps` is empty); `claimed` marks one that was already there and no run has written. |
 | `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 
-A file the receipt names, still holding what the installer wrote, is replaced with no question. Two other kinds of
-file in the way are replaced too, after a backup: one the receipt does not name, and one changed on this machine since
-the last run. The plan names each with its backup. When a terminal is attached, the run then waits for one key after
-the whole plan: Enter goes on, Ctrl-C stops and nothing is written, not even a backup. With no terminal it never
-waits, and no flag changes any of this. Backups go in `~/.local/state/ai-dotfiles/installer/backups/<time>/`, path for
-path, never in the person's folder, in folders of mode `0o700`. A link, or a folder where a file goes, stops the run,
-and nothing is written: the installer never writes through a link. A file that already holds what the installer would
-write is left as it is, and the receipt names it only if the installer wrote it before or it matches a file in
-`home/`. When two plugins hold a skill of one name, the earlier plugin in `config.json` places the whole skill (see
-Name clashes).
+A file the receipt names, still holding what the installer wrote, is replaced with no question. Two other kinds of file
+in the way are replaced too, after a backup: one the receipt does not name, and one changed on this machine since the
+last run. The plan names each with its backup. When a terminal is attached, the run then waits for one key after the
+whole plan: Enter goes on, Ctrl-C stops and nothing is written, not even a backup. With no terminal it never waits, and
+no flag changes any of this. Backups go in `~/.local/state/ai-dotfiles/installer/backups/<time>/`, path for path, never
+in the person's folder; `backups/` and each `<time>/` folder are `0o700`. A link, or a folder where a file goes, stops
+the run, and nothing is written: the installer never writes through a link. A file that already holds what the installer
+would write is left as it is, and the receipt names it only if the installer wrote it before or it matches a file in
+`home/`. When two plugins hold a skill of one name, the earlier plugin in `config.json` places the whole skill (see Name
+clashes).
 
 The machine follows the folder. A file the receipt lists that this run does not place, because its plugin or its app
 left `config.json` or a new release dropped it, is removed, and the lock loses a plugin no longer named. A file that

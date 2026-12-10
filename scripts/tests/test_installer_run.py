@@ -1843,7 +1843,8 @@ class Mcp(Folders):
 class PrivateModes(Folders):
     """The files that can hold a person's secrets are theirs alone (#324)."""
 
-    CREATED = ('.claude/settings.json', '.codex/config.toml', '.codex/hooks.json', '.pi/agent/mcp.json')
+    CREATED = ('.claude/settings.json', '.codex/config.toml', '.codex/hooks.json', '.pi/agent/mcp.json',
+               '.pi/agent/settings.json', '.gemini/antigravity-cli/settings.json', '.gemini/config/mcp_config.json')
     BACKUPS = '.local/state/ai-dotfiles/installer/backups'
 
     def mode(self, path):
@@ -1859,7 +1860,8 @@ class PrivateModes(Folders):
     def configure(self):
         self.write_raw({'apps': {'claude-code': {'settings': {'model': {'enforce': 'opus'}}},
                                  'codex': {'settings': {'approval_policy': {'enforce': 'on-request'}}},
-                                 'pi': {}},
+                                 'pi': {'settings': {'theme': {'enforce': 'dark'}}},
+                                 'antigravity': {'settings': {'colorScheme': {'enforce': 'dark'}}}},
                         'plugins': [], 'features': ['small-commits'], 'mcp': {'context7': {'command': 'npx'}},
                         'installer': {'source': 'github:jasonsie/ai-dotfiles', 'version': '1.4.0'}})
         self.apply()
@@ -1871,7 +1873,7 @@ class PrivateModes(Folders):
         self.assertEqual((self.person / '.local/installed.json').stat().st_mode & 0o777, 0o600)
 
     def test_a_file_already_there_keeps_its_mode(self):
-        for mode in (0o644, 0o600):
+        for mode in (0o644, 0o640, 0o600):
             with self.subTest(oct(mode)):
                 shutil.rmtree(self.home)
                 shutil.rmtree(self.person / '.local', ignore_errors=True)
@@ -1882,6 +1884,19 @@ class PrivateModes(Folders):
                 self.assertEqual([path for path in self.CREATED if (self.home / path).read_bytes() == before[path]], [],
                                  'each was rewritten')
                 self.assertEqual({path: self.mode(path) for path in self.CREATED}, dict.fromkeys(self.CREATED, mode))
+
+    def test_a_receipt_others_can_read_is_made_the_persons_alone_when_nothing_else_changes(self):
+        self.configure()
+        receipt = self.person / '.local/installed.json'
+        receipt.chmod(0o644)
+
+        self.assertEqual([(r.action, r.path) for r in self.records()], [('receipt', '.local/installed.json')])
+        self.assertIn('receipt  .local/installed.json (group or others can reach it; made 0o600)',
+                      run.render(self.plan()).split('\n'))
+        self.assertEqual(receipt.stat().st_mode & 0o777, 0o644, 'a plan writes nothing')
+        self.apply()
+        self.assertEqual(receipt.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.records(), [])
 
     def test_the_backup_folders_are_the_persons_alone(self):
         (self.home / self.BACKUPS).mkdir(parents=True)
@@ -2731,6 +2746,31 @@ class Home(Folders):
         self.assertFalse(any(path.is_symlink() for path in self.home.rglob('*')))
         self.assertEqual(self.on_machine('.local/bin/hello').stat().st_mode & 0o777, 0o755)
         self.assertEqual(self.on_machine(self.NVIM).stat().st_mode & 0o777, 0o600)
+
+    def test_an_update_of_a_copy_made_private_stays_private(self):
+        self.apply()
+        self.on_machine(self.NVIM).chmod(0o600)
+        self.put(self.NVIM, 'vim.o.number = false\n')
+        self.apply()
+        self.assertEqual(self.on_machine(self.NVIM).read_text(), 'vim.o.number = false\n')
+        self.assertEqual(self.on_machine(self.NVIM).stat().st_mode & 0o777, 0o600)
+
+    def test_a_private_file_not_ours_is_replaced_and_stays_private(self):
+        self.on_machine(self.NVIM, 'mine\n').chmod(0o600)
+        plan = self.plan()
+        backup = next(r.backup for r in plan.records if r.path == self.NVIM)
+        run.apply(plan, ask=None)
+        self.assertEqual(self.on_machine(self.NVIM).stat().st_mode & 0o777, 0o600)
+        self.assertEqual((self.home / backup).stat().st_mode & 0o777, 0o600)
+
+    def test_a_copy_follows_its_source_for_the_owner_and_widens_nothing_for_others(self):
+        for there, source, want in ((0o640, 0o644, 0o640), (0o600, 0o755, 0o700), (0o755, 0o644, 0o644),
+                                    (0o644, 0o755, 0o744)):
+            with self.subTest(there=oct(there), source=oct(source)):
+                self.on_machine(self.NVIM, 'mine\n').chmod(there)
+                self.put(self.NVIM, f'-- {there:o}\n').chmod(source)
+                self.apply()
+                self.assertEqual(self.on_machine(self.NVIM).stat().st_mode & 0o777, want)
 
     def test_a_link_in_home_is_left_and_named(self):
         (self.person / 'home/.config/linked').symlink_to(self.person / 'home' / self.GHOSTTY)
