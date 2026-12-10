@@ -163,8 +163,9 @@ a query, a hash route, and a header value that holds an address, such as a CSP `
 GitHub `ghp_`, Slack `xox`, Stripe `sk_live_`), in any case; a long opaque token (24 or more URL-safe
 characters mixing letters and digits in both cases, base64 with `+` or `=`, or 32 or more hex digits),
 also when percent-encoded; and the value of a parameter named `token`, `session`, `sid`, `sig`, `key`,
-`auth`, `code`, `state`, `x-amz-credential` and the like. A path segment becomes `<token>` and the rest
-of the path stays; so does a part after `;`, `=` or `:` (`;jsessionid=<token>`). A UUID with dashes, a
+`auth`, `code`, `state`, `x-amz-credential`, `jsessionid`, `phpsessid`, `aspsessionid…` and the like
+(also as `;name=value` in a path). A path segment becomes `<token>` and the rest of the path stays; so
+does a part after `;`, `=` or `:` (`share:<token>`). A UUID with dashes, a
 slug and a hashed file name are ids and stay; a UUID without dashes (32 hex digits) is blanked. A
 query or fragment value that is a path or an `http(s)` URL is read the same way, and kept as written
 when nothing is removed. A fourth address nested inside three is blanked whole.

@@ -26,7 +26,7 @@ URL_HEADERS = {'content-security-policy', 'content-security-policy-report-only',
                'link', 'location', 'refresh', 'content-location', 'nel'}  # values that hold addresses
 URL_IN_TEXT = re.compile(r'https?://[^\s\'"<>]+')
 URL_IN_HEADER = re.compile(r'https?://[^\s;,\'"<>]+')  # a header value's `;` and `,` separate its parts
-SECRET_PARAMS = re.compile(r'(access_|id_|refresh_)?token|code|state|sid|nonce|_?csrf|xsrf|api_?key|key|signature|sig'
+SECRET_PARAMS = re.compile(r'(access_|id_|refresh_)?token|code|state|sid|jsessionid|phpsessid|session_id|aspsessionid\w*|nonce|_?csrf|xsrf|api_?key|key|signature|sig'
                            r'|password|passwd|pass|secret|session(id)?|auth|jwt|ticket'
                            r'|client_id|client[-_]request[-_]id|code_(?:challenge|verifier)|login_hint|id_token_hint|assertion|client_assertion'
                            r'|saml(?:request|response)|relaystate|x[-_](?:amz|goog)[-_](?:credential|security[-_]token)', re.I)  # an OAuth or SAML sign-in address's own values
@@ -60,7 +60,7 @@ def url(address: str, depth: int = 0) -> str:
     netloc = parts.hostname or ''
     if port:
         netloc += f':{port}'  # '*' too: a CSP source's any-port
-    path = '/'.join(blank_tokens(segment, TOKEN_MARK) for segment in parts.path.split('/'))
+    path = '/'.join(blank_tokens(segment, TOKEN_MARK) for segment in matrix_names(parts.path).split('/'))
     return urlunsplit((parts.scheme, netloc, path, query, fragment))  # user:password@ dropped
 
 
@@ -69,10 +69,13 @@ def redact_fragment(fragment: str, depth: int = 0) -> str:
     route, mark, query = fragment.partition('?')
     if '=' in (route if mark else fragment) and not matrix_route(route):
         return redact_params(fragment, depth)
-    if matrix_route(route):
-        route = MATRIX_PARAM.sub(lambda p: f';{p[1]}={SECRET}' if secret_param(p[1]) else p[0], route)
-    route = '/'.join(blank_tokens(segment, TOKEN_MARK) for segment in route.split('/'))
+    route = '/'.join(blank_tokens(segment, TOKEN_MARK) for segment in matrix_names(route).split('/'))
     return route + mark + redact_params(query, depth)
+
+
+def matrix_names(path: str) -> str:
+    """Each `;name=value` of a path whose name is secret, blanked as a query parameter of that name is."""
+    return MATRIX_PARAM.sub(lambda p: f';{p[1]}={SECRET}' if secret_param(p[1]) else p[0], path)
 
 
 def matrix_route(route: str) -> bool:

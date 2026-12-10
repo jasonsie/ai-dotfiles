@@ -241,6 +241,24 @@ class NestingReport(unittest.TestCase):
         self.assertLess(len((run.folder / 'evidence.json').read_text()), 200_000)
 
 
+class SessionIds(unittest.TestCase):
+    def test_a_session_id_parameter_is_blanked_by_name_whatever_its_case(self):
+        for name in ('jsessionid', 'JSESSIONID', 'PHPSESSID', 'sid', 'sessionid', 'session_id', 'ASPSESSIONIDQSBCTDRS'):
+            with self.subTest(name):
+                self.assertEqual(redact.url(f'{H}/x?{name}=short1&p=2'), f'{H}/x?{name}=<redacted>&p=2')
+
+    def test_a_session_id_after_a_semicolon_in_a_path_or_route_is_blanked_by_name(self):
+        for address, shown in ((f'{H}/cart;jsessionid=node01abcdefgh/view', f'{H}/cart;jsessionid=<redacted>/view'),
+                               (f'{H}/a;v=1;PHPSESSID=abc?p=2', f'{H}/a;v=1;PHPSESSID=<redacted>?p=2'),
+                               (f'{H}/#/cart;jsessionid=node01abcdefgh', f'{H}/#/cart;jsessionid=<redacted>')):
+            with self.subTest(address):
+                self.assertEqual(redact.url(address), shown)
+
+    def test_names_that_only_hold_sid_stay(self):
+        address = f'{H}/x;side=left;inside=2?sidebar=open&side=l&inside=1&outsideid=4'
+        self.assertEqual(redact.url(address), address)
+
+
 class MatrixRoutes(unittest.TestCase):
     def test_a_matrix_route_with_a_query_is_read_as_a_route(self):
         self.assertEqual(redact.url(f'{H}/#/s;k={TOKEN}?tab=2'), f'{H}/#/s;k=<token>?tab=2')
