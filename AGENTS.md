@@ -14,8 +14,8 @@ Every CLI reads this file as the project's instructions; there is no `CLAUDE.md`
 | `config/cli-settings.json` | Per-CLI `enforce` keys (safety settings, the status line) and `default` keys (model choices, permission-dialog consent) | `lib/install/settings.py` |
 | `config/mcp-servers.json` | Shared MCP servers | `lib/install/mcp.py` |
 | `config/plugins.json` | The plugin list: each plugin's GitHub source, pin (exact version) and target CLIs; daily-log, the daily logger's command, writer and session reader, is one ([daily-log plugin](https://github.com/jasonsie/daily-log-plugin)) | `lib/install/plugins.py` |
-| `config/cloud.json` | The skills cloud sessions leave out, each with the reason | `scripts/cloud_session.py` (links the rest in a cloud session) |
-| `scripts/cloud/` | A cloud environment's setup: `environment.sh`, pasted on claude.ai, clones this repo and runs `setup.sh` (`install.sh --cloud`, the plugins at their pins, and the hook by which a session with `AI_DOTFILES_FOLDER` set runs the helper on that folder) | the cloud environment |
+| `config/cloud.json` | The skills cloud sessions leave out, each with the reason, and the plugins a cloud environment clones, each at its pin | `lib/helper/cloud.py` (the skills), `scripts/cloud/setup.sh` (the plugins) |
+| `scripts/cloud/` | A cloud environment's setup: `environment.sh`, pasted on claude.ai, clones this repo and runs `setup.sh` (the `ai-dotfiles` command, `config/cloud.json`'s plugins at their pins, and the hook by which a session with `AI_DOTFILES_FOLDER` set runs the helper on that folder, which brings rules, settings and skills) | the cloud environment |
 | `.claude/settings.json` | The hooks a cloud session on this repo runs ("Cloud sessions" in how-it-works) | the cloud session |
 | `config/upstream-docs.json` | The documentation sources mirrored for agents: each CLI's docs, Google's and Meta's style and docs-writing guides, a `when` label per page | `scripts/upstream/sync-upstream.py` (weekly workflow) |
 | `skills/` | Shared skills; `skills.lock` pins adapted upstream skills | `lib/install/skills.py` |
@@ -71,7 +71,7 @@ one module in `lib/install/` and one line in `steps.py`. `docs/` holds `how-it-w
 - A skill a cloud session cannot run (it needs the Mac, or a GitHub call the cloud refuses)
   gets its reason in `config/cloud.json`.
 - Keep `config/`, `lib/` and `scripts/` free of machine paths (`/Users/<name>`, `/opt/homebrew`);
-  the healthcheck enforces this.
+  a test enforces this.
 - No credentials in this repo. Per-project rules belong to each project, not here.
 - A new adapted skill or docs source gets a row in `THIRD-PARTY-NOTICES.md` and, for a new
   license, its text in `LICENSES/`.
@@ -84,8 +84,6 @@ one module in `lib/install/` and one line in `steps.py`. `docs/` holds `how-it-w
 ```bash
 python3 scripts/run_tests.py                       # Python 3.11+
 shellcheck install.sh scripts/*.sh scripts/cloud/*.sh scripts/ai-dotfiles
-bash scripts/install.sh --dry-run                  # expect 0 changes on a configured Mac
-bash scripts/healthcheck.sh
 ```
 
 ## Agent skills
