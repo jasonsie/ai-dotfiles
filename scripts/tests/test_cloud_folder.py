@@ -41,9 +41,6 @@ class CloudFolder(unittest.TestCase):
             shutil.copytree(ROOT / folder, self.checkout / folder, ignore=shutil.ignore_patterns('__pycache__'))
         for file in ('package.json', 'install.sh'):
             shutil.copy2(ROOT / file, self.checkout / file)
-        shutil.rmtree(self.checkout / 'lib/install', ignore_errors=True)  # neither step needs the old installer
-        for file in ('ai-clis.json', 'cli-settings.json', 'plugins.json', 'mcp-servers.json', 'global-agents.md'):
-            (self.checkout / 'config' / file).unlink(missing_ok=True)
         self.home, self.clone = self.temp / 'root', self.temp / 'my-folder'
         self.home.mkdir()
         stubs = self.temp / 'stubs'  # no plugin of config/cloud.json is cloned: its git fails

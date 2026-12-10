@@ -1225,6 +1225,18 @@ class Settings(Folders):
     def settings_file(self, app):
         return self.home / self.FILES[app]
 
+    def test_a_linked_settings_file_is_blocked_and_never_written_through(self):
+        theirs = self.person / 'theirs.json'
+        theirs.write_text('{}')
+        self.settings_file('claude-code').parent.mkdir(parents=True)
+        self.settings_file('claude-code').symlink_to(theirs)
+        self.want({'claude-code': {'effortLevel': 'high'}})
+
+        [blocked] = [record for record in self.plan().records if record.action == 'blocked']
+        self.assertEqual(('.claude/settings.json', True), (blocked.path, 'a link' in blocked.detail))
+        self.apply()
+        self.assertEqual('{}', theirs.read_text())
+
     def test_keys_land_in_each_apps_format_and_the_other_keys_stay(self):
         for app, text in (('claude-code', '{"theme": "dark"}'), ('pi', '{"theme": "light"}'),
                           ('antigravity', '{"telemetry": false}'), ('codex', '# mine\nmodel = "m"\n')):
@@ -1616,6 +1628,16 @@ class Mcp(Folders):
                 self.assertEqual(self.records(), [])
         self.assertFalse((self.home / '.npx-ran').exists(), 'no server package is fetched or started')
 
+    def test_claude_code_adds_and_removes_a_server_in_user_scope(self):
+        self.install('claude-code')
+        self.want({'context7': self.SERVER}, 'claude-code')
+        self.apply()
+        self.want({}, 'claude-code')
+        self.apply()
+
+        changes = [call for call in self.calls() if call[1:3] in (['mcp', 'add'], ['mcp', 'remove'])]
+        self.assertEqual([call[1:5] for call in changes], [['mcp', 'add', '-s', 'user'], ['mcp', 'remove', '-s', 'user']])
+
     def test_gemini_and_copilot_are_called_in_their_own_command_forms(self):
         for app in ('gemini', 'copilot'):
             self.install(app)
@@ -1881,6 +1903,18 @@ class Core(Folders):
         self.apply()
         shutil.move(self.person, self.person.with_name('moved'))
         self.assertIn('missing trailer', self.send_commit())
+
+    def test_a_linked_hook_file_is_blocked_and_never_written_through(self):
+        theirs = self.person / 'theirs.json'
+        theirs.write_text('{}')
+        (self.home / '.codex').mkdir()
+        (self.home / '.codex/hooks.json').symlink_to(theirs)
+        self.name_features('small-commits', apps=('codex',))
+
+        [blocked] = [record for record in self.plan().records if record.action == 'blocked']
+        self.assertEqual(('.codex/hooks.json', True), (blocked.path, 'a link' in blocked.detail))
+        self.apply()
+        self.assertEqual('{}', theirs.read_text())
 
     def test_a_new_version_replaces_the_folder(self):
         self.name_features('small-commits')

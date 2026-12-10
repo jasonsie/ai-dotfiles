@@ -6,7 +6,7 @@ import unittest
 from support import ROOT
 
 sys.path.insert(0, str(ROOT / 'lib/helper'))
-from settings_file import merge_toml  # noqa: E402
+from settings_file import merge_toml, set_dotted  # noqa: E402
 
 CODEX = {'approval_policy': 'on-request', 'sandbox_mode': 'workspace-write', 'model': 'm'}
 
@@ -59,6 +59,13 @@ command = "x"
         self.assertTrue(added.endswith('\n[tui]\nstatus_line = ["current-dir", "git-branch"]\n'))
         with self.assertRaisesRegex(ValueError, 'one table deep'):
             merge_toml('', {'a.b.c': True})
+
+
+class DottedTest(unittest.TestCase):
+    def test_a_scalar_on_the_way_to_a_key_becomes_an_object(self):
+        data = {'tui': 'plain', 'kept': 1}
+        set_dotted(data, 'tui.status_line', ['model'])
+        self.assertEqual(data, {'tui': {'status_line': ['model']}, 'kept': 1})
 
 
 if __name__ == '__main__':
