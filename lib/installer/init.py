@@ -42,9 +42,9 @@ def init(person, home, path=None, source=core.SOURCE):
         raise ConfigError(f'{CONFIG} is already here; init writes a new folder only')
     package = json.loads((Path(source) / 'package.json').read_text())
     found = found_apps(home, path)
-    config = json.loads((starter / CONFIG).read_text())
-    config |= {'installer': {'source': package['repository'], 'version': package['version']},
-               'apps': {app.id: {} for app in found}, 'features': list(core.CORE['features']), 'pipe': list(DEFAULT)}
+    config = {'installer': {'source': package['repository'], 'version': package['version']},
+              'apps': {app.id: {} for app in found}, 'features': list(core.CORE['features']),
+              **json.loads((starter / CONFIG).read_text()), 'pipe': list(DEFAULT)}
     copies, report = {}, [f'apps     {", ".join(app.name for app in found) or "none found"}',
                           f'features {", ".join(config["features"])}']
     rules, rule_lines = first_rules(home, found)

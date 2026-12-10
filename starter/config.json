@@ -1,7 +1,3 @@
 {
-  "installer": {},
-  "apps": {},
-  "features": [],
-  "plugins": [],
-  "pipe": []
+  "plugins": []
 }
