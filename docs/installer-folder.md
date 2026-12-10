@@ -1,17 +1,13 @@
 # A person's folder: the fields
 
-The installer's code is in `lib/installer/` until the switch (#213), when the old installer in `lib/install/`
-goes and the folder becomes `lib/installer/`.
-
 The installer is the command that sets up a person's AI tools from a folder they own. That folder holds three
 files with fields: `config.json`, which the person writes; `config.lock.json`, which the installer writes and the
 person commits; and `.local/installed.json`, the receipt, which the installer writes and git leaves out. This page
-names every field of the three. The installer's code that reads them is `lib/installer/folder.py`.
+names every field of the three. The installer's code is in `lib/installer/`; `folder.py` there reads them.
 
-The installer is being built (spec #191). Today it places three kinds of thing from each plugin, its skills,
-commands and personas, the person's `rules.md` and `home/` files, the settings keys and the MCP servers, for
-six apps: Claude Code, Codex, Pi, Antigravity, Gemini CLI and Copilot CLI. Fields marked *read, no effect yet* are checked and accepted, so a folder written now keeps
-working as later tickets give them their effect.
+The installer places three kinds of thing from each plugin (its skills, commands and personas), the person's
+`rules.md` and `home/` files, the settings keys and the MCP servers, for six AI tools: Claude Code, Codex, Pi,
+Antigravity, Gemini CLI and Copilot CLI; `home/` also carries Herdr, Ghostty and Neovim files.
 
 ## Running it
 
@@ -24,6 +20,9 @@ npx ai-dotfiles          fetch, plan, wait when a file is replaced or removed, w
 npx ai-dotfiles check    fetch and plan; nothing written; exit 1 while the plan is not empty
 npx ai-dotfiles pack     fetch everything into bundle.tgz, for a machine with no network; nothing installed
 ```
+
+The package is not on npm yet. Until it is, type `npx github:jasonsie/ai-dotfiles#v<version>` wherever this page
+says `npx ai-dotfiles`, the version being a release tag, such as `v0.1.3`.
 
 `init` uses the installer it came with and fetches nothing. Its `config.json` names the apps it finds (the
 app's command on PATH, or one of its declared files there), every core feature, no plugin and the default
@@ -50,8 +49,7 @@ from their folder (`<that folder>/install.sh [run|check]`). By hand it runs only
 
 In a cloud session (`docs/how-it-works.md`, Cloud sessions) the setup runs it with `AI_DOTFILES_CLOUD=1`: the
 skills in `config/cloud.json`'s `local_only` are not placed, a plugin's of the same name too, nor is a core feature
-whose skills are all in that list. Until the switch, `AI_DOTFILES_REPLACE_LINKS` names the old installer's checkout,
-and a link into it is taken out where the run places a file or sets a core link (the plan says so).
+whose skills are all in that list.
 
 ### Without a network
 
@@ -104,14 +102,14 @@ An example:
 }
 ```
 
-| Field | Holds | Today |
-|---|---|---|
-| `installer` | The installer's own entry: `source` and `version`, as a plugin entry has, without `name`. Its version names the core's folder. It is not a plugin: it runs first, and its version decides which fields are valid. | acts when a feature is named |
-| `apps` | The apps to set up, by id: `claude-code`, `codex`, `pi`, `antigravity`, `gemini`, `copilot`, `claude-desktop`. An app is on when its key is present; its block is described below. | acts |
-| `features` | The core features that are on, by name: `small-commits`, `worktree-guard`, `git`, `herdr-title`, `statusline`, `upstream-docs`, and one per skill of this repo's own: `collect-docs`, `herdr`, `house-style`, `learn`, `onboard`, `portable-plugin`, `tutor`, `web-teardown` (below, under the apps). | acts |
-| `plugins` | The plugins, in order. Each entry is described below. | acts |
-| `pipe` | The steps each plugin goes through, in order: `security-check`, your scripts under `nodes/` (below), `adapter` last. Without it, `["security-check", "adapter"]`. | acts |
-| `mcp` | MCP servers by name, each a `command`, its `args` and optionally `apps`, added to every app that is on or to the apps named (below, under the apps). | acts |
+| Field | Holds |
+|---|---|
+| `installer` | The installer's own entry: `source` and `version`, as a plugin entry has, without `name`. Its version names the core's folder. It is not a plugin: it runs first, and its version decides which fields are valid. It is read when a feature is named. |
+| `apps` | The apps to set up, by id: `claude-code`, `codex`, `pi`, `antigravity`, `gemini`, `copilot`, `claude-desktop`, `herdr`, `ghostty`, `nvim`. An app is on when its key is present; its block is described below. |
+| `features` | The core features that are on, by name: `small-commits`, `worktree-guard`, `git`, `herdr-title`, `statusline`, `upstream-docs`, and one per skill of this repo's own: `collect-docs`, `herdr`, `house-style`, `learn`, `onboard`, `portable-plugin`, `tutor`, `web-teardown` (below, under the apps). |
+| `plugins` | The plugins, in order. Each entry is described below. |
+| `pipe` | The steps each plugin goes through, in order: `security-check`, your scripts under `nodes/` (below), `adapter` last. Without it, `["security-check", "adapter"]`. |
+| `mcp` | MCP servers by name, each a `command`, its `args` and optionally `apps`, added to every app that is on or to the apps named (below, under the apps). |
 
 A plugin entry:
 
@@ -312,8 +310,9 @@ declaration. A new version replaces the folder; naming no feature takes out the 
 and every door entry, and the backups stay. Pi has no hook file, so the core links the files its extensions
 folder (`~/.pi/agent/extensions/`) loads into the copied code: the hooks extension once a named feature hooks into
 Pi, the footer once `statusline` is named. The door does not speak Gemini CLI's or Copilot CLI's hooks yet, so
-those get only the skills, and neither gets a status line key. `ai-dotfiles install`, `update`, `uninstall` and `check` belong to the old installer, `lib/install/`, and do
-not run from the copied folder.
+those get only the skills, and neither gets a status line key. The linked `ai-dotfiles` command runs the door,
+the status line and the features' own commands (`ai-dotfiles --help` lists them); installing and checking are
+`npx ai-dotfiles`.
 
 A persona keeps its `tools`, `model` and `disallowedTools` for Claude Code only: the names are Claude Code's own. So a persona meant
 to be limited, such as a read-only reviewer, is not limited elsewhere: in Codex, Gemini CLI and Copilot CLI it has
