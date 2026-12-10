@@ -168,7 +168,8 @@ missing from the fetched items, keeps its old entry, or gets none, and its files
 asked for and the one still installed. A version typed back to an earlier one installs that one again.
 
 A plugin exists when its version in `config.json`, its checksum in the lock and the adapter revision all match
-the receipt, and it went to the same folders for the same apps. A run skips it: it is not fetched, checked or
+the receipt, it went to the same folders for the same apps, and `config.json` still meets the dependencies the
+receipt holds for it. A run skips it: it is not fetched, checked or
 adapted again, and the plan says `exists, skipped`. A plugin exists only when every plugin before it in
 `config.json` exists too and the core's `features` are the same, so a name an earlier plugin takes up or gives up
 reaches the later ones; changing the first plugin fetches all of them, and one blocked or not fetched makes the
