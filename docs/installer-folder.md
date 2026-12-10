@@ -127,7 +127,8 @@ A plugin's manifest may declare `dependencies` (`.claude-plugin/plugin.json`): n
 `"name@marketplace"`) or `{"name", "version"}` objects, whose `marketplace` key is accepted and ignored. The version
 is a range of `^`, `~`, `=`, `>=`, `>`, `<=`, `<` or a version, several
 space-separated meaning all. A plugin whose dependency `plugins` does not name, or names outside the range, is
-blocked, as is one whose range the installer cannot read.
+blocked, as is one whose range the installer cannot read. A pre-release version meets a range only when the range names a pre-release of
+the same major.minor.patch, as in npm (`^1.3.2-sieener.0`).
 
 An app's block:
 
