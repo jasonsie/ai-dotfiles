@@ -83,6 +83,14 @@ class CloudSetupTest(unittest.TestCase):
             self.assertIn(f'FAIL clone      {source}@{tag}', report)
         self.assertFalse(self.seen.exists(), 'no plugin setup without its clone')
 
+    def test_a_list_it_cannot_read_is_a_failure_in_the_report(self):
+        for broken in ('{"version": 1, "local_only": {}}', 'not json'):
+            with self.subTest(broken):
+                (self.checkout / 'config/cloud.json').write_text(broken)
+                report = self.setup()
+                self.assertIn('FAIL plugins', report)
+                self.assertIn('ok   command', report)
+
     def test_the_cloud_list_leaves_out_what_the_persons_folder_places(self):
         self.assertNotIn('mattpocock-skills', pins(), 'listed here too, each of its skills would show twice')
 

@@ -198,9 +198,21 @@ class CloudFolder(unittest.TestCase):
         self.assertIn('kit', reply['systemMessage'])
         self.usable()
 
-    def test_without_the_variable_or_off_the_cloud_the_hook_does_nothing(self):
+    def test_without_the_variable_the_session_is_told_what_it_lacks_and_how_to_set_it(self):
         self.setup_vm()
-        self.assertIsNone(self.start_session())
+        for extra in ({}, {'AI_DOTFILES_FOLDER': '  '}):
+            with self.subTest(extra):
+                reply = self.start_session(**extra)
+                message = reply['systemMessage']
+                self.assertEqual(message, reply['hookSpecificOutput']['additionalContext'])
+                self.assertEqual(1, len(message.splitlines()))
+                self.assertIn('no rules, settings or skills', message)
+                self.assertIn('AI_DOTFILES_FOLDER=<git URL', message)
+        self.assertFalse(self.clone.exists())
+
+    def test_off_the_cloud_the_hook_does_nothing(self):
+        self.setup_vm()
+        self.assertIsNone(self.start_session(CLAUDE_CODE_REMOTE='false'))
         self.assertIsNone(self.start_session(self.folder, CLAUDE_CODE_REMOTE='false'))
         self.assertFalse(self.clone.exists())
 

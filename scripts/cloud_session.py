@@ -7,8 +7,9 @@ It is a hook, not a step of the setup script, because the setup script does not 
 variables. With AI_DOTFILES_FOLDER set to the git URL of a person's folder, it clones that to
 $AI_DOTFILES_FOLDER_DIR (/opt/ai-dotfiles-folder; a clone already there is used again) and runs
 `npx` on this checkout in it, the command `npx ai-dotfiles` names, with no terminal. The session gets
-the folder's rules.md as context and reloadSkills; a failure is said to the person and to Claude. The output is in <folder dir>.log. A user name or password in the
-address is taken out of the reply and the log; for an http(s) address, out of the clone's remote as well.
+the folder's rules.md as context and reloadSkills; a failure is said to the person and to Claude, and so
+is an unset AI_DOTFILES_FOLDER. The output is in <folder dir>.log. A user name or password in the address
+is taken out of the reply and the log; for an http(s) address, out of the clone's remote as well.
 
 A cloud session runs on a fresh VM that reads only the clone, so what a Mac has never reaches it;
 rules, settings and skills come from the person's folder, through `folder`. In a cloud session
@@ -139,8 +140,7 @@ def without_login(text, url):
 
 def set_up(url, folder, log):
     """Clone the person's folder and run the command in it; the one line of what failed, or '' and the plan."""
-    env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0', 'AI_DOTFILES_CLOUD': '1',
-           'AI_DOTFILES_REPLACE_LINKS': str(CHECKOUT)}
+    env = {**os.environ, 'GIT_TERMINAL_PROMPT': '0', 'AI_DOTFILES_CLOUD': '1'}
     folder.parent.mkdir(parents=True, exist_ok=True)
     with log.open('w') as out:
         if not (folder / '.git').is_dir():
@@ -166,10 +166,15 @@ def set_up(url, folder, log):
 
 
 def folder_setup():
-    """The `folder` hook's output; None off the cloud or with no folder named."""
-    url = os.environ.get(FOLDER, '').strip()
-    if os.environ.get('CLAUDE_CODE_REMOTE') != 'true' or not url:
+    """The `folder` hook's output; None off the cloud."""
+    if os.environ.get('CLAUDE_CODE_REMOTE') != 'true':
         return None
+    context = {'hookEventName': 'SessionStart'}
+    url = os.environ.get(FOLDER, '').strip()
+    if not url:
+        message = (f'ai-dotfiles: {FOLDER} is not set, so no rules, settings or skills come from your folder; set '
+                   f"{FOLDER}=<git URL of your folder> in the cloud environment's variables.")
+        return {'systemMessage': message, 'hookSpecificOutput': {**context, 'additionalContext': message}}
     folder = Path(os.environ.get(FOLDER_DIR) or '/opt/ai-dotfiles-folder')
     log = Path(f'{folder}.log')
     try:
@@ -180,7 +185,6 @@ def folder_setup():
         if log.is_file():
             log.write_text(without_login(log.read_text(errors='replace'), url))
     failed = without_login(failed, url)
-    context = {'hookEventName': 'SessionStart'}
     if failed:
         message = (f"ai-dotfiles: your folder's setup failed: {failed}. The session goes on; your rules, settings, "
                    f'skills and commit gate may be missing. Log: {log}')

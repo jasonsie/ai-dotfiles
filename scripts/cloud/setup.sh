@@ -44,9 +44,10 @@ step() {
   return "$status"
 }
 
-# name, source and release tag of each plugin in config/cloud.json's `plugins`, one per line.
+# Into $1: name, source and release tag of each plugin in config/cloud.json's `plugins`, one per line.
+# shellcheck disable=SC2329  # step calls it
 pins() {
-  "$PYTHON" - "$ROOT/config/cloud.json" <<'PY'
+  "$PYTHON" - "$ROOT/config/cloud.json" >"$1" <<'PY'
 import json
 import sys
 for plugin in json.load(open(sys.argv[1]))['plugins']:
@@ -57,6 +58,9 @@ PY
 step command "$BIN/ai-dotfiles" ln -sfn "$ROOT/scripts/ai-dotfiles" "$BIN/ai-dotfiles"
 step folder "session-start hook for AI_DOTFILES_FOLDER" "$PYTHON" "$ROOT/scripts/cloud_session.py" register
 
+# A file, so a list it cannot read is a FAIL line, not a loop that runs zero times.
+list="$(mktemp)"
+step plugins "config/cloud.json plugins" pins "$list"
 DIRS=()
 CLONED=()
 while read -r name source tag; do
@@ -68,7 +72,8 @@ while read -r name source tag; do
   if step clone "$source@$tag" git clone --quiet --depth 1 --branch "$tag" "https://github.com/$source" "$PLUGINS/$name"; then
     CLONED+=("$name")
   fi
-done < <(pins)
+done <"$list"
+rm -f "$list"
 
 # After every clone, so each plugin's setup sees every pin; from a copy, since one may replace its folder.
 for name in ${CLONED[@]+"${CLONED[@]}"}; do
