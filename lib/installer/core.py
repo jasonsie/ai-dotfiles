@@ -117,22 +117,41 @@ def door_python(home, before):
     """(the target wanted for the door's Python link, or None; what to say when it cannot be made).
 
     A hook runs on every tool call, and python3 in a session's folder may be a pyenv shim: slow, and picking a
-    project's own Python. So the link names the interpreter running this, resolved through links.
+    project's own Python. So the link names the interpreter running this.
     """
-    link, python = home / DOOR_PYTHON, os.path.realpath(sys.executable)
+    link = home / DOOR_PYTHON
     if link.exists() and not link.is_symlink():
         return None, [Record('blocked', DOOR_PYTHON, 'core', f'~/{DOOR_PYTHON}: not a link; the door\'s Python is '
                              'not set')]
     current = os.readlink(link) if link.is_symlink() else ''
+    python = door_python_target()
+    why = refusal(python)
+    if why:
+        kept = before.get(DOOR_PYTHON)
+        detail = f'~/{DOOR_PYTHON}: not {"changed" if current else "linked"}, since {why}'
+        return kept if kept and current == str(home / kept) else None, [Record('check', DOOR_PYTHON, 'core', detail)]
     # Another name for the same interpreter stays as it is.
-    if os.path.isabs(current) and os.path.realpath(current) == python:
+    if os.path.isabs(current) and os.path.realpath(current) == os.path.realpath(python):
         return current, []
-    why = ('is a shim' if 'shims' in Path(python).parts else
-           'is older than 3.11' if sys.version_info < (3, 11) else '')
-    if not why:
-        return python, []
-    kept = before.get(DOOR_PYTHON)
-    return kept, [Record('check', DOOR_PYTHON, 'core', f'~/{DOOR_PYTHON}: not linked, since {python} {why}')]
+    return python, []
+
+
+def door_python_target():
+    """The path to link: the one Python reports, since resolving it can name a folder an upgrade deletes (Homebrew's
+    Cellar). A venv's goes with the venv, so there it is the base's."""
+    if not sys.executable or sys.prefix == sys.base_prefix:
+        return sys.executable
+    base = Path(sys.base_prefix, 'bin', 'python%d.%d' % sys.version_info[:2])
+    return str(base) if os.access(base, os.X_OK) else os.path.realpath(sys.executable)
+
+
+def refusal(python):
+    """Why `python` is not to be linked, or ''."""
+    if not python:
+        return 'Python does not name its own file'
+    if any('shims' in Path(each).parts for each in (python, os.path.realpath(python))):
+        return f'{python} is a shim'
+    return f'{python} is older than 3.11' if sys.version_info < (3, 11) else ''
 
 
 def extension_links(named, names, chosen, folder):

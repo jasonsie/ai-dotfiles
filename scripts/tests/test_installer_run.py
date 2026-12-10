@@ -2087,6 +2087,28 @@ class DoorPython(Folders):
     def link(self):
         return self.home / self.PATH
 
+    def setUp(self):
+        super().setUp()
+        self.running(prefix=sys.base_prefix)  # not a venv, whatever runs the tests
+        self.python = sys.executable
+
+    def running(self, **attributes):
+        """Patch what the running interpreter says about itself."""
+        for name, value in attributes.items():
+            patch = mock.patch.object(core.sys, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def versioned(self, stable):
+        """`stable` as a link into a versioned folder that holds the running interpreter, as Homebrew's opt is."""
+        path = self.home.parent / stable
+        keg = self.home.parent / 'Cellar/python/1.0'
+        keg.mkdir(parents=True)
+        (keg / path.name).symlink_to(os.path.realpath(sys.executable))
+        path.parent.mkdir(parents=True)
+        path.symlink_to(keg / path.name)
+        return str(path)
+
     def point(self, target):
         self.link().parent.mkdir(parents=True, exist_ok=True)
         self.link().symlink_to(target)
@@ -2095,8 +2117,8 @@ class DoorPython(Folders):
         return [(record.action, record.detail) for record in self.records()
                 if self.PATH in (record.path, record.detail.split(':')[0].removeprefix('~/'))]
 
-    def test_a_hooked_feature_makes_the_link_to_the_resolved_python(self):
-        python = os.path.realpath(sys.executable)
+    def test_a_hooked_feature_makes_the_link_to_the_running_python(self):
+        python = self.python
         self.name_features('small-commits')
         self.assertEqual(self.findings(), [('link', f'-> {python}')])
 
@@ -2135,7 +2157,26 @@ class DoorPython(Folders):
         self.point('/nowhere/python3')
         self.name_features('small-commits')
         self.apply()
-        self.assertEqual(os.readlink(self.link()), os.path.realpath(sys.executable))
+        self.assertEqual(os.readlink(self.link()), self.python)
+
+    def test_a_stable_path_into_a_versioned_folder_is_linked_as_it_is(self):
+        stable = self.versioned('opt/python/bin/python3.14')
+        self.running(executable=stable)
+        self.name_features('small-commits')
+        self.apply()
+        self.assertEqual(os.readlink(self.link()), stable)
+
+    def test_a_venv_links_its_base_python_else_the_resolved_one(self):
+        base = self.versioned('base/bin/python%d.%d' % sys.version_info[:2])
+        self.running(prefix=str(self.home.parent / 'venv'), base_prefix=str(self.home.parent / 'base'))
+        self.name_features('small-commits')
+        self.apply()
+        self.assertEqual(os.readlink(self.link()), base)
+
+        self.running(base_prefix=str(self.home.parent / 'no-base'))
+        self.link().unlink()
+        self.apply()
+        self.assertEqual(os.readlink(self.link()), os.path.realpath(self.python))
 
     def test_a_file_there_is_blocked_and_kept(self):
         self.link().parent.mkdir(parents=True)
@@ -2161,16 +2202,27 @@ class DoorPython(Folders):
             self.apply()
         self.assertEqual(os.readlink(self.link()), '/nowhere/python3')
 
-    def test_a_shim_or_too_old_python_gets_no_link_and_the_plan_says_so(self):
+    def test_a_refused_python_gets_no_link_and_the_plan_says_so(self):
         self.name_features('small-commits')
-        shim = self.home.parent / '.pyenv/shims/python3'
-        for patched, why in ((mock.patch.object(core.sys, 'executable', str(shim)), 'a shim'),
+        shim = self.versioned('.pyenv/shims/python3')  # a shim by its own name, whatever it resolves to
+        for patched, why in ((mock.patch.object(core.sys, 'executable', shim), 'a shim'),
+                             (mock.patch.object(core.sys, 'executable', ''), 'does not name'),
                              (mock.patch.object(core.sys, 'version_info', (3, 10, 0)), '3.11')):
             with self.subTest(why), patched:
                 [(action, detail)] = self.findings()
                 self.assertEqual((action, why in detail), ('check', True))
                 self.apply()
                 self.assertFalse(self.link().is_symlink())
+
+    def test_a_refused_python_already_linked_is_said_and_left(self):
+        self.name_features('small-commits')
+        self.apply()
+        self.running(version_info=(3, 10, 0))
+        [(action, detail)] = self.findings()
+        self.assertEqual((action, 'not changed' in detail), ('check', True))
+        self.apply()
+        self.assertEqual(os.readlink(self.link()), self.python)
+        self.assertIn(self.PATH, self.receipt()['core']['links'])
 
 
 class Exists(Folders):
