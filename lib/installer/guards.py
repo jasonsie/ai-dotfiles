@@ -3,13 +3,12 @@ variable and default scope are is the app's declaration."""
 from __future__ import annotations
 
 from fnmatch import fnmatchcase
-import os
 from pathlib import Path
 
 from .settings_file import parse_json, without_comments
 
 
-def warnings(home, named, rules, merges, keys):
+def warnings(home, named, rules, merges, keys, env):
     """A line for each override file that hides a named app's rules (when `rules`, rules.md, is there to write),
     each variable that moves a named app's folder away from where the installer writes, and each default hidden in
     the settings as `merges`, their records, leaves them (`keys`: {app: the keys config.json sets})."""
@@ -25,9 +24,11 @@ def warnings(home, named, rules, merges, keys):
                     found.append(f'{app.name}: ~/{override.as_posix()} hides ~/{where.path}; '
                                  f'the rules take effect once it is {remedy}')
         found += still_hidden(home, app, merges, keys.get(app.id, set()))
-        value = os.environ.get(app.folder.variable) if app.folder else None
+        value = env.get(app.folder.variable) if app.folder else None
         if value and expanded(value, home) != (home / app.folder.path).resolve():
-            found.append(f'{app.name}: {app.folder.variable} is {value}, but the installer writes ~/{app.folder.path}')
+            also = f' and ~/{app.mcp.path}' if app.mcp and not app.mcp.path.startswith(f'{app.folder.path}/') else ''
+            found.append(f'{app.name}: {app.folder.variable} is {value}, but the installer writes '
+                         f'~/{app.folder.path}{also}')
     return found
 
 

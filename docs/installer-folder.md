@@ -255,7 +255,9 @@ An `AGENTS.override.md` beside Codex's rules file hides it when it has content, 
 plan warns and the rules file is still written, since the override is your file: the rules take effect once you
 empty or remove it for Codex, and once you remove it for Pi. The plan also warns when
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `PI_CODING_AGENT_DIR` points a named app away from the folder the installer
-writes, since the app then reads none of it there.
+writes, since the app then reads none of it there. A warning is a line at the end of the plan, as
+`warning  Codex: CODEX_HOME is /elsewhere, but the installer writes ~/.codex`: it neither makes the plan non-empty
+nor changes `check`'s exit code.
 
 An app's `settings` holds the keys merged into that app's settings file: Claude Code `~/.claude/settings.json`,
 Codex `~/.codex/config.toml`, Pi `~/.pi/agent/settings.json`, Antigravity `~/.gemini/antigravity-cli/settings.json`,

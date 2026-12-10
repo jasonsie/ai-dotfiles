@@ -4,10 +4,12 @@ Run: python3 -m unittest discover -s scripts/tests -p 'test_installer_guards.py'
 """
 import json
 import os
+from pathlib import Path
+import tempfile
 import unittest
 from unittest import mock
 
-from test_installer_run import Folders, run
+from test_installer_run import Folders, apps, run
 
 
 class Guarded(Folders):
@@ -73,7 +75,7 @@ class Warned(Guarded):
         os.environ['PI_CODING_AGENT_DIR'] = str(self.home / '.pi')
 
         self.assertEqual(self.warnings(), [
-            'Claude Code: CLAUDE_CONFIG_DIR is /elsewhere/claude, but the installer writes ~/.claude',
+            'Claude Code: CLAUDE_CONFIG_DIR is /elsewhere/claude, but the installer writes ~/.claude and ~/.claude.json',
             'Codex: CODEX_HOME is ~/other, but the installer writes ~/.codex',
             f'Pi: PI_CODING_AGENT_DIR is {self.home / ".pi"}, but the installer writes ~/.pi/agent'])
 
@@ -217,6 +219,18 @@ class Hidden(Guarded):
         self.apply()
         self.assertEqual(self.settings()['defaultModel'], 'small')
         self.assertEqual(self.receipt()['settings']['pi'], claim)
+
+
+class Declared(unittest.TestCase):
+
+    def test_a_default_scope_on_settings_that_are_not_json_is_refused(self):
+        scope = {'provider': 'p', 'name': 'n', 'within': 'w'}
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(apps, 'DECLARATIONS', Path(folder)):
+            Path(folder, 'x.json').write_text(json.dumps(
+                {'name': 'X', 'settings': {'path': '~/x.toml', 'format': 'toml'}, 'default_scope': scope}))
+
+            with self.assertRaisesRegex(ValueError, 'default_scope'):
+                apps.declared()
 
 
 if __name__ == '__main__':

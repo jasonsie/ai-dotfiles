@@ -454,7 +454,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 no_rules_file=tuple(app.name for app in named if app.takes_plugins
                                     and 'rules' not in {where.kind for where in app.reads}),
                 cloud_features=cloud_features,
-                warnings=tuple(guards.warnings(home, named, rules, merges, keys)))
+                warnings=tuple(guards.warnings(home, named, rules, merges, keys, os.environ)))
 
 
 def active_skills(folder, owner_of_item, core_cards, plugins):

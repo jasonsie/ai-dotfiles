@@ -119,7 +119,7 @@ def declared():
                                data.get('feature_settings', {}), home_of(path, data.get('home', [])),
                                names_of(path, data.get('agents')), all_tools_of(path, data.get('agents')),
                                override_of(path, data.get('rules_override')), folder_of(path, data.get('folder')),
-                               default_scope_of(path, data.get('default_scope')))
+                               default_scope_of(path, data.get('default_scope'), data.get('settings')))
     return found
 
 
@@ -170,11 +170,13 @@ def override_of(path, override):
     return Override(**override)
 
 
-def default_scope_of(path, scope):
+def default_scope_of(path, scope, settings):
     if scope is None:
         return None
     if set(scope) != set(DefaultScope._fields):
         raise ValueError(f'{path}: "default_scope" holds {", ".join(DefaultScope._fields)}')
+    if not settings or isinstance(settings, dict) and settings.get('format', 'json') != 'json':
+        raise ValueError(f'{path}: "default_scope" needs "settings" in the format json')
     return DefaultScope(**scope)
 
 
