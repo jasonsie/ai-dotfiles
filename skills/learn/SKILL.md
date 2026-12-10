@@ -33,16 +33,16 @@ nothing a later session would reuse, say so and stop.
 
 Every lesson lands in exactly one of these four places:
 
-| | Project | Global (the ai_dotfiles repo) |
+| | Project | Global |
 |---|---|---|
 | Rule | the project's `AGENTS.md` (create it when missing) | the person's folder's `rules.md` |
-| Skill | `.agents/skills/<name>/SKILL.md`, with a link `.claude/skills/<name>` → `../../.agents/skills/<name>` | `skills/<name>/SKILL.md` |
+| Skill | `.agents/skills/<name>/SKILL.md`, with a link `.claude/skills/<name>` → `../../.agents/skills/<name>` | `skills/<name>/SKILL.md` in the ai-dotfiles repo |
 
 The **person's folder** is the folder they run `npx ai-dotfiles` in: it holds `config.json`, with
 `rules.md` beside it. When you do not know where it is, ask. A global rule edit there reaches the CLIs on the
 next run of the installer, so tell the person to run `npx ai-dotfiles` in that folder (until the package is on
 npm, `npx github:jasonsie/ai-dotfiles#v<version>`, the version `installer` names in `config.json`). A global
-skill in `skills/<name>/` also needs an entry in `lib/installer/core.json` and in `package.json`'s `files`,
+skill there also needs an entry in `lib/installer/core.json` and in `package.json`'s `files`,
 its name in `config.json`'s `features`, and a release of the installer.
 
 All four CLIs read the project's `AGENTS.md`; Codex, Pi and Antigravity read `.agents/skills/`,
@@ -77,13 +77,15 @@ Done when the person has said yes to one proposal.
 
 - **Project**: when `git config --get worktree-guard.flow` prints `true`, edit through the
   `worktree-guard` skill; otherwise on a branch. Commit with the `small-commits` skill.
-- **Global**: find the ai_dotfiles checkout by resolving the link of this skill's own folder.
-  From that checkout, run `ai-dotfiles worktree new docs/learn-<slug>`; edit in the worktree it
-  prints, following that repo's `AGENTS.md`; commit, and run the `ship-pr` skill. Report the PR
+- **Global rule**: edit `rules.md` in the person's folder. When that folder is a git repository, follow
+  its `AGENTS.md` if it has one and commit with the `small-commits` skill. Then tell the person to run the
+  installer there.
+- **Global skill**: ask for the person's ai-dotfiles checkout (this skill's own folder is a copy the
+  installer made, not a checkout). From it, run `ai-dotfiles worktree new docs/learn-<slug>`; edit in the
+  worktree it prints, following that repo's `AGENTS.md`; commit, and run the `ship-pr` skill. Report the PR
   number: the person approves it like any other.
-- **Global, and `ai-dotfiles worktree --help` fails** (a cloud session has no worktree
-  commands): stop at the approved text, and tell the person to bring it to ai_dotfiles from
-  the Mac.
+- **Global, with no folder or checkout to reach** (a cloud session has neither): stop at the approved text,
+  and tell the person to bring it over from the Mac.
 
 Done when the change is committed, the PR is open, or the person holds the global text.
 
