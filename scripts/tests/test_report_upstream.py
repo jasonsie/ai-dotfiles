@@ -1,7 +1,9 @@
 import unittest
 from unittest import mock
 
-from support import load
+import json
+
+from support import ROOT, load
 
 report = load('upstream/report-upstream.py')
 
@@ -52,10 +54,11 @@ class ReportUpstreamTest(unittest.TestCase):
         after = {'mattpocock/skills': ['grilling', 'tdd'], 'anthropics/skills': ['pdf']}
         self.assertEqual(report.new_skills(before, after), {'mattpocock/skills': ['tdd']})
 
-    def test_managed_keys_are_those_the_app_declarations_set(self):
-        keys = report.managed_keys([{'feature_settings': {'statusline': {'statusLine': {}}}},
-                                    {'feature_settings': {'statusline': {'tui.status_line': []}}}, {}])
-        self.assertEqual(keys, ['statusLine', 'tui.status_line'])
+    def test_every_settings_key_the_installer_sets_is_watched(self):
+        declared = [json.loads(path.read_text()) for path in (ROOT / 'lib/helper/apps').glob('*.json')]
+        keys = {key for app in declared for keys in app.get('feature_settings', {}).values() for key in keys}
+        self.assertTrue(keys)
+        self.assertLessEqual(keys, set(report.WATCHED_KEYS))
 
     def skills_report(self, path, texts):
         lock = {'skills': {'demo': {'repo': 'o/r', 'path': path, 'commit': 'abcdef1234'}}}
