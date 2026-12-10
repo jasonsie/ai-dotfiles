@@ -1,0 +1,120 @@
+"""A plugin's declared dependencies, checked in the plan against what config.json names.
+
+Run: python3 -m unittest discover -s scripts/tests -p 'test_installer_dependencies.py' -v
+"""
+import json
+import unittest
+
+from test_installer_run import SKILL_A, SKILL_B, Folders
+
+from installer import run
+from installer.requires import satisfies
+
+
+class Ranges(unittest.TestCase):
+
+    def test_the_forms_a_range_takes(self):
+        cases = {('2.2.0', '^2.2'): True, ('2.9.1', '^2.2'): True, ('3.0.0', '^2.2'): False,
+                 ('0.2.5', '^0.2.1'): True, ('0.3.0', '^0.2.1'): False, ('1.2.9', '~1.2'): True,
+                 ('1.3.0', '~1.2'): False, ('2.2.7', '2.2'): True, ('2.3.0', '=2.2.0'): False,
+                 ('2.4.0', '>=2.2 <3'): True, ('3.0.0', '>=2.2 <3'): False, ('2.4.0', '>= 2.2'): True,
+                 ('2.4.0-beta', '^2.2'): False, ('2.4.0-beta', '>=2.4.0-alpha <3'): True,
+                 ('2.1.0-beta', '^2.0.0-0'): False, ('2.0.0-alpha', '>=2.0.0-beta'): False,
+                 ('2.0.0', '=2.0.0-beta'): False, ('2.0.0', '<=2.0.0-beta'): False,
+                 ('2.0.0', '>2.0.0-beta'): True, ('2.0.0-rc.10', '>2.0.0-rc.9'): True,
+                 ('2.0.0-1', '<2.0.0-alpha'): True, ('3.0.0-beta', '>=3.0.0-alpha <3'): False}
+        for (version, spec), expected in cases.items():
+            with self.subTest(version=version, spec=spec):
+                self.assertIs(satisfies(version, spec), expected)
+
+    def test_a_form_it_cannot_read_is_none(self):
+        for spec in ('latest', '*', '2.x', '^1 || ^2', '1.0 - 2.0', '>=2.2-beta', ''):
+            with self.subTest(spec=spec):
+                self.assertIsNone(satisfies('2.0.0', spec))
+
+
+class Dependencies(Folders):
+
+    def setUp(self):
+        super().setUp()
+        self.fetch('clip', '2.1.0', {'skills/clip/SKILL.md': SKILL_B.replace('beta', 'clip')})
+
+    def depends(self, *dependencies):
+        self.manifest(json.dumps({'name': 'kit', 'dependencies': list(dependencies)}))
+
+    def manifest(self, text):
+        self.fetch('kit', '1.3.1', {'.claude-plugin/plugin.json': text, 'skills/alpha/SKILL.md': SKILL_A})
+
+    def name(self, clip=None, clip_first=False):
+        plugins = [{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}]
+        if clip:
+            entry = {'name': 'clip', 'source': 'github:someone/clip', 'version': clip}
+            plugins.insert(0 if clip_first else 1, entry)
+        self.write_config(plugins=plugins)
+
+    def blocked(self):
+        return {record.plugin: record.detail for record in self.records() if record.action == 'blocked'}
+
+    def placed(self, skill='alpha'):
+        return (self.home / f'.claude/skills/{skill}/SKILL.md').is_file()
+
+    def test_a_dependency_not_named_blocks_the_plugin(self):
+        self.depends({'name': 'clip', 'marketplace': 'm', 'version': '^2.2'})
+        self.name()
+        self.assertEqual(self.blocked(), {'kit': 'needs clip ^2.2; config.json does not name it; '
+                                                 '1.3.1 not installed; nothing installed here'})
+        self.apply()
+        self.assertFalse(self.placed())
+
+    def test_a_version_outside_the_range_blocks_and_the_rest_applies(self):
+        self.depends({'name': 'clip', 'version': '>=2.2 <3'})
+        self.name(clip='2.1.0')
+        self.assertIn('needs clip >=2.2 <3; config.json names 2.1.0', self.blocked()['kit'])
+        self.apply()
+        self.assertFalse(self.placed())
+        self.assertTrue(self.placed('clip'))
+
+    def test_a_version_in_range_is_placed_and_the_next_plan_is_empty(self):
+        self.depends({'name': 'clip', 'version': '^2.1'}, 'clip@marketplace')
+        self.name(clip='2.1.0')
+        self.apply()
+        self.assertTrue(self.placed())
+        self.assertEqual(self.records(), [])
+        self.assertEqual(run.needed(self.person), [])
+
+    def test_an_empty_version_means_any_and_a_repeat_is_recorded_once(self):
+        self.depends({'name': 'clip', 'version': ''}, 'clip', {'name': 'clip'})
+        self.name(clip='2.1.0')
+        self.apply()
+        self.assertEqual(self.receipt()['plugins']['kit']['requires'], [['clip', None]])
+
+    def test_no_declared_dependency_adds_nothing_to_the_receipt(self):
+        self.apply()
+        self.assertNotIn('requires', self.receipt()['plugins']['kit'])
+
+    def test_what_cannot_be_read_blocks_with_the_reason(self):
+        self.name(clip='2.1.0')
+        for declared, reason in (([{'name': 'clip', 'version': 'latest'}], 'needs clip latest: a range'),
+                                 ([{'version': '^1'}], "its manifest's dependencies holds"),
+                                 ([{'name': 'clip', 'version': 2}], "its manifest's dependencies holds"),
+                                 ('clip', 'which is not a list')):
+            with self.subTest(declared=declared):
+                self.manifest(json.dumps({'name': 'kit', 'dependencies': declared}))
+                self.assertIn(reason, self.blocked()['kit'])
+
+    def test_an_installed_plugin_is_blocked_once_config_no_longer_meets_it(self):
+        self.depends({'name': 'clip', 'version': '^2.1'})
+        for clip_first in (False, True):
+            with self.subTest(clip_first=clip_first):
+                self.name(clip='2.1.0', clip_first=clip_first)
+                self.apply()
+                self.name()
+                self.assertIn('kit', [plugin.name for plugin in run.needed(self.person)])
+                self.assertIn('does not name it; 1.3.1 not installed; 1.3.1 stays installed', self.blocked()['kit'])
+                self.apply()
+                self.assertIn('kit', self.blocked())
+                self.assertTrue(self.placed())
+
+
+if __name__ == '__main__':
+    unittest.main()

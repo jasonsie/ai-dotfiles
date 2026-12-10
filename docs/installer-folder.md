@@ -127,6 +127,13 @@ A plugin entry:
 | `tag` | Optional. The tag of a repo source to fetch; without it, the tag is `<name>--v<version>`, which `claude plugin tag` writes. |
 | `apps` | Optional. The app ids the plugin goes to; without it, every app that is on. Codex, Pi, Gemini CLI and Copilot CLI read one skill folder, so a plugin named for one of them is read by all four. |
 
+A plugin's manifest may declare `dependencies` (`.claude-plugin/plugin.json`): names (`"name"` or
+`"name@marketplace"`) or `{"name", "version"}` objects, whose `marketplace` key is accepted and ignored. The version
+is a range of `^`, `~`, `=`, `>=`, `>`, `<=`, `<` or a version, several
+space-separated meaning all. A plugin whose dependency `plugins` does not name, or names outside the range, is
+blocked, as is one whose range the installer cannot read. A pre-release version meets a range only when the range names a pre-release of
+the same major.minor.patch, as in npm (`^1.3.2-sieener.0`).
+
 An app's block:
 
 | Field | Holds |
@@ -167,7 +174,8 @@ missing from the fetched items, keeps its old entry, or gets none, and its files
 asked for and the one still installed. A version typed back to an earlier one installs that one again.
 
 A plugin exists when its version in `config.json`, its checksum in the lock and the adapter revision all match
-the receipt, and it went to the same folders for the same apps. A run skips it: it is not fetched, checked or
+the receipt, it went to the same folders for the same apps, and `config.json` still meets the dependencies the
+receipt holds for it. A run skips it: it is not fetched, checked or
 adapted again, and the plan says `exists, skipped`. A plugin exists only when every plugin before it in
 `config.json` exists too and the core's `features` are the same, so a name an earlier plugin takes up or gives up
 reaches the later ones; changing the first plugin fetches all of them, and one blocked or not fetched makes the
@@ -415,6 +423,7 @@ your settings files. An example:
 | `plugins.<name>.reads` | The folders it was adapted for: kind, folder, format and the apps reading it, among those the plugin goes to. |
 | `plugins.<name>.after` | The plugins `config.json` named before it then; the order decides who holds a name. |
 | `plugins.<name>.pipe` | The pipe it went through, each script with a checksum of its file. |
+| `plugins.<name>.requires` | Only when the manifest declares dependencies: each as [name, range or `null`]. Once `config.json` no longer meets them, the plugin no longer counts as installed. |
 | `plugins.<name>.items` | The names it holds in each folder (a skill folder, a command, a persona), which a later plugin gives way to. |
 | `plugins.<name>.skills` | Each of its skills' `description` and whether only a person starts it, for `which-skill`. |
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |
