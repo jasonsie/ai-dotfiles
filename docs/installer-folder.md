@@ -332,7 +332,10 @@ skill folder into that folder, as they run code beside them, and the plan marks 
 `statusline` adds each app's status line settings key. A feature not named is not copied, so its hooks do not
 run; one that another needs (the git steps and the guard use each other's code) is copied without its
 declaration. A new version replaces the folder; naming no feature takes out the folder, the command, the links
-and every door entry, and the backups stay. Pi has no hook file, so the core links the files its extensions
+and every door entry, and the backups stay. While a named feature has hooks, the core also links
+`~/.local/state/ai-dotfiles/python3`, which the door starts, to the Python the installer runs on, resolved through
+links (not to a shim or a Python older than 3.11; the plan says so). Another link there is replaced, a file blocks
+it, and it goes with the last such feature. Pi has no hook file, so the core links the files its extensions
 folder (`~/.pi/agent/extensions/`) loads into the copied code: the hooks extension once a named feature hooks into
 Pi, the footer once `statusline` is named. The door does not speak Gemini CLI's or Copilot CLI's hooks yet, so
 those get only the skills, and neither gets a status line key. The linked `ai-dotfiles` command runs the door,

@@ -23,7 +23,7 @@ from support import ROOT
 
 sys.path.insert(0, str(ROOT / 'lib'))
 import features  # noqa: E402
-from installer import apps, pipe, run  # noqa: E402
+from installer import apps, core, pipe, run  # noqa: E402
 from installer.folder import ConfigError  # noqa: E402
 from installer.settings_file import without_comments  # noqa: E402
 
@@ -2076,6 +2076,93 @@ class Core(Folders):
         with self.assertRaisesRegex(ConfigError, 'emacs'):
             self.plan()
 
+
+
+class DoorPython(Folders):
+    """The link the door starts its Python from (#324)."""
+
+    INSTALLER, name_features = Core.INSTALLER, Core.name_features
+    PATH = '.local/state/ai-dotfiles/python3'
+
+    def link(self):
+        return self.home / self.PATH
+
+    def point(self, target):
+        self.link().parent.mkdir(parents=True, exist_ok=True)
+        self.link().symlink_to(target)
+
+    def findings(self):
+        return [(record.action, record.detail) for record in self.records()
+                if self.PATH in (record.path, record.detail.split(':')[0].removeprefix('~/'))]
+
+    def test_a_hooked_feature_makes_the_link_to_the_resolved_python(self):
+        python = os.path.realpath(sys.executable)
+        self.name_features('small-commits')
+        self.assertEqual(self.findings(), [('link', f'-> {python}')])
+
+        self.apply()
+        self.assertEqual(os.readlink(self.link()), python)
+        self.assertEqual(self.receipt()['core']['links'][self.PATH], python)
+        self.assertEqual(self.records(), [])
+
+    def test_no_hooked_feature_makes_no_link(self):
+        self.name_features('statusline')
+        self.apply()
+        self.assertFalse(self.link().is_symlink())
+
+    def test_a_link_already_at_the_same_python_is_claimed_without_a_line(self):
+        alias = self.home.parent / 'python-alias'
+        alias.symlink_to(os.path.realpath(sys.executable))
+        self.point(alias)
+        self.name_features('small-commits')
+        self.assertEqual(self.findings(), [])
+
+        self.apply()
+        self.assertEqual(os.readlink(self.link()), str(alias))
+        self.name_features()
+        self.apply()
+        self.assertFalse(self.link().is_symlink(), 'claimed, so it leaves with the features')
+
+    def test_a_link_to_another_python_is_replaced(self):
+        self.point('/nowhere/python3')
+        self.name_features('small-commits')
+        self.apply()
+        self.assertEqual(os.readlink(self.link()), os.path.realpath(sys.executable))
+
+    def test_a_file_there_is_blocked_and_kept(self):
+        self.link().parent.mkdir(parents=True)
+        self.link().write_text('mine\n')
+        self.name_features('small-commits')
+        [blocked] = [record for record in self.records() if record.action == 'blocked']
+        self.assertEqual(blocked.path, self.PATH)
+        self.apply()
+        self.assertEqual(self.link().read_text(), 'mine\n')
+        self.assertNotIn(blocked.path, self.receipt()['core']['links'])
+
+    def test_the_link_leaves_with_the_last_hooked_feature(self):
+        self.name_features('small-commits', 'statusline')
+        self.apply()
+        self.name_features('statusline')
+        self.apply()
+        self.assertFalse(self.link().is_symlink())
+
+    def test_a_failed_run_puts_the_earlier_link_back(self):
+        self.point('/nowhere/python3')
+        self.name_features('small-commits')
+        with mock.patch.object(run, 'write_json', side_effect=OSError('disk full')), self.assertRaises(OSError):
+            self.apply()
+        self.assertEqual(os.readlink(self.link()), '/nowhere/python3')
+
+    def test_a_shim_or_too_old_python_gets_no_link_and_the_plan_says_so(self):
+        self.name_features('small-commits')
+        shim = self.home.parent / '.pyenv/shims/python3'
+        for patched, why in ((mock.patch.object(core.sys, 'executable', str(shim)), 'a shim'),
+                             (mock.patch.object(core.sys, 'version_info', (3, 10, 0)), '3.11')):
+            with self.subTest(why), patched:
+                [(action, detail)] = self.findings()
+                self.assertEqual((action, why in detail), ('check', True))
+                self.apply()
+                self.assertFalse(self.link().is_symlink())
 
 
 class Exists(Folders):

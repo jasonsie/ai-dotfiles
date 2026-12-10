@@ -24,6 +24,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sys
 
 import adapters
 import features as declared_features
@@ -38,6 +39,7 @@ SOURCE = Path(__file__).resolve().parents[2]  # the installer's own checkout or 
 SHARE = '.local/share/ai-dotfiles'
 COMMAND = hook_entries.DOOR.removeprefix('~/')
 BIN = COMMAND.rpartition('/')[0]
+DOOR_PYTHON = '.local/state/ai-dotfiles/python3'  # scripts/ai-dotfiles starts the door with it
 # Every command a feature can declare, by its path from the home folder: the installer's paths even while unnamed.
 COMMANDS = {f'{BIN}/{name}': target for feature in CORE['features'].values()
             for name, target in feature.get('commands', {}).items()}
@@ -96,6 +98,10 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
                for command, target in CORE['features'][name].get('commands', {}).items()}
     chosen = [feature for feature in declared_features.find(source) if feature.name in names]
     wanted |= extension_links(named, names, chosen, folder)
+    findings = []
+    if any(feature.wants for feature in chosen):
+        target, findings = door_python(home, before.get('links', {}))
+        wanted |= {DOOR_PYTHON: target} if target else {}
     links, link_records = link_changes(home, wanted, before.get('links', {}), set(skill_md))
     records += link_records
     settings = {app.id: keys for app in named for feature, keys in app.feature_settings.items() if feature in names}
@@ -103,8 +109,30 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
     entry = {'features': sorted(names), 'folder': folder, 'checksum': checksum,
              'links': {path: target for path, target in wanted.items() if path not in left}} if names else None
     change = Change(source, folder, copies, left_out, links, retired) if records else None
-    return CorePlan(records, entry, change, settings, chosen, frozenset(skill_md),
+    return CorePlan(records + findings, entry, change, settings, chosen, frozenset(skill_md),
                     {path: file for path, (_, file) in skill_md.items() if path not in left})
+
+
+def door_python(home, before):
+    """(the target wanted for the door's Python link, or None; what to say when it cannot be made).
+
+    A hook runs on every tool call, and python3 in a session's folder may be a pyenv shim: slow, and picking a
+    project's own Python. So the link names the interpreter running this, resolved through links.
+    """
+    link, python = home / DOOR_PYTHON, os.path.realpath(sys.executable)
+    if link.exists() and not link.is_symlink():
+        return None, [Record('blocked', DOOR_PYTHON, 'core', f'~/{DOOR_PYTHON}: not a link; the door\'s Python is '
+                             'not set')]
+    current = os.readlink(link) if link.is_symlink() else ''
+    # Another name for the same interpreter stays as it is.
+    if os.path.isabs(current) and os.path.realpath(current) == python:
+        return current, []
+    why = ('is a shim' if 'shims' in Path(python).parts else
+           'is older than 3.11' if sys.version_info < (3, 11) else '')
+    if not why:
+        return python, []
+    kept = before.get(DOOR_PYTHON)
+    return kept, [Record('check', DOOR_PYTHON, 'core', f'~/{DOOR_PYTHON}: not linked, since {python} {why}')]
 
 
 def extension_links(named, names, chosen, folder):
@@ -164,11 +192,12 @@ def link_changes(home, wanted, before, skills=frozenset()):
         if current.is_symlink() and os.readlink(current) == str(home / target):
             continue
         occupied = current.exists() or current.is_symlink()
-        if occupied and not (current.is_symlink() and path in before):
+        if occupied and not (current.is_symlink() and (path in before or path == DOOR_PYTHON)):
             records.append(Record('left', path, 'core', f"not the installer's; the core's link to ~/{target} not made"))
             continue
         links[path] = target
-        detail = f'-> ~/{target}' + (' (a core skill)' if path in skills else '')
+        shown = target if os.path.isabs(target) else f'~/{target}'
+        detail = f'-> {shown}' + (' (a core skill)' if path in skills else '')
         records.append(Record('link', path, 'core', detail))
     for path, target in before.items():
         current = home / path
