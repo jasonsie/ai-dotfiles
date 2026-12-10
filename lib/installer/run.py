@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import adapt, apps, bundle, cloud, core, mcp, pipe, security, settings
+from . import adapt, apps, bundle, cloud, core, guards, mcp, pipe, security, settings
 from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, copy_mode, private_folder, read_config, read_lock,
                      read_receipt, through_link, write_bytes, write_json)
 from .record import Record
@@ -131,6 +131,7 @@ class Plan:
     no_rules_file: tuple[str, ...] = ()  # the named apps that read no global rules file
     cloud_features: tuple[str, ...] = ()  # the features named that a cloud session leaves out
     seen: dict = field(default_factory=dict)  # {path to write or remove: on_disk() of it when planned}
+    warnings: tuple[str, ...] = ()  # what on this machine would undo a write (guards.py)
 
     @property
     def waits(self):
@@ -467,13 +468,15 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     places, removals = written_by(records)
     seen = {record.path: seen[record.path] if record.path in seen else on_disk(Path(home) / record.path)
             for record in places + removals}
+    keys = {app.id: {*wanted.get(app.id, {}), *config.defaults.get(app.id, {})} for app in named}
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
                 new_receipt, backups, frozenset(where.path for app in declared.values() for where in app.reads),
                 search_path, the_core.change, existing_plugins,
                 rules_missing=bool(rule_reads) and not rules.is_file(),
                 no_rules_file=tuple(app.name for app in named if app.takes_plugins
                                     and 'rules' not in {where.kind for where in app.reads}),
-                cloud_features=cloud_features, seen=seen)
+                cloud_features=cloud_features, seen=seen,
+                warnings=tuple(guards.warnings(home, named, rules, merges, keys, os.environ)))
 
 
 def others_can_reach(path):
@@ -752,4 +755,5 @@ def render(plan):
     lines += [f'rules    {name} reads no global rules file' for name in plan.no_rules_file]
     if plan.cloud_features:
         lines.append(f'cloud    features left out: {", ".join(plan.cloud_features)}')
+    lines += [f'warning  {line}' for line in plan.warnings]
     return '\n'.join(lines) if plan.records else '\n'.join(['nothing to do', *lines])
