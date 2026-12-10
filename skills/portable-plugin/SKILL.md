@@ -6,12 +6,18 @@ description: "Plugins that run in Claude Code, Codex, Pi and Antigravity from on
 # Portable plugin
 
 A plugin lives in its own GitHub repo, one plugin at the repo root, in the Claude Code plugin
-format. ai-dotfiles installs it into each CLI through that CLI's own plugin manager, at the
-**release tag** its **pin** names in ai-dotfiles' `config/plugins.json`: Claude Code and Codex
-from its marketplace, Antigravity by loading or converting it, Pi as a package. What then works
-in each CLI is up to the plugin's own files. A feature a CLI cannot load as shipped is a
-**gap**: fill it with that CLI's own feature where one exists, otherwise name it in the README's
-support table.
+format. Two ways it reaches a CLI, and the repo has to work for both:
+
+- **Each CLI's plugin manager**, at a **release tag**: Claude Code and Codex from its marketplace,
+  Antigravity by loading or converting it, Pi as a package. What then works in each CLI is up to the
+  plugin's own files.
+- **The ai-dotfiles installer**, from a person's `config.json` (`{"name", "source", "version"}` under
+  `plugins`): it fetches the tag `<name>--v<version>` and writes the plugin's skills, commands and
+  personas in each app's format. It carries no hooks, MCP servers, extensions or `bin/` commands
+  (jasonsie/ai-dotfiles#323) and checks no dependency (#324); its plan names what it left out.
+
+A feature a CLI cannot load as shipped is a **gap**: fill it with that CLI's own feature where one
+exists, otherwise name it in the README's support table.
 
 The facts below were checked on 2026-11-05 with Claude Code 2.1.318, Codex 0.166, Antigravity
 1.4.4 and Pi 1.0.2; the `upstream-docs` skill holds each CLI's current docs.
@@ -30,10 +36,11 @@ The facts below were checked on 2026-11-05 with Claude Code 2.1.318, Codex 0.166
      `claude plugin validate` flags only agents.
    - The trial install below lists every skill in every CLI. Codex and Pi have no validator:
      this listing is their check.
-3. **Release**: bump `version` in `.claude-plugin/plugin.json`, merge, then run
-   `claude plugin tag --push` from the plugin folder. Then edit the plugin's pin in ai-dotfiles'
-   `config/plugins.json` and run `ai-dotfiles install`. Done when the tag is on GitHub and
-   `ai-dotfiles check` is healthy.
+3. **Release**: bump `version` in `.claude-plugin/plugin.json` and in `package.json` (the same
+   number), merge, then run `claude plugin tag --push` from the plugin folder. Then edit the plugin's
+   `version` in the person's `config.json` and run
+   `npx github:jasonsie/ai-dotfiles#v<installer version in config.json>` in that folder. Done when the
+   tag is on GitHub and the same command with `check` finds nothing to do.
 
 ## Rules
 
@@ -41,8 +48,12 @@ The facts below were checked on 2026-11-05 with Claude Code 2.1.318, Codex 0.166
   that `plugin.json` and the marketplace entry agree, needs a clean tree and refuses an existing
   tag. Every CLI installs that tag, and Claude resolves plugin dependency ranges against these
   tags.
-- **One version**, in `.claude-plugin/plugin.json`. The entry in `.claude-plugin/marketplace.json`
-  points at `./` and leaves `version` out; Claude's validator warns when there are two.
+- **One version**, in `.claude-plugin/plugin.json`, and repeated in `package.json`: the installer
+  blocks a plugin with no `package.json`, or whose version is not the one asked for. The entry in
+  `.claude-plugin/marketplace.json` points at `./` and leaves `version` out; Claude's validator warns
+  when there are two.
+- **Nothing runs at install**: no `preinstall`, `install` or `postinstall` script, no link leading
+  out of the repo and no invisible zero-width or bidirectional character, or the installer blocks it.
 - **Strict-YAML frontmatter**: write `description` and any other value with punctuation as a
   double-quoted string. A plain value holding `: ` breaks the parse; Pi then skips the skill and
   Antigravity the agent.
@@ -57,9 +68,9 @@ The facts below were checked on 2026-11-05 with Claude Code 2.1.318, Codex 0.166
 - **Other skills by bare name**: write "the `query` skill", never `zkfy:query`. Claude and Codex
   list plugin skills as `<plugin>:<skill>`; Antigravity and Pi list the bare name.
 - **Commands on PATH in `bin/`**: an executable that finds its own files through its resolved
-  path, since it runs through a symlink. Claude puts a plugin's `bin/` on its shell's PATH;
-  ai-dotfiles links each `bin/` file into `~/.local/bin` for every CLI. Callers, other plugins
-  included, run the bare name: the installed copy moves with every version.
+  path, since a link may run it. Claude puts a plugin's `bin/` on its shell's PATH; the ai-dotfiles
+  installer does not link it (#323), so say in the README how to get the command for the other CLIs.
+  Callers, other plugins included, run the bare name: the installed copy moves with every version.
 - **Settings outside the plugin**: every version replaces the installed copy, read-only in
   Antigravity, so user settings live in `~/.config/<plugin>/`.
 - **Hooks**: `hooks/hooks.json` in Claude's format serves Claude and Codex. Codex sets
@@ -87,8 +98,8 @@ The facts below were checked on 2026-11-05 with Claude Code 2.1.318, Codex 0.166
 - **Steps without a subagent**: a step that delegates to a subagent says what to do in a CLI
   without one, as in Pi: read the agent file and do the work in the session.
 - **Dependencies** go in `plugin.json` under `dependencies`, with a range. Only Claude acts on
-  them; ai-dotfiles lists each dependency with its own pin and stops an install whose pins
-  break a range.
+  them. The ai-dotfiles installer does not check them (#324), so list each dependency in the
+  person's `config.json` yourself, at a version in range.
 - **Pi package**: Pi installs the repo as a package and loads `skills/`, `extensions/` and
   `prompts/` by convention; a `package.json` with a `pi` key is needed only to load other
   folders.

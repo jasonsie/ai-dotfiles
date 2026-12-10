@@ -74,7 +74,7 @@ def check_installer(person, fetched, checksum, by_npx):
         if by_npx and Path(by_npx).resolve() == Path(fetched).parent.resolve():
             return
         raise ValueError(f'{Path(fetched) / RECORD} is missing, so nothing here can be checked; unpack the bundle '
-                         'again, or run npx ai-dotfiles')
+                         'again, or run npx github:jasonsie/ai-dotfiles#v<installer version in config.json>')
     named, held = configured(person).installer_version, record['installer']['version']
     if named and named != held:
         raise ConfigError(f'the bundle holds installer {held}; {CONFIG} names {named}: make a new bundle')

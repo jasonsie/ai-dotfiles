@@ -10,7 +10,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 
-const USAGE = 'usage: npx ai-dotfiles [init|check|pack]';
+const USAGE = 'usage: npx github:jasonsie/ai-dotfiles#v<version> [init|check|pack]';
 const MIN_NPM = 11;
 
 class OneLine extends Error {}

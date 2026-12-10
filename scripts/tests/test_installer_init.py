@@ -65,6 +65,10 @@ class Init(unittest.TestCase):
         self.assertEqual({'source': 'github:jasonsie/ai-dotfiles', 'version': VERSION}, config['installer'])
         self.assertEqual('.local/\nbundle.tgz*\n', (self.person / '.gitignore').read_text())
 
+    def test_the_starter_holds_nothing_init_works_out(self):
+        starter = json.loads((ROOT / 'starter/config.json').read_text())
+        self.assertEqual(set(), set(starter) & {'installer', 'apps', 'features', 'pipe'})
+
     def test_the_same_rules_everywhere_give_that_text(self):
         report = self.init()
         self.assertEqual(RULES, (self.person / 'rules.md').read_text())

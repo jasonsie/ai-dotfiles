@@ -22,6 +22,7 @@ from unittest import mock
 from support import ROOT
 
 sys.path.insert(0, str(ROOT / 'lib'))
+import features  # noqa: E402
 from installer import apps, pipe, run  # noqa: E402
 from installer.folder import ConfigError  # noqa: E402
 from installer.settings_file import without_comments  # noqa: E402
@@ -1985,6 +1986,12 @@ class Core(Folders):
         shown = run.render(self.plan())
         self.assertIn('~/.claude/skills/approve', shown)
         self.assertIn('(a core skill)', shown)
+
+    def test_a_named_status_line_is_a_feature_of_the_copied_core_without_its_tests(self):
+        self.name_features('statusline')
+        self.apply()
+        self.assertEqual([feature.name for feature in features.find(self.folder())], ['statusline'])
+        self.assertFalse((self.folder() / 'features/statusline/tests').exists())
 
     def test_the_status_line_is_a_settings_key_of_each_app(self):
         self.name_features('statusline')

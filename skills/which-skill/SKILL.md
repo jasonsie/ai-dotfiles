@@ -152,8 +152,8 @@ has the reasoning and each CLI's commands.
 - **`collect-docs`**: add a source to that mirror: survey an org, repository or docs site,
   write its entry in `config/upstream-docs.json`, sync and index it.
 - **`portable-plugin`**: a plugin that runs in Claude Code, Codex, Pi and Antigravity from one
-  repo: the rules its files follow, the check and the release; ai-dotfiles installs each
-  plugin in `config/plugins.json` at its pin.
+  repo: the rules its files follow, the check and the release; the ai-dotfiles installer
+  places each plugin a person's `config.json` names.
 - **`worktree-guard`**: in a repo switched on, each task works in its own worktree and
   an edit in the main checkout or another session's worktree is refused; the skill is how
   a session names its work, and `ai-dotfiles worktree` lists, archives and removes
