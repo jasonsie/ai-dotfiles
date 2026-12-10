@@ -251,6 +251,11 @@ replaced after the wait, and comes back when its app leaves `config.json`. With 
 written or removed, and the plan says so; the receipt keeps the rules files it had, so even an app that
 leaves keeps its rules file until `rules.md` is back. An app with no global rules file is named in the plan.
 
+An `AGENTS.override.md` with content beside Codex's or Pi's rules file hides it. The plan warns and the rules file is
+still written, since the override is your file: the rules take effect once you empty it. The plan also warns when
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `PI_CODING_AGENT_DIR` points a named app away from the folder the installer
+writes, since the app then reads none of it there.
+
 An app's `settings` holds the keys merged into that app's settings file: Claude Code `~/.claude/settings.json`,
 Codex `~/.codex/config.toml`, Pi `~/.pi/agent/settings.json`, Antigravity `~/.gemini/antigravity-cli/settings.json`,
 Gemini CLI `~/.gemini/settings.json` (`gemini/reference/configuration.md`), Copilot CLI `~/.copilot/settings.json`
@@ -266,8 +271,12 @@ across lines), is never written, and the plan says so. A settings, MCP or hook f
 `default` key is written only while the file lacks it and is never claimed: from then on it is the app's, so `/model` changes it for good, and taking it
 out of `config.json`, or turning an `enforce` key into a `default` one, leaves the file as it is. A key holds its value when the file's equals it or, for an
 object, holds each field named: a field the app adds on its own, as Antigravity adds `"enabled": true` to its
-status line, is no difference, so it makes no plan, and a write keeps it. A merge does not wait. An `enforce` key
-taken out of `settings`, or whose app leaves `apps`, is taken out of the file while it still holds the value the installer
+status line, is no difference, so it makes no plan, and a write keeps it. A merge does not wait. A Pi `defaultModel`
+that the `enabledModels` the merge leaves does not take in is blocked, with its `defaultProvider`, and the rest of the
+run applies, since Pi would hide the value. A pattern takes it in as a glob or an exact id of `provider/model` or the
+bare model, in any case, with or without a `:<level>` suffix; one with no `/` also matches part of the model, as Pi's
+fuzzy match may. An `enforce` key taken out of `settings`, or whose app leaves `apps`, is taken out of the file while
+it still holds the value the installer
 wrote; one changed since, by the app or the person, is left and listed. A value of the person's that the installer
 replaced comes back when its key leaves; one the file already held is never claimed, so never taken out. The installer names no model: none of its own keys sets one, and the keys
 that record consent to a permission dialog are left to the apps. A key's value is always wrapped, so a value
