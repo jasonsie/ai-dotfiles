@@ -425,6 +425,19 @@ class ChangedSincePlan(Folders):
         self.assertIn('~/.claude/skills/alpha/SKILL.md', message)
         self.assertEqual({'.claude/settings.json': b'{}'}, tree(self.home, index=True))
 
+    def test_a_file_changed_while_the_rest_is_still_planned_is_refused(self):
+        merge = run.settings.plan
+
+        def merging(*args):  # runs after the skills are placed
+            self.mine.write_text('saved meanwhile')
+            return merge(*args)
+
+        with mock.patch.object(run.settings, 'plan', merging):
+            plan = self.plan()
+
+        self.assertIn('~/.claude/skills/alpha/SKILL.md', self.refused(plan))
+        self.assertEqual('saved meanwhile', self.mine.read_text())
+
     def test_a_file_changed_between_two_writes_puts_everything_back(self):
         self.settings.write_text('{"theme": "dark"}')
         write = run.write_bytes

@@ -280,10 +280,12 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     existing_names, existing_plugins = existing(config, lock, receipt, plugin_reads, signature), []
     went_through, ran_on = [], {}  # the plugins the pipe took, and each script's, in order
     scratch = tempfile.TemporaryDirectory(prefix='ai-dotfiles-pipe-')  # each plugin's copy
+    seen = {}  # on_disk() of each placement as it was decided: later plugins' pipe takes time
 
     def place(target, data, mode, source, owners, files, claim_equal=False):
         """Plan writing `data` to `target` from `source` (a plugin's name, rules.md, which-skill or home/) for the
         apps `owners`, and claim it in `files`; with `claim_equal`, a file already holding `data` is claimed too."""
+        seen[target] = on_disk(Path(home) / target)
         state = placement(home, target, data, ours)
         # Claimed: still the bytes the person had, never written by a run. Any write ends it.
         claimed = state is None and (previous[target].get('claimed', False) if target in ours else claim_equal)
@@ -463,7 +465,8 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     if not records and (receipt != new_receipt or loose):
         records.append(Record('receipt', RECEIPT, detail='group or others can reach it; made 0o600' if loose else ''))
     places, removals = written_by(records)
-    seen = {record.path: on_disk(Path(home) / record.path) for record in places + removals}
+    seen = {record.path: seen[record.path] if record.path in seen else on_disk(Path(home) / record.path)
+            for record in places + removals}
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
                 new_receipt, backups, frozenset(where.path for app in declared.values() for where in app.reads),
                 search_path, the_core.change, existing_plugins,
