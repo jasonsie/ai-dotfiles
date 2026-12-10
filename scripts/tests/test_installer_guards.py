@@ -147,7 +147,7 @@ class Hidden(Guarded):
         self.assertEqual(list(self.plan().warnings), [])
 
     def test_patterns_that_take_the_default_in(self):
-        for pattern in ('acme/big', 'big', 'ACME/*', 'acme/big:high', 'bi'):
+        for pattern in ('acme/big', 'big', 'ACME/*', 'acme/big:high', 'bi', 'ACME/bi', 'Big Model'):
             with self.subTest(pattern=pattern):
                 self.settings_file(enabledModels=['other/x', pattern])
                 self.want()
@@ -161,6 +161,12 @@ class Hidden(Guarded):
         self.want()
 
         self.assertEqual(self.blocked(), [])
+
+    def test_a_part_of_another_providers_model_does_not_take_the_default_in(self):
+        self.settings_file(enabledModels=['other/bi'])
+        self.want()
+
+        self.assertEqual(len(self.blocked()), 1)
 
     def test_a_key_written_before_keeps_its_value_and_its_claim(self):
         self.settings_file()

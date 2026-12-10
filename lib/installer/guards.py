@@ -51,7 +51,7 @@ def left_out(scope, data):
     if not name or not patterns:
         return ''
     full = f'{data[scope.provider]}/{name}' if data.get(scope.provider) else str(name)
-    return '' if any(offers(str(pattern), full.lower(), str(name).lower()) for pattern in patterns) else full
+    return '' if any(offers(str(pattern), str(data.get(scope.provider, '')).lower(), str(name).lower()) for pattern in patterns) else full
 
 
 def newly_hidden(home, app, merges):
@@ -71,10 +71,19 @@ def newly_hidden(home, app, merges):
                    'so it would be hidden')
 
 
-def offers(pattern, full, name):
+def offers(pattern, provider, name):
     """Whether `pattern` takes in the default: a glob or an exact id, of provider/name or the bare name, in any case,
-    with or without a `:level` suffix. A pattern with no `/` also matches part of the name, as the app's fuzzy match
-    may: a wrong block would refuse a good setting."""
+    with or without a `:level` suffix. One with no glob also matches part of the name, alone or after the provider, and
+    one with a space is a display name, as the app's fuzzy match may take them: a wrong block would refuse a good
+    setting."""
     pattern = pattern.lower()
-    return any(fnmatchcase(full, each) or fnmatchcase(name, each) or ('/' not in each and each in name)
-               for each in (pattern, pattern.rsplit(':', 1)[0]))
+    if ' ' in pattern:
+        return True
+    for each in (pattern, pattern.rsplit(':', 1)[0]):
+        if fnmatchcase(f'{provider}/{name}', each) or fnmatchcase(name, each):
+            return True
+        prefix, slash, rest = each.partition('/')
+        if not any(sign in each for sign in '*?[') and (not slash and each in name or
+                                                        slash and prefix == provider and rest in name):
+            return True
+    return False

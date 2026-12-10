@@ -275,7 +275,8 @@ object, holds each field named: a field the app adds on its own, as Antigravity 
 status line, is no difference, so it makes no plan, and a write keeps it. A merge does not wait. A Pi `defaultModel`
 that the `enabledModels` the merge leaves does not take in is blocked, with its `defaultProvider`, and the rest of the
 run applies, since Pi would hide the value. A pattern takes it in as a glob or an exact id of `provider/model` or the
-bare model, in any case, with or without a `:<level>` suffix; one with no `/` also matches part of the model, as Pi's
+bare model, in any case, with or without a `:<level>` suffix; one with no glob also matches part of the model, alone or
+after `provider/`, and one with a space is taken as a display name, as Pi's
 fuzzy match may. An `enforce` key taken out of `settings`, or whose app leaves `apps`, is taken out of the file while
 it still holds the value the installer
 wrote; one changed since, by the app or the person, is left and listed. A value of the person's that the installer
