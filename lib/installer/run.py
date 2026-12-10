@@ -24,9 +24,8 @@ import sys
 import tempfile
 
 from . import adapt, apps, bundle, cloud, core, mcp, pipe, security, settings
-from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, read_config, read_lock, read_receipt, through_link,
-                     write_bytes, write_json)
-from .folder import private_folder
+from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, copy_mode, private_folder, read_config, read_lock,
+                     read_receipt, through_link, write_bytes, write_json)
 from .record import Record
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
@@ -411,7 +410,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 if target in was_copied['files']:
                     copied[target] = was_copied['files'][target]  # left, so not taken away either
             else:
-                place(target, file.read_bytes(), file.stat().st_mode & 0o777, HOME, [], copied, claim_equal=True)
+                place(target, file.read_bytes(), copy_mode(file, Path(home) / target), HOME, [], copied, claim_equal=True)
     placed = {target for _, owned in receipt_owners(new_receipt) for target in owned['files']}
     removals = []
     for name, entry in receipt_owners(receipt):

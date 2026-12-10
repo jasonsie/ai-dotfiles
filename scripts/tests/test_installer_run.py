@@ -2732,6 +2732,30 @@ class Home(Folders):
         self.assertEqual(self.on_machine('.local/bin/hello').stat().st_mode & 0o777, 0o755)
         self.assertEqual(self.on_machine(self.NVIM).stat().st_mode & 0o777, 0o600)
 
+    def test_an_update_of_a_copy_made_private_stays_private(self):
+        self.apply()
+        self.on_machine(self.NVIM).chmod(0o600)
+        self.put(self.NVIM, 'vim.o.number = false\n')
+        self.apply()
+        self.assertEqual(self.on_machine(self.NVIM).read_text(), 'vim.o.number = false\n')
+        self.assertEqual(self.on_machine(self.NVIM).stat().st_mode & 0o777, 0o600)
+
+    def test_a_private_file_not_ours_is_replaced_and_stays_private(self):
+        self.on_machine(self.NVIM, 'mine\n').chmod(0o600)
+        plan = self.plan()
+        backup = next(r.backup for r in plan.records if r.path == self.NVIM)
+        run.apply(plan, ask=None)
+        self.assertEqual(self.on_machine(self.NVIM).stat().st_mode & 0o777, 0o600)
+        self.assertEqual((self.home / backup).stat().st_mode & 0o777, 0o600)
+
+    def test_a_copy_follows_its_source_for_the_owner_and_widens_nothing_for_others(self):
+        for there, source, want in ((0o640, 0o644, 0o640), (0o600, 0o755, 0o700), (0o755, 0o644, 0o644)):
+            with self.subTest(there=oct(there), source=oct(source)):
+                self.on_machine(self.NVIM, 'mine\n').chmod(there)
+                self.put(self.NVIM, f'-- {there:o}\n').chmod(source)
+                self.apply()
+                self.assertEqual(self.on_machine(self.NVIM).stat().st_mode & 0o777, want)
+
     def test_a_link_in_home_is_left_and_named(self):
         (self.person / 'home/.config/linked').symlink_to(self.person / 'home' / self.GHOSTTY)
         plan = self.plan()

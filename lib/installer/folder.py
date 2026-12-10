@@ -237,6 +237,13 @@ def own_or_private_mode(path):
     return path.stat().st_mode & 0o777 if path.is_file() else 0o600
 
 
+def copy_mode(source, target):
+    """The mode to copy a home/ file with: its source's, giving group and others no more than a file already at
+    `target` does, so one made private there stays private."""
+    mode = source.stat().st_mode & 0o777
+    return mode & (target.stat().st_mode | 0o700) if target.is_file() else mode
+
+
 def private_folder(path):
     path.mkdir(parents=True, exist_ok=True)
     path.chmod(0o700)
