@@ -13,7 +13,7 @@ from unittest import mock
 
 from support import ROOT
 from test_helper_run import Folders, tree
-from helper import command, run  # noqa: E402  (test_helper_run puts lib/ on the path)
+from installer import command, run  # noqa: E402  (test_helper_run puts lib/ on the path)
 
 
 class Command(Folders):

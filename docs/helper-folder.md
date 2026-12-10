@@ -1,12 +1,12 @@
 # A person's folder: the fields
 
-The installer's code is in `lib/helper/` until the switch (#213), when the old installer in `lib/install/`
+The installer's code is in `lib/installer/` until the switch (#213), when the old installer in `lib/install/`
 goes and the folder becomes `lib/installer/`.
 
 The installer is the command that sets up a person's AI tools from a folder they own. That folder holds three
 files with fields: `config.json`, which the person writes; `config.lock.json`, which the installer writes and the
 person commits; and `.local/installed.json`, the receipt, which the installer writes and git leaves out. This page
-names every field of the three. The installer's code that reads them is `lib/helper/folder.py`.
+names every field of the three. The installer's code that reads them is `lib/installer/folder.py`.
 
 The installer is being built (spec #191). Today it places three kinds of thing from each plugin, its skills,
 commands and personas, the person's `rules.md` and `home/` files, the settings keys and the MCP servers, for
@@ -211,7 +211,7 @@ it. A plugin that exists does not go through the pipe; changing a script install
 
 ## The apps
 
-Each app the installer knows has one file in `lib/helper/apps/` that says where the app reads each kind of thing
+Each app the installer knows has one file in `lib/installer/apps/` that says where the app reads each kind of thing
 and which command shows it is installed. An app named in `apps` gets its files whether or not it is installed;
 the plan has one note that names the named apps whose command it did not find. An app not named is never
 touched. The Claude desktop app gets no files: its own config file holds credentials, and its Code tab reads
@@ -405,7 +405,7 @@ A file the receipt names, still holding what the installer wrote, is replaced wi
 file in the way are replaced too, after a backup: one the receipt does not name, and one changed on this machine
 since the last run. The plan names each with its backup. When a terminal is attached, the run then waits for one
 key after the whole plan: Enter goes on, Ctrl-C stops and nothing is written, not even a backup. With no
-terminal it never waits, and no flag changes any of this. Backups go in `~/.local/state/ai-dotfiles/helper/backups/<time>/`,
+terminal it never waits, and no flag changes any of this. Backups go in `~/.local/state/ai-dotfiles/installer/backups/<time>/`,
 path for path, never in the person's folder. A link, or a folder where a file goes, stops the run, and nothing
 is written: the installer never writes through a link. A file that already holds what the installer would write is
 left as it is, and the receipt names it only if the installer wrote it before. When two plugins hold a skill of

@@ -1,4 +1,4 @@
-"""The apps the helper knows: one declaration each, lib/helper/apps/<id>.json, and nothing else says where an app
+"""The apps the installer knows: one declaration each, lib/installer/apps/<id>.json, and nothing else says where an app
 reads things. Adding an app is adding its file.
 
 A declaration holds `name`, the app's own name; `command`, the command on PATH that tells the app is installed;
@@ -11,7 +11,7 @@ keeps MCP servers (`path`, `format`, `key`) and, when it has them, the `add` and
 `{command}` and `{args}` filled in per server, and `"no_underscore": true` when its docs advise against `_` in a server name. `hooks` names its hook file and the id the door knows it by, `extensions`, for an app with no hook file, the folder it loads extension files from and that id;
 `feature_settings`, the settings keys a core feature adds, per feature. A kind the app does not declare is one
 it cannot load. `home` lists the files a person writes for the app (a path from the home folder, a file or a
-folder), which `init` copies into the person's `home/`; the run never writes them for the app. An app the helper
+folder), which `init` copies into the person's `home/`; the run never writes them for the app. An app the installer
 never writes to holds `left_alone` instead: what the plan says about it.
 """
 from __future__ import annotations

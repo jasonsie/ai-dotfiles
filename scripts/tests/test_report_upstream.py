@@ -55,7 +55,7 @@ class ReportUpstreamTest(unittest.TestCase):
         self.assertEqual(report.new_skills(before, after), {'mattpocock/skills': ['tdd']})
 
     def test_every_settings_key_the_installer_sets_is_watched(self):
-        declared = [json.loads(path.read_text()) for path in (ROOT / 'lib/helper/apps').glob('*.json')]
+        declared = [json.loads(path.read_text()) for path in (ROOT / 'lib/installer/apps').glob('*.json')]
         keys = {key for app in declared for keys in app.get('feature_settings', {}).values() for key in keys}
         self.assertTrue(keys)
         self.assertLessEqual(keys, set(report.WATCHED_KEYS))

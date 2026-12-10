@@ -1,4 +1,4 @@
-"""The helper's run over three folders: a person's folder, the fetched items, a home folder (spec #191, D55).
+"""The installer's run over three folders: a person's folder, the fetched items, a home folder (spec #191, D55).
 
 Each test states the folders, asks for the plan or applies it, and reads the records, the files under the home
 folder, the lock and the receipt. It never reads printed lines and never reaches into a stage.
@@ -22,9 +22,9 @@ from unittest import mock
 from support import ROOT
 
 sys.path.insert(0, str(ROOT / 'lib'))
-from helper import apps, pipe, run  # noqa: E402
-from helper.folder import ConfigError  # noqa: E402
-from helper.settings_file import without_comments  # noqa: E402
+from installer import apps, pipe, run  # noqa: E402
+from installer.folder import ConfigError  # noqa: E402
+from installer.settings_file import without_comments  # noqa: E402
 
 SKILL_A = '---\nname: alpha\ndescription: The first skill.\n---\nDo alpha.\n'
 SKILL_B = '---\nname: beta\ndescription: The second skill.\n---\nDo beta.\n'
@@ -203,7 +203,7 @@ class FirstRun(Folders):
         plan = self.plan()
         [record] = [r for r in plan.records if r.path == '.claude/skills/alpha/SKILL.md']
         self.assertEqual(record.detail, 'not ours')
-        self.assertTrue(record.backup.startswith('.local/state/ai-dotfiles/helper/backups/'), record.backup)
+        self.assertTrue(record.backup.startswith('.local/state/ai-dotfiles/installer/backups/'), record.backup)
         self.assertTrue(record.backup.endswith('/.claude/skills/alpha/SKILL.md'), record.backup)
         self.assertIn(f'backup ~/{record.backup}', run.render(plan))
         run.apply(plan, ask=None)
@@ -329,7 +329,7 @@ class FirstRun(Folders):
         with self.assertRaises(OSError):
             self.apply()
         self.assertEqual(mine.read_text(), 'my own alpha\n')
-        self.assertEqual(list((self.home / '.local/state/ai-dotfiles/helper/backups').iterdir()), [],
+        self.assertEqual(list((self.home / '.local/state/ai-dotfiles/installer/backups').iterdir()), [],
                          "the run's backup folder is removed")
         self.assertFalse((self.person / 'config.lock.json').exists())
         self.assertFalse((self.person / '.local/installed.json').exists())
@@ -952,7 +952,7 @@ class Adapter(Folders):
 
 
 class Removal(Folders):
-    """What the receipt lists and config.json no longer names goes; a file the helper replaced comes back."""
+    """What the receipt lists and config.json no longer names goes; a file the installer replaced comes back."""
 
     PLACED = ['.claude/skills/alpha/SKILL.md', '.claude/skills/beta/SKILL.md', '.claude/skills/beta/scripts/run.py']
 
@@ -1053,7 +1053,7 @@ class Removal(Folders):
         self.apply()
         after = {path: data for path, data in tree(self.home).items() if not path.startswith('.local/state/')}
         self.assertEqual(after, before)
-        self.assertTrue(any(path.startswith('.local/state/ai-dotfiles/helper/backups/') for path in tree(self.home)))
+        self.assertTrue(any(path.startswith('.local/state/ai-dotfiles/installer/backups/') for path in tree(self.home)))
         self.assertEqual(list((self.home / '.agents/skills').iterdir()), [], "each skill's folder goes with it")
 
     def test_an_apps_folder_the_person_made_stays_though_empty(self):
@@ -1288,7 +1288,7 @@ class Settings(Folders):
         self.want({})
         self.apply()
         self.assertEqual(json.loads(self.settings_file('claude-code').read_text()), {'effortLevel': 'high'},
-                         'a value the person set before the helper is theirs')
+                         'a value the person set before the installer is theirs')
 
     def test_fields_an_app_adds_inside_a_key_do_not_make_a_plan(self):
         self.want({'antigravity': {'statusLine': self.STATUS}})
@@ -1840,13 +1840,13 @@ class Mcp(Folders):
 
 
 class Core(Folders):
-    """config.json's features: the helper's code in its own folder, the command, door entries, skills (#205)."""
+    """config.json's features: the installer's code in its own folder, the command, door entries, skills (#205)."""
 
-    HELPER = {'source': 'github:jasonsie/ai-dotfiles', 'version': '1.4.0'}
+    INSTALLER = {'source': 'github:jasonsie/ai-dotfiles', 'version': '1.4.0'}
     BAD = 'git commit -m bad'
 
     def name_features(self, *names, version='1.4.0', apps=('claude-code', 'codex')):
-        self.write_config(apps=list(apps), features=list(names), installer={**self.HELPER, 'version': version})
+        self.write_config(apps=list(apps), features=list(names), installer={**self.INSTALLER, 'version': version})
 
     def folder(self, version='1.4.0'):
         return self.home / '.local/share/ai-dotfiles' / version
@@ -1952,12 +1952,12 @@ class Core(Folders):
         self.assertFalse(self.command().exists() or self.command().is_symlink())
         self.assertEqual(json.loads(settings.read_text()), {'theme': 'dark'})
         self.assertEqual(json.loads((self.home / '.codex/hooks.json').read_text()), {})
-        self.assertTrue((self.home / '.local/state/ai-dotfiles/helper/backups').is_dir(), 'the backups stay')
+        self.assertTrue((self.home / '.local/state/ai-dotfiles/installer/backups').is_dir(), 'the backups stay')
         self.assertNotIn('core', self.receipt())
 
     def test_a_plugin_skill_of_a_core_skills_name_gives_way(self):
         self.fetch('kit', '1.0.0', {'skills/small-commits/SKILL.md': '---\nname: small-commits\n---\nTheirs.\n'})
-        self.write_config(apps=['claude-code'], features=['small-commits'], installer=self.HELPER,
+        self.write_config(apps=['claude-code'], features=['small-commits'], installer=self.INSTALLER,
                           plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.0.0'}])
         self.apply()
         self.assertNotIn('Theirs', (self.folder() / 'features/small-commits/SKILL.md').read_text())

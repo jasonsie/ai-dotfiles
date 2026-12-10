@@ -15,7 +15,7 @@ import unittest
 
 from support import ROOT
 from test_helper_run import SKILL_A, tree
-from helper import run  # noqa: E402  (test_helper_run puts lib/ on the path)
+from installer import run  # noqa: E402  (test_helper_run puts lib/ on the path)
 
 NODE = shutil.which('node') and shutil.which('npm')
 VERSION = json.loads((ROOT / 'package.json').read_text())['version']

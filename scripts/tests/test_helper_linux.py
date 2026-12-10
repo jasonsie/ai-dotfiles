@@ -1,4 +1,4 @@
-"""The helper on Linux (#211): `npx ai-dotfiles` itself over folder sources, every app and core feature named,
+"""The installer on Linux (#211): `npx ai-dotfiles` itself over folder sources, every app and core feature named,
 and no declared path that only macOS has. CI runs this on Linux; it runs on macOS too.
 
 Run: python3 -m unittest discover -s scripts/tests -p 'test_helper_linux.py' -v
@@ -14,10 +14,10 @@ import unittest
 
 from support import ROOT
 from test_helper_run import SKILL_A
-from helper import apps  # noqa: E402  (test_helper_run puts lib/ on the path)
+from installer import apps  # noqa: E402  (test_helper_run puts lib/ on the path)
 
 VERSION = json.loads((ROOT / 'package.json').read_text())['version']
-FEATURES = sorted(json.loads((ROOT / 'lib/helper/core.json').read_text())['features'])
+FEATURES = sorted(json.loads((ROOT / 'lib/installer/core.json').read_text())['features'])
 
 
 def declared_paths(app):

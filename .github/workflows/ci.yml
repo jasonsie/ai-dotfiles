@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: "24"
 
-      # Node 22's npm 10 runs a folder source's prepare script while packing it; the helper refuses it.
+      # Node 22's npm 10 runs a folder source's prepare script while packing it; the installer refuses it.
       - name: Check npm is 11 or newer
         run: npm --version && test "$(npm --version | cut -d. -f1)" -ge 11
 

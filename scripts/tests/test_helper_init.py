@@ -11,9 +11,9 @@ import unittest
 
 from support import ROOT
 from test_helper_run import tree
-from helper import core, run  # noqa: E402  (test_helper_run puts lib/ on the path)
-from helper import init as initializer  # noqa: E402
-from helper.folder import ConfigError  # noqa: E402
+from installer import core, run  # noqa: E402  (test_helper_run puts lib/ on the path)
+from installer import init as initializer  # noqa: E402
+from installer.folder import ConfigError  # noqa: E402
 
 RULES = '# My rules\n'
 VERSION = json.loads((ROOT / 'package.json').read_text())['version']

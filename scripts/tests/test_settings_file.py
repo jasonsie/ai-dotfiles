@@ -1,11 +1,11 @@
-"""lib/helper/settings_file.py: settings keys edited line by line in a TOML file, comments and layout kept."""
+"""lib/installer/settings_file.py: settings keys edited line by line in a TOML file, comments and layout kept."""
 import sys
 import tomllib
 import unittest
 
 from support import ROOT
 
-sys.path.insert(0, str(ROOT / 'lib/helper'))
+sys.path.insert(0, str(ROOT / 'lib/installer'))
 from settings_file import merge_toml, set_dotted  # noqa: E402
 
 CODEX = {'approval_policy': 'on-request', 'sandbox_mode': 'workspace-write', 'model': 'm'}

@@ -10,7 +10,7 @@ from unittest import mock
 
 import test_helper_run
 from test_helper_run import SKILL_A, SKILL_B
-from helper import run  # noqa: E402  (test_helper_run puts lib/ on the path)
+from installer import run  # noqa: E402  (test_helper_run puts lib/ on the path)
 
 LOCAL = '---\nname: approve\ndescription: Lands a branch.\n---\nApprove.\n'
 

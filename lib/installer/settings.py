@@ -1,12 +1,12 @@
 """config.json's settings keys, merged into each named app's own settings file, key by key (#203).
 
-Every key not named stays as it was, and the file is never linked or written from the helper's keys alone. A key
+Every key not named stays as it was, and the file is never linked or written from the installer's keys alone. A key
 holds its value when the file's equals the wanted one or, for an object, holds each wanted field: a field an app
 adds on its own (Antigravity puts `enabled` in its status line) is no difference, so it never makes a plan, and a
 write keeps it. A key that leaves config.json, or whose app leaves, is taken out only while it still holds what
-the helper wrote; one changed since is left and listed. A key named in config.json is put back on each run,
+the installer wrote; one changed since is left and listed. A key named in config.json is put back on each run,
 whatever the file holds. The receipt keeps each app's file, the value written for each key and, under `was`,
-the person's value the helper replaced, which comes back when the key leaves; a value the file held already is
+the person's value the installer replaced, which comes back when the key leaves; a value the file held already is
 never claimed, so never taken out.
 
 A `default` key is written only while the file lacks it, and never claimed: from then on it is the app's, so `/model`
@@ -106,7 +106,7 @@ def plan(home, named, wanted, defaults, receipt, backups):
 def app_plan(home, path, form, app, keys, fills, before, backups):
     """(records, the app's receipt entry or None) for one settings file: `keys` are wanted, `fills` written where
     missing, `before` is the app's receipt entry. A key leaving goes back to the person's value from before the
-    helper (`was`), or out; a key turned into a default is left to the app."""
+    installer (`was`), or out; a key turned into a default is left to the app."""
     written, was = (before or {}).get('keys', {}), (before or {}).get('was', {})
     target = home / path
     if not (keys or fills or written):  # nothing named: the file is not this step's, so it is not read
@@ -133,7 +133,7 @@ def app_plan(home, path, form, app, keys, fills, before, backups):
         result = edited(text, form, {**sets, **filled, **restores}, unsets) if changed else text
     except ValueError as error:  # a value written across lines, too, which the line edits cannot take out
         return [Record('blocked', path, app, f'settings file not merged: {error}'.replace('\n', ' '))], before
-    records = [Record('left', path, app, f'{key}: changed since the helper wrote it; left as it is')
+    records = [Record('left', path, app, f'{key}: changed since the installer wrote it; left as it is')
                for key in leaving if key not in unchanged and get_dotted(current, key) is not MISSING]
     if changed:
         parts = [f'{verb} {", ".join(names)}' for verb, names in (('set', sets), ('default', filled),

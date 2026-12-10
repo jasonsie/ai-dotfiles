@@ -2,8 +2,8 @@
 and the docs skills, named in config.json's `features`.
 
 The tools call the core long after a run: a hook entry runs `~/.local/bin/ai-dotfiles hook`, the status line
-`~/.local/bin/ai-dotfiles statusline`. So the run copies the helper's running code (the door, the adapters, the
-named features; core.json lists what each takes) into one folder of the helper's version,
+`~/.local/bin/ai-dotfiles statusline`. So the run copies the installer's running code (the door, the adapters, the
+named features; core.json lists what each takes) into one folder of the installer's version,
 ~/.local/share/ai-dotfiles/<version>, outside the person's folder, which can then move without breaking a hook.
 `~/.local/bin/ai-dotfiles` and each feature skill in a named app's skill folder are links into it: a feature's
 skill runs code beside it (upstream-docs reads the mirror next to its query.py), which a copy would cut off. A
@@ -34,11 +34,11 @@ from .record import Record
 from .settings import current_text, parsed
 
 CORE = json.loads(Path(__file__).with_name('core.json').read_text())
-SOURCE = Path(__file__).resolve().parents[2]  # the helper's own checkout or package: where the core's code is
+SOURCE = Path(__file__).resolve().parents[2]  # the installer's own checkout or package: where the core's code is
 SHARE = '.local/share/ai-dotfiles'
 COMMAND = hook_entries.DOOR.removeprefix('~/')
 BIN = COMMAND.rpartition('/')[0]
-# Every command a feature can declare, by its path from the home folder: the helper's paths even while unnamed.
+# Every command a feature can declare, by its path from the home folder: the installer's paths even while unnamed.
 COMMANDS = {f'{BIN}/{name}': target for feature in CORE['features'].values()
             for name, target in feature.get('commands', {}).items()}
 LEFT_OUT = {'tests', '__pycache__'}
@@ -63,7 +63,7 @@ class CorePlan(NamedTuple):
     chosen: list           # the named features the door runs (features.Feature)
     skills: frozenset      # the core skills' paths in the apps' skill folders, linked or left: a plugin's of
                            # that name gives way either way
-    skill_files: dict      # {a linked core skill's path in a skill folder: its SKILL.md in the helper's code}
+    skill_files: dict      # {a linked core skill's path in a skill folder: its SKILL.md in the installer's code}
 
 
 def plan(home, config, apps, named, receipt, source=SOURCE):
@@ -83,7 +83,7 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
     records = []
     if folder and (before.get('folder'), before.get('checksum')) != (folder, checksum):
         was = before.get('folder')
-        records.append(Record('core', folder, 'core', f'the helper\'s code for {", ".join(names)}'
+        records.append(Record('core', folder, 'core', f'the installer\'s code for {", ".join(names)}'
                               + (f'; replaces ~/{was}' if was and was != folder else '')))
     retired = tuple(was for was in [before.get('folder', '')] if was and was != folder)
     records += [Record('core', was, 'core', 'removed: config.json names no feature' if not names else
@@ -139,7 +139,7 @@ def files_to_copy(source, copies, left_out):
     for path in copies:
         top = Path(source) / path
         if not top.exists():
-            raise FileNotFoundError(f'core.json names {path}, which the helper does not hold')
+            raise FileNotFoundError(f'core.json names {path}, which the installer does not hold')
         found = [top] if top.is_file() else sorted(each for each in top.rglob('*') if each.is_file())
         for each in found:
             inside = each.relative_to(source).as_posix()
@@ -155,7 +155,7 @@ def tree_checksum(source, copies, left_out):
 
 
 def link_changes(home, wanted, before, skills=frozenset()):
-    """({link: target or None}, records): each link set or taken out, and a path the helper did not make left."""
+    """({link: target or None}, records): each link set or taken out, and a path the installer did not make left."""
     links, records = {}, []
     for path, target in wanted.items():
         current = home / path
@@ -163,7 +163,7 @@ def link_changes(home, wanted, before, skills=frozenset()):
             continue
         occupied = current.exists() or current.is_symlink()
         if occupied and not (current.is_symlink() and path in before):
-            records.append(Record('left', path, 'core', f"not the helper's; the core's link to ~/{target} not made"))
+            records.append(Record('left', path, 'core', f"not the installer's; the core's link to ~/{target} not made"))
             continue
         links[path] = target
         detail = f'-> ~/{target}' + (' (a core skill)' if path in skills else '')

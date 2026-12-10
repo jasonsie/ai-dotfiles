@@ -211,7 +211,7 @@ class Pack(unittest.TestCase):
         (bundle / 'plugins/bundle.json').unlink()
         (bundle / 'plugins/checksums.json').unlink()
         (bundle / 'plugins/kit/skills/alpha/SKILL.md').write_text('altered\n')
-        (bundle / 'lib/helper/added.py').write_text('x = 1\n')
+        (bundle / 'lib/installer/added.py').write_text('x = 1\n')
         person, home = self.other_machine('offline')
         before = tree(home)
         result = self.offline(bundle, person=person, home=home)

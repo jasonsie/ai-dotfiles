@@ -1,4 +1,4 @@
-"""helper: the installer's run, over a person's folder.
+"""installer: the run, over a person's folder.
 
   run.plan(person, fetched, home)    the plan: its changes, and the apps absent or left alone; nothing written
   run.apply(plan)                    that plan, written

@@ -33,8 +33,8 @@ ADAPTER_REVISION = 5
 
 WHICH = adapt.WHICH_SKILL  # the generated index: an item of the core's, in each skill folder
 
-# The helper's own state, under the home folder and never in the person's folder: backups hold a person's files.
-STATE = '.local/state/ai-dotfiles/helper'
+# The installer's own state, under the home folder and never in the person's folder: backups hold a person's files.
+STATE = '.local/state/ai-dotfiles/installer'
 
 NEW = 'new'
 UPDATE = 'update'
@@ -270,7 +270,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         if state is not None:
             places.append(Record('place', target, source, state, data, mode, tuple(owners), backup))
         if state in (NEW, UPDATE, *REPLACED) or (state is None and (target in ours or claim_equal)):
-            # The first backup is the person's own file from before the helper; a removal restores it.
+            # The first backup is the person's own file from before the installer; a removal restores it.
             kept = previous.get(target, {}).get('backup') or backup
             files[target] = {'checksum': file_checksum(data), 'apps': owners, **({'backup': kept} if kept else {})}
         elif state == BLOCKED and target in previous:
@@ -510,15 +510,15 @@ def why_left(file, target, reserved):
 def reserved_paths(declared, home, person):
     """{path from the home folder, case folded as a Mac's disk compares them: why home/ leaves it}.
 
-    Each path the helper writes for an app, named or not (so naming it later clashes with nothing), each it keeps
+    Each path the installer writes for an app, named or not (so naming it later clashes with nothing), each it keeps
     for itself, and the person's folder when it sits under the home folder.
     """
-    own = "the helper's own"
+    own = "the installer's own"
     reserved = {STATE: own, core.SHARE: own, core.COMMAND: own, **dict.fromkeys(core.COMMANDS, own)}
     for app in declared.values():
         held = (app.mcp, app.hooks, app.extensions)
         for path in [where.path for where in app.reads] + [each.path for each in held if each]:
-            reserved.setdefault(path, f'a path the helper writes for {app.name}; set it through config.json')
+            reserved.setdefault(path, f'a path the installer writes for {app.name}; set it through config.json')
     folder, under = Path(person).resolve(), Path(home).resolve()
     if folder != under and folder.is_relative_to(under):
         reserved[folder.relative_to(under).as_posix()] = 'your folder itself'
@@ -528,12 +528,12 @@ def reserved_paths(declared, home, person):
 def removal(home, target, was, plugin, backups):
     """The record that takes `target` off the machine, or None when there is nothing to do.
 
-    The person's own file comes back from its backup. A file changed since the helper wrote it is backed up first;
-    a link or a folder there now is left, as it is no longer the helper's.
+    The person's own file comes back from its backup. A file changed since the installer wrote it is backed up first;
+    a link or a folder there now is left, as it is no longer the installer's.
     """
     path = Path(home) / target
     if through_link(home, path.parent) or path.is_symlink() or (path.exists() and not path.is_file()):
-        return Record('left', target, plugin, 'no longer a file the helper wrote')
+        return Record('left', target, plugin, 'no longer a file the installer wrote')
     backup = was.get('backup', '')
     restore = backup if backup and (Path(home) / backup).is_file() else ''
     if not path.exists() and not restore:
@@ -621,7 +621,7 @@ def apply(plan, ask=key_at_terminal):
 def remove_empty_folders(home, folder, kept):
     """Each folder from `folder` up while it is empty, stopping at a folder an app reads from (`kept`).
 
-    Below such a folder, a folder is one item's (a skill's), so the helper made it; the app's folder and those
+    Below such a folder, a folder is one item's (a skill's), so the installer made it; the app's folder and those
     above it may be the person's, so they stay even when empty. A rules file sits in no such folder, so its own
     folder stays."""
     if not below_an_app_folder(folder.relative_to(home), kept):

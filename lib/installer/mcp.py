@@ -5,8 +5,8 @@ file. An app with no such command (its declaration names none) always gets its f
 The run never fetches a server's package and never starts a server. After a command, the app's file is read
 back rather than `mcp list` or `mcp get`, which connect to every server. An entry holds when it has each field
 config.json names (settings.holds), so a field an app adds, such as Claude Code's `type`, is no difference. A
-server no longer named is taken out only while its entry still holds what the helper wrote; one changed since
-is left and listed, as is an entry of the same name the helper did not write.
+server no longer named is taken out only while its entry still holds what the installer wrote; one changed since
+is left and listed, as is an entry of the same name the installer did not write.
 """
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def plan(home, apps, named, wanted, receipt, present, pending, backups):
 
 
 def app_plan(home, app, declared, wanted, written, present, pending, backups):
-    """(records, the servers the helper now owns) for one app's MCP file."""
+    """(records, the servers the installer now owns) for one app's MCP file."""
     target = home / declared.path
     if not (wanted or written):  # no server named, none to take out: the file is not this step's to read
         return [], written
@@ -73,7 +73,7 @@ def app_plan(home, app, declared, wanted, written, present, pending, backups):
         if current is MISSING or (name in written and holds(current, written[name])):
             adds[name] = entry
         else:
-            records.append(left(declared.path, app, name, 'an entry the helper did not write, or changed since'))
+            records.append(left(declared.path, app, name, 'an entry the installer did not write, or changed since'))
     for name, entry in written.items():
         current = live.get(name, MISSING)
         if name in wanted or current is MISSING:
@@ -81,7 +81,7 @@ def app_plan(home, app, declared, wanted, written, present, pending, backups):
         if holds(current, entry):
             removes.append(name)
         else:
-            records.append(left(declared.path, app, name, 'changed since the helper wrote it'))
+            records.append(left(declared.path, app, name, 'changed since the installer wrote it'))
     owned = {name: entry for name, entry in wanted.items() if name in adds or name in written}
     if not adds and not removes:
         return records, owned
@@ -91,7 +91,7 @@ def app_plan(home, app, declared, wanted, written, present, pending, backups):
         data, stuck = edited(text, declared, adds, removes, live)
     except ValueError as error:
         return [blocked(declared.path, app, error)], written
-    records += [left(declared.path, app, name, 'it holds a table of its own the helper did not write')
+    records += [left(declared.path, app, name, 'it holds a table of its own the installer did not write')
                 for name in stuck]
     removes = [name for name in removes if name not in stuck]
     if not adds and not removes:
@@ -124,7 +124,7 @@ def by_command(declared, app, adds, removes, live, written):
 
     records = []
     for name, entry in adds.items():
-        # An entry of the helper's that config.json changed is replaced: an app's add may refuse a name it holds.
+        # An entry of the installer's that config.json changed is replaced: an app's add may refuse a name it holds.
         steps = (Step(remove(name), add(name, written[name])),) if name in live else ()
         steps += (Step(add(name, entry), remove(name)),)
         detail = f'{described(declared, "add", name, entry)}; `{" ".join(add(name, entry))}`'
