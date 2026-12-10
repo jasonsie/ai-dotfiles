@@ -442,7 +442,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         before, entry = lock['plugins'].get(name), new_lock['plugins'].get(name)
         if before != entry:
             records.append(Record('lock', LOCK, name, lock_change(before, entry)))
-    if not records and receipt != new_receipt:
+    if not records and (receipt != new_receipt or others_can_read(Path(person) / RECEIPT)):
         records.append(Record('receipt', RECEIPT))
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
                 new_receipt, backups, frozenset(where.path for app in declared.values() for where in app.reads),
@@ -451,6 +451,11 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 no_rules_file=tuple(app.name for app in named if app.takes_plugins
                                     and 'rules' not in {where.kind for where in app.reads}),
                 cloud_features=cloud_features)
+
+
+def others_can_read(path):
+    """Whether a file is there that the person's group or others have any permission on."""
+    return path.is_file() and bool(path.stat().st_mode & 0o077)
 
 
 def active_skills(folder, owner_of_item, core_cards, plugins):

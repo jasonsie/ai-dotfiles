@@ -1883,6 +1883,17 @@ class PrivateModes(Folders):
                                  'each was rewritten')
                 self.assertEqual({path: self.mode(path) for path in self.CREATED}, dict.fromkeys(self.CREATED, mode))
 
+    def test_a_receipt_others_can_read_is_made_the_persons_alone_when_nothing_else_changes(self):
+        self.configure()
+        receipt = self.person / '.local/installed.json'
+        receipt.chmod(0o644)
+
+        self.assertEqual([(r.action, r.path) for r in self.records()], [('receipt', '.local/installed.json')])
+        self.assertEqual(receipt.stat().st_mode & 0o777, 0o644, 'a plan writes nothing')
+        self.apply()
+        self.assertEqual(receipt.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.records(), [])
+
     def test_the_backup_folders_are_the_persons_alone(self):
         (self.home / self.BACKUPS).mkdir(parents=True)
         (self.home / self.BACKUPS).chmod(0o755)
