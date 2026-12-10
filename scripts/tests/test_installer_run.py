@@ -1840,6 +1840,59 @@ class Mcp(Folders):
 
 
 
+class PrivateModes(Folders):
+    """The files that can hold a person's secrets are theirs alone (#324)."""
+
+    CREATED = ('.claude/settings.json', '.codex/config.toml', '.codex/hooks.json', '.pi/agent/mcp.json')
+    BACKUPS = '.local/state/ai-dotfiles/installer/backups'
+
+    def mode(self, path):
+        return (self.home / path).stat().st_mode & 0o777
+
+    def existing(self, mode):
+        for path in self.CREATED:
+            target = self.home / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text('' if path.endswith('.toml') else '{}')
+            target.chmod(mode)
+
+    def configure(self):
+        self.write_raw({'apps': {'claude-code': {'settings': {'model': {'enforce': 'opus'}}},
+                                 'codex': {'settings': {'approval_policy': {'enforce': 'on-request'}}},
+                                 'pi': {}},
+                        'plugins': [], 'features': ['small-commits'], 'mcp': {'context7': {'command': 'npx'}},
+                        'installer': {'source': 'github:jasonsie/ai-dotfiles', 'version': '1.4.0'}})
+        self.apply()
+
+    def test_a_new_settings_mcp_or_hook_file_and_the_receipt_are_the_persons_alone(self):
+        self.configure()
+
+        self.assertEqual({path: self.mode(path) for path in self.CREATED}, dict.fromkeys(self.CREATED, 0o600))
+        self.assertEqual((self.person / '.local/installed.json').stat().st_mode & 0o777, 0o600)
+
+    def test_a_file_already_there_keeps_its_mode(self):
+        for mode in (0o644, 0o600):
+            with self.subTest(oct(mode)):
+                shutil.rmtree(self.home)
+                shutil.rmtree(self.person / '.local', ignore_errors=True)
+                self.existing(mode)
+                before = tree(self.home)
+                self.configure()
+
+                self.assertEqual([path for path in self.CREATED if (self.home / path).read_bytes() == before[path]], [],
+                                 'each was rewritten')
+                self.assertEqual({path: self.mode(path) for path in self.CREATED}, dict.fromkeys(self.CREATED, mode))
+
+    def test_the_backup_folders_are_the_persons_alone(self):
+        (self.home / self.BACKUPS).mkdir(parents=True)
+        (self.home / self.BACKUPS).chmod(0o755)
+        self.existing(0o644)
+        self.configure()
+
+        [this_run] = (self.home / self.BACKUPS).iterdir()
+        self.assertEqual([self.mode(self.BACKUPS), self.mode(f'{self.BACKUPS}/{this_run.name}')], [0o700, 0o700])
+
+
 class Core(Folders):
     """config.json's features: the installer's code in its own folder, the command, door entries, skills (#205)."""
 

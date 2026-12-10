@@ -227,8 +227,19 @@ def write_bytes(path, data, mode=0o644):
     os.replace(temporary, path)
 
 
-def write_json(path, data):
-    write_bytes(path, (json.dumps(data, indent=2, sort_keys=True) + '\n').encode())
+def write_json(path, data, mode=0o644):
+    write_bytes(path, (json.dumps(data, indent=2, sort_keys=True) + '\n').encode(), mode)
+
+
+def own_or_private_mode(path):
+    """The mode to write an app's settings, MCP or hook file with: its own, or the person's alone for a new one,
+    since such a file can hold tokens."""
+    return path.stat().st_mode & 0o777 if path.is_file() else 0o600
+
+
+def private_folder(path):
+    path.mkdir(parents=True, exist_ok=True)
+    path.chmod(0o700)
 
 
 def read_lock(person):
