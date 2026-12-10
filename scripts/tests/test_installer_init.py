@@ -1,6 +1,6 @@
 """`init` (#209): a person's folder written from a fixture machine, then a run over it.
 
-Run: python3 -m unittest discover -s scripts/tests -p 'test_helper_init.py' -v
+Run: python3 -m unittest discover -s scripts/tests -p 'test_installer_init.py' -v
 """
 import json
 import os
@@ -10,8 +10,8 @@ import tempfile
 import unittest
 
 from support import ROOT
-from test_helper_run import tree
-from installer import core, run  # noqa: E402  (test_helper_run puts lib/ on the path)
+from test_installer_run import tree
+from installer import core, run  # noqa: E402  (test_installer_run puts lib/ on the path)
 from installer import init as initializer  # noqa: E402
 from installer.folder import ConfigError  # noqa: E402
 

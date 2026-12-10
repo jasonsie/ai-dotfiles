@@ -5,7 +5,7 @@ where the machine offers that (macOS sandbox-exec, Linux unshare); every Python 
 fails and logs each connect, send and name lookup; and the commands that fetch are fakes on PATH that log their call.
 The log must stay empty, and a control run shows the guard does log.
 
-Run: python3 -m unittest discover -s scripts/tests -p 'test_helper_pack.py' -v
+Run: python3 -m unittest discover -s scripts/tests -p 'test_installer_pack.py' -v
 """
 import json
 import os
@@ -20,8 +20,8 @@ import unittest
 from unittest import mock
 
 from support import ROOT
-from test_helper_npx import NODE, VERSION
-from test_helper_run import SKILL_A, SKILL_B, tree
+from test_installer_npx import NODE, VERSION
+from test_installer_run import SKILL_A, SKILL_B, tree
 
 TOP = f'ai-dotfiles-{VERSION}'
 FETCHERS = ('curl', 'wget', 'git', 'ssh', 'npm', 'npx', 'node', 'pip3')

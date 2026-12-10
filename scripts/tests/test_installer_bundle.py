@@ -1,13 +1,13 @@
 """A bundle's items as the run takes them (#210): checked against the bundle's record and the lock.
 
-Run: python3 -m unittest discover -s scripts/tests -p 'test_helper_bundle.py' -v
+Run: python3 -m unittest discover -s scripts/tests -p 'test_installer_bundle.py' -v
 """
 import json
 import shutil
 import unittest
 
-import test_helper_command
-from test_helper_run import SKILL_B, Folders, tree
+import test_installer_command
+from test_installer_run import SKILL_B, Folders, tree
 
 KIT = {'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}
 TOOL = {'name': 'tool', 'source': 'github:someone/tool', 'version': '0.1.0'}
@@ -16,7 +16,7 @@ TOOL = {'name': 'tool', 'source': 'github:someone/tool', 'version': '0.1.0'}
 class Sealed(Folders):
     """The folders of a run from an unpacked bundle: two plugins, sealed as `pack` seals them."""
 
-    command = test_helper_command.Command.command
+    command = test_installer_command.Command.command
     fetched_by_npx = False
 
     def setUp(self):
@@ -139,7 +139,7 @@ class Installer(Sealed):
 
 class Named(Folders):
 
-    command = test_helper_command.Command.command
+    command = test_installer_command.Command.command
     fetched_by_npx = False
 
     def test_named_lists_every_plugin_also_one_that_exists(self):

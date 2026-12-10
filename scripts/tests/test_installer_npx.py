@@ -3,7 +3,7 @@
 Each test runs the command in a person's folder with TMPDIR pointed at an empty folder of its own: whatever
 happened, that folder is empty after the run.
 
-Run: python3 -m unittest discover -s scripts/tests -p 'test_helper_npx.py' -v
+Run: python3 -m unittest discover -s scripts/tests -p 'test_installer_npx.py' -v
 """
 import json
 import os
@@ -14,8 +14,8 @@ import tempfile
 import unittest
 
 from support import ROOT
-from test_helper_run import SKILL_A, tree
-from installer import run  # noqa: E402  (test_helper_run puts lib/ on the path)
+from test_installer_run import SKILL_A, tree
+from installer import run  # noqa: E402  (test_installer_run puts lib/ on the path)
 
 NODE = shutil.which('node') and shutil.which('npm')
 VERSION = json.loads((ROOT / 'package.json').read_text())['version']

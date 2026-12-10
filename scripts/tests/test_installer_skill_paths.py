@@ -1,13 +1,13 @@
 """A plugin's manifest `skills` paths (plugins/manifest-reference.md): skill folders or folders of them, added to
 the default `skills/`; a path that leaves the plugin or is missing blocks the plugin.
 
-Run: python3 -m unittest discover -s scripts/tests -p 'test_helper_skill_paths.py' -v
+Run: python3 -m unittest discover -s scripts/tests -p 'test_installer_skill_paths.py' -v
 """
 import json
 import shutil
 import unittest
 
-from test_helper_run import Folders
+from test_installer_run import Folders
 
 
 def skill(name):

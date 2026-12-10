@@ -48,5 +48,5 @@ jobs:
 
       # The test skips where npx is missing; here that must fail instead.
       - name: One whole npx ai-dotfiles run over folder sources
-        run: command -v npx && python scripts/run_tests.py -v -p test_helper_linux.py
+        run: command -v npx && python scripts/run_tests.py -v -p test_installer_linux.py
 

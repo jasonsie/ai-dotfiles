@@ -1,6 +1,6 @@
 """The installer's command (#208): run, check, needed and record over the three folders.
 
-Run: python3 -m unittest discover -s scripts/tests -p 'test_helper_command.py' -v
+Run: python3 -m unittest discover -s scripts/tests -p 'test_installer_command.py' -v
 """
 import contextlib
 import io
@@ -12,8 +12,8 @@ import unittest
 from unittest import mock
 
 from support import ROOT
-from test_helper_run import Folders, tree
-from installer import command, run  # noqa: E402  (test_helper_run puts lib/ on the path)
+from test_installer_run import Folders, tree
+from installer import command, run  # noqa: E402  (test_installer_run puts lib/ on the path)
 
 
 class Command(Folders):

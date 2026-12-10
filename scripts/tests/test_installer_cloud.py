@@ -1,21 +1,21 @@
 """The run in a cloud session (#212): the skills config/cloud.json keeps local, and the features that do not run
 there, stay out. The cloud setup says it is one with AI_DOTFILES_CLOUD=1.
 
-Run: python3 -m unittest discover -s scripts/tests -p 'test_helper_cloud.py' -v
+Run: python3 -m unittest discover -s scripts/tests -p 'test_installer_cloud.py' -v
 """
 import json
 import os
 import unittest
 from unittest import mock
 
-import test_helper_run
-from test_helper_run import SKILL_A, SKILL_B
-from installer import run  # noqa: E402  (test_helper_run puts lib/ on the path)
+import test_installer_run
+from test_installer_run import SKILL_A, SKILL_B
+from installer import run  # noqa: E402  (test_installer_run puts lib/ on the path)
 
 LOCAL = '---\nname: approve\ndescription: Lands a branch.\n---\nApprove.\n'
 
 
-class Cloud(test_helper_run.Folders):
+class Cloud(test_installer_run.Folders):
 
     def setUp(self):
         super().setUp()
@@ -63,7 +63,7 @@ class Cloud(test_helper_run.Folders):
         self.assertIn('worktree-guard', self.skills())
 
 
-class PiExtensions(test_helper_run.Folders):
+class PiExtensions(test_installer_run.Folders):
     """Pi has no hook file: the core links the files its extensions folder loads."""
 
     HOOKS, FOOTER = '.pi/agent/extensions/ai-dotfiles-hooks.ts', '.pi/agent/extensions/ai-dotfiles-statusline.ts'
@@ -102,7 +102,7 @@ OWN_SKILLS = ('collect-docs', 'herdr', 'house-style', 'learn', 'onboard', 'porta
 FOLDERS = ('.claude/skills', '.agents/skills', '.gemini/config/skills')
 
 
-class OwnSkills(test_helper_run.Folders):
+class OwnSkills(test_installer_run.Folders):
     """This repo's own skills are core features, one each; web-teardown also gets its command (D45)."""
 
     COMMAND = '.local/bin/web-teardown'

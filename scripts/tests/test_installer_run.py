@@ -3,7 +3,7 @@
 Each test states the folders, asks for the plan or applies it, and reads the records, the files under the home
 folder, the lock and the receipt. It never reads printed lines and never reaches into a stage.
 
-Run: python3 -m unittest discover -s scripts/tests -p 'test_helper_run.py' -v
+Run: python3 -m unittest discover -s scripts/tests -p 'test_installer_run.py' -v
 """
 import json
 import os
@@ -728,7 +728,7 @@ class SecurityCheck(Folders):
 class Adapter(Folders):
     """Each app gets the fixture plugin's skills, commands and personas in its own format, and nothing else."""
 
-    CASES = json.loads((Path(__file__).with_name('helper_adapter_cases.json')).read_text())
+    CASES = json.loads((Path(__file__).with_name('installer_adapter_cases.json')).read_text())
 
     def use_fixture(self, app):
         """Fresh folders naming only `app`, with the cases' plugin as the one fetched item."""
