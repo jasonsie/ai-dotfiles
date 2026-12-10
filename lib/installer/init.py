@@ -15,7 +15,6 @@ from . import apps, core
 from .folder import CONFIG, HOME, RULES, ConfigError
 from .pipe import DEFAULT
 
-GITIGNORE = '.local/\nbundle.tgz*\n'  # the receipt is one machine's; a bundle, whole or half-written, is not kept
 # Kept out of a copied folder: what a tool writes beside a person's files, and what may hold a credential.
 SKIPPED_NAMES = {'.git', '.DS_Store'}
 SKIPPED_SUFFIXES = ('.log', '.sock', '.pem', '.key')
@@ -36,15 +35,16 @@ def found_apps(home, path=None):
 
 
 def init(person, home, path=None, source=core.SOURCE):
-    """Write config.json, rules.md, home/ and .gitignore into `person`; return the report's lines."""
-    person, home = Path(person), Path(home)
+    """Write config.json and .gitignore from starter/, then rules.md and home/, into `person`; return the report's
+    lines."""
+    person, home, starter = Path(person), Path(home), Path(source) / 'starter'
     if (person / CONFIG).exists():
         raise ConfigError(f'{CONFIG} is already here; init writes a new folder only')
     package = json.loads((Path(source) / 'package.json').read_text())
     found = found_apps(home, path)
-    config = {'installer': {'source': package['repository'], 'version': package['version']},
-              'apps': {app.id: {} for app in found}, 'features': list(core.CORE['features']), 'plugins': [],
-              'pipe': list(DEFAULT)}
+    config = json.loads((starter / CONFIG).read_text())
+    config |= {'installer': {'source': package['repository'], 'version': package['version']},
+               'apps': {app.id: {} for app in found}, 'features': list(core.CORE['features']), 'pipe': list(DEFAULT)}
     copies, report = {}, [f'apps     {", ".join(app.name for app in found) or "none found"}',
                           f'features {", ".join(config["features"])}']
     rules, rule_lines = first_rules(home, found)
@@ -57,7 +57,8 @@ def init(person, home, path=None, source=core.SOURCE):
                 report.append(f'home     {app.name}: {len(files)} file{"s" if len(files) != 1 else ""} from ~/{each}')
     person.mkdir(parents=True, exist_ok=True)
     (person / CONFIG).write_text(json.dumps(config, indent=2) + '\n')
-    (person / '.gitignore').write_text(GITIGNORE)
+    # `npm pack` leaves a .gitignore out of a package, so the starter's goes by a plain name.
+    shutil.copyfile(starter / 'gitignore', person / '.gitignore')
     if rules is not None:
         (person / RULES).write_bytes(rules)
     for relative, source_file in copies.items():

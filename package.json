@@ -14,6 +14,7 @@
     "bin/",
     "/install.sh",
     "lib/",
+    "starter/",
     "config/cloud.json",
     "features/",
     "scripts/ai-dotfiles",
