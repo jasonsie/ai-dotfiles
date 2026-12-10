@@ -8,7 +8,7 @@
     "ai-dotfiles": "bin/ai-dotfiles.js"
   },
   "engines": {
-    "node": ">=18"
+    "node": "^20.17.0 || >=22.9.0"
   },
   "files": [
     "bin/",

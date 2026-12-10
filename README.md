@@ -16,7 +16,7 @@ It is an opinionated personal setup, published so others can use or fork it.
 ## Requirements
 
 - macOS or Linux (WSL on Windows).
-- Node 18 or newer with npm 11 or newer.
+- Node 20.17 or newer in 20, or 22.9 or newer, with npm 11 or newer.
 - Python 3.11 or newer as `python3`. The stock macOS one is too old; `brew install python`.
 - `git`.
 

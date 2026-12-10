@@ -11,7 +11,7 @@ Antigravity, Gemini CLI and Copilot CLI; `home/` also carries Herdr, Ghostty and
 
 ## Running it
 
-In your folder, with Node and npm 11 or newer, Python 3.11 as `python3`, and `git` for a repo source (npm runs
+In your folder, with Node (20.17 or newer in 20, or 22.9 or newer), npm 11 or newer, Python 3.11 as `python3`, and `git` for a repo source (npm runs
 it to fetch one). An older npm is refused: it runs a package's `prepare` script while fetching it.
 
 ```text
