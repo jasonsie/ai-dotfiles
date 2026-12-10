@@ -438,6 +438,28 @@ class ChangedSincePlan(Folders):
         self.assertIn('~/.claude/skills/alpha/SKILL.md', self.refused(plan))
         self.assertEqual('saved meanwhile', self.mine.read_text())
 
+    def test_an_apps_save_between_two_writes_to_its_file_is_kept_and_named(self):
+        self.write_config(settings={'claude-code': {'effortLevel': 'high'}}, features=['small-commits'],
+                          installer={'source': 'github:jasonsie/ai-dotfiles', 'version': '1.4.0'},
+                          plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        self.settings.write_text('{"theme": "dark"}')
+        write, saved = run.write_bytes, []
+
+        def writing(target, data, mode):
+            write(target, data, mode)
+            if target == self.settings and not saved:  # the settings keys; the door entries come next
+                saved.append('{"theme": "light"}')
+                self.settings.write_text(saved[0])
+
+        with mock.patch.object(run, 'write_bytes', writing), self.assertRaises(RuntimeError) as raised:
+            run.apply(self.plan(), ask=None)
+
+        self.assertEqual(saved[0], self.settings.read_text())
+        self.assertIn(f'{self.settings} (changed during the run)', ' '.join(raised.exception.__notes__))
+        self.assertEqual('my own alpha\n', self.mine.read_text())
+        [backup] = self.home.rglob('backups/*/.claude/settings.json')
+        self.assertEqual('{"theme": "dark"}', backup.read_text())
+
     def test_a_file_changed_between_two_writes_puts_everything_back(self):
         self.settings.write_text('{"theme": "dark"}')
         write = run.write_bytes

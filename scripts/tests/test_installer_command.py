@@ -72,6 +72,16 @@ class Command(Folders):
                          (status, err.splitlines()))
         self.assertEqual('written meanwhile', mine.read_text())
 
+    def test_a_failed_run_prints_what_was_not_put_back(self):
+        error = OSError('disk full')
+        error.add_note('not put back: /somewhere/settings.json')
+
+        with mock.patch.object(run, 'apply', side_effect=error):
+            status, _, err = self.command('run')
+
+        self.assertEqual((1, ['ai-dotfiles: disk full', 'ai-dotfiles: not put back: /somewhere/settings.json']),
+                         (status, err.splitlines()))
+
     def test_run_writes_what_the_run_called_directly_writes(self):
         self.command('run')
         written = self.state()

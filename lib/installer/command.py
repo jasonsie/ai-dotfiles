@@ -34,7 +34,8 @@ def main(argv=None):
                                    os.environ.get(bundle.FETCHED_BY_NPX))
         return COMMANDS[args.command](args)
     except (ConfigError, ValueError, OSError, RuntimeError) as error:
-        print(f'ai-dotfiles: {error}', file=sys.stderr)
+        for line in [str(error), *getattr(error, '__notes__', [])]:
+            print(f'ai-dotfiles: {line}', file=sys.stderr)
         return 1
 
 

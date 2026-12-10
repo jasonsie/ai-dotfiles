@@ -24,8 +24,8 @@ import sys
 import tempfile
 
 from . import adapt, apps, bundle, cloud, core, guards, mcp, pipe, security, settings
-from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, copy_mode, private_folder, read_config, read_lock,
-                     read_receipt, through_link, write_bytes, write_json)
+from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, copy_mode, json_bytes, private_folder, read_config,
+                     read_lock, read_receipt, through_link, write_bytes, write_json)
 from .record import Record
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
@@ -634,15 +634,16 @@ def apply(plan, ask=key_at_terminal):
         for record in places:
             target = plan.home / record.path
             unchanged(record.path)
-            undo.append(before_writing(target))
-            write_bytes(target, record.data, record.mode)
             expected[record.path] = file_checksum(record.data)
+            undo.append((*before_writing(target), expected[record.path]))
+            write_bytes(target, record.data, record.mode)
         for record in removals:
             target = plan.home / record.path
             unchanged(record.path)
-            undo.append(before_writing(target))
-            if record.restore:
-                write_bytes(target, *contents(plan.home / record.restore))
+            restored = contents(plan.home / record.restore) if record.restore else None
+            undo.append((*before_writing(target), file_checksum(restored[0]) if restored else None))
+            if restored:
+                write_bytes(target, *restored)
             else:
                 target.unlink(missing_ok=True)
                 remove_empty_folders(plan.home, target.parent, plan.app_paths)
@@ -654,17 +655,18 @@ def apply(plan, ask=key_at_terminal):
                 mcp.read_back(plan.home, record.path, record.read_back)
         # The receipt holds values read from the person's settings files; the lock is committed and holds none.
         for target, data, mode in ((plan.person / LOCK, plan.lock, 0o644), (plan.person / RECEIPT, plan.receipt, 0o600)):
-            undo.append(before_writing(target))
+            undo.append((*before_writing(target), file_checksum(json_bytes(data))))
             write_json(target, data, mode)
     except BaseException as error:
         # Every path and command is tried: one that cannot be put back must not keep the others from it.
         stuck = [' '.join(back) for back in reversed(taken_back) if not ran(plan, back)]
-        stuck += [str(target) for target, before in reversed(undo) if not put_back(target, before)]
+        stuck += dict.fromkeys(why for target, before, wrote in reversed(undo)
+                               if (why := put_back(target, before, wrote)))
         for step in reversed(core_undo):
             step()
-        if stuck:
-            error.add_note(f'not put back: {", ".join(stuck)}')
-        if kept:
+        if stuck:  # the backups may then hold the only copy of what was there
+            error.add_note(f'not put back: {", ".join(stuck)}' + (f'; backups kept in ~/{plan.backups}' if kept else ''))
+        elif kept:
             shutil.rmtree(plan.home / plan.backups, ignore_errors=True)
         raise
     if plan.core:
@@ -699,16 +701,22 @@ def ran(plan, command):
     return True
 
 
-def put_back(target, before):
-    """Return `target` to `before` ((bytes, mode), or None when it did not exist); False when that fails."""
+def put_back(target, before, wrote):
+    """Return `target` to `before` ((bytes, mode), or None when it did not exist). A file that no longer holds what
+    this run wrote (`wrote`, as on_disk gives it) was saved by someone else and is left. '' when put back, else what
+    to tell the person."""
     try:
+        if (target.is_file() and contents(target) == before) or (before is None and on_disk(target) is None):
+            return ''
+        if on_disk(target) != wrote:
+            return f'{target} (changed during the run)'
         if before is None:
             target.unlink(missing_ok=True)
-        elif not (target.is_file() and contents(target) == before):
+        else:
             write_bytes(target, *before)
     except OSError:
-        return False
-    return True
+        return str(target)
+    return ''
 
 
 def below_an_app_folder(folder, kept):

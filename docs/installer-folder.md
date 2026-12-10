@@ -23,7 +23,8 @@ npx ai-dotfiles pack     fetch everything into bundle.tgz, for a machine with no
 ```
 
 A file the run would write or remove that changed after the plan was made, say by an app saving its settings
-while the run waited, stops it: it names the file, leaves nothing written and exits 1. Run it again.
+while the run waited, stops it: it names the file, puts back what it had written and exits 1. Run it again. A
+file saved again after the run wrote it is left as saved and named as not put back, and the backups are kept.
 
 The name `ai-dotfiles` is not registered on npm, so never type the bare form. Type
 `npx github:jasonsie/ai-dotfiles#v<version>` wherever this page says `npx ai-dotfiles`, the version being a release
