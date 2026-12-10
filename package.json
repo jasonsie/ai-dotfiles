@@ -18,6 +18,8 @@
     "features/",
     "scripts/ai-dotfiles",
     "scripts/agent_hooks.py",
+    "scripts/agent_hooks.ts",
+    "scripts/statusline.ts",
     "scripts/statusline.py",
     "skills/git/",
     "skills/upstream-docs/",

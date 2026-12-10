@@ -25,6 +25,7 @@ import os
 from pathlib import Path
 import shutil
 
+import adapters
 import features as declared_features
 import hook_entries
 
@@ -88,16 +89,35 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
                 for app in named for where in app.reads if where.kind == 'skills' for skill in skills}
     wanted = {COMMAND: f'{folder}/scripts/ai-dotfiles'} if names else {}
     wanted |= {path: f'{folder}/{skill}' for path, (skill, _) in skill_md.items()}
-    links, link_records = link_changes(home, wanted, before.get('links', {}))
+    chosen = [feature for feature in declared_features.find(source) if feature.name in names]
+    extensions, retired_links = extension_links(named, names, chosen, folder)
+    wanted |= extensions
+    links, link_records = link_changes(home, wanted, before.get('links', {}), retired_links)
     records += link_records
     settings = {app.id: keys for app in named for feature, keys in app.feature_settings.items() if feature in names}
-    chosen = [feature for feature in declared_features.find(source) if feature.name in names]
     left = {record.path for record in link_records if record.action == 'left'}
     entry = {'features': sorted(names), 'folder': folder, 'checksum': checksum,
              'links': {path: target for path, target in wanted.items() if path not in left}} if names else None
     change = Change(source, folder, copies, left_out, links, retired) if records else None
     return CorePlan(records, entry, change, settings, chosen, frozenset(skill_md),
                     {path: file for path, (_, file) in skill_md.items() if path not in left})
+
+
+def extension_links(named, names, chosen, folder):
+    """({link: the file in the core folder it names}, the links earlier versions made) for the apps that load
+    extension files, as their adapters declare them. The door's file is wanted once a named feature hooks into
+    the app; a feature's own, once that feature is named."""
+    wanted, retired = {}, []
+    for app in named if names else ():
+        if not app.extensions:
+            continue
+        cli = app.extensions.cli
+        hooked = any(cli in feature.wants for feature in chosen)
+        for extension in adapters.get(cli).extensions:
+            retired += [f'{app.extensions.path}/{name}' for name in extension.retired]
+            if (extension.feature in names) if extension.feature else hooked:
+                wanted[f'{app.extensions.path}/{extension.name}'] = f'{folder}/{extension.target}'
+    return wanted, retired
 
 
 def what_to_copy(names):
@@ -131,7 +151,7 @@ def tree_checksum(source, copies, left_out):
     return 'sha256-tree:' + digest.hexdigest()
 
 
-def link_changes(home, wanted, before):
+def link_changes(home, wanted, before, retired=()):
     """({link: target or None}, records): each link set or taken out, and a path the helper did not make left.
     A path reached through the old installer's link (cloud.replaced_link) is set in its place."""
     links, records = {}, []
@@ -152,6 +172,11 @@ def link_changes(home, wanted, before):
         if path not in wanted and current.is_symlink() and os.readlink(current) == str(home / target):
             links[path] = None
             records.append(Record('link', path, 'core', 'removed'))
+    for path in retired:  # a name the installer linked before: ours, or the old installer's own, goes
+        current = home / path
+        if current.is_symlink() and cloud.replaced_link(home, path) == current:
+            links[path] = None
+            records.append(Record('link', path, 'core', f'removed, {cloud.LINKED}'))
     return links, records
 
 

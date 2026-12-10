@@ -305,9 +305,10 @@ skill folder into that folder, as they run code beside them, and the plan marks 
 `statusline` adds each app's status line settings key. A feature not named is not copied, so its hooks do not
 run; one that another needs (the git steps and the guard use each other's code) is copied without its
 declaration. A new version replaces the folder; naming no feature takes out the folder, the command, the links
-and every door entry, and the backups stay. Pi has no hook file and takes its status line from an extension, so
-it gets only the skills. So do Gemini CLI and Copilot CLI, whose hooks the door does not speak yet; neither gets
-a status line key. `ai-dotfiles install`, `update`, `uninstall` and `check` belong to the old installer, `lib/install/`, and do
+and every door entry, and the backups stay. Pi has no hook file, so the core links the files its extensions
+folder (`~/.pi/agent/extensions/`) loads into the copied code: the hooks extension once a named feature hooks into
+Pi, the footer once `statusline` is named. The door does not speak Gemini CLI's or Copilot CLI's hooks yet, so
+those get only the skills, and neither gets a status line key. `ai-dotfiles install`, `update`, `uninstall` and `check` belong to the old installer, `lib/install/`, and do
 not run from the copied folder.
 
 A persona keeps its `tools`, `model` and `disallowedTools` for Claude Code only: the names are Claude Code's own. So a persona meant

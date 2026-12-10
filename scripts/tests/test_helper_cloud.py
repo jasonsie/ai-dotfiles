@@ -194,5 +194,72 @@ class CoreLinks(test_helper_run.Folders):
         self.assertEqual([], os.listdir(self.checkout / 'skills'))
 
 
+class PiExtensions(test_helper_run.Folders):
+    """Pi has no hook file: the core links the files its extensions folder loads, in place of the old installer's."""
+
+    HOOKS, FOOTER = '.pi/agent/extensions/ai-dotfiles-hooks.ts', '.pi/agent/extensions/ai-dotfiles-statusline.ts'
+    RETIRED = '.pi/agent/extensions/ai-dotfiles-daily-log.ts'
+
+    def setUp(self):
+        super().setUp()
+        self.checkout = self.home.parent / 'checkout'
+        (self.checkout / 'scripts').mkdir(parents=True)
+        for name in ('agent_hooks.ts', 'statusline.ts'):
+            (self.checkout / 'scripts' / name).write_text(f'the checkout {name}\n')
+        self.core = self.home / '.local/share/ai-dotfiles/1.4.0'
+        for path, target in ((self.HOOKS, 'agent_hooks.ts'), (self.FOOTER, 'statusline.ts'),
+                             (self.RETIRED, 'daily_log.ts')):
+            link = self.home / path
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(self.checkout / 'scripts' / target)
+        patch = mock.patch.dict(os.environ, {'AI_DOTFILES_REPLACE_LINKS': str(self.checkout)})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def name(self, *features, apps=('pi',)):
+        self.write_config(apps=list(apps), features=list(features),
+                          installer={'source': 'github:someone/installer', 'version': '1.4.0'})
+
+    def target(self, path):
+        return os.readlink(self.home / path)
+
+    def extension_records(self):
+        return {record.path: record.detail for record in self.records() if '.pi/agent/extensions' in record.path}
+
+    def test_the_cores_copies_take_the_places_of_the_old_extension_links_and_the_retired_one_goes(self):
+        self.name('small-commits', 'statusline')
+        planned = self.extension_records()
+        self.assertEqual({self.HOOKS, self.FOOTER, self.RETIRED}, set(planned))
+        self.assertTrue(all("in place of the old installer's link" in detail for detail in planned.values()))
+        self.apply()
+        self.assertEqual(str(self.core / 'scripts/agent_hooks.ts'), self.target(self.HOOKS))
+        self.assertEqual(str(self.core / 'scripts/statusline.ts'), self.target(self.FOOTER))
+        self.assertTrue((self.home / self.HOOKS).is_file() and (self.home / self.FOOTER).is_file())
+        self.assertFalse((self.home / self.RETIRED).is_symlink())
+        self.assertEqual(['agent_hooks.ts', 'statusline.ts'], sorted(os.listdir(self.checkout / 'scripts')))
+        self.assertEqual([], self.records())
+
+    def test_each_extension_follows_what_the_features_ask_for(self):
+        self.name('small-commits')
+        self.apply()
+        self.assertEqual(str(self.core / 'scripts/agent_hooks.ts'), self.target(self.HOOKS))
+        self.assertEqual(str(self.checkout / 'scripts/statusline.ts'), self.target(self.FOOTER))
+        self.name('statusline')
+        self.apply()
+        self.assertEqual(str(self.core / 'scripts/statusline.ts'), self.target(self.FOOTER))
+        self.assertFalse((self.home / self.HOOKS).is_symlink(), 'no named feature hooks into Pi any more')
+
+    def test_without_pi_among_the_apps_its_extensions_are_not_touched(self):
+        self.name('small-commits', 'statusline', apps=('claude-code',))
+        self.assertEqual({}, self.extension_records())
+
+    def test_without_the_variable_the_old_extension_links_stay(self):
+        del os.environ['AI_DOTFILES_REPLACE_LINKS']
+        self.name('small-commits', 'statusline')
+        self.apply()
+        self.assertEqual(str(self.checkout / 'scripts/agent_hooks.ts'), self.target(self.HOOKS))
+        self.assertTrue((self.home / self.RETIRED).is_symlink())
+
+
 if __name__ == '__main__':
     unittest.main()
