@@ -1,5 +1,10 @@
 {
   "version": 1,
+  "plugins": [
+    {"name": "daily-log", "source": "jasonsie/daily-log-plugin", "version": "1.0.1"},
+    {"name": "web-clipper", "source": "jasonsie/web-clipper", "version": "2.2.1"},
+    {"name": "zkfy", "source": "jasonsie/zkfy", "version": "1.10.1"}
+  ],
   "local_only": {
     "approve": "lands a branch through gh pr, an archive-tag push and a branch delete; the cloud's GitHub proxy refuses all three",
     "approve-pr": "approves as the repo's reviewer account, whose gh token only the Mac has; gh pr is refused in the cloud",

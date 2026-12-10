@@ -29,9 +29,9 @@ fi
 
 
 def pins():
-    """{name: (source, release tag)} of the plugins config/plugins.json gives Claude."""
-    plugins = json.loads((ROOT / 'config/plugins.json').read_text())['plugins']
-    return {name: (p['source'], f"{name}--v{p['version']}") for name, p in plugins.items() if 'claude' in p['targets']}
+    """{name: (source, release tag)} of the plugins config/cloud.json lists."""
+    plugins = json.loads((ROOT / 'config/cloud.json').read_text())['plugins']
+    return {p['name']: (p['source'], f"{p['name']}--v{p['version']}") for p in plugins}
 
 
 class CloudSetupTest(unittest.TestCase):
@@ -39,8 +39,9 @@ class CloudSetupTest(unittest.TestCase):
         self.temp = Path(tempfile.mkdtemp(prefix='cloud setup '))
         self.addCleanup(shutil.rmtree, self.temp, ignore_errors=True)
         self.checkout = self.temp / 'ai-dotfiles'
-        for folder in ('scripts', 'lib', 'config', 'skills', 'features'):
-            shutil.copytree(ROOT / folder, self.checkout / folder, ignore=shutil.ignore_patterns('__pycache__'))
+        for folder in ('scripts', 'config'):  # the setup needs nothing of the old installer
+            shutil.copytree(ROOT / folder, self.checkout / folder,
+                            ignore=shutil.ignore_patterns('__pycache__', 'install.sh', 'plugins.json'))
         self.home, self.plugins, self.bin = self.temp / 'root', self.temp / 'ai-plugins', self.temp / 'bin'
         self.home.mkdir()
         stubs = self.temp / 'stubs'
@@ -59,10 +60,11 @@ class CloudSetupTest(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
         return self.report.read_text()
 
-    def test_it_lays_out_the_install_the_command_and_the_plugins_at_their_pins(self):
+    def test_it_lays_out_the_command_and_the_plugins_at_their_pins(self):
         report = self.setup()
-        self.assertIn('ok   install', report)
-        self.assertTrue((self.home / '.claude/CLAUDE.md').is_symlink())
+        self.assertNotIn(' install ', report)
+        self.assertFalse((self.home / '.claude/CLAUDE.md').exists(), "rules come from the person's folder")
+        self.assertIn('info folder', report)
         self.assertEqual(Path(os.readlink(self.bin / 'ai-dotfiles')), self.checkout / 'scripts/ai-dotfiles')
         for name, (source, tag) in pins().items():
             with self.subTest(name):
@@ -76,10 +78,13 @@ class CloudSetupTest(unittest.TestCase):
 
     def test_a_failing_step_is_reported_and_never_fails_the_session(self):
         report = self.setup(FAIL_CLONES='1')
-        self.assertIn('ok   install', report)
+        self.assertIn('ok   command', report)
         for source, tag in pins().values():
             self.assertIn(f'FAIL clone      {source}@{tag}', report)
         self.assertFalse(self.seen.exists(), 'no plugin setup without its clone')
+
+    def test_the_cloud_list_leaves_out_what_the_persons_folder_places(self):
+        self.assertNotIn('mattpocock-skills', pins(), 'listed here too, each of its skills would show twice')
 
     def test_the_environment_script_clones_this_repo_and_runs_the_setup(self):
         text = ENVIRONMENT.read_text()
