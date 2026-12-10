@@ -492,6 +492,18 @@ class ChangedSincePlan(Folders):
         self.assertIn('~/.claude/skills/alpha/SKILL.md', self.refused(plan))
         self.assertEqual('saved meanwhile', self.mine.read_text())
 
+    def test_a_parent_folder_made_a_link_after_the_plan_is_refused(self):
+        self.mine.unlink()
+        shutil.rmtree(self.home / '.claude')
+        plan = self.plan()
+        outside = self.person.parent / 'outside'
+        outside.mkdir()
+        (self.home / '.claude').mkdir()
+        (self.home / '.claude/skills').symlink_to(outside)
+
+        self.assertIn('~/.claude/skills/alpha/SKILL.md', self.refused(plan))
+        self.assertEqual([], list(outside.iterdir()))
+
     def test_a_file_changed_between_two_writes_puts_everything_back(self):
         self.settings.write_text('{"theme": "dark"}')
         write = run.write_bytes

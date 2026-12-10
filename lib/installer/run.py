@@ -634,7 +634,8 @@ def apply(plan, ask=key_at_terminal):
     expected = dict(plan.seen)  # follows this run's own writes: two records can write one file
 
     def unchanged(*paths):
-        changed = [f'~/{path}' for path in paths if on_disk(plan.home / path) != expected[path]]
+        changed = [f'~/{path}' for path in paths  # no planned path had a linked folder above it
+                   if through_link(plan.home, (plan.home / path).parent) or on_disk(plan.home / path) != expected[path]]
         if changed:
             raise RuntimeError(f'{", ".join(changed)} changed since the plan; run again')
 
