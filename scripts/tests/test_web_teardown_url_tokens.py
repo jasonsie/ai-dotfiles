@@ -49,7 +49,7 @@ class Redacts(unittest.TestCase):
 
     def test_a_token_inside_a_segment_after_a_semicolon_equals_or_colon_is_blanked(self):
         self.assertEqual(redact.url(f'https://a.invalid/app;jsessionid={HEX.upper()}/home'),
-                         'https://a.invalid/app;jsessionid=<token>/home')
+                         'https://a.invalid/app;jsessionid=<redacted>/home')
         self.assertEqual(redact.url(f'https://a.invalid/s/share:{OPAQUE}'), 'https://a.invalid/s/share:<token>')
         self.assertEqual(redact.url(f'https://a.invalid/s?ref=share:{OPAQUE}'), 'https://a.invalid/s?ref=share%3A<redacted>')
         self.assertEqual(redact.url('https://a.invalid/dl/report.pdf;v=2'), 'https://a.invalid/dl/report.pdf;v=2')
