@@ -299,7 +299,7 @@ each command it ran with the opposite command.
 (`git`), the Herdr label (`herdr-title`), the status line, the docs skills (`upstream-docs`) and this repo's own
 skills, a feature each under the skill's name; `web-teardown` also gets its command, `~/.local/bin/web-teardown`.
 What a skill writes into its own folder, as `house-style` does with its `STYLE.md`, lives in the copied code, and a
-new installer version replaces it. The tools call them long after a run, so the installer copies its own running code (the door, the adapters, the named features
+new installer version replaces it. The apps call them long after a run, so the installer copies its own running code (the door, the adapters, the named features
 and, for `upstream-docs`, the 24 MB docs mirror) into `~/.local/share/ai-dotfiles/<version>/`, the version
 `installer` names, and points `~/.local/bin/ai-dotfiles` at it. Your folder can then move without breaking a
 hook. Each named app with a hook file (Claude Code `~/.claude/settings.json`, Codex `~/.codex/hooks.json`,

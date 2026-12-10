@@ -77,15 +77,15 @@ Done when the person has said yes to one proposal.
 
 - **Project**: when `git config --get worktree-guard.flow` prints `true`, edit through the
   `worktree-guard` skill; otherwise on a branch. Commit with the `small-commits` skill.
-- **Global rule**: edit `rules.md` in the person's folder. When that folder is a git repository, follow
+- **Global, in a cloud session** (`CLAUDE_CODE_REMOTE=true`): the clones there are the session's own, so
+  stop at the approved text and give it to the person to apply on their machine.
+- **Global rule**, outside a cloud session: edit `rules.md` in the person's folder. When that folder is a git repository, follow
   its `AGENTS.md` if it has one and commit with the `small-commits` skill. Then tell the person to run the
   installer there.
-- **Global skill**: ask for the person's ai-dotfiles checkout (this skill's own folder is a copy the
+- **Global skill**, outside a cloud session: ask for the person's ai-dotfiles checkout (this skill's own folder is a copy the
   installer made, not a checkout). From it, run `ai-dotfiles worktree new docs/learn-<slug>`; edit in the
   worktree it prints, following that repo's `AGENTS.md`; commit, and run the `ship-pr` skill. Report the PR
   number: the person approves it like any other.
-- **Global, in a cloud session** (`CLAUDE_CODE_REMOTE=true`): the clones there are the session's own, so
-  stop at the approved text and give it to the person to apply on their machine.
 
 Done when the change is committed, the PR is open, or the person holds the global text.
 
