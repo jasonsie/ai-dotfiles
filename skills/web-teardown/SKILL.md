@@ -165,7 +165,9 @@ characters mixing letters and digits in both cases, base64 with `+` or `=`, or 3
 also when percent-encoded; and the value of a parameter named `token`, `session`, `sid`, `sig`, `key`,
 `auth`, `code`, `state`, `x-amz-credential` and the like. A path segment becomes `<token>` and the rest
 of the path stays; so does a part after `;`, `=` or `:` (`;jsessionid=<token>`). A UUID with dashes, a
-slug and a hashed file name are ids and stay; a UUID without dashes (32 hex digits) is blanked.
+slug and a hashed file name are ids and stay; a UUID without dashes (32 hex digits) is blanked. A
+query or fragment value that is a path or an `http(s)` URL is read the same way, and kept as written
+when nothing is removed. A fourth address nested inside three is blanked whole.
 Stated limits: a token in one letter case that is not hex (lowercase, or uppercase such as base32) and
 is not a known format is not seen by value, only by name; a token beside a file extension
 (`<token>.pdf`) stays; a header value that is a relative address is read only for `Location` and
@@ -173,7 +175,9 @@ is not a known format is not seen by value, only by name; a token beside a file 
 and in a query a value with `+` counts only if it is padded or switches between upper, lower, digit
 and sign as random text does, so stacked model names (`iPhone15Pro+iPhone15ProMax`) can still be
 blanked, and now and then a random token that switches little is not; base64 that holds a raw `/` in a path is split into segments and stays, since
-no rule tells it from an ordinary path. The private folder (HARs, `before.json`, `after.json`) keeps its
+no rule tells it from an ordinary path; a path or URL encoded twice, or held inside other text
+(`next=see:/s/…`), is not read as one; a matrix route is read as a route only when a `;` comes before
+its first `=` and it has no `&`. The private folder (HARs, `before.json`, `after.json`) keeps its
 older rule: only password-like names are blanked there.
 
 ## Code-level questions
