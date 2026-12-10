@@ -41,9 +41,12 @@ class CloudFolder(unittest.TestCase):
             shutil.copytree(ROOT / folder, self.checkout / folder, ignore=shutil.ignore_patterns('__pycache__'))
         for file in ('package.json', 'install.sh'):
             shutil.copy2(ROOT / file, self.checkout / file)
+        shutil.rmtree(self.checkout / 'lib/install', ignore_errors=True)  # neither step needs the old installer
+        for file in ('ai-clis.json', 'cli-settings.json', 'plugins.json', 'mcp-servers.json', 'global-agents.md'):
+            (self.checkout / 'config' / file).unlink(missing_ok=True)
         self.home, self.clone = self.temp / 'root', self.temp / 'my-folder'
         self.home.mkdir()
-        stubs = self.temp / 'stubs'  # no plugin of the old installer's is cloned: its git fails
+        stubs = self.temp / 'stubs'  # no plugin of config/cloud.json is cloned: its git fails
         stubs.mkdir()
         (stubs / 'git').write_text('#!/bin/sh\nexit 128\n')
         (stubs / 'git').chmod(0o755)
@@ -115,10 +118,9 @@ class CloudFolder(unittest.TestCase):
         return {path.name for path in (self.home / '.claude/skills').iterdir()}
 
     def usable(self):
-        """What today's installer left is all there."""
-        self.assertEqual(1, len(self.gate_entries()))
-        self.assertTrue((self.home / '.claude/CLAUDE.md').is_symlink())
-        self.assertIn('small-commits', self.skills())
+        """What the cloud setup installed is all there: the command and the hook that tries again."""
+        self.assertTrue((self.temp / 'bin/ai-dotfiles').is_symlink())
+        self.assertEqual(1, len(self.folder_hooks()))
 
     def test_the_setup_leaves_one_session_start_hook_and_names_the_variable(self):
         report = self.setup_vm()
@@ -139,6 +141,7 @@ class CloudFolder(unittest.TestCase):
         self.assertEqual(RULES, (self.home / '.claude/CLAUDE.md').read_text(), log)
         self.assertEqual(skill('alpha'), (self.home / '.claude/skills/alpha/SKILL.md').read_text())
         self.assertEqual(1, len(self.gate_entries()), "the commit gate's door entry")
+        self.assertIn('small-commits', self.skills())
         self.assertEqual(set(), self.skills() & LOCAL_ONLY, 'skills a cloud session cannot run')
         self.assertEqual(1, len(self.folder_hooks()), 'the run keeps the hook that started it')
         # A restored or rebuilt VM starts Claude Code again.
@@ -195,9 +198,21 @@ class CloudFolder(unittest.TestCase):
         self.assertIn('kit', reply['systemMessage'])
         self.usable()
 
-    def test_without_the_variable_or_off_the_cloud_the_hook_does_nothing(self):
+    def test_without_the_variable_the_session_is_told_what_it_lacks_and_how_to_set_it(self):
         self.setup_vm()
-        self.assertIsNone(self.start_session())
+        for extra in ({}, {'AI_DOTFILES_FOLDER': '  '}):
+            with self.subTest(extra):
+                reply = self.start_session(**extra)
+                message = reply['systemMessage']
+                self.assertEqual(message, reply['hookSpecificOutput']['additionalContext'])
+                self.assertEqual(1, len(message.splitlines()))
+                self.assertIn('no rules, settings or skills', message)
+                self.assertIn('AI_DOTFILES_FOLDER=<git URL', message)
+        self.assertFalse(self.clone.exists())
+
+    def test_off_the_cloud_the_hook_does_nothing(self):
+        self.setup_vm()
+        self.assertIsNone(self.start_session(CLAUDE_CODE_REMOTE='false'))
         self.assertIsNone(self.start_session(self.folder, CLAUDE_CODE_REMOTE='false'))
         self.assertFalse(self.clone.exists())
 

@@ -1,16 +1,15 @@
 #!/usr/bin/env bash
-# scripts/cloud/setup.sh — set up a Claude Code cloud session's VM the way ai-dotfiles sets up a Mac.
+# scripts/cloud/setup.sh — set up a Claude Code cloud session's VM for ai-dotfiles.
 #
 # A cloud environment's setup script (scripts/cloud/environment.sh, pasted on claude.ai) clones this
 # repo to /opt/ai-dotfiles and runs this file as root, before Claude Code starts. The result is
 # cached as a filesystem snapshot for about a week. Steps:
-#   install  install.sh --cloud: ~/.claude/CLAUDE.md, the settings keys, context7, the skills a
-#            cloud session can run, small-commits' hook (docs/how-it-works.md, Cloud sessions)
 #   command  ai-dotfiles linked into $AI_DOTFILES_BIN (/usr/local/bin, on every PATH)
 #   folder   the SessionStart hook that, with AI_DOTFILES_FOLDER set on the environment, clones that
-#            person's folder and runs `npx ai-dotfiles` there (scripts/cloud_session.py folder). A hook,
-#            since this script does not see the environment's variables
-#   clone    each plugin config/plugins.json gives Claude, at its release tag, into $AI_PLUGINS_DIR
+#            person's folder and runs `npx ai-dotfiles` there (scripts/cloud_session.py folder): rules,
+#            settings, skills and the commit gate come from that folder. A hook, since this script
+#            does not see the environment's variables
+#   clone    each plugin in config/cloud.json's `plugins`, at its release tag, into $AI_PLUGINS_DIR
 #            (/opt/ai-plugins)
 #   plugin   each plugin's own cloud/setup.sh, when it ships one, with every pin as <NAME>_REF
 #            (zkfy's installs web-clipper's CLI, Playwright Chromium, yt-dlp)
@@ -45,21 +44,23 @@ step() {
   return "$status"
 }
 
-# name, source and release tag of each plugin config/plugins.json gives Claude, one per line.
+# Into $1: name, source and release tag of each plugin in config/cloud.json's `plugins`, one per line.
+# shellcheck disable=SC2329  # step calls it
 pins() {
-  "$PYTHON" - "$ROOT/config/plugins.json" <<'PY'
+  "$PYTHON" - "$ROOT/config/cloud.json" >"$1" <<'PY'
 import json
 import sys
-for name, plugin in json.load(open(sys.argv[1]))['plugins'].items():
-    if 'claude' in plugin['targets']:
-        print(name, plugin['source'], f"{name}--v{plugin['version']}")
+for plugin in json.load(open(sys.argv[1]))['plugins']:
+    print(plugin['name'], plugin['source'], f"{plugin['name']}--v{plugin['version']}")
 PY
 }
 
-step install "install.sh --cloud" bash "$ROOT/scripts/install.sh" --cloud
 step command "$BIN/ai-dotfiles" ln -sfn "$ROOT/scripts/ai-dotfiles" "$BIN/ai-dotfiles"
 step folder "session-start hook for AI_DOTFILES_FOLDER" "$PYTHON" "$ROOT/scripts/cloud_session.py" register
 
+# A file, so a list it cannot read is a FAIL line, not a loop that runs zero times.
+list="$(mktemp)"
+step plugins "config/cloud.json plugins" pins "$list"
 DIRS=()
 CLONED=()
 while read -r name source tag; do
@@ -71,7 +72,8 @@ while read -r name source tag; do
   if step clone "$source@$tag" git clone --quiet --depth 1 --branch "$tag" "https://github.com/$source" "$PLUGINS/$name"; then
     CLONED+=("$name")
   fi
-done < <(pins)
+done <"$list"
+rm -f "$list"
 
 # After every clone, so each plugin's setup sees every pin; from a copy, since one may replace its folder.
 for name in ${CLONED[@]+"${CLONED[@]}"}; do
@@ -83,6 +85,6 @@ for name in ${CLONED[@]+"${CLONED[@]}"}; do
   fi
 done
 
-report info folder "optional: AI_DOTFILES_FOLDER=<git URL of your config folder>"
+report info folder "set AI_DOTFILES_FOLDER=<git URL of your config folder> for rules, settings, core skills and the commit gate"
 report info env "CLAUDE_CODE_PLUGIN_DIRS=$(IFS=:; printf '%s' "${DIRS[*]-}")"
 exit 0
