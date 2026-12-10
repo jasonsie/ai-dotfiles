@@ -76,7 +76,7 @@ run prints `done: ok=<n>` with the count you expected.
 
 ## 5. Verify and hand over
 
-- `python3 skills/upstream-docs/query.py find <a term from a when label>` lists the new pages;
+- `python3 features/upstream-docs/query.py find <a term from a when label>` lists the new pages;
   `outline` one large page shows its headings.
 - `python3 scripts/run_tests.py` and `bash scripts/healthcheck.sh` pass.
 - Report in chat: pages mirrored per repository, the skipped candidates with their reasons,

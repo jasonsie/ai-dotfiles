@@ -21,4 +21,4 @@ fi
 
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 PYTHONPATH="$here/lib${PYTHONPATH:+:$PYTHONPATH}" PYTHONDONTWRITEBYTECODE=1 \
-  exec python3 -m helper "$@" --fetched "$here/plugins"
+  exec python3 -m installer "$@" --fetched "$here/plugins"

@@ -1,0 +1,24 @@
+{
+  "base": ["lib/door.py", "lib/features.py", "lib/commands.py", "lib/hook_entries.py", "lib/shell_reader.py", "lib/adapters",
+           "scripts/ai-dotfiles", "scripts/agent_hooks.py", "scripts/agent_hooks.ts", "features/statusline/statusline.py"],
+  "features": {
+    "small-commits": {"copy": ["features/small-commits"], "skills": ["features/small-commits"]},
+    "worktree-guard": {"copy": ["features/worktree-guard"], "needs": ["features/git"],
+                       "skills": ["features/worktree-guard", "features/worktree-guard/worktree-flow"]},
+    "git": {"copy": ["features/git"], "needs": ["features/worktree-guard"],
+            "skills": ["features/git/approve", "features/git/approve-pr", "features/git/archive-tag", "features/git/merge-pr",
+                       "features/git/open-pr", "features/git/prune-branch", "features/git/push-branch", "features/git/ship-pr"]},
+    "herdr-title": {"copy": ["features/herdr-title"], "skills": ["features/herdr-title"]},
+    "statusline": {"copy": ["features/statusline/statusline.ts"]},
+    "upstream-docs": {"copy": ["features/upstream-docs", "docs/upstream"], "skills": ["features/upstream-docs"]},
+    "collect-docs": {"copy": ["skills/collect-docs"], "skills": ["skills/collect-docs"]},
+    "herdr": {"copy": ["skills/herdr"], "skills": ["skills/herdr"]},
+    "house-style": {"copy": ["skills/house-style"], "skills": ["skills/house-style"]},
+    "learn": {"copy": ["skills/learn"], "skills": ["skills/learn"]},
+    "onboard": {"copy": ["skills/onboard"], "skills": ["skills/onboard"]},
+    "portable-plugin": {"copy": ["skills/portable-plugin"], "skills": ["skills/portable-plugin"]},
+    "tutor": {"copy": ["skills/tutor"], "skills": ["skills/tutor"]},
+    "web-teardown": {"copy": ["skills/web-teardown"], "skills": ["skills/web-teardown"],
+                     "commands": {"web-teardown": "skills/web-teardown/scripts/web_teardown.py"}}
+  }
+}
