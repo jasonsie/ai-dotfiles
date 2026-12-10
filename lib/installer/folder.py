@@ -1,6 +1,6 @@
 """A person's folder: `config.json` read and checked, the lock and the receipt read and written.
 
-docs/helper-folder.md is the person's description of these fields; keep the two in step.
+docs/installer-folder.md is the person's description of these fields; keep the two in step.
 """
 from __future__ import annotations
 

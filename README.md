@@ -30,7 +30,7 @@ npx ai-dotfiles             # shows the plan, waits for Enter when it replaces a
 global rules file it finds. Its `home/` holds your Ghostty, Herdr and Neovim config. Run `npx ai-dotfiles check`
 to see the plan without writing anything. Every field of the
 folder is in
-[docs/helper-folder.md](docs/helper-folder.md).
+[docs/installer-folder.md](docs/installer-folder.md).
 
 For a machine with no network, run `npx ai-dotfiles pack` in the folder on one that has a network, and carry the
 `bundle.tgz` it writes beside the folder. On the other machine:

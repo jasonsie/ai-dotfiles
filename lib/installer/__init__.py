@@ -5,6 +5,6 @@
   run.render(plan)                   the plan as text, a view over it
 
 A person's folder holds `config.json` (what they want), `config.lock.json` (what was installed, committed) and
-`.local/installed.json` (the receipt: what this machine got, git-ignored); docs/helper-folder.md names their
+`.local/installed.json` (the receipt: what this machine got, git-ignored); docs/installer-folder.md names their
 fields. Design: spec issue #191 and its tickets. Python 3.11+, stdlib only.
 """
