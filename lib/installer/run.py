@@ -26,6 +26,7 @@ import tempfile
 from . import adapt, apps, bundle, cloud, core, mcp, pipe, security, settings
 from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, read_config, read_lock, read_receipt, through_link,
                      write_bytes, write_json)
+from .folder import private_folder
 from .record import Record
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
@@ -70,8 +71,8 @@ def tree_checksum(folder):
 
 
 def placement(home, path, data, ours):
-    """How writing `data` to `path` under `home` stands: NEW, UPDATE, one of REPLACED, BLOCKED, or None when it is
-    there. A link is never written through or backed up, so it blocks."""
+    """How writing `data` to `path` under `home` stands: NEW, UPDATE, NOT_OURS, CHANGED_HERE, BLOCKED, or None when
+    it is there. A link is never written through or backed up, so it blocks."""
     target = Path(home) / path
     if through_link(home, target.parent):
         return BLOCKED
@@ -117,9 +118,10 @@ class Plan:
 
     @property
     def waits(self):
-        """Whether a person at a terminal is asked before the write: a file not ours, or changed here, is replaced,
-        or anything is removed."""
-        return any(record.detail in REPLACED or record.action == 'remove' for record in self.records)
+        """Whether a person at a terminal is asked before the write: a file not ours, changed here or claimed is
+        replaced, or anything is removed."""
+        return any(record.action == 'remove' or record.action == 'place' and record.detail in REPLACED
+                   for record in self.records)
 
 
 def receipt_owners(receipt):
@@ -534,8 +536,8 @@ def reserved_paths(declared, home, person):
 def removal(home, target, was, plugin, backups):
     """The record that takes `target` off the machine, or None when there is nothing to do.
 
-    The person's own file comes back from its backup. A file changed since the installer wrote it, or claimed and
-    never written, is backed up first; a link or a folder there now is left, as it is no longer the installer's.
+    The person's own file comes back from its backup. A file changed since the installer wrote it is backed up first.
+    Left in place: a claimed file still unchanged, which no run wrote, and a link or a folder there now.
     """
     path = Path(home) / target
     if through_link(home, path.parent) or path.is_symlink() or (path.exists() and not path.is_file()):
@@ -546,9 +548,10 @@ def removal(home, target, was, plugin, backups):
         return None
     changed = path.exists() and file_checksum(path.read_bytes()) != was['checksum']
     action = f'restore ~/{restore}' if restore else f'remove; its backup ~/{backup} is gone' if backup else 'remove'
-    saved = changed or (path.exists() and was.get('claimed', False))
+    if was.get('claimed') and not changed:
+        return Record('left', target, plugin, CLAIMED)
     return Record('remove', target, plugin, f'{CHANGED_HERE}; {action}' if changed else action,
-                  backup=f'{backups}/{target}' if saved else '', restore=restore)
+                  backup=f'{backups}/{target}' if changed else '', restore=restore)
 
 
 def lock_change(before, after):
@@ -587,6 +590,9 @@ def apply(plan, ask=key_at_terminal):
     try:
         if plan.core:
             core.apply(plan.home, plan.core, core_undo)
+        if kept:  # backups hold copies of the person's files
+            private_folder(plan.home / STATE / 'backups')
+            private_folder(plan.home / plan.backups)
         for target, data, mode in kept:
             write_bytes(target, data, mode)
         for target, data, mode in writes:
@@ -606,9 +612,10 @@ def apply(plan, ask=key_at_terminal):
                 taken_back.append(step.undo)
             if record.read_back:
                 mcp.read_back(plan.home, record.path, record.read_back)
-        for target, data in ((plan.person / LOCK, plan.lock), (plan.person / RECEIPT, plan.receipt)):
+        # The receipt holds values read from the person's settings files; the lock is committed and holds none.
+        for target, data, mode in ((plan.person / LOCK, plan.lock, 0o644), (plan.person / RECEIPT, plan.receipt, 0o600)):
             undo.append(before_writing(target))
-            write_json(target, data)
+            write_json(target, data, mode)
     except BaseException as error:
         # Every path and command is tried: one that cannot be put back must not keep the others from it.
         stuck = [' '.join(back) for back in reversed(taken_back) if not ran(plan, back)]

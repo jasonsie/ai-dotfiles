@@ -1840,6 +1840,59 @@ class Mcp(Folders):
 
 
 
+class PrivateModes(Folders):
+    """The files that can hold a person's secrets are theirs alone (#324)."""
+
+    CREATED = ('.claude/settings.json', '.codex/config.toml', '.codex/hooks.json', '.pi/agent/mcp.json')
+    BACKUPS = '.local/state/ai-dotfiles/installer/backups'
+
+    def mode(self, path):
+        return (self.home / path).stat().st_mode & 0o777
+
+    def existing(self, mode):
+        for path in self.CREATED:
+            target = self.home / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text('' if path.endswith('.toml') else '{}')
+            target.chmod(mode)
+
+    def configure(self):
+        self.write_raw({'apps': {'claude-code': {'settings': {'model': {'enforce': 'opus'}}},
+                                 'codex': {'settings': {'approval_policy': {'enforce': 'on-request'}}},
+                                 'pi': {}},
+                        'plugins': [], 'features': ['small-commits'], 'mcp': {'context7': {'command': 'npx'}},
+                        'installer': {'source': 'github:jasonsie/ai-dotfiles', 'version': '1.4.0'}})
+        self.apply()
+
+    def test_a_new_settings_mcp_or_hook_file_and_the_receipt_are_the_persons_alone(self):
+        self.configure()
+
+        self.assertEqual({path: self.mode(path) for path in self.CREATED}, dict.fromkeys(self.CREATED, 0o600))
+        self.assertEqual((self.person / '.local/installed.json').stat().st_mode & 0o777, 0o600)
+
+    def test_a_file_already_there_keeps_its_mode(self):
+        for mode in (0o644, 0o600):
+            with self.subTest(oct(mode)):
+                shutil.rmtree(self.home)
+                shutil.rmtree(self.person / '.local', ignore_errors=True)
+                self.existing(mode)
+                before = tree(self.home)
+                self.configure()
+
+                self.assertEqual([path for path in self.CREATED if (self.home / path).read_bytes() == before[path]], [],
+                                 'each was rewritten')
+                self.assertEqual({path: self.mode(path) for path in self.CREATED}, dict.fromkeys(self.CREATED, mode))
+
+    def test_the_backup_folders_are_the_persons_alone(self):
+        (self.home / self.BACKUPS).mkdir(parents=True)
+        (self.home / self.BACKUPS).chmod(0o755)
+        self.existing(0o644)
+        self.configure()
+
+        [this_run] = (self.home / self.BACKUPS).iterdir()
+        self.assertEqual([self.mode(self.BACKUPS), self.mode(f'{self.BACKUPS}/{this_run.name}')], [0o700, 0o700])
+
+
 class Core(Folders):
     """config.json's features: the installer's code in its own folder, the command, door entries, skills (#205)."""
 
@@ -2602,18 +2655,46 @@ class Home(Folders):
         self.on_machine(self.GHOSTTY, 'font-size = 14\n')
         self.apply()
 
-    def test_a_claimed_file_taken_out_of_home_is_backed_up_before_it_is_removed(self):
+    def test_a_claimed_file_taken_out_of_home_unchanged_stays(self):
         self.claim_ghostty()
         self.assertEqual(self.records(), [])
         (self.person / 'home' / self.GHOSTTY).unlink()
 
         plan = self.plan()
-        [record] = [r for r in plan.records if r.action == 'remove']
-        self.assertTrue(plan.waits)
-        self.assertIn(f'(remove; backup ~/{record.backup})', run.render(plan))
+        self.assertFalse(plan.waits)
+        self.assertIn(f'left     ~/{self.GHOSTTY}    home ({run.CLAIMED})', run.render(plan))
         run.apply(plan, ask=None)
-        self.assertFalse(self.on_machine(self.GHOSTTY).exists())
-        self.assertEqual((self.home / record.backup).read_text(), 'font-size = 14\n')
+        self.assertEqual(self.on_machine(self.GHOSTTY).read_text(), 'font-size = 14\n')
+        self.assertNotIn(self.GHOSTTY, self.receipt()['home']['files'])
+        self.assertEqual(self.records(), [])
+
+    def test_a_claimed_file_edited_here_is_waited_for_and_backed_up(self):
+        self.claim_ghostty()
+        self.on_machine(self.GHOSTTY, 'font-size = 12\n')
+
+        plan = self.plan()
+        self.assertEqual((self.placed(plan), plan.waits), ({self.GHOSTTY: run.CHANGED_HERE}, True))
+        backup = next(r.backup for r in plan.records if r.action == 'place')
+        run.apply(plan, ask=None)
+        self.assertEqual((self.home / backup).read_text(), 'font-size = 12\n')
+        self.assertNotIn('claimed', self.receipt()['home']['files'][self.GHOSTTY])
+
+    def test_a_failed_run_keeps_the_claim(self):
+        self.claim_ghostty()
+        self.put(self.GHOSTTY, 'font-size = 16\n')
+        before = self.receipt()
+        real = run.write_json
+
+        def full_disk(target, *rest):
+            if target.name == 'installed.json':
+                raise OSError('disk full')
+            real(target, *rest)
+
+        with mock.patch.object(run, 'write_json', full_disk), self.assertRaises(OSError):
+            self.apply()
+        self.assertEqual(self.receipt(), before)
+        self.assertEqual(self.on_machine(self.GHOSTTY).read_text(), 'font-size = 14\n')
+        self.assertEqual(self.placed(), {self.GHOSTTY: run.CLAIMED})
 
     def test_a_claimed_file_is_backed_up_before_it_is_replaced(self):
         self.claim_ghostty()
@@ -2640,7 +2721,7 @@ class Home(Folders):
         del receipt['home']['files'][self.GHOSTTY]['claimed']
         (self.person / '.local/installed.json').write_text(json.dumps(receipt))
         (self.person / 'home' / self.GHOSTTY).unlink()
-        self.assertEqual([r.backup for r in self.records() if r.action == 'remove'], [''])
+        self.assertEqual([r.action for r in self.records() if r.path == self.GHOSTTY], ['remove'])
 
     def test_copies_are_files_with_their_sources_mode(self):
         (self.person / 'home' / self.NVIM).chmod(0o600)

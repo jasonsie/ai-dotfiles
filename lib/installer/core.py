@@ -29,7 +29,7 @@ import adapters
 import features as declared_features
 import hook_entries
 
-from .folder import CONFIG, ConfigError
+from .folder import CONFIG, ConfigError, own_or_private_mode
 from .record import Record
 from .settings import current_text, parsed
 
@@ -206,7 +206,7 @@ def hooks(home, apps, named, chosen, receipt, pending, backups):
         written = (json.dumps(data, indent=2, ensure_ascii=False) + '\n').encode()
         backup = f'{backups}/{app.hooks.path}' if existed and app.hooks.path not in pending else ''
         records.append(Record('hooks', app.hooks.path, app.id, detail + (f'; {approval}' if approval else ''),
-                              written, target.stat().st_mode & 0o777 if existed else 0o644, backup=backup))
+                              written, own_or_private_mode(target), backup=backup))
     return records, holding
 
 

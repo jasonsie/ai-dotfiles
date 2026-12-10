@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .folder import own_or_private_mode
 from .record import Check, Record, Step
 from .settings import current_text, holds, merged_into, parsed
 from .settings_file import MISSING, drop_toml_table, parse_json, set_toml_table
@@ -99,7 +100,7 @@ def app_plan(home, app, declared, wanted, written, present, pending, backups):
     detail = '; '.join([*(described(declared, 'add', name, entry) for name, entry in adds.items()),
                         *(f'remove {name}' for name in removes)]) + '; in its file'
     backup = f'{backups}/{declared.path}' if existed and declared.path not in pending else ''
-    mode = target.stat().st_mode & 0o777 if existed else 0o644
+    mode = own_or_private_mode(target)
     return records + [Record('mcp', declared.path, app, detail, data.encode(), mode, backup=backup)], owned
 
 
