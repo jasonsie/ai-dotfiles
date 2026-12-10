@@ -12,7 +12,7 @@ from pathlib import Path
 import shutil
 
 from . import apps, core
-from .folder import CONFIG, HOME, RULES, ConfigError
+from .folder import CONFIG, HOME, RULES, ConfigError, write_bytes
 from .pipe import DEFAULT
 
 # Kept out of a copied folder: what a tool writes beside a person's files, and what may hold a credential.
@@ -62,10 +62,7 @@ def init(person, home, path=None, source=core.SOURCE):
     if rules is not None:
         (person / RULES).write_bytes(rules)
     for relative, source_file in copies.items():
-        target = person / HOME / relative
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(source_file, target)
-        os.chmod(target, source_file.stat().st_mode & 0o777)
+        write_bytes(person / HOME / relative, source_file.read_bytes(), source_file.stat().st_mode & 0o777)
     return report
 
 

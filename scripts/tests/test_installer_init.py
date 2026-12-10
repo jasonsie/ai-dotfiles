@@ -8,6 +8,7 @@ from pathlib import Path
 import socket
 import tempfile
 import unittest
+from unittest import mock
 
 from support import ROOT
 from test_installer_run import tree
@@ -96,6 +97,21 @@ class Init(unittest.TestCase):
         self.assertEqual({'home/.config/herdr/config.toml', 'home/.config/nvim/init.lua',
                           'home/.config/nvim/lua/plugins.lua'},
                          {path for path in tree(self.person) if path.startswith('home/')})
+
+    def test_a_copy_into_home_is_only_ever_at_its_final_mode(self):
+        (self.home / '.config/nvim/init.lua').chmod(0o600)
+        arrived, real = {}, os.replace
+
+        def replace(source, target):
+            arrived[Path(target)] = os.stat(source).st_mode & 0o777
+            real(source, target)
+
+        with mock.patch('os.replace', replace):
+            self.init()
+        nvim = self.person / 'home/.config/nvim'
+        self.assertEqual(arrived.get(nvim / 'init.lua'), 0o600)
+        self.assertEqual({path for path in tree(self.person) if path.startswith('home/')},
+                         {path.relative_to(self.person).as_posix() for path in arrived})
 
     def test_no_settings_mcp_or_desktop_config_is_read_into_the_folder(self):
         secret = 'sk-do-not-copy'
