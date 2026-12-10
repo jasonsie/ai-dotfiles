@@ -399,7 +399,7 @@ out of git, because one machine's paths mean nothing on another. An example:
 | `mcp.<app>` | The app's MCP file (`path`) and, under `servers`, each server the installer added with the entry it added. |
 | `core` | The `features` named, the core's `folder` and its `checksum`, the `links` the installer made into it (path: target), and the apps whose hook file holds door entries (`hooks`). |
 | `which-skill.files.<path>` | The generated `which-skill` in each skill folder, with the same `checksum`, `apps` and `backup` as a plugin's files. |
-| `home.files.<path>` | The files copied from `home/`, with the same `checksum` and `backup` as a plugin's files (`apps` is empty). |
+| `home.files.<path>` | The files copied from `home/`, with the same `checksum` and `backup` as a plugin's files (`apps` is empty); `claimed` marks one that was already there and no run has written. |
 | `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 
 A file the receipt names, still holding what the installer wrote, is replaced with no question. Two other kinds of
@@ -422,6 +422,6 @@ empty goes too; an app's own folder, such as `~/.claude/skills`, stays even when
 deleted is removed, and the plan says the backup is gone. There is no uninstall: a `config.json` that names nothing,
 with `home/` deleted, removes what the installer placed and puts back each file it had replaced. What stays: the
 backups; each `default` key; the settings, MCP and hook files a run created, emptied of its entries; app folders;
-and the `home/` copies while `home/` holds them. A file that already matched `home/` before the first run is
-removed, with no backup, when it leaves `home/`: a bug, [#327](https://github.com/jasonsie/ai-dotfiles/issues/327).
+and the `home/` copies while `home/` holds them. A file that already matched `home/` before the first run was
+yours, so it is backed up before a run first replaces or removes it, and the run waits as for any replacement.
 A plugin the security check blocks keeps its files, its lock entry and its receipt entries.

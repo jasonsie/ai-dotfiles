@@ -2597,6 +2597,51 @@ class Home(Folders):
         self.assertEqual(self.on_machine(self.GHOSTTY).read_text(), 'my own\n')
         self.assertFalse(self.on_machine(self.NVIM).exists())
 
+    def claim_ghostty(self):
+        """The machine already holds home/'s copy, as after `init`; the first run claims it."""
+        self.on_machine(self.GHOSTTY, 'font-size = 14\n')
+        self.apply()
+
+    def test_a_claimed_file_taken_out_of_home_is_backed_up_before_it_is_removed(self):
+        self.claim_ghostty()
+        self.assertEqual(self.records(), [])
+        (self.person / 'home' / self.GHOSTTY).unlink()
+
+        plan = self.plan()
+        [record] = [r for r in plan.records if r.action == 'remove']
+        self.assertTrue(plan.waits)
+        self.assertIn(f'(remove; backup ~/{record.backup})', run.render(plan))
+        run.apply(plan, ask=None)
+        self.assertFalse(self.on_machine(self.GHOSTTY).exists())
+        self.assertEqual((self.home / record.backup).read_text(), 'font-size = 14\n')
+
+    def test_a_claimed_file_is_backed_up_before_it_is_replaced(self):
+        self.claim_ghostty()
+        self.put(self.GHOSTTY, 'font-size = 16\n')
+
+        plan = self.plan()
+        self.assertEqual(self.placed(plan), {self.GHOSTTY: run.CLAIMED})
+        self.assertTrue(plan.waits)
+        backup = next(r.backup for r in plan.records if r.action == 'place')
+        run.apply(plan, ask=None)
+        self.assertEqual((self.home / backup).read_text(), 'font-size = 14\n')
+
+        self.put(self.GHOSTTY, 'font-size = 18\n')
+        plan = self.plan()
+        self.assertEqual((self.placed(plan), plan.waits), ({self.GHOSTTY: run.UPDATE}, False))
+        run.apply(plan, ask=None)
+        (self.person / 'home' / self.GHOSTTY).unlink()
+        self.apply()
+        self.assertEqual(self.on_machine(self.GHOSTTY).read_text(), 'font-size = 14\n')
+
+    def test_a_receipt_from_before_claims_were_recorded_reads_as_not_claimed(self):
+        self.claim_ghostty()
+        receipt = self.receipt()
+        del receipt['home']['files'][self.GHOSTTY]['claimed']
+        (self.person / '.local/installed.json').write_text(json.dumps(receipt))
+        (self.person / 'home' / self.GHOSTTY).unlink()
+        self.assertEqual([r.backup for r in self.records() if r.action == 'remove'], [''])
+
     def test_copies_are_files_with_their_sources_mode(self):
         (self.person / 'home' / self.NVIM).chmod(0o600)
         script = self.put('.local/bin/hello', '#!/bin/sh\necho hi\n')
