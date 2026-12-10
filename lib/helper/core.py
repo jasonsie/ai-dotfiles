@@ -38,6 +38,10 @@ CORE = json.loads(Path(__file__).with_name('core.json').read_text())
 SOURCE = Path(__file__).resolve().parents[2]  # the helper's own checkout or package: where the core's code is
 SHARE = '.local/share/ai-dotfiles'
 COMMAND = hook_entries.DOOR.removeprefix('~/')
+BIN = COMMAND.rpartition('/')[0]
+# Every command a feature can declare, by its path from the home folder: the helper's paths even while unnamed.
+COMMANDS = {f'{BIN}/{name}': target for feature in CORE['features'].values()
+            for name, target in feature.get('commands', {}).items()}
 LEFT_OUT = {'tests', '__pycache__'}
 
 
@@ -89,10 +93,12 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
                 for app in named for where in app.reads if where.kind == 'skills' for skill in skills}
     wanted = {COMMAND: f'{folder}/scripts/ai-dotfiles'} if names else {}
     wanted |= {path: f'{folder}/{skill}' for path, (skill, _) in skill_md.items()}
+    wanted |= {f'{BIN}/{command}': f'{folder}/{target}' for name in names
+               for command, target in CORE['features'][name].get('commands', {}).items()}
     chosen = [feature for feature in declared_features.find(source) if feature.name in names]
     extensions, retired_links = extension_links(named, names, chosen, folder)
     wanted |= extensions
-    links, link_records = link_changes(home, wanted, before.get('links', {}), retired_links)
+    links, link_records = link_changes(home, wanted, before.get('links', {}), retired_links, set(skill_md))
     records += link_records
     settings = {app.id: keys for app in named for feature, keys in app.feature_settings.items() if feature in names}
     left = {record.path for record in link_records if record.action == 'left'}
@@ -151,7 +157,7 @@ def tree_checksum(source, copies, left_out):
     return 'sha256-tree:' + digest.hexdigest()
 
 
-def link_changes(home, wanted, before, retired=()):
+def link_changes(home, wanted, before, retired=(), skills=frozenset()):
     """({link: target or None}, records): each link set or taken out, and a path the helper did not make left.
     A path reached through the old installer's link (cloud.replaced_link) is set in its place."""
     links, records = {}, []
@@ -165,7 +171,7 @@ def link_changes(home, wanted, before, retired=()):
             records.append(Record('left', path, 'core', f"not the helper's; the core's link to ~/{target} not made"))
             continue
         links[path] = target
-        detail = f'-> ~/{target}' + (' (a core skill)' if path != COMMAND else '')
+        detail = f'-> ~/{target}' + (' (a core skill)' if path in skills else '')
         records.append(Record('link', path, 'core', detail + (f', {cloud.LINKED}' if replaced else '')))
     for path, target in before.items():
         current = home / path

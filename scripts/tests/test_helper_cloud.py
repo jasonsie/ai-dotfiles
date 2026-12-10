@@ -261,5 +261,75 @@ class PiExtensions(test_helper_run.Folders):
         self.assertTrue((self.home / self.RETIRED).is_symlink())
 
 
+OWN_SKILLS = ('collect-docs', 'herdr', 'house-style', 'learn', 'onboard', 'portable-plugin', 'tutor',
+              'web-teardown')
+FOLDERS = ('.claude/skills', '.agents/skills', '.gemini/config/skills')
+
+
+class OwnSkills(test_helper_run.Folders):
+    """This repo's own skills are core features, one each; web-teardown also gets its command (D45)."""
+
+    COMMAND = '.local/bin/web-teardown'
+
+    def setUp(self):
+        super().setUp()
+        self.core = self.home / '.local/share/ai-dotfiles/1.4.0'
+        self.name(*OWN_SKILLS)
+
+    def name(self, *features):
+        self.write_config(apps=['claude-code', 'codex', 'antigravity'], features=list(features),
+                          installer={'source': 'github:someone/installer', 'version': '1.4.0'})
+
+    def test_each_skill_is_linked_from_every_skill_folder_and_web_teardown_gets_its_command(self):
+        self.apply()
+        for folder in FOLDERS:
+            for skill in OWN_SKILLS:
+                with self.subTest(folder=folder, skill=skill):
+                    self.assertEqual(str(self.core / 'skills' / skill), os.readlink(self.home / folder / skill))
+                    self.assertTrue((self.home / folder / skill / 'SKILL.md').is_file())
+        self.assertEqual(str(self.core / 'skills/web-teardown/scripts/web_teardown.py'),
+                         os.readlink(self.home / self.COMMAND))
+        self.assertTrue(os.access(self.home / self.COMMAND, os.X_OK))
+        self.assertTrue((self.core / 'skills/web-teardown/scripts/pins.json').is_file())
+        self.assertEqual([], self.records())
+
+    def test_the_command_goes_with_its_feature(self):
+        self.apply()
+        self.name('herdr')
+        self.apply()
+        self.assertFalse((self.home / self.COMMAND).is_symlink())
+        self.assertTrue((self.home / '.local/bin/ai-dotfiles').is_symlink())
+
+    def test_only_the_skills_the_cloud_runs_are_placed_there_and_not_web_teardown_or_its_command(self):
+        with mock.patch.dict(os.environ, {'AI_DOTFILES_CLOUD': '1'}):
+            self.apply()
+        self.assertEqual(['house-style', 'learn', 'onboard', 'tutor', 'which-skill'],
+                         sorted(path.name for path in (self.home / '.claude/skills').iterdir()))
+        self.assertFalse((self.home / self.COMMAND).is_symlink())
+
+    def test_the_old_installers_links_to_them_are_replaced(self):
+        checkout = self.home.parent / 'checkout'
+        (checkout / 'skills/web-teardown/scripts').mkdir(parents=True)
+        (checkout / 'skills/web-teardown/scripts/web_teardown.py').write_text('old\n')
+        old = {f'{folder}/web-teardown': 'skills/web-teardown' for folder in FOLDERS}
+        old[self.COMMAND] = 'skills/web-teardown/scripts/web_teardown.py'
+        for path, target in old.items():
+            (self.home / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.home / path).symlink_to(checkout / target)
+        with mock.patch.dict(os.environ, {'AI_DOTFILES_REPLACE_LINKS': str(checkout)}):
+            self.apply()
+        for path in old:
+            self.assertTrue(os.readlink(self.home / path).startswith(str(self.core)), path)
+        self.assertEqual(['web_teardown.py'], os.listdir(checkout / 'skills/web-teardown/scripts'))
+
+    def test_the_command_link_and_an_extension_are_not_called_core_skills(self):
+        self.write_config(apps=['pi'], features=['web-teardown', 'small-commits'],
+                          installer={'source': 'github:someone/installer', 'version': '1.4.0'})
+        details = {record.path: record.detail for record in self.records() if record.action == 'link'}
+        self.assertNotIn('core skill', details[self.COMMAND])
+        self.assertNotIn('core skill', details['.pi/agent/extensions/ai-dotfiles-hooks.ts'])
+        self.assertIn('core skill', details['.agents/skills/web-teardown'])
+
+
 if __name__ == '__main__':
     unittest.main()

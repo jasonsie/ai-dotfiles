@@ -10,6 +10,15 @@
                        "skills/git/open-pr", "skills/git/prune-branch", "skills/git/push-branch", "skills/git/ship-pr"]},
     "herdr-title": {"copy": ["features/herdr-title"], "skills": ["features/herdr-title"]},
     "statusline": {"copy": ["scripts/statusline.ts"]},
-    "upstream-docs": {"copy": ["skills/upstream-docs", "docs/upstream"], "skills": ["skills/upstream-docs"]}
+    "upstream-docs": {"copy": ["skills/upstream-docs", "docs/upstream"], "skills": ["skills/upstream-docs"]},
+    "collect-docs": {"copy": ["skills/collect-docs"], "skills": ["skills/collect-docs"]},
+    "herdr": {"copy": ["skills/herdr"], "skills": ["skills/herdr"]},
+    "house-style": {"copy": ["skills/house-style"], "skills": ["skills/house-style"]},
+    "learn": {"copy": ["skills/learn"], "skills": ["skills/learn"]},
+    "onboard": {"copy": ["skills/onboard"], "skills": ["skills/onboard"]},
+    "portable-plugin": {"copy": ["skills/portable-plugin"], "skills": ["skills/portable-plugin"]},
+    "tutor": {"copy": ["skills/tutor"], "skills": ["skills/tutor"]},
+    "web-teardown": {"copy": ["skills/web-teardown"], "skills": ["skills/web-teardown"],
+                     "commands": {"web-teardown": "skills/web-teardown/scripts/web_teardown.py"}}
   }
 }

@@ -512,9 +512,10 @@ def reserved_paths(declared, home, person):
     for itself, and the person's folder when it sits under the home folder.
     """
     own = "the helper's own"
-    reserved = {STATE: own, core.SHARE: own, core.COMMAND: own}
+    reserved = {STATE: own, core.SHARE: own, core.COMMAND: own, **dict.fromkeys(core.COMMANDS, own)}
     for app in declared.values():
-        for path in [where.path for where in app.reads] + [each.path for each in (app.mcp, app.hooks) if each]:
+        held = (app.mcp, app.hooks, app.extensions)
+        for path in [where.path for where in app.reads] + [each.path for each in held if each]:
             reserved.setdefault(path, f'a path the helper writes for {app.name}; set it through config.json')
     folder, under = Path(person).resolve(), Path(home).resolve()
     if folder != under and folder.is_relative_to(under):
