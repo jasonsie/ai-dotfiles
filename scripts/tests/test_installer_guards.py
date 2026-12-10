@@ -43,10 +43,16 @@ class Warned(Guarded):
         self.override('.pi/agent', 'mine\n')
 
         self.assertEqual(self.warnings(), [
-            'Codex: ~/.codex/AGENTS.override.md hides ~/.codex/AGENTS.md; the rules take effect once it is empty',
-            'Pi: ~/.pi/agent/AGENTS.override.md hides ~/.pi/agent/AGENTS.md; the rules take effect once it is empty'])
+            'Codex: ~/.codex/AGENTS.override.md hides ~/.codex/AGENTS.md; the rules take effect once it is empty or gone',
+            'Pi: ~/.pi/agent/AGENTS.override.md hides ~/.pi/agent/AGENTS.md; the rules take effect once it is removed'])
         self.apply()
         self.assertEqual((self.home / '.codex/AGENTS.md').read_text(), 'Be brief.\n')
+
+    def test_an_empty_override_hides_the_rules_of_an_app_that_takes_the_first_file_there(self):
+        self.override('.pi/agent', '')
+
+        self.assertEqual(self.warnings(), [
+            'Pi: ~/.pi/agent/AGENTS.override.md hides ~/.pi/agent/AGENTS.md; the rules take effect once it is removed'])
 
     def test_a_plan_with_nothing_to_do_still_warns(self):
         self.apply()

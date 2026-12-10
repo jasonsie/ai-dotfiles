@@ -14,8 +14,8 @@ it cannot load. `home` lists the files a person writes for the app (a path from 
 folder), which `init` copies into the person's `home/`; the run never writes them for the app. An app the installer
 never writes to holds `left_alone` instead: what the plan says about it.
 
-For the plan's guards (guards.py): `rules_override`, the name of a file that, beside the rules file and with content,
-hides it; `folder`, the `variable` that moves the app's folder and the `path` the installer writes; `default_scope`,
+For the plan's guards (guards.py): `rules_override`, the `file` that beside the rules file hides it, when it has content
+or, with `empty_hides`, even when empty; `folder`, the `variable` that moves the app's folder and the `path` the installer writes; `default_scope`,
 for an app whose settings name a default and the ones it offers, the three settings keys `provider`, `name` and
 `within`.
 """
@@ -65,6 +65,12 @@ class Folder(NamedTuple):
     path: str  # from the home folder
 
 
+class Override(NamedTuple):
+    """The file that, beside an app's rules file, hides it."""
+    file: str
+    empty_hides: bool = False  # the app takes the first such file there, not the first with content
+
+
 class DefaultScope(NamedTuple):
     """The settings keys of a default model and of the patterns that say which models the app offers."""
     provider: str
@@ -86,7 +92,7 @@ class App:
     home: tuple[str, ...] = ()  # the files a person writes for it, from the home folder: what init copies
     persona_names: str = ''  # the pattern a persona's name must match; '' takes any
     all_tools: bool = False  # a persona that names no tools gets every one
-    rules_override: str = ''  # a file beside the rules file that hides it
+    rules_override: Override | None = None
     folder: Folder | None = None
     default_scope: DefaultScope | None = None
 
@@ -112,7 +118,7 @@ def declared():
                                hooks_of(path, data.get('extensions'), 'extensions'),
                                data.get('feature_settings', {}), home_of(path, data.get('home', [])),
                                names_of(path, data.get('agents')), all_tools_of(path, data.get('agents')),
-                               data.get('rules_override', ''), folder_of(path, data.get('folder')),
+                               override_of(path, data.get('rules_override')), folder_of(path, data.get('folder')),
                                default_scope_of(path, data.get('default_scope')))
     return found
 
@@ -154,6 +160,14 @@ def folder_of(path, folder):
     if set(folder) != {'variable', 'path'} or not str(folder['path']).startswith('~/'):
         raise ValueError(f'{path}: "folder" holds variable and path (~/...)')
     return Folder(folder['variable'], folder['path'].removeprefix('~/'))
+
+
+def override_of(path, override):
+    if override is None:
+        return None
+    if set(override) - set(Override._fields) or not override.get('file'):
+        raise ValueError(f'{path}: "rules_override" holds file and, optionally, empty_hides')
+    return Override(**override)
 
 
 def default_scope_of(path, scope):

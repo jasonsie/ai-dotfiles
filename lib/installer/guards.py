@@ -17,10 +17,12 @@ def warnings(home, named, rules, merges):
     for app in named:
         for where in app.reads:
             if where.kind == 'rules' and app.rules_override and Path(rules).is_file():
-                override = Path(where.path).with_name(app.rules_override)
-                if (home / override).is_file() and (home / override).read_bytes().strip():
+                name, empty_hides = app.rules_override
+                override = Path(where.path).with_name(name)
+                if (home / override).is_file() and (empty_hides or (home / override).read_bytes().strip()):
+                    remedy = 'removed' if empty_hides else 'empty or gone'
                     found.append(f'{app.name}: ~/{override.as_posix()} hides ~/{where.path}; '
-                                 'the rules take effect once it is empty')
+                                 f'the rules take effect once it is {remedy}')
         found += newly_hidden(home, app, merges)
         value = os.environ.get(app.folder.variable) if app.folder else None
         if value and expanded(value, home) != (home / app.folder.path).resolve():

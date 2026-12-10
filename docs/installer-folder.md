@@ -251,8 +251,9 @@ replaced after the wait, and comes back when its app leaves `config.json`. With 
 written or removed, and the plan says so; the receipt keeps the rules files it had, so even an app that
 leaves keeps its rules file until `rules.md` is back. An app with no global rules file is named in the plan.
 
-An `AGENTS.override.md` with content beside Codex's or Pi's rules file hides it. The plan warns and the rules file is
-still written, since the override is your file: the rules take effect once you empty it. The plan also warns when
+An `AGENTS.override.md` beside Codex's rules file hides it when it has content, and beside Pi's even when empty. The
+plan warns and the rules file is still written, since the override is your file: the rules take effect once you
+empty or remove it for Codex, and once you remove it for Pi. The plan also warns when
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `PI_CODING_AGENT_DIR` points a named app away from the folder the installer
 writes, since the app then reads none of it there.
 
