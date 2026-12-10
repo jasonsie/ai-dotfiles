@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import adapt, apps, bundle, cloud, core, mcp, pipe, security, settings
+from . import adapt, apps, bundle, cloud, core, mcp, pipe, requires, security, settings
 from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, copy_mode, private_folder, read_config, read_lock,
                      read_receipt, through_link, write_bytes, write_json)
 from .record import Record
@@ -181,6 +181,7 @@ def existing(config, lock, receipt, plugin_reads, signature):
     to the same folders for the same apps after the same plugins through the same pipe (its `signature`), and the
     core's features are the same. Each before it must exist too, so a name an earlier plugin takes up or gives up
     (D28) always reaches the later ones; one blocked or not fetched makes every later one needed until it installs.
+    One whose recorded dependencies config.json no longer meets does not exist, so the plan blocks it.
     """
     if sorted(config.features) != receipt.get('core', {}).get('features', []):
         return []
@@ -191,7 +192,8 @@ def existing(config, lock, receipt, plugin_reads, signature):
                   'reads': placed_for(own_reads(config, plugin, plugin_reads)), 'after': [each.name for each in config.plugins[:index]], 'pipe': signature}
         as_installed = {key: was.get(key) for key in wanted}
         as_locked = {key: lock['plugins'].get(plugin.name, {}).get(key) for key in ('version', 'checksum', 'adapter')}
-        if as_installed != wanted or as_locked != {key: wanted[key] for key in as_locked}:
+        if as_installed != wanted or as_locked != {key: wanted[key] for key in as_locked} \
+                or requires.unmet(was.get('requires', []), config.plugins):
             break
         found.append(plugin.name)
     return found
@@ -336,6 +338,9 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 held = {kind: adapt.held(copy, kind) for kind in adapt.FORMATS}
             except adapt.Unreadable as error:
                 blocks = [str(error)]
+        needs = []
+        if not blocks:
+            needs, blocks = requires.check(copy, config.plugins)
         if blocks:
             checks.append(Record('blocked', plugin.name, plugin.name,
                                  '; '.join([*blocks, f'{plugin.version} not installed', still_installed(plugin)])))
@@ -360,7 +365,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         news = locked != entry or receipt['plugins'].get(plugin.name, {}).get('reads') != placed_for(mine)
         new_receipt['plugins'][plugin.name] = {**entry, 'reads': placed_for(mine), 'after': after,
                                                'pipe': signature, 'items': items, 'skills': cards,
-                                               'files': files}
+                                               'files': files, **({'requires': needs} if needs else {})}
         for (kind, folder, form), owners in mine.items():
             for name, sources in held[kind].items():
                 # An item is the earlier plugin's, whole, when two hold one name (D28).
