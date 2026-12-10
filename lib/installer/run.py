@@ -71,7 +71,8 @@ def tree_checksum(folder):
 
 
 def on_disk(path):
-    """What is at `path` now, to compare with what the plan saw: a file's checksum, None when nothing is there."""
+    """What is at `path` now, to compare with what the plan saw: a file's checksum, 'link:' and its target for a
+    link, 'folder' for anything else there, None when nothing is."""
     if path.is_symlink():
         return f'link:{os.readlink(path)}'
     if path.is_file():
