@@ -27,7 +27,7 @@ WORKSPACE = Path(__file__).resolve().parents[2]
 CATALOGS = 'docs/upstream/catalogs.json'
 PAGES = ('docs/upstream', f':!{CATALOGS}', ':!docs/upstream/INDEX.md', ':!docs/upstream/*/MIRROR-INDEX.*')  # git pathspec: the mirrored pages only
 LOCK = WORKSPACE / 'skills/skills.lock'
-MANAGED = WORKSPACE / 'config/cli-settings.json'
+APPS = WORKSPACE / 'lib/helper/apps'  # each app's declaration names the settings keys the installer sets
 COLLECTIONS = (
     'addyosmani/agent-skills',
     'affaan-m/everything-claude-code',
@@ -50,8 +50,8 @@ def gh_json(path):
     return json.loads(subprocess.run(['gh', 'api', path], check=True, capture_output=True, text=True).stdout)
 
 
-def managed_keys(managed):
-    return sorted({key for cli, spec in managed.items() if cli != 'version' for group in spec.values() for key in group})
+def managed_keys(declarations):
+    return sorted({key for app in declarations for keys in app.get('feature_settings', {}).values() for key in keys})
 
 
 def terms_in(lines, keys, fixed=FIXED_TERMS):
@@ -163,7 +163,7 @@ def section_skills(lock, added):
 
 
 def report():
-    keys = managed_keys(json.loads(MANAGED.read_text()))
+    keys = managed_keys(json.loads(path.read_text()) for path in sorted(APPS.glob('*.json')))
     files = parse_diff(git('diff', '--cached', '--unified=0', '--', *PAGES))
     counts = page_counts(git('diff', '--cached', '--name-status', '--', *PAGES))
     try:

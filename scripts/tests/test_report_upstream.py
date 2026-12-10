@@ -52,9 +52,10 @@ class ReportUpstreamTest(unittest.TestCase):
         after = {'mattpocock/skills': ['grilling', 'tdd'], 'anthropics/skills': ['pdf']}
         self.assertEqual(report.new_skills(before, after), {'mattpocock/skills': ['tdd']})
 
-    def test_managed_keys_come_from_both_groups(self):
-        keys = report.managed_keys({'version': 2, 'codex': {'enforce': {'sandbox_mode': 'x'}, 'default': {'model': 'm'}}})
-        self.assertEqual(keys, ['model', 'sandbox_mode'])
+    def test_managed_keys_are_those_the_app_declarations_set(self):
+        keys = report.managed_keys([{'feature_settings': {'statusline': {'statusLine': {}}}},
+                                    {'feature_settings': {'statusline': {'tui.status_line': []}}}, {}])
+        self.assertEqual(keys, ['statusLine', 'tui.status_line'])
 
     def skills_report(self, path, texts):
         lock = {'skills': {'demo': {'repo': 'o/r', 'path': path, 'commit': 'abcdef1234'}}}
