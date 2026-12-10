@@ -121,6 +121,25 @@ class Hidden(Guarded):
 
         self.assertEqual(self.blocked(), [])
 
+    def test_patterns_written_alone_that_hide_the_files_default_warn_and_are_written(self):
+        self.settings_file(defaultProvider='acme', defaultModel='big')
+        patterns = {'enabledModels': {'enforce': ['acme/small']}}
+        self.write_raw({'apps': {'pi': {'settings': patterns}}, 'plugins': []})
+
+        self.assertEqual(list(self.plan().warnings), [
+            'Pi: enabledModels leaves out acme/big, the default already in ~/.pi/agent/settings.json, '
+            'so it would be hidden'])
+        self.assertEqual(self.blocked(), [])
+        self.apply()
+        self.assertEqual(self.settings(), {'defaultProvider': 'acme', 'defaultModel': 'big',
+                                           'enabledModels': ['acme/small']})
+
+    def test_patterns_written_alone_that_take_the_files_default_in_say_nothing(self):
+        self.settings_file(defaultProvider='acme', defaultModel='big')
+        self.write_raw({'apps': {'pi': {'settings': {'enabledModels': {'enforce': ['acme/*']}}}}, 'plugins': []})
+
+        self.assertEqual(list(self.plan().warnings), [])
+
     def test_patterns_that_take_the_default_in(self):
         for pattern in ('acme/big', 'big', 'ACME/*', 'acme/big:high', 'bi'):
             with self.subTest(pattern=pattern):
