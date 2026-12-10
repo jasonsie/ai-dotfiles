@@ -8,7 +8,7 @@ adapt.py). `agents` may add `names`, the pattern a persona's name must match for
 give a persona that names no tools every tool. `rules` is the path of its global rules file, which gets the person's rules.md; `settings`, of its
 settings file (format json, the default, or toml), which gets config.json's settings keys. `mcp` says where it
 keeps MCP servers (`path`, `format`, `key`) and, when it has them, the `add` and `remove` commands, with `{name}`,
-`{command}` and `{args}` filled in per server, and `"no_underscore": true` when its docs advise against `_` in a server name. `hooks` names its hook file and the id the door knows it by;
+`{command}` and `{args}` filled in per server, and `"no_underscore": true` when its docs advise against `_` in a server name. `hooks` names its hook file and the id the door knows it by, `extensions`, for an app with no hook file, the folder it loads extension files from and that id;
 `feature_settings`, the settings keys a core feature adds, per feature. A kind the app does not declare is one
 it cannot load. `home` lists the files a person writes for the app (a path from the home folder, a file or a
 folder), which `init` copies into the person's `home/`; the run never writes them for the app. An app the helper
@@ -28,7 +28,7 @@ from .adapt import FORMATS
 
 DECLARATIONS = Path(__file__).with_name('apps')
 KINDS = {**FORMATS, 'rules': ('markdown',), 'settings': ('json', 'toml')}
-FIELDS = {'name', 'command', 'left_alone', 'mcp', 'hooks', 'feature_settings', 'home', *KINDS}
+FIELDS = {'name', 'command', 'left_alone', 'mcp', 'hooks', 'extensions', 'feature_settings', 'home', *KINDS}
 
 
 class Read(NamedTuple):
@@ -63,6 +63,7 @@ class App:
     left_alone: str | None = None
     mcp: Mcp | None = None
     hooks: Hooks | None = None
+    extensions: Hooks | None = None  # the folder it loads extension files from, where it has no hook file
     feature_settings: dict = field(default_factory=dict)  # {core feature: {settings key: value}}
     home: tuple[str, ...] = ()  # the files a person writes for it, from the home folder: what init copies
     persona_names: str = ''  # the pattern a persona's name must match; '' takes any
@@ -87,6 +88,7 @@ def declared():
         found[path.stem] = App(path.stem, data['name'], data.get('command'),
                                tuple(where_it_reads(path, kind, data[kind]) for kind in KINDS if kind in data),
                                data.get('left_alone'), mcp_of(path, data.get('mcp')), hooks_of(path, data.get('hooks')),
+                               hooks_of(path, data.get('extensions'), 'extensions'),
                                data.get('feature_settings', {}), home_of(path, data.get('home', [])),
                                names_of(path, data.get('agents')), all_tools_of(path, data.get('agents')))
     return found
@@ -134,11 +136,11 @@ def mcp_of(path, mcp):
                tuple(mcp.get('remove', ())), mcp.get('no_underscore', False) is True)
 
 
-def hooks_of(path, hooks):
+def hooks_of(path, hooks, key='hooks'):
     if hooks is None:
         return None
     if set(hooks) != {'path', 'cli'} or not str(hooks['path']).startswith('~/'):
-        raise ValueError(f'{path}: "hooks" holds path (~/...) and cli, the id the door knows the app by')
+        raise ValueError(f'{path}: "{key}" holds path (~/...) and cli, the id the door knows the app by')
     return Hooks(hooks['path'].removeprefix('~/'), hooks['cli'])
 
 
