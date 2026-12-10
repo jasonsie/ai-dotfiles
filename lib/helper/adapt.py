@@ -1,6 +1,7 @@
 """The adapter: a plugin's skills, commands and personas, each written in the format an app declares for it.
 
-A plugin is in Claude Code's format: `skills/<name>/SKILL.md` with the skill's files, `commands/<name>.md` and
+A plugin is in Claude Code's format: `skills/<name>/SKILL.md` with the skill's files (and the folders its
+manifest's `skills` adds), `commands/<name>.md` and
 `agents/<name>.md` (the personas), each a markdown file with YAML frontmatter. What a plugin ships for one tool
 only (its own manifests and copies, such as `.antigravity-plugin/`, `prompts/` or a root `hooks.json`) is not
 read. Hooks, MCP servers, extensions and commands for PATH are not carried; `not_carried` names each.
@@ -44,20 +45,74 @@ def folder_of(item, name):
     return folder if folder.is_dir() and not folder.is_symlink() else None
 
 
+class Unreadable(ValueError):
+    """A plugin the adapter does not read, said in one line."""
+
+
+def listed_folders(item):
+    """The folders the manifest's `skills` names, each checked to be a folder inside the plugin."""
+    listed = read_json(Path(item) / '.claude-plugin/plugin.json').get('skills', [])
+    for path in listed if isinstance(listed, list) else [listed]:
+        if not isinstance(path, str):
+            raise Unreadable(f'its manifest\'s skills holds {json.dumps(path)}, which is not a path')
+        if path != '.' and not path.startswith('./'):
+            raise Unreadable(f'its skills path {path} does not start with "./"')
+        if '..' in Path(path).parts:
+            raise Unreadable(f'its skills path {path} leaves the plugin')
+        folder = Path(item) / path
+        if not folder.is_dir() or through_link(item, folder):
+            raise Unreadable(f'its skills path {path} is not a folder in the plugin')
+        yield folder
+
+
+def skills_in(root, folder):
+    """The skill folders directly under `folder`; none is reached through a link below `root`."""
+    return [skill_md.parent for skill_md in sorted(folder.glob('*/SKILL.md')) if not through_link(root, skill_md)]
+
+
+def skill_name(item, folder):
+    """A skill is named by its folder; one at the plugin's root, whose folder is a temporary copy, by its
+    frontmatter `name`, else by the plugin's."""
+    if folder != Path(item):
+        return folder.name
+    name = frontmatter((folder / 'SKILL.md').read_text())[0].get('name') or \
+        read_json(folder / '.claude-plugin/plugin.json').get('name', '')
+    if not FILE_NAME.fullmatch(str(name)):
+        raise Unreadable('the skill at its root has no name')
+    return name
+
+
+def skill_folders(item):
+    """{name: folder} of the plugin's skills: the default `skills/` and what the manifest's `skills` adds to it, each
+    listed path a skill folder or a folder of them (plugins/manifest-reference.md)."""
+    default = folder_of(item, 'skills')
+    folders = skills_in(default, default) if default else []
+    for listed in listed_folders(item):
+        skill_md = listed / 'SKILL.md'
+        direct = skill_md.is_file() and not through_link(listed, skill_md)
+        folders += [listed] if direct else skills_in(Path(item), listed)
+    found = {}
+    for folder in folders:
+        name = skill_name(item, folder)
+        if found.setdefault(name, folder) != folder:
+            raise Unreadable(f'two skills are named {name}')
+    return found
+
+
 def held(item, kind):
     """{name: [(path inside the kind's folder, source file)]} of one kind in the plugin.
 
     A skill is its folder, every file in it; a command or a persona is one top-level markdown file, named by its
     file, or for a persona by its frontmatter `name` when that is a plain file name.
     """
+    if kind == 'skills':
+        return {name: [(f'{name}/{source.relative_to(folder).as_posix()}', source)
+                       for source in sorted(folder.rglob('*'))
+                       if source.is_file() and not through_link(folder, source)]
+                for name, folder in skill_folders(item).items()}
     folder = folder_of(item, kind)
     if folder is None:
         return {}
-    if kind == 'skills':
-        return {skill_md.parent.name: [(source.relative_to(folder).as_posix(), source)
-                                       for source in sorted(skill_md.parent.rglob('*'))
-                                       if source.is_file() and not through_link(folder, source)]
-                for skill_md in sorted(folder.glob('*/SKILL.md')) if not through_link(folder, skill_md)}
     found = {}
     for source in sorted(path for path in folder.glob('*.md') if not path.is_symlink()):
         name = frontmatter(source.read_text())[0].get('name', '') if kind == 'agents' else ''

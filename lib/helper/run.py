@@ -29,7 +29,7 @@ from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, read_config, read_
 from .record import Record
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
-ADAPTER_REVISION = 4
+ADAPTER_REVISION = 5
 
 WHICH = adapt.WHICH_SKILL  # the generated index: an item of the core's, in each skill folder
 
@@ -326,19 +326,24 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         checks += [Record('check', plugin.name, plugin.name, note) for note in notes]
         for step in ran:
             ran_on.setdefault(step, []).append(plugin.name)
+        held = {}
+        if not blocks:
+            try:
+                held = {kind: adapt.held(copy, kind) for kind in adapt.FORMATS}
+            except adapt.Unreadable as error:
+                blocks = [str(error)]
         if blocks:
             checks.append(Record('blocked', plugin.name, plugin.name,
                                  '; '.join([*blocks, f'{plugin.version} not installed', still_installed(plugin)])))
             keep_installed(plugin)
             continue
         new_lock['plugins'][plugin.name] = entry
-        held = {kind: adapt.held(copy, kind) for kind in adapt.FORMATS}
         left = sorted(local & set(held['skills']))
         held['skills'] = {name: files for name, files in held['skills'].items() if name not in local}
         if receipt['plugins'].get(plugin.name, {}).get('checksum') != entry['checksum']:
             checks += [Record('not carried', plugin.name, plugin.name, f'its skill {name} stays out of a cloud session')
                        for name in left]
-        cards = {name: adapt.skill_card(copy / 'skills' / name / 'SKILL.md') for name in held['skills']}
+        cards = {name: adapt.skill_card(dict(files)[f'{name}/SKILL.md']) for name, files in held['skills'].items()}
         if locked != entry:  # shown when the plugin is adapted, so a plan over a matching machine stays empty
             checks += findings(plugin.name, copy, [app for app in named if app.id in config.plugin_apps(plugin)],
                                held)
