@@ -442,8 +442,9 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         before, entry = lock['plugins'].get(name), new_lock['plugins'].get(name)
         if before != entry:
             records.append(Record('lock', LOCK, name, lock_change(before, entry)))
-    if not records and (receipt != new_receipt or others_can_read(Path(person) / RECEIPT)):
-        records.append(Record('receipt', RECEIPT))
+    loose = others_can_reach(Path(person) / RECEIPT)
+    if not records and (receipt != new_receipt or loose):
+        records.append(Record('receipt', RECEIPT, detail='group or others can reach it; made 0o600' if loose else ''))
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
                 new_receipt, backups, frozenset(where.path for app in declared.values() for where in app.reads),
                 search_path, the_core.change, existing_plugins,
@@ -453,7 +454,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 cloud_features=cloud_features)
 
 
-def others_can_read(path):
+def others_can_reach(path):
     """Whether a file is there that the person's group or others have any permission on."""
     return path.is_file() and bool(path.stat().st_mode & 0o077)
 
@@ -708,7 +709,8 @@ def render(plan):
         elif record.action in ('lock', 'blocked', 'not fetched', 'check', 'not carried', 'shadowed'):
             lines.append(f'{record.action:<8} {record.plugin}: {record.detail}')
         else:
-            lines.append(f'receipt  {record.path}')
+            why = f' ({record.detail})' if record.detail else ''
+            lines.append(f'receipt  {record.path}{why}')
     lines += [f'plugins  {name} {version} exists, skipped' for name, version in plan.existing]
     if plan.absent:
         lines.append(f'apps     not found here: {", ".join(plan.absent)} (their files are written anyway)')

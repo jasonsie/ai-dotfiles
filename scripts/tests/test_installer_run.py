@@ -1891,6 +1891,8 @@ class PrivateModes(Folders):
         receipt.chmod(0o644)
 
         self.assertEqual([(r.action, r.path) for r in self.records()], [('receipt', '.local/installed.json')])
+        self.assertIn('receipt  .local/installed.json (group or others can reach it; made 0o600)',
+                      run.render(self.plan()).split('\n'))
         self.assertEqual(receipt.stat().st_mode & 0o777, 0o644, 'a plan writes nothing')
         self.apply()
         self.assertEqual(receipt.stat().st_mode & 0o777, 0o600)
@@ -2762,7 +2764,8 @@ class Home(Folders):
         self.assertEqual((self.home / backup).stat().st_mode & 0o777, 0o600)
 
     def test_a_copy_follows_its_source_for_the_owner_and_widens_nothing_for_others(self):
-        for there, source, want in ((0o640, 0o644, 0o640), (0o600, 0o755, 0o700), (0o755, 0o644, 0o644)):
+        for there, source, want in ((0o640, 0o644, 0o640), (0o600, 0o755, 0o700), (0o755, 0o644, 0o644),
+                                    (0o644, 0o755, 0o744)):
             with self.subTest(there=oct(there), source=oct(source)):
                 self.on_machine(self.NVIM, 'mine\n').chmod(there)
                 self.put(self.NVIM, f'-- {there:o}\n').chmod(source)
