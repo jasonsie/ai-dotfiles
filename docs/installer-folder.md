@@ -331,10 +331,12 @@ only, such as `.claude-plugin/`, `prompts/`, `rules/` or a root `hooks.json`, is
 ## `home/`, files copied path for path
 
 `home/` in your folder mirrors your home folder path for path: `home/.config/ghostty/config` becomes
-`~/.config/ghostty/config`. Each file is copied, a real file with its own mode and never a link; onto a file already
-there, group and others get no permission that file did not give them. Nothing is renamed or generated, and what is not
-in the tree, such as the logs and sockets beside a config file, is never touched. A file that already equals its source
-is left as it is, and the receipt records it as claimed. Files go to their paths whether or not the app is installed.
+`~/.config/ghostty/config`. Each file is copied, a real file and never a link. It takes its source's mode whenever the
+installer writes it (its content changed), so a mode change alone in `home/` is not carried to the machine; onto a file
+already there, group and others get no permission that file did not give them. Nothing is renamed or generated, and what
+is not in the tree, such as the logs and sockets beside a config file, is never touched. A file that already equals its
+source is left as it is, and the receipt records it as claimed. Files go to their paths whether or not the app is
+installed.
 
 A claimed file was yours before the first run. Its first replacement is backed up and waited for. Taken out of
 `home/` unchanged, it stays where it is; taken out after a replacement, your original comes back.
