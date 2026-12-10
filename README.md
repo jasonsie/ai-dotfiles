@@ -60,7 +60,7 @@ nothing moves one but your edit. Going back is typing the earlier version. A nam
 
 | In your folder | Where it lands |
 |---|---|
-| `config.json`: `apps`, `features`, `plugins`, `settings`, `mcp` | each app's skill, command and persona folders, settings file, MCP file and hook file; the core in `~/.local/share/ai-dotfiles/<version>/` and `~/.local/bin/ai-dotfiles` |
+| `config.json`: `apps` (each with its `settings`), `features`, `plugins`, `mcp` | each app's skill, command and persona folders, settings file, MCP file and hook file; the core in `~/.local/share/ai-dotfiles/<version>/` and `~/.local/bin/ai-dotfiles` |
 | `rules.md` | each app's global rules file, as a copy |
 | `home/` | the same paths under your home folder, as copies |
 | `nodes/` | your own pipe steps, run on each plugin |
