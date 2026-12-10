@@ -218,7 +218,9 @@ touched. The Claude desktop app gets no files: its own config file holds credent
 Claude Code's files, which the plan says in one note.
 
 A plugin is in Claude Code's format: `skills/<name>/`, `commands/<name>.md` and `agents/<name>.md`, the
-personas. Each app gets each kind in its own place and format, from its mirrored docs:
+personas. Skills are also found in the folders its `.claude-plugin/plugin.json` lists in `skills` (a skill
+folder or a folder of them, added to `skills/`, as Claude Code reads it); a path that leaves the plugin or is
+missing, and two skills of one name, block the plugin. Each app gets each kind in its own place and format, from its mirrored docs:
 
 | App | Skills | Commands | Personas | Rules |
 |---|---|---|---|---|
