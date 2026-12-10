@@ -7,26 +7,19 @@ It is a hook, not a step of the setup script, because the setup script does not 
 variables. With AI_DOTFILES_FOLDER set to the git URL of a person's folder, it clones that to
 $AI_DOTFILES_FOLDER_DIR (/opt/ai-dotfiles-folder; a clone already there is used again) and runs
 `npx` on this checkout in it, the command `npx ai-dotfiles` names, with no terminal. The session gets
-the folder's rules.md as context and reloadSkills; a failure is said to the person and to Claude, and
-leaves what today's installer set up. The output is in <folder dir>.log. A user name or password in the
+the folder's rules.md as context and reloadSkills; a failure is said to the person and to Claude. The output is in <folder dir>.log. A user name or password in the
 address is taken out of the reply and the log; for an http(s) address, out of the clone's remote as well.
 
-A cloud session runs on a fresh VM that reads only the clone, so what a Mac gets from
-`ai-dotfiles install` never reaches it. In a cloud session (CLAUDE_CODE_REMOTE=true), `start`:
-- returns the global rules (config/global-agents.md, which a Mac links as ~/.claude/CLAUDE.md) as
-  the session's additionalContext;
-- links each skill that config/cloud.json does not keep local into .claude/skills/ (relative links
-  into skills/, which .gitignore keeps out of git) and, when it made one, asks for reloadSkills,
-  since skill discovery ran before the hook;
-- puts the repo's scripts/ first on the PATH of the commands Claude runs, through the file
-  CLAUDE_ENV_FILE names, once, so `ai-dotfiles` runs.
-Anywhere else `start` and `folder` do nothing: on a Mac the user-level setup already does all three, and links
-committed or made there would list every skill again in each linked worktree. The repo is the
-session's project folder, CLAUDE_PROJECT_DIR (this script's repo when that is unset).
+A cloud session runs on a fresh VM that reads only the clone, so what a Mac has never reaches it;
+rules, settings and skills come from the person's folder, through `folder`. In a cloud session
+(CLAUDE_CODE_REMOTE=true), `start` puts this repo's scripts/ first on the PATH of the commands Claude
+runs, through the file CLAUDE_ENV_FILE names, once, so `ai-dotfiles` is the clone's own.
+Anywhere else `start` and `folder` do nothing. The repo is the session's project folder,
+CLAUDE_PROJECT_DIR (this script's repo when that is unset).
 
 .claude/settings.json runs it only when CLAUDE_CODE_REMOTE is true, so a Mac session never
-starts Python for it. It fails open and says so: a part that fails becomes a line of the context
-naming what is missing, and the exit is always 0. It builds Claude Code's hookSpecificOutput
+starts Python for it. It fails open and says so: a failure becomes context naming what is missing,
+and the exit is always 0. It builds Claude Code's hookSpecificOutput
 itself: scripts/agent_hooks.py has no SessionStart kind, and a cloud session is always Claude
 Code. Standard library only; reads no network.
 """
@@ -50,32 +43,7 @@ CONTEXT_LIMIT = 8000  # a hook's context is cut at 10,000 characters
 
 
 def project():
-    return Path(os.environ.get('CLAUDE_PROJECT_DIR') or Path(__file__).resolve().parents[1])
-
-
-def rules(root):
-    """The global rules, as context."""
-    text = (root / 'config/global-agents.md').read_text().strip()
-    return ('These are your global rules from ai-dotfiles (config/global-agents.md), which a Mac '
-            f'loads as ~/.claude/CLAUDE.md. Follow them in this session.\n\n{text}')
-
-
-def link_skills(root):
-    """Link each skill config/cloud.json does not keep local into <root>/.claude/skills/, as a
-    relative link; an entry already there is left alone. Returns how many links it made."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib/install'))
-    import skills as skill_folders  # lib/install/skills.py: the repo's skill discovery
-
-    folder = root / '.claude/skills'
-    folder.mkdir(parents=True, exist_ok=True)
-    made = 0
-    for name, source in sorted(skill_folders.cloud_skills(root).items()):
-        link = folder / name
-        if link.exists() or link.is_symlink():
-            continue
-        link.symlink_to(os.path.relpath(source, folder))
-        made += 1
-    return made
+    return Path(os.environ.get('CLAUDE_PROJECT_DIR') or CHECKOUT)
 
 
 def put_on_path(env_file, scripts):
@@ -89,31 +57,19 @@ def put_on_path(env_file, scripts):
 
 
 def start():
-    """The SessionStart reply for a cloud session; None anywhere else."""
+    """The SessionStart reply for a cloud session whose PATH could not be set; None otherwise."""
     if os.environ.get('CLAUDE_CODE_REMOTE') != 'true':
         return None
-    root, lines = project(), []
-    try:
-        lines.append(rules(root))
-    except OSError as error:
-        lines.append(f'The global rules (config/global-agents.md) could not be read: {error}.')
-    made = 0
-    try:
-        made = link_skills(root)
-    except (OSError, ValueError, KeyError, ImportError) as error:
-        lines.append(f"The repo's skills could not be linked into .claude/skills/ ({error}); "
-                     'read one as <skills or features>/<name>/SKILL.md.')
+    root = project()
     try:
         env_file = os.environ.get('CLAUDE_ENV_FILE')
         if not env_file:
             raise OSError('CLAUDE_ENV_FILE is not set')
         put_on_path(env_file, root / 'scripts')
     except OSError as error:
-        lines.append(f'scripts/ is not on PATH ({error}); run ai-dotfiles as {root / "scripts/ai-dotfiles"}.')
-    reply: dict = {'hookEventName': 'SessionStart', 'additionalContext': '\n\n'.join(lines)}
-    if made:
-        reply['reloadSkills'] = True
-    return reply
+        return {'hookEventName': 'SessionStart', 'additionalContext':
+                f'scripts/ is not on PATH ({error}); run ai-dotfiles as {root / "scripts/ai-dotfiles"}.'}
+    return None
 
 
 def register():
@@ -226,8 +182,8 @@ def folder_setup():
     failed = without_login(failed, url)
     context = {'hookEventName': 'SessionStart'}
     if failed:
-        message = (f"ai-dotfiles: your folder's setup failed: {failed}. The session works with what the cloud "
-                   f'setup installed. Log: {log}')
+        message = (f"ai-dotfiles: your folder's setup failed: {failed}. The session goes on; your rules, settings, "
+                   f'skills and commit gate may be missing. Log: {log}')
         return {'systemMessage': message, 'hookSpecificOutput': {**context, 'additionalContext': message}}
     skipped = [line for line in log.read_text(errors='replace').splitlines()
                if line.startswith(('blocked ', 'not fetched'))]
