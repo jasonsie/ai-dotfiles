@@ -1843,7 +1843,8 @@ class Mcp(Folders):
 class PrivateModes(Folders):
     """The files that can hold a person's secrets are theirs alone (#324)."""
 
-    CREATED = ('.claude/settings.json', '.codex/config.toml', '.codex/hooks.json', '.pi/agent/mcp.json')
+    CREATED = ('.claude/settings.json', '.codex/config.toml', '.codex/hooks.json', '.pi/agent/mcp.json',
+               '.pi/agent/settings.json', '.gemini/antigravity-cli/settings.json', '.gemini/config/mcp_config.json')
     BACKUPS = '.local/state/ai-dotfiles/installer/backups'
 
     def mode(self, path):
@@ -1859,7 +1860,8 @@ class PrivateModes(Folders):
     def configure(self):
         self.write_raw({'apps': {'claude-code': {'settings': {'model': {'enforce': 'opus'}}},
                                  'codex': {'settings': {'approval_policy': {'enforce': 'on-request'}}},
-                                 'pi': {}},
+                                 'pi': {'settings': {'theme': {'enforce': 'dark'}}},
+                                 'antigravity': {'settings': {'colorScheme': {'enforce': 'dark'}}}},
                         'plugins': [], 'features': ['small-commits'], 'mcp': {'context7': {'command': 'npx'}},
                         'installer': {'source': 'github:jasonsie/ai-dotfiles', 'version': '1.4.0'}})
         self.apply()
@@ -1871,7 +1873,7 @@ class PrivateModes(Folders):
         self.assertEqual((self.person / '.local/installed.json').stat().st_mode & 0o777, 0o600)
 
     def test_a_file_already_there_keeps_its_mode(self):
-        for mode in (0o644, 0o600):
+        for mode in (0o644, 0o640, 0o600):
             with self.subTest(oct(mode)):
                 shutil.rmtree(self.home)
                 shutil.rmtree(self.person / '.local', ignore_errors=True)
