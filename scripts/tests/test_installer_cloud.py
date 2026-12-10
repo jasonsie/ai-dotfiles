@@ -89,7 +89,7 @@ class PiExtensions(test_installer_run.Folders):
         self.assertFalse((self.home / self.FOOTER).is_symlink())
         self.name('statusline')
         self.apply()
-        self.assertEqual(str(self.core / 'scripts/statusline.ts'), self.target(self.FOOTER))
+        self.assertEqual(str(self.core / 'features/statusline/statusline.ts'), self.target(self.FOOTER))
         self.assertFalse((self.home / self.HOOKS).is_symlink(), 'no named feature hooks into Pi any more')
 
     def test_without_pi_among_the_apps_its_extensions_are_not_touched(self):
