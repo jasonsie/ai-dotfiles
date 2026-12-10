@@ -261,8 +261,9 @@ format and every other key stays as it was; a missing file is created with the n
 named has its file left unread. A JSON file with comments is read past them, and keys it already holds need no write,
 so it stays as it is; a key that needs a write is one blocked line that names the comments, since a write would lose
 them (TOML edits keep them). A file that does not parse, or holds a value the installer cannot take out (TOML written
-across lines), is never written, and the plan says so. An `enforce` key is put back on each run, whatever the file holds. A `default` key is written only while the
-file lacks it and is never claimed: from then on it is the app's, so `/model` changes it for good, and taking it
+across lines), is never written, and the plan says so. A settings, MCP or hook file the installer creates is
+`0o600`; one already there keeps its mode. An `enforce` key is put back on each run, whatever the file holds. A
+`default` key is written only while the file lacks it and is never claimed: from then on it is the app's, so `/model` changes it for good, and taking it
 out of `config.json`, or turning an `enforce` key into a `default` one, leaves the file as it is. A key holds its value when the file's equals it or, for an
 object, holds each field named: a field the app adds on its own, as Antigravity adds `"enabled": true` to its
 status line, is no difference, so it makes no plan, and a write keeps it. A merge does not wait. An `enforce` key
@@ -362,7 +363,8 @@ frontmatter says `disable-model-invocation: true`. It changes as the plugin list
 ## `.local/installed.json`, the receipt
 
 The receipt says what this machine got: every file the installer placed and a checksum of what it wrote. It stays
-out of git, because one machine's paths mean nothing on another. An example:
+out of git, because one machine's paths mean nothing on another. It is `0o600`, since it holds values read from
+your settings files. An example:
 
 ```json
 {
@@ -407,8 +409,8 @@ file in the way are replaced too, after a backup: one the receipt does not name,
 since the last run. The plan names each with its backup. When a terminal is attached, the run then waits for one
 key after the whole plan: Enter goes on, Ctrl-C stops and nothing is written, not even a backup. With no
 terminal it never waits, and no flag changes any of this. Backups go in `~/.local/state/ai-dotfiles/installer/backups/<time>/`,
-path for path, never in the person's folder. A link, or a folder where a file goes, stops the run, and nothing
-is written: the installer never writes through a link. A file that already holds what the installer would write is
+path for path, never in the person's folder, in folders of mode `0o700`. A link, or a folder where a file goes,
+stops the run, and nothing is written: the installer never writes through a link. A file that already holds what the installer would write is
 left as it is, and the receipt names it only if the installer wrote it before. When two plugins hold a skill of
 one name, the earlier plugin in `config.json` places the whole skill (see Name clashes).
 

@@ -18,7 +18,7 @@ import json
 from pathlib import Path
 import tomllib
 
-from .folder import CONFIG, ConfigError, through_link
+from .folder import CONFIG, ConfigError, own_or_private_mode, through_link
 from .record import Record
 from .settings_file import (MISSING, del_dotted, drop_toml, get_dotted, merge_toml, parse_json, set_dotted,
                             without_comments)
@@ -139,7 +139,7 @@ def app_plan(home, path, form, app, keys, fills, before, backups):
         parts = [f'{verb} {", ".join(names)}' for verb, names in (('set', sets), ('default', filled),
                                                                   ('restore', restores), ('unset', unsets)) if names]
         records.append(Record('settings', path, app, '; '.join(parts), result.encode(),
-                              target.stat().st_mode & 0o777 if existed else 0o644,
+                              own_or_private_mode(target),
                               backup=f'{backups}/{path}' if existed else ''))
     claimed = {key: value for key, value in keys.items() if key in sets or key in written}
     kept = {key: was[key] for key in claimed if key in was}

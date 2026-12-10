@@ -26,6 +26,7 @@ import tempfile
 from . import adapt, apps, bundle, cloud, core, mcp, pipe, security, settings
 from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, read_config, read_lock, read_receipt, through_link,
                      write_bytes, write_json)
+from .folder import private_folder
 from .record import Record
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
@@ -580,6 +581,9 @@ def apply(plan, ask=key_at_terminal):
     try:
         if plan.core:
             core.apply(plan.home, plan.core, core_undo)
+        if kept:  # backups hold copies of the person's files
+            private_folder(plan.home / STATE / 'backups')
+            private_folder(plan.home / plan.backups)
         for target, data, mode in kept:
             write_bytes(target, data, mode)
         for target, data, mode in writes:
@@ -599,9 +603,10 @@ def apply(plan, ask=key_at_terminal):
                 taken_back.append(step.undo)
             if record.read_back:
                 mcp.read_back(plan.home, record.path, record.read_back)
-        for target, data in ((plan.person / LOCK, plan.lock), (plan.person / RECEIPT, plan.receipt)):
+        # The receipt holds values read from the person's settings files; the lock is committed and holds none.
+        for target, data, mode in ((plan.person / LOCK, plan.lock, 0o644), (plan.person / RECEIPT, plan.receipt, 0o600)):
             undo.append(before_writing(target))
-            write_json(target, data)
+            write_json(target, data, mode)
     except BaseException as error:
         # Every path and command is tried: one that cannot be put back must not keep the others from it.
         stuck = [' '.join(back) for back in reversed(taken_back) if not ran(plan, back)]
