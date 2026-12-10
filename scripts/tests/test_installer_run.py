@@ -1879,7 +1879,7 @@ class Core(Folders):
 
         self.assertTrue((self.folder() / 'lib/door.py').is_file())
         self.assertTrue((self.folder() / 'features/small-commits/feature.json').is_file())
-        self.assertFalse((self.folder() / 'skills/worktree-guard').exists(), 'a feature not named is not placed')
+        self.assertFalse((self.folder() / 'features/worktree-guard').exists(), 'a feature not named is not placed')
         self.assertEqual(os.path.realpath(self.command()), os.path.realpath(self.folder() / 'scripts/ai-dotfiles'))
         self.assertEqual(self.door_entries('.claude/settings.json'),
                          ['~/.local/bin/ai-dotfiles hook pre --cli claude || true'])
@@ -1895,8 +1895,8 @@ class Core(Folders):
         self.name_features('worktree-guard')
         self.apply()
         self.assertNotIn('missing trailer', self.send_commit())
-        self.assertTrue((self.folder() / 'skills/git/scripts/git_run.py').is_file(), 'the code the guard needs')
-        self.assertFalse((self.folder() / 'skills/git/feature.json').exists(), 'and not its hooks')
+        self.assertTrue((self.folder() / 'features/git/scripts/git_run.py').is_file(), 'the code the guard needs')
+        self.assertFalse((self.folder() / 'features/git/feature.json').exists(), 'and not its hooks')
 
     def test_a_hook_event_still_works_after_the_persons_folder_moves(self):
         self.name_features('small-commits')

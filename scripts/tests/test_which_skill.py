@@ -54,7 +54,7 @@ class WhichSkillTest(unittest.TestCase):
     the person starts."""
 
     def test_routes_every_skill_and_names_no_other(self):
-        skills = set(repo_skills(ROOT)) - {'which-skill'}  # bundles (skills/git/) flattened
+        skills = set(repo_skills(ROOT)) - {'which-skill'}  # bundles (features/git/) flattened
         found = named('SKILL.md')
         self.assertEqual(sorted(skills - found), [], 'skills which-skill does not route')
         self.assertEqual(sorted(found - skills - PLUGIN_SKILLS - LOOK_ALIKES), [],

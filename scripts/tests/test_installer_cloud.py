@@ -45,7 +45,7 @@ class Cloud(test_installer_run.Folders):
         self.apply()
         core = self.home / '.local/share/ai-dotfiles/1.4.0'
         self.assertTrue((core / 'features/small-commits/feature.json').is_file())
-        self.assertEqual([], [path for path in ('skills/worktree-guard', 'skills/git', 'features/herdr-title')
+        self.assertEqual([], [path for path in ('features/worktree-guard', 'features/git', 'features/herdr-title')
                               if (core / path).exists()])
         self.assertEqual(['small-commits'], self.receipt()['core']['features'])
         hooks = json.loads((self.home / '.claude/settings.json').read_text())['hooks']
