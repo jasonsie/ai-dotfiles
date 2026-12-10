@@ -8,11 +8,12 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 import unittest
 from unittest import mock
 
 from support import ROOT
-from test_installer_run import Folders, tree
+from test_installer_run import FAKE_APP, Folders, tree
 from installer import command, run  # noqa: E402  (test_installer_run puts lib/ on the path)
 
 
@@ -120,8 +121,8 @@ class Command(Folders):
     def test_ctrl_c_during_the_writes_names_what_was_not_put_back(self):
         status, err, first = self.interrupted_while_writing(save='saved meanwhile')
 
-        self.assertEqual((130, 'stopped; what was written is put back',
-                          f'ai-dotfiles: not put back: {first} (changed during the run)'), (status, err[1], err[2]))
+        self.assertEqual((130, 'stopped; not everything is put back',
+                          f'ai-dotfiles: not put back: ~/{first.relative_to(self.home)} (changed during the run)'), (status, err[1], err[2]))
         self.assertEqual('saved meanwhile', first.read_text())
 
     def test_a_second_ctrl_c_while_putting_back_does_not_say_it_was(self):
@@ -129,6 +130,51 @@ class Command(Folders):
             status, err, _ = self.interrupted_while_writing()
 
         self.assertEqual((130, 'stopped while putting back; not everything is as it was'), (status, err[1]))
+
+    def run_with_pi(self, script, running=None):
+        """`run` adding one MCP server through a fake `pi` command; `running` stands in for run.run_command."""
+        fake = self.bin / 'pi'
+        fake.write_text(script)
+        fake.chmod(0o755)
+        self.write_config(apps=['pi'], mcp={'context7': {'command': 'npx'}})
+        with mock.patch.dict(os.environ, {'PATH': str(self.bin)}), \
+                mock.patch.object(run, 'run_command', running or run.run_command):
+            status, _, err = self.command('run')
+        return status, err.strip().splitlines()
+
+    def interrupted_in_the_command(self, undo_fails=False):
+        real = run.run_command
+
+        def running(plan, command):
+            if command[2] == 'remove' and undo_fails:
+                raise subprocess.CalledProcessError(1, command)
+            real(plan, command)
+            if command[2] == 'add':
+                raise KeyboardInterrupt  # after the app wrote its file
+
+        fake = FAKE_APP.format(python=sys.executable, file='.pi/agent/mcp.json', form='json')
+        status, err = self.run_with_pi(fake, running)
+        calls = [json.loads(line)[2] for line in (self.home / '.calls').read_text().splitlines()]
+        return status, err, calls, (self.home / '.pi/agent/mcp.json').read_text()
+
+    def test_ctrl_c_inside_an_apps_command_runs_its_undo(self):
+        status, err, calls, held = self.interrupted_in_the_command()
+
+        self.assertEqual((130, ['stopped; what was written is put back'], ['add', 'remove']), (status, err, calls))
+        self.assertNotIn('context7', held)
+
+    def test_ctrl_c_inside_an_apps_command_names_it_when_the_undo_fails(self):
+        status, err, _, _ = self.interrupted_in_the_command(undo_fails=True)
+
+        self.assertEqual((130, 'stopped; not everything is put back'), (status, err[0]))
+        self.assertRegex(err[1], r'^ai-dotfiles: not put back: `pi mcp add .*context7.*` \(stopped while it ran\)$')
+
+    def test_a_failing_apps_command_is_one_line_and_everything_goes_back(self):
+        status, err = self.run_with_pi('#!/bin/sh\necho first >&2\necho "no such option" >&2\nexit 2\n')
+
+        self.assertEqual((1, 1), (status, len(err)), err)
+        self.assertRegex(err[0], r'^ai-dotfiles: pi mcp add .* failed: no such option$')
+        self.assertEqual({}, tree(self.home, index=True))
 
     def test_run_writes_what_the_run_called_directly_writes(self):
         self.command('run')

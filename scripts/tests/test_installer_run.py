@@ -455,7 +455,7 @@ class ChangedSincePlan(Folders):
             run.apply(self.plan(), ask=None)
 
         self.assertEqual(saved[0], self.settings.read_text())
-        self.assertIn(f'{self.settings} (changed during the run)', ' '.join(raised.exception.__notes__))
+        self.assertIn('~/.claude/settings.json (changed during the run)', ' '.join(raised.exception.__notes__))
         self.assertEqual('my own alpha\n', self.mine.read_text())
         [backup] = self.home.rglob('backups/*/.claude/settings.json')
         self.assertEqual('{"theme": "dark"}', backup.read_text())

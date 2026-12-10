@@ -652,6 +652,7 @@ def apply(plan, ask=key_at_terminal):
     kept = [(plan.home / record.backup, *contents(plan.home / record.path))
             for record in places + removals if record.backup]
     undo, taken_back, core_undo = [], [], []
+    running = None  # the app's command step under way
     plan.interrupted = 'stopped while putting back; not everything is as it was' + (
         f'; backups are in ~/{plan.backups}' if kept else '')  # stands only if the rollback is stopped too
     try:
@@ -680,8 +681,10 @@ def apply(plan, ask=key_at_terminal):
                 remove_empty_folders(plan.home, target.parent, plan.app_paths)
         for record in commands:
             for step in record.steps:
+                running = step
                 run_command(plan, step.run)
                 taken_back.append(step.undo)
+                running = None
             if record.read_back:
                 mcp.read_back(plan.home, record.path, record.read_back)
         # The receipt holds values read from the person's settings files; the lock is committed and holds none.
@@ -690,16 +693,21 @@ def apply(plan, ask=key_at_terminal):
             write_json(target, data, mode)
     except BaseException as error:
         # Every path and command is tried: one that cannot be put back must not keep the others from it.
-        stuck = [' '.join(back) for back in reversed(taken_back) if not ran(plan, back)]
+        stuck = []
+        # A command stopped by Ctrl-C may have written already; one that failed is taken to have written nothing.
+        if running and isinstance(error, KeyboardInterrupt) and not ran(plan, running.undo):
+            stuck.append(f'`{" ".join(running.run)}` (stopped while it ran)')
+        stuck += [' '.join(back) for back in reversed(taken_back) if not ran(plan, back)]
         stuck += dict.fromkeys(why for target, before, wrote in reversed(undo)
-                               if (why := put_back(target, before, wrote)))
+                               if (why := put_back(plan.home, target, before, wrote)))
         for step in reversed(core_undo):
             step()
         if stuck:  # the backups may then hold the only copy of what was there
-            error.add_note(f'not put back: {", ".join(stuck)}' + (f'; backups kept in ~/{plan.backups}' if kept else ''))
+            backups = f'; backups kept in ~/{plan.backups}' if kept else ''
+            error.add_note(f'not put back: {", ".join(stuck)}{backups}')
         elif kept:
             shutil.rmtree(plan.home / plan.backups, ignore_errors=True)
-        plan.interrupted = 'stopped; what was written is put back'
+        plan.interrupted = f'stopped; {"not everything" if stuck else "what was written"} is put back'
         raise
     plan.interrupted = 'stopped; everything was written'
     if plan.core:
@@ -734,21 +742,22 @@ def ran(plan, command):
     return True
 
 
-def put_back(target, before, wrote):
+def put_back(home, target, before, wrote):
     """Return `target` to `before` ((bytes, mode), or None when it did not exist). A file that no longer holds what
     this run wrote (`wrote`, as on_disk gives it) was saved by someone else and is left. '' when put back, else what
     to tell the person."""
+    shown = f'~/{target.relative_to(home).as_posix()}' if target.is_relative_to(home) else str(target)
     try:
         if (target.is_file() and contents(target) == before) or (before is None and on_disk(target) is None):
             return ''
         if on_disk(target) != wrote:
-            return f'{target} (changed during the run)'
+            return f'{shown} (changed during the run)'
         if before is None:
             target.unlink(missing_ok=True)
         else:
             write_bytes(target, *before)
     except OSError:
-        return str(target)
+        return shown
     return ''
 
 
