@@ -2,7 +2,7 @@
 
   init     write a person's folder (config.json, rules.md, home/, .gitignore) from this machine
   run      plan, show it, wait when it replaces or removes a file, write
-  check    plan and show it; write nothing; exit 1 when the plan is not empty
+  check    plan and show it; write nothing; exit 1 when the plan is not empty (warnings don't count)
   needed   the plugins a run has to fetch, one JSON entry per line (name, source, version, tag)
   record   write the fetched folder's checksums.json: each item's tree checksum
   named    every plugin config.json names, one JSON entry per line: what `pack` fetches
