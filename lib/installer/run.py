@@ -11,6 +11,7 @@ folder.
 """
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass, field
 from functools import partial
 from datetime import datetime, timezone
@@ -78,6 +79,18 @@ def on_disk(path):
     return 'folder' if path.exists() else None
 
 
+def config_paths(declared, named, receipt):
+    """The settings, hook and MCP paths of the named apps and of those the receipt still lists."""
+    settings_held = receipt.get('settings', {})
+    reached = {app.id for app in named} | {*settings_held, *receipt.get('mcp', {}),
+                                           *receipt.get('core', {}).get('hooks', [])}
+    paths = {entry['path'] for entry in settings_held.values()}
+    for app in (declared[id] for id in reached if id in declared):
+        paths |= {where.path for where in app.reads if where.kind == 'settings'}
+        paths |= {each.path for each in (app.hooks, app.mcp) if each}
+    return paths
+
+
 def written_by(records):
     """(the records that write a file, those that remove or restore one); an app's own commands are not among them."""
     return ([record for record in records
@@ -85,9 +98,10 @@ def written_by(records):
             [record for record in records if record.action == 'remove'])
 
 
-def placement(home, path, data, ours):
+def placement(home, path, data, ours, when_read):
     """How writing `data` to `path` under `home` stands: NEW, UPDATE, NOT_OURS, CHANGED_HERE, BLOCKED, or None when
-    it is there. A link is never written through or backed up, so it blocks."""
+    it is there. A link is never written through or backed up, so it blocks. `when_read` takes on_disk() of the
+    path from the bytes read here."""
     target = Path(home) / path
     if through_link(home, target.parent):
         return BLOCKED
@@ -97,10 +111,12 @@ def placement(home, path, data, ours):
     if not parent.is_dir():
         return BLOCKED
     if not target.exists() and not target.is_symlink():
+        when_read[path] = None
         return NEW
     if target.is_symlink() or not target.is_file():
         return BLOCKED
     current = target.read_bytes()
+    when_read[path] = file_checksum(current)
     if current == data:
         return None
     if path not in ours:
@@ -281,13 +297,12 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     existing_names, existing_plugins = existing(config, lock, receipt, plugin_reads, signature), []
     went_through, ran_on = [], {}  # the plugins the pipe took, and each script's, in order
     scratch = tempfile.TemporaryDirectory(prefix='ai-dotfiles-pipe-')  # each plugin's copy
-    seen = {}  # on_disk() of each placement as it was decided: later plugins' pipe takes time
+    when_read = {}  # on_disk() of a path before what the plan writes there was computed: the pipe takes time
 
     def place(target, data, mode, source, owners, files, claim_equal=False):
         """Plan writing `data` to `target` from `source` (a plugin's name, rules.md, which-skill or home/) for the
         apps `owners`, and claim it in `files`; with `claim_equal`, a file already holding `data` is claimed too."""
-        seen[target] = on_disk(Path(home) / target)
-        state = placement(home, target, data, ours)
+        state = placement(home, target, data, ours, when_read)
         # Claimed: still the bytes the person had, never written by a run. Any write ends it.
         claimed = state is None and (previous[target].get('claimed', False) if target in ours else claim_equal)
         if state == UPDATE and previous[target].get('claimed'):
@@ -435,11 +450,17 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     removals = []
     for name, entry in receipt_owners(receipt):
         for target, was in sorted(entry['files'].items()):
-            record = None if target in placed else removal(home, target, was, name, backups)
+            if target in placed:
+                continue
+            when_read[target] = on_disk(Path(home) / target)
+            record = removal(home, target, was, name, backups)
             if record:
                 removals.append(record)
     wanted = {app: {**the_core.settings.get(app, {}), **config.settings.get(app, {})}
               for app in {*the_core.settings, *config.settings}}
+    for target in config_paths(declared, named, receipt):
+        with contextlib.suppress(OSError):  # a file the plan never reads may be unreadable
+            when_read[target] = on_disk(Path(home) / target)
     merges, merged = settings.plan(home, named, wanted, config.defaults, receipt, backups)
     if merged:
         new_receipt['settings'] = merged
@@ -466,7 +487,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     if not records and (receipt != new_receipt or loose):
         records.append(Record('receipt', RECEIPT, detail='group or others can reach it; made 0o600' if loose else ''))
     places, removals = written_by(records)
-    seen = {record.path: seen[record.path] if record.path in seen else on_disk(Path(home) / record.path)
+    seen = {record.path: when_read[record.path] if record.path in when_read else on_disk(Path(home) / record.path)
             for record in places + removals}
     keys = {app.id: {*wanted.get(app.id, {}), *config.defaults.get(app.id, {})} for app in named}
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,

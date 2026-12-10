@@ -460,6 +460,38 @@ class ChangedSincePlan(Folders):
         [backup] = self.home.rglob('backups/*/.claude/settings.json')
         self.assertEqual('{"theme": "dark"}', backup.read_text())
 
+    def test_a_save_after_a_settings_file_was_read_is_refused(self):
+        self.settings.write_text('{"theme": "dark"}')
+        hooks = run.core.hooks
+
+        def hooking(*args):  # runs after the settings keys are merged
+            self.settings.write_text('{"theme": "light"}')
+            return hooks(*args)
+
+        with mock.patch.object(run.core, 'hooks', hooking):
+            plan = self.plan()
+
+        self.assertIn('~/.claude/settings.json', self.refused(plan))
+        self.assertEqual('{"theme": "light"}', self.settings.read_text())
+
+    def test_a_save_after_a_removal_was_decided_is_refused(self):
+        self.mine.unlink()
+        self.apply()
+        self.write_config()
+        removal = run.removal
+
+        def removing(*args):
+            record = removal(*args)
+            if args[1] == '.claude/skills/alpha/SKILL.md':
+                self.mine.write_text('saved meanwhile')
+            return record
+
+        with mock.patch.object(run, 'removal', removing):
+            plan = self.plan()
+
+        self.assertIn('~/.claude/skills/alpha/SKILL.md', self.refused(plan))
+        self.assertEqual('saved meanwhile', self.mine.read_text())
+
     def test_a_file_changed_between_two_writes_puts_everything_back(self):
         self.settings.write_text('{"theme": "dark"}')
         write = run.write_bytes
