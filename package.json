@@ -1,6 +1,6 @@
 {
   "name": "ai-dotfiles",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Sets up a person's AI tools from a config folder of their own",
   "license": "MIT",
   "repository": "github:jasonsie/ai-dotfiles",
