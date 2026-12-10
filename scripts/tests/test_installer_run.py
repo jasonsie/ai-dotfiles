@@ -2105,6 +2105,14 @@ class DoorPython(Folders):
         self.assertEqual(self.receipt()['core']['links'][self.PATH], python)
         self.assertEqual(self.records(), [])
 
+    def test_home_cannot_write_at_the_links_path(self):
+        source = self.person / 'home' / self.PATH
+        source.parent.mkdir(parents=True)
+        source.write_text('theirs\n')
+        self.name_features('small-commits')
+        self.apply()
+        self.assertTrue(self.link().is_symlink())
+
     def test_no_hooked_feature_makes_no_link(self):
         self.name_features('statusline')
         self.apply()
