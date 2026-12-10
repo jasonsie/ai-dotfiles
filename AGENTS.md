@@ -31,7 +31,7 @@ Every CLI reads this file as the project's instructions; there is no `CLAUDE.md`
 | `package.json`, `bin/ai-dotfiles.js`, `bin/pack.js`, `install.sh` | The installer's package and its command (#208): `npx ai-dotfiles [check]`, typed in a person's folder, fetches the installer and the plugins into a temporary folder (`npm pack --ignore-scripts`), runs that installer's `install.sh` (Python 3.11: `python3 -m installer` with `lib/` on the path) and removes the folder; `install.sh` is also run by hand from a bundle; `npx ai-dotfiles pack` (`pack.js`, #210) writes that bundle, `bundle.tgz`, into the folder: the installer and every named plugin, with their checksums, nothing of the folder | a person, through `npx` |
 | `lib/installer/` | The installer (spec #191): `command.py` is what `install.sh` runs (`init`, `run`, `check`, `needed`, `record`, and `pack`'s `named` and `seal`); `bundle.py` is a bundle's record (`bundle.json`) and what a run from one holds each item to; `init.py` writes a person's folder from the machine (the found apps, every feature, the first rules file, each app's declared `home` files); `run.py` takes a person's folder, the fetched items and a home folder, returns the plan as records and, applied, writes real files (`home/`'s copied path for path), the lock and the receipt; `folder.py` reads and checks `config.json`; `security.py` is the security check each new or changed plugin passes before it is placed; `pipe.py` runs the person's own steps (`nodes/` scripts named in `pipe`) on each plugin's temporary copy; `settings.py` merges `config.json`'s settings keys into each app's settings file, through `settings_file.py`, the key-by-key text edits; `mcp.py` adds its MCP servers through each app's command, or its file when the app is missing; `core.py` copies the named core features' code (`core.json` lists it) into `~/.local/share/ai-dotfiles/<version>/`, links the command and their skills into it and writes the door's entries through `lib/hook_entries.py`; `adapt.py` writes a plugin's skills, commands and personas in each app's format; `apps/<id>.json` declares each app it knows (where it reads each kind of thing, the command that tells it is installed), read by `apps.py`. The fields are in `docs/installer-folder.md` | `install.sh` (`python3 -m installer`), run by `npx ai-dotfiles` |
 | `docs/upstream/` | Machine-written docs mirrors with their indexes (`INDEX.md`, `MIRROR-INDEX.*`), and skill catalogs | `scripts/upstream/` (weekly workflow) |
-| `docs/agents/` | Where the engineering skills (`to-spec`, `to-tickets`, `triage`) publish and read: issue tracker, triage labels, domain docs | `skills/setup-agent-skills/` (`/setup-agent-skills`) |
+| `docs/agents/` | Where the engineering skills (`to-spec`, `to-tickets`, `triage`) publish and read: issue tracker, triage labels, domain docs | the `mattpocock-skills` plugin's `setup-agent-skills` skill (`/setup-agent-skills`) |
 | `scripts/tests/` | Unit tests for the scripts and the skills' helpers | — |
 | `LICENSE`, `THIRD-PARTY-NOTICES.md`, `LICENSES/` | This repo's MIT license; every other author's license (adapted skills, docs mirrors) and the license texts | — |
 
@@ -59,10 +59,11 @@ Every CLI reads this file as the project's instructions; there is no `CLAUDE.md`
 - Never edit `docs/upstream/` by hand; the weekly sync rebuilds it. Agents read it through
   the `upstream-docs` skill; `collect-docs` adds a source.
 - A newer upstream version of a pinned skill replaces ours: remove it, add theirs, re-apply
-  its `local_edits` from `skills/skills.lock`, and update `which-skill` (a test checks it).
+  its `local_edits` from `skills/skills.lock`, and update `skills/which-skill` (the installer places its own generated one, not this; a test still
+  holds it to `skills/`).
 - A skill a cloud session cannot run (it needs the Mac, or a GitHub call the cloud refuses)
   gets its reason in `config/cloud.json`.
-- Keep `config/`, `lib/` and `scripts/` free of machine paths (`/Users/<name>`, `/opt/homebrew`);
+- Keep `bin/`, `config/`, `features/`, `lib/`, `scripts/`, `starter/` and `install.sh` free of machine paths (`/Users/<name>`, `/opt/homebrew`);
   a test enforces this.
 - No credentials in this repo. Per-project rules belong to each project, not here.
 - A new adapted skill or docs source gets a row in `THIRD-PARTY-NOTICES.md` and, for a new
