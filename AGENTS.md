@@ -67,8 +67,9 @@ Every CLI reads this file as the project's instructions; there is no `CLAUDE.md`
 - No credentials in this repo. Per-project rules belong to each project, not here.
 - A new adapted skill or docs source gets a row in `THIRD-PARTY-NOTICES.md` and, for a new
   license, its text in `LICENSES/`.
-- The installer shows its plan before it writes, and `check` writes nothing. It is idempotent. It backs up a
-  file before replacing or removing it, and waits for a key (when a terminal is there) before it replaces one it
+- The installer shows its plan before it writes, and `check` writes nothing. It is idempotent. It backs up
+  a file that is not its own, or that changed since it wrote it, before replacing or removing it (and an app's settings, MCP
+  or hook file before rewriting it), and waits for a key (when a terminal is there) before it replaces one it
   did not write, or removes one. A link or folder in the way stops the run. It removes only what its receipt
   lists, so a name gone from `config.json` is the way to remove something. A failure puts back what was
   written. Keep it that way and test it.

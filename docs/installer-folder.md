@@ -417,6 +417,9 @@ machine since the installer wrote it is backed up first, and the plan names the 
 not list is never touched, and a file several apps read goes only when the last of them leaves. A run that
 removes anything waits for one key when a terminal is attached, as a replacement does. A skill's folder left
 empty goes too; an app's own folder, such as `~/.claude/skills`, stays even when empty. A file whose backup was
-deleted is removed, and the plan says the backup is gone. There is no uninstall: a `config.json` that names nothing leaves the
-home folder as it was before the first run, apart from the backups, which stay. A plugin the security check
-blocks keeps its files, its lock entry and its receipt entries.
+deleted is removed, and the plan says the backup is gone. There is no uninstall: a `config.json` that names nothing,
+with `home/` deleted, removes what the installer placed and puts back each file it had replaced. What stays: the
+backups; each `default` key; the settings, MCP and hook files a run created, emptied of its entries; app folders;
+and the `home/` copies while `home/` holds them. A file that already matched `home/` before the first run is
+removed, with no backup, when it leaves `home/`: a bug, [#327](https://github.com/jasonsie/ai-dotfiles/issues/327).
+A plugin the security check blocks keeps its files, its lock entry and its receipt entries.
