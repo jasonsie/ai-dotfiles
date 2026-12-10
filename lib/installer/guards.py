@@ -50,7 +50,8 @@ def hidden_default(scope, data, written):
 def left_out(scope, data):
     """The default that `data` names and its patterns do not offer, or ''."""
     provider, name, patterns = (data.get(key) for key in scope)
-    if not provider or not name or not patterns:  # the app ignores a default with no provider
+    # The app ignores a default with no provider; patterns that are not a list are none.
+    if not provider or not name or not isinstance(patterns, list):
         return ''
     offered = any(offers(str(each), str(provider).lower(), str(name).lower()) for each in patterns)
     return '' if offered else f'{provider}/{name}'

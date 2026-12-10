@@ -179,6 +179,15 @@ class Hidden(Guarded):
 
         self.assertEqual(self.warnings(), [])
 
+    def test_patterns_that_are_not_a_list_are_none(self):
+        for patterns in (5, True):
+            with self.subTest(patterns=patterns):
+                self.settings_file(defaultProvider='acme', defaultModel='big', enabledModels=patterns)
+                self.want()  # the file holds the default: only the warning's route reads the patterns
+                self.assertEqual((self.blocked(), self.warnings()), ([], []))
+                self.want('other')  # a default about to be written: the block's route reads them too
+                self.assertEqual((self.blocked(), self.warnings()), ([], []))
+
     def test_a_model_with_no_provider_is_neither_blocked_nor_named(self):
         self.settings_file(enabledModels=['acme/small'])
         self.write_raw({'apps': {'pi': {'settings': {'defaultModel': {'enforce': 'big'}}}}, 'plugins': []})
