@@ -37,8 +37,9 @@ it copied, since each file equals its source.
 The command reads `config.json`, fetches the installer `installer` names and each plugin that does not exist
 yet into one temporary folder, runs that installer's `install.sh` on your folder, and removes the temporary
 folder, whatever happened. Each fetch is `npm pack` with the package's scripts turned off; its checksum is
-recorded for the security check. A repo source is fetched at the tag `v<version>`, or at the entry's `tag`; a
-folder source as it is; a registry name at its exact version. A fetched installer of another version than the
+recorded for the security check. A plugin's repo source is fetched at its release tag `<name>--v<version>`,
+`name` being the entry's, and the installer's at `v<version>`; an entry's `tag` replaces either. A folder source
+is fetched as it is; a registry name at its exact version. A fetched installer of another version than the
 one named stops the run. Windows is refused in one line; so is a `python3` older than 3.11, before anything
 is written.
 
@@ -119,7 +120,7 @@ A plugin entry:
 | `name` | The plugin's name: a letter or digit, then letters, digits, `.`, `_` or `-`; not `bundle.json` or `checksums.json`, which the bundle keeps beside the plugins. Two entries cannot share one, nor two that differ only in case. |
 | `source` | Where it is fetched from: an npm spec, such as `github:owner/repo` or a registry name. |
 | `version` | An exact version, such as `1.3.1`. |
-| `tag` | Optional. The tag of a repo source to fetch; without it, the tag is `v<version>`. |
+| `tag` | Optional. The tag of a repo source to fetch; without it, the tag is `<name>--v<version>`, which `claude plugin tag` writes. |
 | `apps` | Optional. The app ids the plugin goes to; without it, every app that is on. Codex, Pi, Gemini CLI and Copilot CLI read one skill folder, so a plugin named for one of them is read by all four. |
 
 An app's block:

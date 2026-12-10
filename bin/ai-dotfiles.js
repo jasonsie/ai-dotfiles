@@ -80,14 +80,15 @@ function readConfig(person) {
   }
 }
 
-// The npm spec of an entry: a folder as it is, a repo at the tag `v<version>` (or the entry's own tag), else a
-// registry name at its exact version (D13).
-function spec({ source, version, tag }, person) {
+// The npm spec of an entry: a folder as it is, a repo at its release tag (or the entry's own tag), else a registry
+// name at its exact version (D13). A plugin's release tag is `<name>--v<version>`, as `claude plugin tag` writes it;
+// the installer's entry has no name, and its tag is `v<version>`.
+function spec({ name, source, version, tag }, person) {
   if (/^(\.|\/|~|file:)/.test(source)) {
     return path.resolve(person, source.replace(/^file:/, '').replace(/^~(?=\/|$)/, os.homedir()));
   }
   if (/^(github|gitlab|bitbucket|git|git\+[a-z]+):/.test(source) || /^[\w.-]+\/[\w.-]+$/.test(source)) {
-    return `${source}#${tag || `v${version}`}`;
+    return `${source}#${tag || (name ? `${name}--v${version}` : `v${version}`)}`;
   }
   return `${source}@${version}`;
 }
