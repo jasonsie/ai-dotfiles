@@ -4,7 +4,7 @@ AI_DOTFILES_CLOUD=1 keeps out the skills config/cloud.json keeps local, a plugin
 core feature all of whose skills are among them.
 
 AI_DOTFILES_REPLACE_LINKS names a checkout the old installer linked into the home folder before this run, which it
-does until the switch (#213): a link into it, where the run places a file, is taken out for the file.
+does until the switch (#213): a link into it, where the run places a file or sets a core link, is taken out for it.
 """
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from pathlib import Path
 CLOUD = 'AI_DOTFILES_CLOUD'
 LINKS = 'AI_DOTFILES_REPLACE_LINKS'
 LIST = 'config/cloud.json'
+LINKED = "in place of the old installer's link"
 
 
 def local_only(source):
@@ -47,3 +48,15 @@ def replaced_link(home, path):
         if current.is_symlink():
             return current if current.resolve().is_relative_to(Path(checkout).resolve()) else None
     return None
+
+
+def relinked(link, was):
+    """Put back a link taken out for what the run wrote, over the empty folders left there; False when that fails."""
+    try:
+        if link.is_dir() and not link.is_symlink():
+            for folder, _, _ in os.walk(link, topdown=False):
+                os.rmdir(folder)
+        link.symlink_to(was)
+    except OSError:
+        return False
+    return True

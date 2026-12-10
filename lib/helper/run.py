@@ -41,7 +41,7 @@ UPDATE = 'update'
 NOT_OURS = 'not ours'
 CHANGED_HERE = 'changed on this machine since the last run'
 BLOCKED = 'a link, a file or a folder in the way'
-LINKED = "in place of the old installer's link"
+LINKED = cloud.LINKED
 REPLACED = (NOT_OURS, CHANGED_HERE)  # backed up first, and the run waits for a key when a terminal is attached
 
 
@@ -608,7 +608,7 @@ def apply(plan, ask=key_at_terminal):
         # Every path and command is tried: one that cannot be put back must not keep the others from it.
         stuck = [' '.join(back) for back in reversed(taken_back) if not ran(plan, back)]
         stuck += [str(target) for target, before in reversed(undo) if not put_back(target, before)]
-        stuck += [str(link) for link, was in unlinked if not relinked(link, was)]
+        stuck += [str(link) for link, was in unlinked if not cloud.relinked(link, was)]
         for step in reversed(core_undo):
             step()
         if stuck:
@@ -644,18 +644,6 @@ def ran(plan, command):
     try:
         run_command(plan, command)
     except (OSError, subprocess.SubprocessError):
-        return False
-    return True
-
-
-def relinked(link, was):
-    """Put back a link taken out for a file, over the empty folders the write left there; False when that fails."""
-    try:
-        if link.is_dir() and not link.is_symlink():
-            for folder, _, _ in os.walk(link, topdown=False):
-                os.rmdir(folder)
-        link.symlink_to(was)
-    except OSError:
         return False
     return True
 
