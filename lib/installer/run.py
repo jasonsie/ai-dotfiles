@@ -23,7 +23,7 @@ import subprocess
 import sys
 import tempfile
 
-from . import adapt, apps, bundle, cloud, core, mcp, pipe, security, settings
+from . import adapt, apps, bundle, cloud, core, guards, mcp, pipe, security, settings
 from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, read_config, read_lock, read_receipt, through_link,
                      write_bytes, write_json)
 from .folder import private_folder
@@ -114,6 +114,7 @@ class Plan:
     rules_missing: bool = False  # no rules.md in the person's folder: rules files are neither written nor removed
     no_rules_file: tuple[str, ...] = ()  # the named apps that read no global rules file
     cloud_features: tuple[str, ...] = ()  # the features named that a cloud session leaves out
+    warnings: tuple[str, ...] = ()  # what on this machine would undo a write (guards.py)
 
     @property
     def waits(self):
@@ -444,7 +445,8 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 rules_missing=bool(rule_reads) and not rules.is_file(),
                 no_rules_file=tuple(app.name for app in named if app.takes_plugins
                                     and 'rules' not in {where.kind for where in app.reads}),
-                cloud_features=cloud_features)
+                cloud_features=cloud_features,
+                warnings=tuple(guards.warnings(home, named, rules)))
 
 
 def active_skills(folder, owner_of_item, core_cards, plugins):
@@ -705,4 +707,5 @@ def render(plan):
     lines += [f'rules    {name} reads no global rules file' for name in plan.no_rules_file]
     if plan.cloud_features:
         lines.append(f'cloud    features left out: {", ".join(plan.cloud_features)}')
+    lines += [f'warning  {line}' for line in plan.warnings]
     return '\n'.join(lines) if plan.records else '\n'.join(['nothing to do', *lines])
