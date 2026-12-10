@@ -35,8 +35,8 @@ agent's row in Herdr's sidebar (its `SKILL.md` has the sidebar lines).
   other three are a hook script plus Herdr's own entries in the CLI's hook file (Codex also gets
   `[features] hooks = true` in `config.toml`, and asks for the hook's approval in `/hooks`). They
   report the session, so a pane comes back in it after a server restart; Herdr still reads those
-  three CLIs' state off the screen. The hooks step of the ai-dotfiles installer finds its own
-  entries by their command and leaves Herdr's alone. `herdr integration status` lists them and
+  three CLIs' state off the screen. The ai-dotfiles installer finds its own
+  hook entries by their command and leaves Herdr's alone. `herdr integration status` lists them and
   their versions; `herdr integration uninstall <cli>` takes one out.
 - **Upgrade:** `brew upgrade herdr`, then install the integrations again so their versions match
   the new binary. The running server keeps the old binary until it restarts (`herdr status`
