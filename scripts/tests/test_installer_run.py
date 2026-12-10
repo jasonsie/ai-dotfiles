@@ -2650,6 +2650,79 @@ class Home(Folders):
         self.assertEqual(self.on_machine(self.GHOSTTY).read_text(), 'my own\n')
         self.assertFalse(self.on_machine(self.NVIM).exists())
 
+    def claim_ghostty(self):
+        """The machine already holds home/'s copy, as after `init`; the first run claims it."""
+        self.on_machine(self.GHOSTTY, 'font-size = 14\n')
+        self.apply()
+
+    def test_a_claimed_file_taken_out_of_home_unchanged_stays(self):
+        self.claim_ghostty()
+        self.assertEqual(self.records(), [])
+        (self.person / 'home' / self.GHOSTTY).unlink()
+
+        plan = self.plan()
+        self.assertFalse(plan.waits)
+        self.assertIn(f'left     ~/{self.GHOSTTY}    home ({run.CLAIMED})', run.render(plan))
+        run.apply(plan, ask=None)
+        self.assertEqual(self.on_machine(self.GHOSTTY).read_text(), 'font-size = 14\n')
+        self.assertNotIn(self.GHOSTTY, self.receipt()['home']['files'])
+        self.assertEqual(self.records(), [])
+
+    def test_a_claimed_file_edited_here_is_waited_for_and_backed_up(self):
+        self.claim_ghostty()
+        self.on_machine(self.GHOSTTY, 'font-size = 12\n')
+
+        plan = self.plan()
+        self.assertEqual((self.placed(plan), plan.waits), ({self.GHOSTTY: run.CHANGED_HERE}, True))
+        backup = next(r.backup for r in plan.records if r.action == 'place')
+        run.apply(plan, ask=None)
+        self.assertEqual((self.home / backup).read_text(), 'font-size = 12\n')
+        self.assertNotIn('claimed', self.receipt()['home']['files'][self.GHOSTTY])
+
+    def test_a_failed_run_keeps_the_claim(self):
+        self.claim_ghostty()
+        self.put(self.GHOSTTY, 'font-size = 16\n')
+        before = self.receipt()
+        real = run.write_json
+
+        def full_disk(target, *rest):
+            if target.name == 'installed.json':
+                raise OSError('disk full')
+            real(target, *rest)
+
+        with mock.patch.object(run, 'write_json', full_disk), self.assertRaises(OSError):
+            self.apply()
+        self.assertEqual(self.receipt(), before)
+        self.assertEqual(self.on_machine(self.GHOSTTY).read_text(), 'font-size = 14\n')
+        self.assertEqual(self.placed(), {self.GHOSTTY: run.CLAIMED})
+
+    def test_a_claimed_file_is_backed_up_before_it_is_replaced(self):
+        self.claim_ghostty()
+        self.put(self.GHOSTTY, 'font-size = 16\n')
+
+        plan = self.plan()
+        self.assertEqual(self.placed(plan), {self.GHOSTTY: run.CLAIMED})
+        self.assertTrue(plan.waits)
+        backup = next(r.backup for r in plan.records if r.action == 'place')
+        run.apply(plan, ask=None)
+        self.assertEqual((self.home / backup).read_text(), 'font-size = 14\n')
+
+        self.put(self.GHOSTTY, 'font-size = 18\n')
+        plan = self.plan()
+        self.assertEqual((self.placed(plan), plan.waits), ({self.GHOSTTY: run.UPDATE}, False))
+        run.apply(plan, ask=None)
+        (self.person / 'home' / self.GHOSTTY).unlink()
+        self.apply()
+        self.assertEqual(self.on_machine(self.GHOSTTY).read_text(), 'font-size = 14\n')
+
+    def test_a_receipt_from_before_claims_were_recorded_reads_as_not_claimed(self):
+        self.claim_ghostty()
+        receipt = self.receipt()
+        del receipt['home']['files'][self.GHOSTTY]['claimed']
+        (self.person / '.local/installed.json').write_text(json.dumps(receipt))
+        (self.person / 'home' / self.GHOSTTY).unlink()
+        self.assertEqual([r.action for r in self.records() if r.path == self.GHOSTTY], ['remove'])
+
     def test_copies_are_files_with_their_sources_mode(self):
         (self.person / 'home' / self.NVIM).chmod(0o600)
         script = self.put('.local/bin/hello', '#!/bin/sh\necho hi\n')
