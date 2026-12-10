@@ -123,8 +123,9 @@ A plugin entry:
 | `tag` | Optional. The tag of a repo source to fetch; without it, the tag is `<name>--v<version>`, which `claude plugin tag` writes. |
 | `apps` | Optional. The app ids the plugin goes to; without it, every app that is on. Codex, Pi, Gemini CLI and Copilot CLI read one skill folder, so a plugin named for one of them is read by all four. |
 
-A plugin's manifest may declare `dependencies` (`.claude-plugin/plugin.json`): names (`name@marketplace`) or
-`{"name", "version"}` objects, the version a range of `^`, `~`, `=`, `>=`, `>`, `<=`, `<` or a version, several
+A plugin's manifest may declare `dependencies` (`.claude-plugin/plugin.json`): names (`"name"` or
+`"name@marketplace"`) or `{"name", "version"}` objects, whose `marketplace` key is accepted and ignored. The version
+is a range of `^`, `~`, `=`, `>=`, `>`, `<=`, `<` or a version, several
 space-separated meaning all. A plugin whose dependency `plugins` does not name, or names outside the range, is
 blocked, as is one whose range the installer cannot read.
 
@@ -417,6 +418,7 @@ your settings files. An example:
 | `plugins.<name>.reads` | The folders it was adapted for: kind, folder, format and the apps reading it, among those the plugin goes to. |
 | `plugins.<name>.after` | The plugins `config.json` named before it then; the order decides who holds a name. |
 | `plugins.<name>.pipe` | The pipe it went through, each script with a checksum of its file. |
+| `plugins.<name>.requires` | Only when the manifest declares dependencies: each as [name, range or `null`]. Once `config.json` no longer meets them, the plugin no longer counts as installed. |
 | `plugins.<name>.items` | The names it holds in each folder (a skill folder, a command, a persona), which a later plugin gives way to. |
 | `plugins.<name>.skills` | Each of its skills' `description` and whether only a person starts it, for `which-skill`. |
 | `plugins.<name>.files.<path>.checksum` | For each placed file, by its path from the home folder: `sha256:` and the hash of the bytes written. |

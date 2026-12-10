@@ -18,13 +18,17 @@ class Ranges(unittest.TestCase):
                  ('0.2.5', '^0.2.1'): True, ('0.3.0', '^0.2.1'): False, ('1.2.9', '~1.2'): True,
                  ('1.3.0', '~1.2'): False, ('2.2.7', '2.2'): True, ('2.3.0', '=2.2.0'): False,
                  ('2.4.0', '>=2.2 <3'): True, ('3.0.0', '>=2.2 <3'): False, ('2.4.0', '>= 2.2'): True,
-                 ('2.4.0-beta', '^2.2'): False, ('2.4.0-beta', '>=2.4.0-alpha <3'): True}
+                 ('2.4.0-beta', '^2.2'): False, ('2.4.0-beta', '>=2.4.0-alpha <3'): True,
+                 ('2.1.0-beta', '^2.0.0-0'): False, ('2.0.0-alpha', '>=2.0.0-beta'): False,
+                 ('2.0.0', '=2.0.0-beta'): False, ('2.0.0', '<=2.0.0-beta'): False,
+                 ('2.0.0', '>2.0.0-beta'): True, ('2.0.0-rc.10', '>2.0.0-rc.9'): True,
+                 ('2.0.0-1', '<2.0.0-alpha'): True, ('3.0.0-beta', '>=3.0.0-alpha <3'): False}
         for (version, spec), expected in cases.items():
             with self.subTest(version=version, spec=spec):
                 self.assertIs(satisfies(version, spec), expected)
 
     def test_a_form_it_cannot_read_is_none(self):
-        for spec in ('latest', '*', '2.x', '^1 || ^2', '1.0 - 2.0', ''):
+        for spec in ('latest', '*', '2.x', '^1 || ^2', '1.0 - 2.0', '>=2.2-beta', ''):
             with self.subTest(spec=spec):
                 self.assertIsNone(satisfies('2.0.0', spec))
 
@@ -77,6 +81,12 @@ class Dependencies(Folders):
         self.assertTrue(self.placed())
         self.assertEqual(self.records(), [])
         self.assertEqual(run.needed(self.person), [])
+
+    def test_an_empty_version_means_any_and_a_repeat_is_recorded_once(self):
+        self.depends({'name': 'clip', 'version': ''}, 'clip', {'name': 'clip'})
+        self.name(clip='2.1.0')
+        self.apply()
+        self.assertEqual(self.receipt()['plugins']['kit']['requires'], [['clip', None]])
 
     def test_no_declared_dependency_adds_nothing_to_the_receipt(self):
         self.apply()

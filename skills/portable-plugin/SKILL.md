@@ -98,7 +98,8 @@ The facts below were checked on 2026-11-05 with Claude Code 2.1.318, Codex 0.166
 - **Steps without a subagent**: a step that delegates to a subagent says what to do in a CLI
   without one, as in Pi: read the agent file and do the work in the session.
 - **Dependencies** go in `plugin.json` under `dependencies`, with a range. Claude resolves them. The
-  ai-dotfiles installer blocks the plugin unless the person's `config.json` names each one at a version in
+  ai-dotfiles installer reads `^`, `~`, `=`, `>=`, `>`, `<=`, `<` and several of these separated by spaces,
+  not `||`, a hyphen range, `x` or `*`. It blocks the plugin unless the person's `config.json` names each one at a version in
   range, so say in the README which to list.
 - **Pi package**: Pi installs the repo as a package and loads `skills/`, `extensions/` and
   `prompts/` by convention; a `package.json` with a `pi` key is needed only to load other

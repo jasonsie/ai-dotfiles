@@ -9,40 +9,64 @@ import re
 from . import adapt
 from .folder import EXACT
 
-COMPARATOR = re.compile(r'(\^|~|>=|<=|>|<|=)?v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(-[0-9A-Za-z.-]+)?')
+COMPARATOR = re.compile(r'(\^|~|>=|<=|>|<|=)?v?(\d+)(?:\.(\d+)(?:\.(\d+)(?:-([0-9A-Za-z.-]+))?)?)?')
 FORMS = '^, ~, =, >=, >, <=, < or a version; several, space-separated, must all hold'
 
 
-def satisfies(version, spec):
-    """Whether an exact version meets a range, read as npm reads it; None for a form this does not read. A
-    pre-release meets only a range that names one."""
+RELEASE = (1,)  # above every pre-release of the same major.minor.patch
+LOWEST = (0, ((0, 0, ''),))  # the `-0` npm puts on an upper bound it derives, below that version's pre-releases
+
+
+def pre_release(tag):
+    """The order of a version's pre-release tag, or of a release when there is none: numbers before words, by value."""
+    if tag is None:
+        return RELEASE
+    return 0, tuple((0, int(each), '') if each.isdigit() else (1, 0, each) for each in tag.split('.'))
+
+
+def comparators(spec):
+    """The comparators of a range, or None for a form this does not read."""
     parts = re.sub(r'([\^~<>=])\s+', r'\1', spec).split()
     matches = [COMPARATOR.fullmatch(part) for part in parts]
-    if not matches or not all(matches):
+    return matches if matches and all(matches) else None
+
+
+def readable(spec):
+    return comparators(spec) is not None
+
+
+def satisfies(version, spec):
+    """Whether an exact version meets a range, as npm reads the forms this reads; None for any other form. A
+    pre-release meets a range only when one of its comparators names a pre-release of the same major.minor.patch."""
+    matches = comparators(spec)
+    if matches is None:
         return None
     pinned = EXACT.fullmatch(version)
-    if pinned[4] and not any(match[5] for match in matches):
-        return False
     core = tuple(int(pinned[i]) for i in (1, 2, 3))
-    return all(holds(core, match) for match in matches)
+    tag = pinned[4] and pinned[4][1:]
+    if tag and not any(match[5] and tuple(int(match[i]) for i in (2, 3, 4)) == core for match in matches):
+        return False
+    return all(holds((core, pre_release(tag)), match) for match in matches)
 
 
-def holds(core, comparator):
+def holds(version, comparator):
     op, parts = comparator[1] or '=', [int(part) for part in comparator.groups()[1:4] if part is not None]
-    low, last = tuple(parts + [0] * (3 - len(parts))), len(parts) - 1
+    core, last = tuple(parts + [0] * (3 - len(parts))), len(parts) - 1
+    low = core, pre_release(comparator[5])
 
     def above(i):
-        return low[:i] + (low[i] + 1,) + (0,) * (2 - i)
+        return core[:i] + (core[i] + 1,) + (0,) * (2 - i)
 
     if op == '^':
-        return low <= core < above(next((i for i, part in enumerate(parts) if part), last))
+        return low <= version < (above(next((i for i, part in enumerate(parts) if part), last)), LOWEST)
     if op == '~':
-        return low <= core < above(1 if len(parts) > 1 else 0)
-    full = len(parts) == 3
-    return {'=': core == low if full else low <= core < above(last),
-            '>=': core >= low, '<': core < low,
-            '>': core > low if full else core >= above(last),
-            '<=': core <= low if full else core < above(last)}[op]
+        return low <= version < (above(1 if len(parts) > 1 else 0), LOWEST)
+    if len(parts) == 3:
+        return {'=': version == low, '>=': version >= low, '<=': version <= low,
+                '>': version > low, '<': version < low}[op]
+    end = above(last), LOWEST
+    return {'=': low <= version < end, '>=': version >= low, '<=': version < end,
+            '>': version >= (above(last), RELEASE), '<': version < (core, LOWEST)}[op]
 
 
 def declared(item):
@@ -53,9 +77,11 @@ def declared(item):
     found, unreadable = [], []
     for entry in listed:
         name, spec = (entry, None) if isinstance(entry, str) else \
-            (entry.get('name'), entry.get('version')) if isinstance(entry, dict) else (None, None)
+            (entry.get('name'), None if entry.get('version') == '' else entry.get('version')) if isinstance(entry, dict) else (None, None)
         if isinstance(name, str) and name and (spec is None or isinstance(spec, str)):
-            found.append([name.split('@')[0], spec])
+            need = [name.split('@')[0], spec]
+            if need not in found:
+                found.append(need)
         else:
             unreadable.append(f'its manifest\'s dependencies holds {json.dumps(entry)}, which is not a dependency')
     return found, unreadable
@@ -73,7 +99,7 @@ def unmet(requires, plugins):
     reasons = []
     for name, spec in requires:
         needs = f'needs {name}' + ('' if spec is None else f' {spec}')
-        if spec is not None and satisfies('0.0.0', spec) is None:
+        if spec is not None and not readable(spec):
             reasons.append(f'{needs}: a range the installer cannot read ({FORMS})')
         elif name not in named:
             reasons.append(f'{needs}; config.json does not name it')
