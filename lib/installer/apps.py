@@ -13,6 +13,11 @@ keeps MCP servers (`path`, `format`, `key`) and, when it has them, the `add` and
 it cannot load. `home` lists the files a person writes for the app (a path from the home folder, a file or a
 folder), which `init` copies into the person's `home/`; the run never writes them for the app. An app the installer
 never writes to holds `left_alone` instead: what the plan says about it.
+
+For the plan's guards (guards.py): `rules_override`, the name of a file that, beside the rules file and with content,
+hides it; `folder`, the `variable` that moves the app's folder and the `path` the installer writes; `default_scope`,
+for an app whose settings name a default and the ones it offers, the three settings keys `provider`, `name` and
+`within`.
 """
 from __future__ import annotations
 
@@ -27,7 +32,8 @@ from .adapt import FORMATS
 
 DECLARATIONS = Path(__file__).with_name('apps')
 KINDS = {**FORMATS, 'rules': ('markdown',), 'settings': ('json', 'toml')}
-FIELDS = {'name', 'command', 'left_alone', 'mcp', 'hooks', 'extensions', 'feature_settings', 'home', *KINDS}
+FIELDS = {'name', 'command', 'left_alone', 'mcp', 'hooks', 'extensions', 'feature_settings', 'home',
+          'rules_override', 'folder', 'default_scope', *KINDS}
 
 
 class Read(NamedTuple):
@@ -53,6 +59,19 @@ class Hooks(NamedTuple):
     cli: str
 
 
+class Folder(NamedTuple):
+    """The environment variable that moves an app's folder, and the folder the installer writes."""
+    variable: str
+    path: str  # from the home folder
+
+
+class DefaultScope(NamedTuple):
+    """The settings keys of a default model and of the patterns that say which models the app offers."""
+    provider: str
+    name: str
+    within: str
+
+
 @dataclass(frozen=True)
 class App:
     id: str
@@ -67,6 +86,9 @@ class App:
     home: tuple[str, ...] = ()  # the files a person writes for it, from the home folder: what init copies
     persona_names: str = ''  # the pattern a persona's name must match; '' takes any
     all_tools: bool = False  # a persona that names no tools gets every one
+    rules_override: str = ''  # a file beside the rules file that hides it
+    folder: Folder | None = None
+    default_scope: DefaultScope | None = None
 
     @property
     def takes_plugins(self):
@@ -89,7 +111,9 @@ def declared():
                                data.get('left_alone'), mcp_of(path, data.get('mcp')), hooks_of(path, data.get('hooks')),
                                hooks_of(path, data.get('extensions'), 'extensions'),
                                data.get('feature_settings', {}), home_of(path, data.get('home', [])),
-                               names_of(path, data.get('agents')), all_tools_of(path, data.get('agents')))
+                               names_of(path, data.get('agents')), all_tools_of(path, data.get('agents')),
+                               data.get('rules_override', ''), folder_of(path, data.get('folder')),
+                               default_scope_of(path, data.get('default_scope')))
     return found
 
 
@@ -122,6 +146,22 @@ def home_of(path, home):
     if not isinstance(home, list) or not all(isinstance(each, str) and each.startswith('~/') for each in home):
         raise ValueError(f'{path}: "home" is a list of paths that start with ~/')
     return tuple(each.removeprefix('~/') for each in home)
+
+
+def folder_of(path, folder):
+    if folder is None:
+        return None
+    if set(folder) != {'variable', 'path'} or not str(folder['path']).startswith('~/'):
+        raise ValueError(f'{path}: "folder" holds variable and path (~/...)')
+    return Folder(folder['variable'], folder['path'].removeprefix('~/'))
+
+
+def default_scope_of(path, scope):
+    if scope is None:
+        return None
+    if set(scope) != set(DefaultScope._fields):
+        raise ValueError(f'{path}: "default_scope" holds {", ".join(DefaultScope._fields)}')
+    return DefaultScope(**scope)
 
 
 def mcp_of(path, mcp):
