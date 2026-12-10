@@ -29,7 +29,6 @@ import adapters
 import features as declared_features
 import hook_entries
 
-from . import cloud
 from .folder import CONFIG, ConfigError
 from .record import Record
 from .settings import current_text, parsed
@@ -96,9 +95,8 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
     wanted |= {f'{BIN}/{command}': f'{folder}/{target}' for name in names
                for command, target in CORE['features'][name].get('commands', {}).items()}
     chosen = [feature for feature in declared_features.find(source) if feature.name in names]
-    extensions, retired_links = extension_links(named, names, chosen, folder)
-    wanted |= extensions
-    links, link_records = link_changes(home, wanted, before.get('links', {}), retired_links, set(skill_md))
+    wanted |= extension_links(named, names, chosen, folder)
+    links, link_records = link_changes(home, wanted, before.get('links', {}), set(skill_md))
     records += link_records
     settings = {app.id: keys for app in named for feature, keys in app.feature_settings.items() if feature in names}
     left = {record.path for record in link_records if record.action == 'left'}
@@ -110,20 +108,19 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
 
 
 def extension_links(named, names, chosen, folder):
-    """({link: the file in the core folder it names}, the links earlier versions made) for the apps that load
-    extension files, as their adapters declare them. The door's file is wanted once a named feature hooks into
+    """{link: the file in the core folder it names} for the apps that load extension files, as their adapters
+    declare them. The door's file is wanted once a named feature hooks into
     the app; a feature's own, once that feature is named."""
-    wanted, retired = {}, []
+    wanted = {}
     for app in named if names else ():
         if not app.extensions:
             continue
         cli = app.extensions.cli
         hooked = any(cli in feature.wants for feature in chosen)
         for extension in adapters.get(cli).extensions:
-            retired += [f'{app.extensions.path}/{name}' for name in extension.retired]
             if (extension.feature in names) if extension.feature else hooked:
                 wanted[f'{app.extensions.path}/{extension.name}'] = f'{folder}/{extension.target}'
-    return wanted, retired
+    return wanted
 
 
 def what_to_copy(names):
@@ -157,32 +154,25 @@ def tree_checksum(source, copies, left_out):
     return 'sha256-tree:' + digest.hexdigest()
 
 
-def link_changes(home, wanted, before, retired=(), skills=frozenset()):
-    """({link: target or None}, records): each link set or taken out, and a path the helper did not make left.
-    A path reached through the old installer's link (cloud.replaced_link) is set in its place."""
+def link_changes(home, wanted, before, skills=frozenset()):
+    """({link: target or None}, records): each link set or taken out, and a path the helper did not make left."""
     links, records = {}, []
     for path, target in wanted.items():
         current = home / path
         if current.is_symlink() and os.readlink(current) == str(home / target):
             continue
-        replaced = cloud.replaced_link(home, path)
         occupied = current.exists() or current.is_symlink()
-        if not replaced and occupied and not (current.is_symlink() and path in before):
+        if occupied and not (current.is_symlink() and path in before):
             records.append(Record('left', path, 'core', f"not the helper's; the core's link to ~/{target} not made"))
             continue
         links[path] = target
         detail = f'-> ~/{target}' + (' (a core skill)' if path in skills else '')
-        records.append(Record('link', path, 'core', detail + (f', {cloud.LINKED}' if replaced else '')))
+        records.append(Record('link', path, 'core', detail))
     for path, target in before.items():
         current = home / path
         if path not in wanted and current.is_symlink() and os.readlink(current) == str(home / target):
             links[path] = None
             records.append(Record('link', path, 'core', 'removed'))
-    for path in retired:  # a name the installer linked before: ours, or the old installer's own, goes
-        current = home / path
-        if current.is_symlink() and cloud.replaced_link(home, path) == current:
-            links[path] = None
-            records.append(Record('link', path, 'core', f'removed, {cloud.LINKED}'))
     return links, records
 
 
@@ -238,10 +228,6 @@ def apply(home, change, undo):
         undo.append(lambda: target.rename(fresh))
     for path, wanted in change.links.items():
         link = home / path
-        above = cloud.replaced_link(home, path) if wanted is not None else None
-        if above and above != link:  # a link further up: written through, the new link would land in the checkout
-            undo.append(lambda above=above, was=os.readlink(above): restore_link(above, was))
-            above.unlink()
         was = os.readlink(link) if link.is_symlink() else None
         undo.append(lambda link=link, was=was: (link.unlink(missing_ok=True) if link.is_symlink() else None,
                                                 was and link.symlink_to(was)))
@@ -250,11 +236,6 @@ def apply(home, change, undo):
         if wanted is not None:
             link.parent.mkdir(parents=True, exist_ok=True)
             link.symlink_to(home / wanted)
-
-
-def restore_link(link, was):
-    if not cloud.relinked(link, was):
-        raise OSError(f'{link} not put back')
 
 
 def finish(home, change):
