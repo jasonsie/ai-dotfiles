@@ -333,17 +333,20 @@ only, such as `.claude-plugin/`, `prompts/`, `rules/` or a root `hooks.json`, is
 `home/` in your folder mirrors your home folder path for path: `home/.config/ghostty/config` becomes
 `~/.config/ghostty/config`. Each file is copied, a real file with its own mode and never a link; nothing is
 renamed or generated, and what is not in the tree, such as the logs and sockets beside a config file, is never
-touched. A file that already equals its source is left as it is, and the receipt records it. Files go to their
-paths whether or not the app is installed.
+touched. A file that already equals its source is left as it is, and the receipt records it as claimed. Files go
+to their paths whether or not the app is installed.
 
-Your folder wins. A copy that differs from what the last run wrote was changed on this machine: the plan says
-"changed on this machine since the last run", and the run waits for one key, backs the file up and replaces it.
-To keep the machine's version, copy it into `home/` first. A file you edited in `home/`, while the machine's copy
-still holds what was last written, is written with no wait. A file taken out of `home/` is removed on the next
-run, and a file of yours it had replaced comes back. Some files are left and named in the plan, and what an
-earlier run copied there stays: a link in `home/`, a file that cannot be read, a path the installer writes for an
-app (a folder it reads, its settings, MCP or hook file, `rules.md`'s copies; compared without case, as a Mac's
-disk does), and your folder itself when it sits under your home folder. Finder's `.DS_Store` files are skipped.
+A claimed file was yours before the first run. Its first replacement is backed up and waited for. Taken out of
+`home/` unchanged, it stays where it is; taken out after a replacement, your original comes back.
+
+Your folder wins. A copy that differs from what the last run wrote was changed on this machine: the plan says "changed
+on this machine since the last run", and the run waits for one key, backs the file up and replaces it. To keep the
+machine's version, copy it into `home/` first. A file you edited in `home/`, while the machine's copy still holds what
+was last written, is written with no wait, unless the file is claimed. A file the installer wrote is removed on the
+next run once it leaves `home/`, and a file of yours it had replaced comes back. Some files are left and named in the
+plan, and what an earlier run copied there stays: a link in `home/`, a file that cannot be read, a path the installer
+writes for an app (a folder it reads, its settings, MCP or hook file, `rules.md`'s copies; compared without case, as a
+Mac's disk does), and your folder itself when it sits under your home folder. Finder's `.DS_Store` files are skipped.
 A folder in `home/` that cannot be read stops the run.
 
 ## Name clashes and `which-skill`
@@ -401,29 +404,29 @@ your settings files. An example:
 | `mcp.<app>` | The app's MCP file (`path`) and, under `servers`, each server the installer added with the entry it added. |
 | `core` | The `features` named, the core's `folder` and its `checksum`, the `links` the installer made into it (path: target), and the apps whose hook file holds door entries (`hooks`). |
 | `which-skill.files.<path>` | The generated `which-skill` in each skill folder, with the same `checksum`, `apps` and `backup` as a plugin's files. |
-| `home.files.<path>` | The files copied from `home/`, with the same `checksum` and `backup` as a plugin's files (`apps` is empty). |
+| `home.files.<path>` | The files copied from `home/`, with the same `checksum` and `backup` as a plugin's files (`apps` is empty); `claimed` marks one that was already there and no run has written. |
 | `rules.files.<path>` | The rules files written from `rules.md`, with the same `checksum`, `apps` and `backup` as a plugin's files. Present once a run has had a `rules.md`. |
 
 A file the receipt names, still holding what the installer wrote, is replaced with no question. Two other kinds of
-file in the way are replaced too, after a backup: one the receipt does not name, and one changed on this machine
-since the last run. The plan names each with its backup. When a terminal is attached, the run then waits for one
-key after the whole plan: Enter goes on, Ctrl-C stops and nothing is written, not even a backup. With no
-terminal it never waits, and no flag changes any of this. Backups go in `~/.local/state/ai-dotfiles/installer/backups/<time>/`,
-path for path, never in the person's folder, in folders of mode `0o700`. A link, or a folder where a file goes,
-stops the run, and nothing is written: the installer never writes through a link. A file that already holds what the installer would write is
-left as it is, and the receipt names it only if the installer wrote it before. When two plugins hold a skill of
-one name, the earlier plugin in `config.json` places the whole skill (see Name clashes).
+file in the way are replaced too, after a backup: one the receipt does not name, and one changed on this machine since
+the last run. The plan names each with its backup. When a terminal is attached, the run then waits for one key after
+the whole plan: Enter goes on, Ctrl-C stops and nothing is written, not even a backup. With no terminal it never
+waits, and no flag changes any of this. Backups go in `~/.local/state/ai-dotfiles/installer/backups/<time>/`, path for
+path, never in the person's folder, in folders of mode `0o700`. A link, or a folder where a file goes, stops the run,
+and nothing is written: the installer never writes through a link. A file that already holds what the installer would
+write is left as it is, and the receipt names it only if the installer wrote it before or it matches a file in
+`home/`. When two plugins hold a skill of one name, the earlier plugin in `config.json` places the whole skill (see
+Name clashes).
 
-The machine follows the folder. A file the receipt lists that this run does not place, because its plugin or
-its app left `config.json` or a new release dropped it, is removed, and the lock loses a plugin no longer
-named. A file that had replaced one of the person's gives that file back from its backup. A file changed on this
-machine since the installer wrote it is backed up first, and the plan names the backup. A file the receipt does
-not list is never touched, and a file several apps read goes only when the last of them leaves. A run that
-removes anything waits for one key when a terminal is attached, as a replacement does. A skill's folder left
-empty goes too; an app's own folder, such as `~/.claude/skills`, stays even when empty. A file whose backup was
-deleted is removed, and the plan says the backup is gone. There is no uninstall: a `config.json` that names nothing,
-with `home/` deleted, removes what the installer placed and puts back each file it had replaced. What stays: the
-backups; each `default` key; the settings, MCP and hook files a run created, emptied of its entries; app folders;
-and the `home/` copies while `home/` holds them. A file that already matched `home/` before the first run is
-removed, with no backup, when it leaves `home/`: a bug, [#327](https://github.com/jasonsie/ai-dotfiles/issues/327).
-A plugin the security check blocks keeps its files, its lock entry and its receipt entries.
+The machine follows the folder. A file the receipt lists that this run does not place, because its plugin or its app
+left `config.json` or a new release dropped it, is removed, and the lock loses a plugin no longer named. A file that
+had replaced one of the person's gives that file back from its backup. A file changed on this machine since the
+installer wrote it is backed up first, and the plan names the backup. A file the receipt does not list is never
+touched, an unchanged claimed `home/` file is left where it is, and a file several apps read goes only when the last
+of them leaves. A run that removes anything waits for one key when a terminal is attached, as a replacement does. A
+skill's folder left empty goes too; an app's own folder, such as `~/.claude/skills`, stays even when empty. A file
+whose backup was deleted is removed, and the plan says the backup is gone. There is no uninstall: a `config.json` that
+names nothing, with `home/` deleted, removes what the installer placed and puts back each file it had replaced. What
+stays: the backups; each `default` key; the settings, MCP and hook files a run created, emptied of its entries; app
+folders; the `home/` copies while `home/` holds them; and each unchanged claimed file. A plugin the security check
+blocks keeps its files, its lock entry and its receipt entries.

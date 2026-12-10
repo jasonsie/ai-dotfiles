@@ -41,8 +41,9 @@ NEW = 'new'
 UPDATE = 'update'
 NOT_OURS = 'not ours'
 CHANGED_HERE = 'changed on this machine since the last run'
+CLAIMED = 'yours before the first run'
 BLOCKED = 'a link, a file or a folder in the way'
-REPLACED = (NOT_OURS, CHANGED_HERE)  # backed up first, and the run waits for a key when a terminal is attached
+REPLACED = (NOT_OURS, CHANGED_HERE, CLAIMED)  # backed up first, and the run waits for a key when a terminal is attached
 
 
 def file_checksum(data):
@@ -70,8 +71,8 @@ def tree_checksum(folder):
 
 
 def placement(home, path, data, ours):
-    """How writing `data` to `path` under `home` stands: NEW, UPDATE, one of REPLACED, BLOCKED, or None when it is
-    there. A link is never written through or backed up, so it blocks."""
+    """How writing `data` to `path` under `home` stands: NEW, UPDATE, NOT_OURS, CHANGED_HERE, BLOCKED, or None when
+    it is there. A link is never written through or backed up, so it blocks."""
     target = Path(home) / path
     if through_link(home, target.parent):
         return BLOCKED
@@ -117,9 +118,10 @@ class Plan:
 
     @property
     def waits(self):
-        """Whether a person at a terminal is asked before the write: a file not ours, or changed here, is replaced,
-        or anything is removed."""
-        return any(record.detail in REPLACED or record.action == 'remove' for record in self.records)
+        """Whether a person at a terminal is asked before the write: a file not ours, changed here or claimed is
+        replaced, or anything is removed."""
+        return any(record.action == 'remove' or record.action == 'place' and record.detail in REPLACED
+                   for record in self.records)
 
 
 def receipt_owners(receipt):
@@ -267,13 +269,18 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         """Plan writing `data` to `target` from `source` (a plugin's name, rules.md, which-skill or home/) for the
         apps `owners`, and claim it in `files`; with `claim_equal`, a file already holding `data` is claimed too."""
         state = placement(home, target, data, ours)
+        # Claimed: still the bytes the person had, never written by a run. Any write ends it.
+        claimed = state is None and (previous[target].get('claimed', False) if target in ours else claim_equal)
+        if state == UPDATE and previous[target].get('claimed'):
+            state = CLAIMED
         backup = f'{backups}/{target}' if state in REPLACED else ''
         if state is not None:
             places.append(Record('place', target, source, state, data, mode, tuple(owners), backup))
         if state in (NEW, UPDATE, *REPLACED) or (state is None and (target in ours or claim_equal)):
             # The first backup is the person's own file from before the installer; a removal restores it.
             kept = previous.get(target, {}).get('backup') or backup
-            files[target] = {'checksum': file_checksum(data), 'apps': owners, **({'backup': kept} if kept else {})}
+            files[target] = {'checksum': file_checksum(data), 'apps': owners, **({'backup': kept} if kept else {}),
+                             **({'claimed': True} if claimed else {})}
         elif state == BLOCKED and target in previous:
             files[target] = previous[target]  # apply refuses this run; nothing of it is removed
 
@@ -529,8 +536,8 @@ def reserved_paths(declared, home, person):
 def removal(home, target, was, plugin, backups):
     """The record that takes `target` off the machine, or None when there is nothing to do.
 
-    The person's own file comes back from its backup. A file changed since the installer wrote it is backed up first;
-    a link or a folder there now is left, as it is no longer the installer's.
+    The person's own file comes back from its backup. A file changed since the installer wrote it is backed up first.
+    Left in place: a claimed file still unchanged, which no run wrote, and a link or a folder there now.
     """
     path = Path(home) / target
     if through_link(home, path.parent) or path.is_symlink() or (path.exists() and not path.is_file()):
@@ -541,6 +548,8 @@ def removal(home, target, was, plugin, backups):
         return None
     changed = path.exists() and file_checksum(path.read_bytes()) != was['checksum']
     action = f'restore ~/{restore}' if restore else f'remove; its backup ~/{backup} is gone' if backup else 'remove'
+    if was.get('claimed') and not changed:
+        return Record('left', target, plugin, CLAIMED)
     return Record('remove', target, plugin, f'{CHANGED_HERE}; {action}' if changed else action,
                   backup=f'{backups}/{target}' if changed else '', restore=restore)
 
