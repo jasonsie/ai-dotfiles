@@ -83,7 +83,7 @@ one module in `lib/install/` and one line in `steps.py`. `docs/` holds `how-it-w
 
 ```bash
 python3 scripts/run_tests.py                       # Python 3.11+
-shellcheck install.sh scripts/*.sh scripts/cloud/*.sh scripts/ai-dotfiles
+shellcheck install.sh scripts/cloud/*.sh scripts/ai-dotfiles
 ```
 
 ## Agent skills

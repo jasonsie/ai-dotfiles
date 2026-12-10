@@ -1,7 +1,6 @@
 {
   "version": 1,
   "plugins": [
-    {"name": "daily-log", "source": "jasonsie/daily-log-plugin", "version": "1.0.1"},
     {"name": "web-clipper", "source": "jasonsie/web-clipper", "version": "2.2.1"},
     {"name": "zkfy", "source": "jasonsie/zkfy", "version": "1.10.1"}
   ],
