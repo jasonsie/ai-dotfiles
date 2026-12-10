@@ -14,7 +14,7 @@ format. Two ways it reaches a CLI, and the repo has to work for both:
 - **The ai-dotfiles installer**, from a person's `config.json` (`{"name", "source", "version"}` under
   `plugins`): it fetches the tag `<name>--v<version>` and writes the plugin's skills, commands and
   personas in each app's format. It carries no hooks, MCP servers, extensions or `bin/` commands
-  (jasonsie/ai-dotfiles#323) and checks no dependency (#324); its plan names what it left out.
+  (jasonsie/ai-dotfiles#323); its plan names what it left out.
 
 A feature a CLI cannot load as shipped is a **gap**: fill it with that CLI's own feature where one
 exists, otherwise name it in the README's support table.
@@ -97,9 +97,11 @@ The facts below were checked on 2026-11-05 with Claude Code 2.1.318, Codex 0.166
   `SKILL.md`; move detail into files the skill points at.
 - **Steps without a subagent**: a step that delegates to a subagent says what to do in a CLI
   without one, as in Pi: read the agent file and do the work in the session.
-- **Dependencies** go in `plugin.json` under `dependencies`, with a range. Only Claude acts on
-  them. The ai-dotfiles installer does not check them (#324), so list each dependency in the
-  person's `config.json` yourself, at a version in range.
+- **Dependencies** go in `plugin.json` under `dependencies`, with a range. Claude resolves them. The
+  ai-dotfiles installer reads `^`, `~`, `=`, `>=`, `>`, `<=`, `<` and several of these separated by spaces,
+  not `||`, a hyphen range, `x` or `*`. A pre-release
+  version meets a range only when the range names a pre-release of the same major.minor.patch. It blocks the plugin unless the person's `config.json` names each one at a version in
+  range, so say in the README which to list.
 - **Pi package**: Pi installs the repo as a package and loads `skills/`, `extensions/` and
   `prompts/` by convention; a `package.json` with a `pi` key is needed only to load other
   folders.

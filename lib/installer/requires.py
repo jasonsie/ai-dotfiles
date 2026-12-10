@@ -1,0 +1,108 @@
+"""A plugin's declared dependencies, held to what config.json names.
+
+The manifest's `dependencies` holds names (`name@marketplace`) or `{"name", "version"}` objects, whose version is a
+range: one or more comparators separated by spaces, all of which must hold.
+"""
+import json
+import re
+
+from . import adapt
+from .folder import EXACT
+
+COMPARATOR = re.compile(r'(\^|~|>=|<=|>|<|=)?v?(\d+)(?:\.(\d+)(?:\.(\d+)(?:-([0-9A-Za-z.-]+))?)?)?')
+FORMS = '^, ~, =, >=, >, <=, < or a version; several, space-separated, must all hold'
+
+
+RELEASE = (1,)  # above every pre-release of the same major.minor.patch
+LOWEST = (0, ((0, 0, ''),))  # the `-0` npm puts on an upper bound it derives, below that version's pre-releases
+
+
+def pre_release(tag):
+    """The order of a version's pre-release tag, or of a release when there is none: numbers before words, by value."""
+    if tag is None:
+        return RELEASE
+    return 0, tuple((0, int(each), '') if each.isdigit() else (1, 0, each) for each in tag.split('.'))
+
+
+def comparators(spec):
+    """The comparators of a range, or None for a form this does not read."""
+    parts = re.sub(r'([\^~<>=])\s+', r'\1', spec).split()
+    matches = [COMPARATOR.fullmatch(part) for part in parts]
+    return matches if matches and all(matches) else None
+
+
+def readable(spec):
+    return comparators(spec) is not None
+
+
+def satisfies(version, spec):
+    """Whether an exact version meets a range, as npm reads the forms this reads; None for any other form. A
+    pre-release meets a range only when one of its comparators names a pre-release of the same major.minor.patch."""
+    matches = comparators(spec)
+    if matches is None:
+        return None
+    pinned = EXACT.fullmatch(version)
+    core = tuple(int(pinned[i]) for i in (1, 2, 3))
+    tag = pinned[4] and pinned[4][1:]
+    if tag and not any(match[5] and tuple(int(match[i]) for i in (2, 3, 4)) == core for match in matches):
+        return False
+    return all(holds((core, pre_release(tag)), match) for match in matches)
+
+
+def holds(version, comparator):
+    op, parts = comparator[1] or '=', [int(part) for part in comparator.groups()[1:4] if part is not None]
+    core, last = tuple(parts + [0] * (3 - len(parts))), len(parts) - 1
+    low = core, pre_release(comparator[5])
+
+    def above(i):
+        return core[:i] + (core[i] + 1,) + (0,) * (2 - i)
+
+    if op == '^':
+        return low <= version < (above(next((i for i, part in enumerate(parts) if part), last)), LOWEST)
+    if op == '~':
+        return low <= version < (above(1 if len(parts) > 1 else 0), LOWEST)
+    if len(parts) == 3:
+        return {'=': version == low, '>=': version >= low, '<=': version <= low,
+                '>': version > low, '<': version < low}[op]
+    end = above(last), LOWEST
+    return {'=': low <= version < end, '>=': version >= low, '<=': version < end,
+            '>': version >= (above(last), RELEASE), '<': version < (core, LOWEST)}[op]
+
+
+def declared(item):
+    """([[name, range or None]], why each unreadable entry blocks) of the manifest of the plugin in `item`."""
+    listed = adapt.read_json(item / '.claude-plugin/plugin.json').get('dependencies', [])
+    if not isinstance(listed, list):
+        return [], [f'its manifest\'s dependencies is {json.dumps(listed)}, which is not a list']
+    found, unreadable = [], []
+    for entry in listed:
+        name, spec = (entry, None) if isinstance(entry, str) else \
+            (entry.get('name'), None if entry.get('version') == '' else entry.get('version')) if isinstance(entry, dict) else (None, None)
+        if isinstance(name, str) and name and (spec is None or isinstance(spec, str)):
+            need = [name.split('@')[0], spec]
+            if need not in found:
+                found.append(need)
+        else:
+            unreadable.append(f'its manifest\'s dependencies holds {json.dumps(entry)}, which is not a dependency')
+    return found, unreadable
+
+
+def check(item, plugins):
+    """(what the plugin in `item` requires, why it is blocked) against `plugins`, the entries config.json names."""
+    requires, unreadable = declared(item)
+    return requires, unreadable + unmet(requires, plugins)
+
+
+def unmet(requires, plugins):
+    """Why each of `requires` is not met by `plugins`, the entries config.json names."""
+    named = {plugin.name: plugin.version for plugin in plugins}
+    reasons = []
+    for name, spec in requires:
+        needs = f'needs {name}' + ('' if spec is None else f' {spec}')
+        if spec is not None and not readable(spec):
+            reasons.append(f'{needs}: a range the installer cannot read ({FORMS})')
+        elif name not in named:
+            reasons.append(f'{needs}; config.json does not name it')
+        elif spec is not None and not satisfies(named[name], spec):
+            reasons.append(f'{needs}; config.json names {named[name]}')
+    return reasons
