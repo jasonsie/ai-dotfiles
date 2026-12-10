@@ -58,22 +58,22 @@ Every CLI reads this file as the project's instructions; there is no `CLAUDE.md`
   only how each is applied.
 - Never edit `docs/upstream/` by hand; the weekly sync rebuilds it. Agents read it through
   the `upstream-docs` skill; `collect-docs` adds a source.
-- A newer upstream version of a pinned skill replaces ours: remove it, add theirs, re-apply
-  its `local_edits` from `skills/skills.lock`, and update `skills/which-skill` (the installer places its own generated one, not this; a test still
-  holds it to `skills/`).
+- A newer upstream version of a pinned skill replaces ours: remove it, add theirs, re-apply its `local_edits` from
+  `skills/skills.lock`, and update `skills/which-skill` (the installer places its own generated one, not this; a test
+  still holds it to `skills/`).
 - A skill a cloud session cannot run (it needs the Mac, or a GitHub call the cloud refuses)
   gets its reason in `config/cloud.json`.
-- Keep `bin/`, `config/`, `features/`, `lib/`, `scripts/`, `starter/` and `install.sh` free of machine paths (`/Users/<name>`, `/opt/homebrew`);
-  a test enforces this.
+- Keep `bin/`, `config/`, `features/`, `lib/`, `scripts/`, `starter/` and `install.sh` free of machine paths
+  (`/Users/<name>`, `/opt/homebrew`); a test enforces this.
 - No credentials in this repo. Per-project rules belong to each project, not here.
 - A new adapted skill or docs source gets a row in `THIRD-PARTY-NOTICES.md` and, for a new
   license, its text in `LICENSES/`.
-- The installer shows its plan before it writes, and `check` writes nothing. It is idempotent. It backs up
-  a file that is not its own, or that changed since it wrote it, before replacing or removing it (and an app's settings, MCP
-  or hook file before rewriting it), and waits for a key (when a terminal is there) before it replaces one it
-  did not write, or removes one. A link or folder in the way stops the run. It removes only what its receipt
-  lists, so a name gone from `config.json` is the way to remove something. A failure puts back what was
-  written. Keep it that way and test it.
+- The installer shows its plan before it writes, and `check` writes nothing. It is idempotent. It backs up a file
+  that is not its own, or that changed since it wrote it, before replacing or removing it (and an app's settings, MCP
+  or hook file before rewriting it), and waits for a key (when a terminal is there) before it replaces one it did not
+  write, or removes one. A link or folder in the way stops the run. It removes only what its receipt lists, so a name
+  gone from `config.json` is the way to remove something. A failure puts back what was written. Keep it that way and
+  test it.
 
 ## Verify
 

@@ -38,7 +38,7 @@ Every lesson lands in exactly one of these four places:
 | Rule | the project's `AGENTS.md` (create it when missing) | the person's folder's `rules.md` |
 | Skill | `.agents/skills/<name>/SKILL.md`, with a link `.claude/skills/<name>` → `../../.agents/skills/<name>` | `skills/<name>/SKILL.md` in the ai-dotfiles repo |
 
-The **person's folder** is the folder they run `npx ai-dotfiles` in: it holds `config.json`, with
+The **person's folder** is the folder they run the installer in: it holds `config.json`, with
 `rules.md` beside it. When you do not know where it is, ask. A global rule edit there reaches the CLIs on the
 next run of the installer, so tell the person to run
 `npx github:jasonsie/ai-dotfiles#v<installer version in config.json>` in that folder. A global

@@ -11,8 +11,9 @@ Antigravity, Gemini CLI and Copilot CLI; `home/` also carries Herdr, Ghostty and
 
 ## Running it
 
-In your folder, with Node (20.17 or newer in 20, or 22.9 or newer), npm 11 or newer, Python 3.11 as `python3`, and `git` for a repo source (npm runs
-it to fetch one). An older npm is refused: it runs a package's `prepare` script while fetching it.
+In your folder, with Node (20.17 or newer in 20, or 22.9 or newer), npm 11 or newer, Python 3.11 as `python3`, and
+`git` for a repo source (npm runs it to fetch one). An older npm is refused: it runs a package's `prepare` script
+while fetching it.
 
 ```text
 npx ai-dotfiles init     in an empty folder: write config.json, rules.md, home/ and .gitignore
@@ -21,8 +22,9 @@ npx ai-dotfiles check    fetch and plan; nothing written; exit 1 while the plan 
 npx ai-dotfiles pack     fetch everything into bundle.tgz, for a machine with no network; nothing installed
 ```
 
-The name `ai-dotfiles` is not registered on npm, so never type the bare form. Type `npx github:jasonsie/ai-dotfiles#v<version>` wherever this page
-says `npx ai-dotfiles`, the version being a release tag, such as `v0.1.3`.
+The name `ai-dotfiles` is not registered on npm, so never type the bare form. Type
+`npx github:jasonsie/ai-dotfiles#v<version>` wherever this page says `npx ai-dotfiles`, the version being a release
+tag, such as `v0.1.3`.
 
 `init` uses the installer it came with and fetches nothing. Its `config.json` names the apps it finds (the
 app's command on PATH, or one of its declared files there), every core feature, no plugin and the default

@@ -35,10 +35,10 @@ npx github:jasonsie/ai-dotfiles#v0.1.3         # shows the plan, then writes
 npx github:jasonsie/ai-dotfiles#v0.1.3 check   # shows the plan and writes nothing
 ```
 
-`init` names the apps it finds, turns every core feature on and adds no plugin. Its `rules.md` is the first
-global rules file it finds, and `home/` holds your Ghostty, Herdr and Neovim config. When a run would replace a
-file it did not write, or remove one, it waits for Enter. It backs up a file that is not its own, or that changed since it wrote it, before replacing or removing it. Commit the folder, except
-`.local/`, which `init` leaves out for you.
+`init` names the apps it finds, turns every core feature on and adds no plugin. Its `rules.md` is the first global
+rules file it finds, and `home/` holds your Ghostty, Herdr and Neovim config. When a run would replace a file it did
+not write, or remove one, it waits for Enter. It backs up a file that is not its own, or that changed since it wrote
+it, before replacing or removing it. Commit the folder, except `.local/`, which `init` leaves out for you.
 
 Without a network, run `pack` in the folder on a machine that has one, and carry the `bundle.tgz` it writes
 beside the folder:
