@@ -51,7 +51,7 @@ from their folder (`<that folder>/install.sh [run|check]`). By hand it runs only
 In a cloud session (`docs/how-it-works.md`, Cloud sessions) the setup runs it with `AI_DOTFILES_CLOUD=1`: the
 skills in `config/cloud.json`'s `local_only` are not placed, a plugin's of the same name too, nor is a core feature
 whose skills are all in that list. Until the switch, `AI_DOTFILES_REPLACE_LINKS` names the old installer's checkout,
-and a link into it is taken out where the run places a file.
+and a link into it is taken out where the run places a file or sets a core link (the plan says so).
 
 ### Without a network
 

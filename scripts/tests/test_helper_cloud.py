@@ -109,5 +109,90 @@ class Beside(test_helper_run.Folders):
         self.untouched()
 
 
+class CoreLinks(test_helper_run.Folders):
+    """The core's links where today's installer linked its checkout: they are set in place of those links."""
+
+    def setUp(self):
+        super().setUp()
+        self.checkout = self.home.parent / 'checkout'
+        for folder in ('features/small-commits', 'scripts', 'skills'):
+            (self.checkout / folder).mkdir(parents=True)
+        (self.checkout / 'features/small-commits/SKILL.md').write_text('the checkout skill\n')
+        (self.checkout / 'scripts/ai-dotfiles').write_text('the checkout command\n')
+        self.write_config(apps=['claude-code'], features=['small-commits'],
+                          installer={'source': 'github:someone/installer', 'version': '1.4.0'})
+        self.skill = self.home / '.claude/skills/small-commits'
+        self.command = self.home / '.local/bin/ai-dotfiles'
+        self.link(self.skill, self.checkout / 'features/small-commits')
+        self.link(self.command, self.checkout / 'scripts/ai-dotfiles')
+        self.core = self.home / '.local/share/ai-dotfiles/1.4.0'
+        patch = mock.patch.dict(os.environ, {'AI_DOTFILES_REPLACE_LINKS': str(self.checkout)})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def link(self, path, target):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.unlink(missing_ok=True)
+        path.symlink_to(target)
+
+    def untouched(self):
+        self.assertEqual(['SKILL.md'], os.listdir(self.checkout / 'features/small-commits'))
+        self.assertEqual(['ai-dotfiles'], os.listdir(self.checkout / 'scripts'))
+        self.assertEqual('the checkout command\n', (self.checkout / 'scripts/ai-dotfiles').read_text())
+
+    def actions(self):
+        return {record.path: (record.action, record.detail) for record in self.records()
+                if record.path in ('.claude/skills/small-commits', '.local/bin/ai-dotfiles')}
+
+    def test_the_core_links_take_the_places_of_the_old_links_and_the_checkout_is_not_written(self):
+        planned = self.actions()
+        self.assertEqual(['link', 'link'], [action for action, _ in planned.values()])
+        self.assertTrue(all("in place of the old installer's link" in detail for _, detail in planned.values()))
+        self.apply()
+        self.assertEqual(str(self.core / 'features/small-commits'), os.readlink(self.skill))
+        self.assertEqual(str(self.core / 'scripts/ai-dotfiles'), os.readlink(self.command))
+        self.untouched()
+        self.assertEqual([], self.records())
+
+    def test_a_link_to_the_checkout_above_the_skill_is_replaced_and_not_written_through(self):
+        skills = self.home / '.claude/skills'
+        self.skill.unlink()
+        skills.rmdir()
+        skills.symlink_to(self.checkout / 'skills')
+        self.apply()
+        self.assertFalse(skills.is_symlink())
+        self.assertEqual(str(self.core / 'features/small-commits'), os.readlink(self.skill))
+        self.assertEqual([], os.listdir(self.checkout / 'skills'))
+
+    def test_a_core_link_leading_elsewhere_is_still_left(self):
+        self.link(self.command, self.person / 'rules.md')
+        action, detail = self.actions()['.local/bin/ai-dotfiles']
+        self.assertEqual('left', action)
+        self.assertIn("not the helper's", detail)
+
+    def test_without_the_variable_the_old_links_are_left_as_they_are(self):
+        del os.environ['AI_DOTFILES_REPLACE_LINKS']
+        self.assertEqual(['left', 'left'], [action for action, _ in self.actions().values()])
+
+    def test_a_failed_write_puts_the_core_links_back(self):
+        plan = self.plan()
+        with mock.patch.object(run, 'write_json', side_effect=OSError('disk full')), self.assertRaises(OSError):
+            run.apply(plan, ask=None)
+        self.assertEqual(str(self.checkout / 'features/small-commits'), os.readlink(self.skill))
+        self.assertEqual(str(self.checkout / 'scripts/ai-dotfiles'), os.readlink(self.command))
+        self.untouched()
+
+    def test_a_failed_write_puts_a_link_above_the_skill_back(self):
+        skills = self.home / '.claude/skills'
+        self.skill.unlink()
+        skills.rmdir()
+        skills.symlink_to(self.checkout / 'skills')
+        plan = self.plan()
+        with mock.patch.object(run, 'write_json', side_effect=OSError('disk full')), self.assertRaises(OSError):
+            run.apply(plan, ask=None)
+        self.assertEqual(str(self.checkout / 'skills'), os.readlink(skills))
+        self.assertEqual([], os.listdir(self.checkout / 'skills'))
+
+
 if __name__ == '__main__':
     unittest.main()
