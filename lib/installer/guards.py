@@ -2,6 +2,7 @@
 variable and default scope are is the app's declaration."""
 from __future__ import annotations
 
+from fnmatch import fnmatchcase
 import os
 from pathlib import Path
 
@@ -29,3 +30,25 @@ def expanded(value, home):
     if value == '~' or value.startswith('~/'):
         return (home / value[2:]).resolve()
     return Path(value).resolve()
+
+
+def hidden_default(scope, data, written):
+    """(the keys not to write, why) when `written`, the keys about to be written, would name a default that the
+    patterns in `data`, the settings as the merge leaves them, do not offer; else ((), '')."""
+    keys = tuple(key for key in (scope.provider, scope.name) if key in written)
+    name, patterns = data.get(scope.name), data.get(scope.within)
+    if not keys or not name or not patterns:
+        return (), ''
+    full = f'{data[scope.provider]}/{name}' if data.get(scope.provider) else str(name)
+    if any(offers(str(pattern), full.lower(), str(name).lower()) for pattern in patterns):
+        return (), ''
+    return keys, f'{scope.within} leaves out {full}, so it would be hidden'
+
+
+def offers(pattern, full, name):
+    """Whether `pattern` takes in the default: a glob or an exact id, of provider/name or the bare name, in any case,
+    with or without a `:level` suffix. A pattern with no `/` also matches part of the name, as the app's fuzzy match
+    may: a wrong block would refuse a good setting."""
+    pattern = pattern.lower()
+    return any(fnmatchcase(full, each) or fnmatchcase(name, each) or ('/' not in each and each in name)
+               for each in (pattern, pattern.rsplit(':', 1)[0]))

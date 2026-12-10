@@ -18,6 +18,7 @@ import json
 from pathlib import Path
 import tomllib
 
+from . import guards
 from .folder import CONFIG, ConfigError, own_or_private_mode, through_link
 from .record import Record
 from .settings_file import (MISSING, del_dotted, drop_toml, get_dotted, merge_toml, parse_json, set_dotted,
@@ -90,23 +91,26 @@ def plan(home, named, wanted, defaults, receipt, backups):
     whose keys the receipt still lists. `wanted` keys are put back on each run; `defaults` only fill a missing key."""
     files = {app.id: where for app in named for where in app.reads if where.kind == 'settings'}
     before = receipt.get('settings', {})
+    scopes = {app.id: app.default_scope for app in named}
     records, after = [], {}
     for app in [*files, *sorted(set(before) - set(files))]:
         where = files.get(app)
         path, form = (where.path, where.format) if where else (before[app]['path'], before[app]['format'])
         keys = checked(app, form, wanted.get(app, {})) if where else {}
         fills = checked(app, form, defaults.get(app, {})) if where else {}
-        app_records, entry = app_plan(Path(home), path, form, app, keys, fills, before.get(app), backups)
+        app_records, entry = app_plan(Path(home), path, form, app, keys, fills, before.get(app), backups,
+                                      scopes.get(app))
         records += app_records
         if entry:
             after[app] = entry
     return records, after
 
 
-def app_plan(home, path, form, app, keys, fills, before, backups):
+def app_plan(home, path, form, app, keys, fills, before, backups, scope=None):
     """(records, the app's receipt entry or None) for one settings file: `keys` are wanted, `fills` written where
     missing, `before` is the app's receipt entry. A key leaving goes back to the person's value from before the
-    installer (`was`), or out; a key turned into a default is left to the app."""
+    installer (`was`), or out; a key turned into a default is left to the app. A default the app would hide
+    (`scope`) is blocked: neither written nor taken out."""
     written, was = (before or {}).get('keys', {}), (before or {}).get('was', {})
     target = home / path
     if not (keys or fills or written):  # nothing named: the file is not this step's, so it is not read
@@ -122,6 +126,12 @@ def app_plan(home, path, form, app, keys, fills, before, backups):
         unchanged = [key for key in leaving if holds(get_dotted(current, key), written[key])]
         restores = {key: was[key] for key in unchanged if key in was}
         unsets = [key for key in unchanged if key not in was]
+        hidden, why = (), ''
+        if scope:
+            merged = parsed(edited(text, form, {**sets, **filled, **restores}, unsets), form)
+            hidden, why = guards.hidden_default(scope, merged, {*sets, *filled})
+            sets = {key: value for key, value in sets.items() if key not in hidden}
+            filled = {key: value for key, value in filled.items() if key not in hidden}
         changed = sets or filled or unchanged
         if changed and form == 'json':
             try:
@@ -135,13 +145,17 @@ def app_plan(home, path, form, app, keys, fills, before, backups):
         return [Record('blocked', path, app, f'settings file not merged: {error}'.replace('\n', ' '))], before
     records = [Record('left', path, app, f'{key}: changed since the installer wrote it; left as it is')
                for key in leaving if key not in unchanged and get_dotted(current, key) is not MISSING]
+    if hidden:
+        records.append(Record('blocked', path, app, f'settings keys not written: {", ".join(hidden)}; {why}'))
     if changed:
         parts = [f'{verb} {", ".join(names)}' for verb, names in (('set', sets), ('default', filled),
                                                                   ('restore', restores), ('unset', unsets)) if names]
         records.append(Record('settings', path, app, '; '.join(parts), result.encode(),
                               own_or_private_mode(target),
                               backup=f'{backups}/{path}' if existed else ''))
-    claimed = {key: value for key, value in keys.items() if key in sets or key in written}
+    # A blocked key keeps the claim it had: the file still holds what that run wrote.
+    claimed = {key: written[key] if key in hidden else value for key, value in keys.items()
+               if key in sets or key in written}
     kept = {key: was[key] for key in claimed if key in was}
     kept |= {key: get_dotted(current, key) for key in sets
              if key not in written and get_dotted(current, key) is not MISSING}

@@ -2,6 +2,7 @@
 
 Run: python3 -m unittest discover -s scripts/tests -p 'test_installer_guards.py' -v
 """
+import json
 import os
 import unittest
 from unittest import mock
@@ -75,6 +76,71 @@ class Warned(Guarded):
         os.environ['CODEX_HOME'] = '/elsewhere'
 
         self.assertEqual(self.warnings(), [])
+
+
+class Hidden(Guarded):
+    FILE = '.pi/agent/settings.json'
+
+    def want(self, name='big', mode='enforce', **others):
+        keys = {'defaultProvider': 'acme', 'defaultModel': name, **others}
+        self.write_raw({'apps': {'pi': {'settings': {key: {mode: value} for key, value in keys.items()}}},
+                        'plugins': []})
+
+    def settings_file(self, **data):
+        (self.home / '.pi/agent').mkdir(parents=True, exist_ok=True)
+        (self.home / self.FILE).write_text(json.dumps(data))
+
+    def settings(self):
+        return json.loads((self.home / self.FILE).read_text())
+
+    def blocked(self):
+        return [record.detail for record in self.plan().records if record.action == 'blocked']
+
+    def test_a_default_the_enabled_patterns_leave_out_is_blocked_and_the_rest_applies(self):
+        self.settings_file(enabledModels=['acme/small'])
+        self.want(quietStartup=True)
+
+        self.assertEqual(self.blocked(), ['settings keys not written: defaultProvider, defaultModel; '
+                                          'enabledModels leaves out acme/big, so it would be hidden'])
+        self.apply()
+        self.assertEqual(self.settings(), {'enabledModels': ['acme/small'], 'quietStartup': True})
+        self.assertEqual((self.home / '.pi/agent/AGENTS.md').read_text(), 'Be brief.\n')
+        self.assertNotIn('defaultModel', self.receipt()['settings']['pi']['keys'])
+
+    def test_a_default_mode_key_that_would_fill_a_hidden_value_is_blocked_too(self):
+        self.settings_file(enabledModels=['acme/small'])
+        self.want(mode='default')
+
+        self.assertEqual(len(self.blocked()), 1)
+        self.apply()
+        self.assertEqual(self.settings(), {'enabledModels': ['acme/small']})
+
+    def test_what_the_merge_leaves_decides_not_what_the_file_held(self):
+        self.settings_file(enabledModels=['acme/small'])
+        self.want(enabledModels=['acme/big'])
+
+        self.assertEqual(self.blocked(), [])
+
+    def test_patterns_that_take_the_default_in(self):
+        for pattern in ('acme/big', 'big', 'ACME/*', 'acme/big:high', 'bi'):
+            with self.subTest(pattern=pattern):
+                self.settings_file(enabledModels=['other/x', pattern])
+                self.want()
+
+                self.assertEqual(self.blocked(), [])
+
+    def test_a_key_written_before_keeps_its_value_and_its_claim(self):
+        self.settings_file()
+        self.want('small')
+        self.apply()
+        claim = self.receipt()['settings']['pi']
+        self.settings_file(**self.settings(), enabledModels=['acme/small'])
+        self.want('big')
+
+        self.assertEqual(len(self.blocked()), 1)
+        self.apply()
+        self.assertEqual(self.settings()['defaultModel'], 'small')
+        self.assertEqual(self.receipt()['settings']['pi'], claim)
 
 
 if __name__ == '__main__':
