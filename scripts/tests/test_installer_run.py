@@ -504,6 +504,18 @@ class ChangedSincePlan(Folders):
         self.assertIn('~/.claude/skills/alpha/SKILL.md', self.refused(plan))
         self.assertEqual([], list(outside.iterdir()))
 
+    def test_empty_files_are_written_and_the_next_plan_is_empty(self):
+        self.mine.unlink()
+        (self.person / 'home').mkdir()
+        (self.person / 'home/.hushlogin').write_bytes(b'')
+        self.release('1.4.0', {'skills/alpha/__init__.py': ''})
+
+        self.apply()
+
+        for path in ('.hushlogin', '.claude/skills/alpha/__init__.py'):
+            self.assertEqual(b'', (self.home / path).read_bytes())
+        self.assertEqual([], self.records())
+
     def test_a_file_changed_between_two_writes_puts_everything_back(self):
         self.settings.write_text('{"theme": "dark"}')
         write = run.write_bytes

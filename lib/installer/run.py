@@ -94,7 +94,7 @@ def config_paths(declared, named, receipt):
 def written_by(records):
     """(the records that write a file, those that remove or restore one); an app's own commands are not among them."""
     return ([record for record in records
-             if record.action in ('place', 'settings', 'hooks', 'mcp') and record.data],
+             if record.action in ('place', 'settings', 'hooks', 'mcp') and not record.steps],
             [record for record in records if record.action == 'remove'])
 
 
