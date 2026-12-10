@@ -38,9 +38,9 @@ The facts below were checked on 2026-11-05 with Claude Code 2.1.318, Codex 0.166
      this listing is their check.
 3. **Release**: bump `version` in `.claude-plugin/plugin.json` and in `package.json` (the same
    number), merge, then run `claude plugin tag --push` from the plugin folder. Then edit the plugin's
-   `version` in the person's `config.json` and run `npx ai-dotfiles` in that folder (until the package
-   is on npm, `npx github:jasonsie/ai-dotfiles#v<version>`, the version `installer` names). Done when
-   the tag is on GitHub and `npx ai-dotfiles check` finds nothing to do.
+   `version` in the person's `config.json` and run
+   `npx github:jasonsie/ai-dotfiles#v<installer version in config.json>` in that folder. Done when the tag is on GitHub and the
+   same command with `check` finds nothing to do.
 
 ## Rules
 

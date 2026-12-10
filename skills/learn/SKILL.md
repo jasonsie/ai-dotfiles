@@ -40,9 +40,9 @@ Every lesson lands in exactly one of these four places:
 
 The **person's folder** is the folder they run `npx ai-dotfiles` in: it holds `config.json`, with
 `rules.md` beside it. When you do not know where it is, ask. A global rule edit there reaches the CLIs on the
-next run of the installer, so tell the person to run `npx ai-dotfiles` in that folder (until the package is on
-npm, `npx github:jasonsie/ai-dotfiles#v<version>`, the version `installer` names in `config.json`). A global
-skill there also needs an entry in `lib/installer/core.json` and in `package.json`'s `files`,
+next run of the installer, so tell the person to run
+`npx github:jasonsie/ai-dotfiles#v<installer version in config.json>` in that folder. A global
+skill in the ai-dotfiles repo also needs an entry in `lib/installer/core.json` and in `package.json`'s `files`,
 its name in `config.json`'s `features`, and a release of the installer.
 
 All four CLIs read the project's `AGENTS.md`; Codex, Pi and Antigravity read `.agents/skills/`,
@@ -84,8 +84,8 @@ Done when the person has said yes to one proposal.
   installer made, not a checkout). From it, run `ai-dotfiles worktree new docs/learn-<slug>`; edit in the
   worktree it prints, following that repo's `AGENTS.md`; commit, and run the `ship-pr` skill. Report the PR
   number: the person approves it like any other.
-- **Global, with no folder or checkout to reach** (a cloud session has neither): stop at the approved text,
-  and tell the person to bring it over from the Mac.
+- **Global, in a cloud session** (`CLAUDE_CODE_REMOTE=true`): the clones there are the session's own, so
+  stop at the approved text and give it to the person to apply on their machine.
 
 Done when the change is committed, the PR is open, or the person holds the global text.
 

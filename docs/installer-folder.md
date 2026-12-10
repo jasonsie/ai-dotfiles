@@ -21,7 +21,7 @@ npx ai-dotfiles check    fetch and plan; nothing written; exit 1 while the plan 
 npx ai-dotfiles pack     fetch everything into bundle.tgz, for a machine with no network; nothing installed
 ```
 
-The package is not on npm yet. Until it is, type `npx github:jasonsie/ai-dotfiles#v<version>` wherever this page
+The name `ai-dotfiles` is not registered on npm, so never type the bare form. Type `npx github:jasonsie/ai-dotfiles#v<version>` wherever this page
 says `npx ai-dotfiles`, the version being a release tag, such as `v0.1.3`.
 
 `init` uses the installer it came with and fetches nothing. Its `config.json` names the apps it finds (the
