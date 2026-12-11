@@ -307,6 +307,26 @@ class HoldBack(Folders):
         self.assertEqual(self.installed(), {'a': '1.0.0', 'b': '1.0.0', 'c': '1.0.0'})
         self.assertEqual(self.blocked().keys(), {'b', 'c'})
 
+    def test_a_hold_the_final_state_does_not_need_is_let_go(self):
+        self.release('clip', '2.2.1')
+        self.release('e', '1.0.0')
+        self.release('kit', '1.10.1', [{'name': 'clip', 'version': '^2'}, {'name': 'e', 'version': '^1'}])
+        self.name(('clip', '2.2.1'), ('e', '1.0.0'), ('kit', '1.10.1'))
+        self.apply()
+        self.release('clip', '3.0.0')
+        self.release('e', '2.0.0')
+        self.release('kit', '1.11.0', [{'name': 'e', 'version': '^1'}])
+        self.name(('clip', '3.0.0'), ('e', '2.0.0'), ('kit', '1.11.0'))
+        # kit 1.11.0 cannot go in with e 2.0.0, so kit 1.10.1 would hold clip too; once e is held, kit 1.11.0 goes in
+        self.assertEqual(self.blocked(), {'e': 'kit 1.11.0 is placed and needs e ^1; 2.0.0 not installed; '
+                                               '1.0.0 stays installed'})
+        self.apply()
+        self.assertEqual(self.installed(), {'clip': '3.0.0', 'e': '1.0.0', 'kit': '1.11.0'})
+        self.assertIn('version 3.0.0', self.skill('clip'))
+        self.assertEqual([(record.action, record.plugin, record.detail) for record in self.records()],
+                         [('blocked', 'e', 'kit 1.11.0 stays installed and needs e ^1; 2.0.0 not installed; '
+                                       '1.0.0 stays installed')])
+
 
 class Reach(Folders):
     """A dependent goes only where its dependency does; apps that take no plugin are not counted."""
@@ -318,9 +338,9 @@ class Reach(Folders):
                                     'skills/alpha/SKILL.md': SKILL_A})
         self.on_path('claude', 'codex', 'pi', 'herdr')
 
-    def name(self, apps, clip_apps, kit_apps=None):
+    def name(self, apps, clip_apps, kit_apps=None, clip='2.1.0'):
         self.write_config(apps=apps, plugins=[
-            {'name': 'clip', 'source': 'github:someone/clip', 'version': '2.1.0', 'apps': clip_apps},
+            {'name': 'clip', 'source': 'github:someone/clip', 'version': clip, 'apps': clip_apps},
             {'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1', **({'apps': kit_apps} if kit_apps else {})}])
 
     def blocked(self):
@@ -375,6 +395,20 @@ class Reach(Folders):
         self.apply()
         self.assertIn('needs clip, which does not go to Codex', self.blocked()['kit'])
         self.assertIn('kit', [plugin.name for plugin in run.needed(self.person)])
+
+    def test_a_pair_already_broken_holds_back_no_change_it_does_not_break_further(self):
+        self.broken_pair()
+        self.fetch('clip', '2.3.0', {'skills/clip/SKILL.md': SKILL_B.replace('beta', 'clip')})
+        self.name(['claude-code', 'codex'], ['claude-code'], clip='2.3.0')
+        self.assertEqual(self.blocked().keys(), {'kit'})
+        self.apply()
+        self.assertEqual(self.lock()['plugins']['clip']['version'], '2.3.0')
+
+    def test_a_pair_already_broken_still_holds_back_what_it_does_break(self):
+        self.broken_pair()
+        self.write_config(apps=['claude-code', 'codex'], plugins=[
+            {'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        self.assertEqual(self.blocked()['clip'], 'not removed: kit 1.3.1 stays installed and needs it')
 
     def test_a_dependency_in_the_lock_but_not_the_receipt_is_not_installed_here(self):
         self.name(['claude-code'], ['claude-code'])
