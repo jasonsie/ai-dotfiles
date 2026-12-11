@@ -176,6 +176,25 @@ class Command(Folders):
         self.assertRegex(err[0], r'^ai-dotfiles: pi mcp add .* failed: no such option$')
         self.assertEqual({}, tree(self.home, index=True))
 
+    def test_a_file_both_merged_and_rewritten_by_an_apps_command_is_put_back(self):
+        settings = self.home / '.gemini/settings.json'
+        settings.parent.mkdir(parents=True)
+        settings.write_text('{\n    "ui": {"hideBanner": true}\n}\n')
+        before = settings.read_bytes()
+        gemini = self.bin / 'gemini'  # rewrites the whole file, as the real one does, so remove reformats it
+        gemini.write_text(FAKE_APP.format(python=sys.executable, file='.gemini/settings.json', form='json'))
+        gemini.chmod(0o755)
+        (self.bin / 'pi').write_text('#!/bin/sh\nexit 2\n')
+        (self.bin / 'pi').chmod(0o755)
+        self.write_config(apps=['gemini', 'pi'], settings={'gemini': {'model': {'name': 'x'}}},
+                          mcp={'context7': {'command': 'npx'}})
+
+        with mock.patch.dict(os.environ, {'PATH': str(self.bin)}):
+            status, _, err = self.command('run')
+
+        self.assertEqual((1, 1), (status, len(err.splitlines())), err)
+        self.assertEqual(before, settings.read_bytes())
+
     def test_run_writes_what_the_run_called_directly_writes(self):
         self.command('run')
         written = self.state()

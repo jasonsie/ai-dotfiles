@@ -653,6 +653,7 @@ def apply(plan, ask=key_at_terminal):
             for record in places + removals if record.backup]
     undo, taken_back, core_undo = [], [], []
     running = None  # the app's command step under way
+    commanded = set()  # files an app's own command of this run rewrote: what it wrote there is not known
     plan.interrupted = 'stopped while putting back; not everything is as it was' + (
         f'; backups are in ~/{plan.backups}' if kept else '')  # stands only if the rollback is stopped too
     try:
@@ -680,6 +681,7 @@ def apply(plan, ask=key_at_terminal):
                 target.unlink(missing_ok=True)
                 remove_empty_folders(plan.home, target.parent, plan.app_paths)
         for record in commands:
+            commanded.add(plan.home / record.path)
             for step in record.steps:
                 running = step
                 run_command(plan, step.run)
@@ -699,7 +701,7 @@ def apply(plan, ask=key_at_terminal):
             stuck.append(f'`{" ".join(running.run)}` (stopped while it ran)')
         stuck += [' '.join(back) for back in reversed(taken_back) if not ran(plan, back)]
         stuck += dict.fromkeys(why for target, before, wrote in reversed(undo)
-                               if (why := put_back(plan.home, target, before, wrote)))
+                               if (why := put_back(plan.home, target, before, wrote, target in commanded)))
         for step in reversed(core_undo):
             step()
         if stuck:  # the backups may then hold the only copy of what was there
@@ -742,15 +744,16 @@ def ran(plan, command):
     return True
 
 
-def put_back(home, target, before, wrote):
+def put_back(home, target, before, wrote, commanded=False):
     """Return `target` to `before` ((bytes, mode), or None when it did not exist). A file that no longer holds what
-    this run wrote (`wrote`, as on_disk gives it) was saved by someone else and is left. '' when put back, else what
-    to tell the person."""
+    this run wrote (`wrote`, as on_disk gives it) was saved by someone else and is left, unless an app's command of
+    this run rewrote it too (`commanded`: Gemini keeps its settings and MCP servers in one file, and its `mcp remove`
+    reformats it). '' when put back, else what to tell the person."""
     shown = f'~/{target.relative_to(home).as_posix()}' if target.is_relative_to(home) else str(target)
     try:
         if (target.is_file() and contents(target) == before) or (before is None and on_disk(target) is None):
             return ''
-        if on_disk(target) != wrote:
+        if on_disk(target) != wrote and not commanded:
             return f'{shown} (changed during the run)'
         if before is None:
             target.unlink(missing_ok=True)
