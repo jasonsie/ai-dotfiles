@@ -112,6 +112,15 @@ class Command(Folders):
 
         self.assertEqual((130, ['stopped; nothing written']), (status, err.strip().splitlines()))
 
+    def test_ctrl_c_while_planning_says_nothing_was_written(self):
+        def planning(*args):
+            raise KeyboardInterrupt
+
+        with mock.patch.object(run, 'plan', planning):
+            status, _, err = self.command('run')
+
+        self.assertEqual((130, ['stopped; nothing written']), (status, err.strip().splitlines()))
+
     def test_ctrl_c_during_the_writes_says_they_are_put_back(self):
         status, err, first = self.interrupted_while_writing()
 
@@ -142,12 +151,14 @@ class Command(Folders):
             status, _, err = self.command('run')
         return status, err.strip().splitlines()
 
-    def interrupted_in_the_command(self, undo_fails=False):
+    def interrupted_in_the_command(self, undo_fails=False, before_it_writes=False):
         real = run.run_command
 
         def running(plan, command):
             if command[2] == 'remove' and undo_fails:
                 raise subprocess.CalledProcessError(1, command)
+            if command[2] == 'add' and before_it_writes:
+                raise KeyboardInterrupt  # the server is absent, so the undo `remove` fails too
             real(plan, command)
             if command[2] == 'add':
                 raise KeyboardInterrupt  # after the app wrote its file
@@ -155,12 +166,18 @@ class Command(Folders):
         fake = FAKE_APP.format(python=sys.executable, file='.pi/agent/mcp.json', form='json')
         status, err = self.run_with_pi(fake, running)
         calls = [json.loads(line)[2] for line in (self.home / '.calls').read_text().splitlines()]
-        return status, err, calls, (self.home / '.pi/agent/mcp.json').read_text()
+        return status, err, calls, self.home.joinpath('.pi/agent/mcp.json').read_text() if self.home.joinpath('.pi/agent/mcp.json').exists() else ''
 
     def test_ctrl_c_inside_an_apps_command_runs_its_undo(self):
         status, err, calls, held = self.interrupted_in_the_command()
 
         self.assertEqual((130, ['stopped; what was written is put back'], ['add', 'remove']), (status, err, calls))
+        self.assertNotIn('context7', held)
+
+    def test_ctrl_c_before_an_apps_command_wrote_leaves_nothing_stuck(self):
+        status, err, calls, held = self.interrupted_in_the_command(before_it_writes=True)
+
+        self.assertEqual((130, ['stopped; what was written is put back'], ['remove']), (status, err, calls))
         self.assertNotIn('context7', held)
 
     def test_ctrl_c_inside_an_apps_command_names_it_when_the_undo_fails(self):

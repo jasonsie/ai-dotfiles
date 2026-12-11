@@ -53,8 +53,12 @@ def print_notes(error):
 
 
 def run_command(args):
-    plan = run.plan(args.person, args.fetched, args.home)
-    print(run.render(plan))
+    try:
+        plan = run.plan(args.person, args.fetched, args.home)
+        print(run.render(plan))
+    except KeyboardInterrupt:
+        print('\nstopped; nothing written', file=sys.stderr)
+        return 130
     if not plan.records:
         return 0
     try:

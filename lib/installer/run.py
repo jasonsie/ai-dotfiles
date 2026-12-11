@@ -653,6 +653,8 @@ def apply(plan, ask=key_at_terminal):
             for record in places + removals if record.backup]
     undo, taken_back, core_undo = [], [], []
     running = None  # the app's command step under way
+    before_running = None  # what its file held before it ran
+    running_path = None
     commanded = set()  # files an app's own command of this run rewrote: what it wrote there is not known
     plan.interrupted = 'stopped while putting back; not everything is as it was' + (
         f'; backups are in ~/{plan.backups}' if kept else '')  # stands only if the rollback is stopped too
@@ -683,7 +685,8 @@ def apply(plan, ask=key_at_terminal):
         for record in commands:
             commanded.add(plan.home / record.path)
             for step in record.steps:
-                running = step
+                running, before_running = step, on_disk(plan.home / record.path)
+                running_path = plan.home / record.path
                 run_command(plan, step.run)
                 taken_back.append(step.undo)
                 running = None
@@ -697,7 +700,10 @@ def apply(plan, ask=key_at_terminal):
         # Every path and command is tried: one that cannot be put back must not keep the others from it.
         stuck = []
         # A command stopped by Ctrl-C may have written already; one that failed is taken to have written nothing.
-        if running and isinstance(error, KeyboardInterrupt) and not ran(plan, running.undo):
+        # Its undo may fail only because the command wrote nothing (the server is absent, or still there): then the
+        # file holding what it held before is not stuck. A file that cannot be read is taken as changed.
+        if (running and isinstance(error, KeyboardInterrupt) and not ran(plan, running.undo)
+                and not unchanged_file(running_path, before_running)):
             stuck.append(f'`{" ".join(running.run)}` (stopped while it ran)')
         stuck += [' '.join(back) for back in reversed(taken_back) if not ran(plan, back)]
         stuck += dict.fromkeys(why for target, before, wrote in reversed(undo)
@@ -734,6 +740,13 @@ def run_command(plan, command):
     """An app's own command, run against the planned home folder and PATH."""
     subprocess.run(command, env={**os.environ, 'HOME': str(plan.home), 'PATH': plan.search_path}, check=True,
                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+
+
+def unchanged_file(path, before):
+    try:
+        return on_disk(path) == before
+    except OSError:
+        return False
 
 
 def ran(plan, command):
