@@ -356,6 +356,37 @@ class Reach(Folders):
         self.apply()
         self.assertEqual(self.blocked().keys(), {'kit'})
 
+    def broken_pair(self):
+        """clip installed for Claude Code only and kit, which needs it, for Codex too: a state built before the reach
+        check (a narrowing now is held back instead), made here by narrowing clip's receipt entry."""
+        self.name(['claude-code', 'codex'], ['claude-code', 'codex'])
+        self.apply()
+        receipt_path = self.person / '.local/installed.json'
+        receipt = json.loads(receipt_path.read_text())
+        clip = receipt['plugins']['clip']
+        clip['reads'] = [[*read[:3], ['claude-code']] for read in clip['reads'] if 'claude-code' in read[3]]
+        receipt_path.write_text(json.dumps(receipt))
+        self.name(['claude-code', 'codex'], ['claude-code'])
+
+    def test_a_block_for_reach_persists_on_the_next_runs(self):
+        self.broken_pair()
+        self.assertIn('kit', [plugin.name for plugin in run.needed(self.person)])
+        self.assertIn('needs clip, which does not go to Codex', self.blocked()['kit'])
+        self.apply()
+        self.assertIn('needs clip, which does not go to Codex', self.blocked()['kit'])
+        self.assertIn('kit', [plugin.name for plugin in run.needed(self.person)])
+
+    def test_a_dependency_in_the_lock_but_not_the_receipt_is_not_installed_here(self):
+        self.name(['claude-code'], ['claude-code'])
+        self.apply()
+        receipt_path = self.person / '.local/installed.json'
+        receipt = json.loads(receipt_path.read_text())
+        del receipt['plugins']['clip']
+        receipt_path.write_text(json.dumps(receipt))
+        shutil.rmtree(self.fetched / 'clip')
+        self.assertIn('clip is not installed', self.blocked()['kit'])
+        self.assertNotIn('does not go to', self.blocked()['kit'])
+
 
 class ManifestName(Folders):
     """The plugin's manifest names it as config.json does, whatever its source."""
