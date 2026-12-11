@@ -139,6 +139,14 @@ Gemini CLI and Copilot CLI share one skill folder, so a dependency that goes to 
 dependency is not named or is out of range, or when a range cannot be read. A pre-release version meets a range only
 when the range names a pre-release of the same major.minor.patch, as in npm (`^1.3.2-sieener.0`).
 
+A change to a dependency that would leave a plugin already installed out of range is held back: a new version, a
+removal from `config.json`, fewer apps, or a move after the dependent. The dependency stays as installed, and the plan
+says so: `zkfy 1.10.1 stays installed and needs web-clipper ^2; 3.0.0 not installed; 2.2.1 stays installed`, or, for a
+removal, `not removed: zkfy 1.10.1 stays installed and needs it`. A held removal is the one exception to "the machine
+follows the folder": its files stay. It stays held, and the plan shows it on every run, until `config.json` changes: the
+dependent moves to a version that accepts the change, or leaves. A dependency not installed before has nothing to hold.
+Planning again after a hold re-runs the pipe and the security check.
+
 A plugin is also blocked when its manifest names it other than `name` does: the `name` of `.claude-plugin/plugin.json`,
 else of `package.json` without its `@scope/`. With neither, nothing is checked. This holds for every source.
 

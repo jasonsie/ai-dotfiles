@@ -110,10 +110,9 @@ class Dependencies(Folders):
         self.apply()
         self.name()
         self.assertIn('kit', [plugin.name for plugin in run.needed(self.person)])
-        self.assertIn('does not name it; 1.3.1 not installed; 1.3.1 stays installed', self.blocked()['kit'])
+        self.assertEqual(self.blocked(), {'clip': 'not removed: kit 1.3.1 stays installed and needs it'})
         self.apply()
-        self.assertIn('kit', self.blocked())
-        self.assertTrue(self.placed())
+        self.assertTrue(self.placed() and self.placed('clip'))
 
     def test_a_dependency_listed_at_or_after_the_plugin_blocks_it(self):
         self.depends({'name': 'clip', 'version': '^2.1'})
@@ -168,6 +167,145 @@ class Dependencies(Folders):
         self.apply()
         self.assertFalse(self.placed())
         self.assertTrue(self.placed('clip'))
+
+
+class HoldBack(Folders):
+    """A change to a dependency that would leave an installed plugin out of its range is held back."""
+
+    def setUp(self):
+        super().setUp()
+        self.on_path('claude', 'codex')
+
+    def release(self, name, version, needs=None):
+        manifest = {'name': name, **({'dependencies': needs} if needs else {})}
+        self.fetch(name, version, {'.claude-plugin/plugin.json': json.dumps(manifest),
+                                   f'skills/{name}/SKILL.md': SKILL_B.replace('beta', name) + f'\nversion {version}\n'})
+
+    def name(self, *plugins, apps=('claude-code',)):
+        """config.json's plugins in order, each (name, version) or (name, version, apps)."""
+        self.write_config(apps=apps, plugins=[
+            {'name': each[0], 'source': f'github:someone/{each[0]}', 'version': each[1],
+             **({'apps': each[2]} if len(each) > 2 else {})} for each in plugins])
+
+    def skill(self, name):
+        return (self.home / f'.claude/skills/{name}/SKILL.md').read_text()
+
+    def installed(self):
+        return {name: entry['version'] for name, entry in self.lock()['plugins'].items()}
+
+    def blocked(self):
+        return {record.plugin: record.detail for record in self.records() if record.action == 'blocked'}
+
+    def pair(self, spec='^2', clip='2.2.1'):
+        """clip and kit, which needs clip in `spec`, installed."""
+        self.release('clip', clip)
+        self.release('kit', '1.10.1', [{'name': 'clip', 'version': spec}])
+        self.name(('clip', clip), ('kit', '1.10.1'))
+        self.apply()
+        self.assertEqual(self.records(), [])
+
+    def held_and_stable(self, held):
+        """The plan holds `held` back, and applying it twice leaves the same plan and the same machine."""
+        for _ in range(2):
+            self.assertEqual(self.blocked(), held)
+            self.apply()
+            self.assertEqual(self.blocked(), held)
+
+    def test_a_version_out_of_range_is_held_back_up_or_down(self):
+        for spec, was, now in (('^2', '2.2.1', '3.0.0'), ('^2.2', '2.3.0', '2.1.0')):
+            with self.subTest(now=now):
+                self.setUp()
+                self.pair(spec, was)
+                self.release('clip', now)
+                self.name(('clip', now), ('kit', '1.10.1'))
+                self.held_and_stable({'clip': f'kit 1.10.1 stays installed and needs clip {spec}; '
+                                              f'{now} not installed; {was} stays installed'})
+                self.assertEqual(self.installed(), {'clip': was, 'kit': '1.10.1'})
+                self.assertIn(f'version {was}', self.skill('clip'))
+
+    def test_the_person_fixing_config_lets_the_change_through(self):
+        self.pair()
+        self.release('clip', '3.0.0')
+        self.name(('clip', '3.0.0'), ('kit', '1.10.1'))
+        self.apply()
+        self.release('kit', '1.11.0', [{'name': 'clip', 'version': '^3'}])
+        self.name(('clip', '3.0.0'), ('kit', '1.11.0'))
+        self.assertEqual(self.blocked(), {})
+        self.apply()
+        self.assertEqual(self.installed(), {'clip': '3.0.0', 'kit': '1.11.0'})
+        self.assertEqual(self.records(), [])
+
+    def test_a_dependent_upgraded_in_the_same_run_lets_the_change_through(self):
+        self.pair()
+        self.release('clip', '3.0.0')
+        self.release('kit', '1.11.0', [{'name': 'clip', 'version': '^3'}])
+        self.name(('clip', '3.0.0'), ('kit', '1.11.0'))
+        self.assertEqual(self.blocked(), {})
+        self.apply()
+        self.assertEqual(self.installed(), {'clip': '3.0.0', 'kit': '1.11.0'})
+        self.assertEqual(self.records(), [])
+
+    def test_a_removal_is_held_back_and_its_files_stay(self):
+        self.pair()
+        self.name(('kit', '1.10.1'))
+        self.held_and_stable({'clip': 'not removed: kit 1.10.1 stays installed and needs it'})
+        self.assertEqual(self.installed(), {'clip': '2.2.1', 'kit': '1.10.1'})
+        self.assertIn('version 2.2.1', self.skill('clip'))
+        self.assertNotIn('remove', {record.action for record in self.records()})
+
+    def test_dropping_the_dependent_too_removes_both(self):
+        self.pair()
+        self.name()
+        self.apply()
+        self.assertEqual(self.installed(), {})
+        self.assertFalse((self.home / '.claude/skills/clip').exists())
+
+    def test_a_dependency_narrowed_to_fewer_apps_is_held_back(self):
+        self.release('clip', '2.2.1')
+        self.release('kit', '1.10.1', ['clip'])
+        self.name(('clip', '2.2.1'), ('kit', '1.10.1'), apps=('claude-code', 'codex'))
+        self.apply()
+        self.name(('clip', '2.2.1', ['claude-code']), ('kit', '1.10.1'), apps=('claude-code', 'codex'))
+        self.held_and_stable({'clip': 'kit 1.10.1 stays installed and needs clip on Codex; '
+                                      '2.2.1 not installed; 2.2.1 stays installed'})
+        self.assertTrue((self.home / '.agents/skills/clip/SKILL.md').is_file())
+
+    def test_a_dependency_moved_after_its_dependent_with_a_new_version_is_held_back(self):
+        self.pair()
+        self.release('clip', '3.0.0')
+        self.name(('kit', '1.10.1'), ('clip', '3.0.0'))
+        self.assertIn('kit 1.10.1 stays installed and needs clip ^2', self.blocked()['clip'])
+        self.assertIn('lists after it', self.blocked()['kit'])
+        self.apply()
+        self.assertEqual(self.installed(), {'clip': '2.2.1', 'kit': '1.10.1'})
+
+    def test_a_dependency_only_moved_is_not_held(self):
+        self.pair()
+        self.name(('kit', '1.10.1'), ('clip', '2.2.1'))
+        self.assertNotIn('clip', self.blocked())
+
+    def test_a_new_dependency_has_nothing_to_hold(self):
+        self.release('clip', '3.0.0')
+        self.release('kit', '1.10.1', [{'name': 'clip', 'version': '^2'}])
+        self.name(('clip', '3.0.0'), ('kit', '1.10.1'))
+        self.assertEqual(self.blocked().keys(), {'kit'})
+        self.apply()
+        self.assertEqual(self.installed(), {'clip': '3.0.0'})
+
+    def test_a_chain_is_held_back_in_as_many_passes_as_it_takes_and_stops(self):
+        self.release('c', '1.0.0')
+        self.release('b', '1.0.0', [{'name': 'c', 'version': '^1'}])
+        self.release('a', '1.0.0', [{'name': 'b', 'version': '^1'}])
+        self.name(('c', '1.0.0'), ('b', '1.0.0'), ('a', '1.0.0'))
+        self.apply()
+        self.release('c', '2.0.0')
+        self.release('b', '2.0.0', [{'name': 'c', 'version': '^2'}])
+        self.name(('c', '2.0.0'), ('b', '2.0.0'), ('a', '1.0.0'))
+        # b would leave a, so b is held; b held leaves it needing c ^1, so c is held too
+        self.assertEqual(self.blocked().keys(), {'b', 'c'})
+        self.apply()
+        self.assertEqual(self.installed(), {'a': '1.0.0', 'b': '1.0.0', 'c': '1.0.0'})
+        self.assertEqual(self.blocked().keys(), {'b', 'c'})
 
 
 class Reach(Folders):
