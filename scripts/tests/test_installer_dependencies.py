@@ -205,11 +205,16 @@ class HoldBack(Folders):
         self.assertEqual(self.records(), [])
 
     def held_and_stable(self, held):
-        """The plan holds `held` back, and applying it twice leaves the same plan and the same machine."""
-        for _ in range(2):
-            self.assertEqual(self.blocked(), held)
-            self.apply()
-            self.assertEqual(self.blocked(), held)
+        """The plan holds `held` back; once applied, the plan is those holds alone, and applying it again changes
+        neither the plan, the lock nor the receipt."""
+        self.assertEqual(self.blocked(), held)
+        self.apply()
+        after = self.records()
+        self.assertEqual({(record.action, record.plugin, record.detail) for record in after},
+                         {('blocked', name, detail) for name, detail in held.items()})
+        lock, receipt = self.lock(), self.receipt()
+        self.apply()
+        self.assertEqual((self.records(), self.lock(), self.receipt()), (after, lock, receipt))
 
     def test_a_version_out_of_range_is_held_back_up_or_down(self):
         for spec, was, now in (('^2', '2.2.1', '3.0.0'), ('^2.2', '2.3.0', '2.1.0')):
@@ -309,10 +314,23 @@ class HoldBack(Folders):
         self.release('b', '2.0.0', [{'name': 'c', 'version': '^2'}])
         self.name(('c', '2.0.0'), ('b', '2.0.0'), ('a', '1.0.0'))
         # b would leave a, so b is held; b held leaves it needing c ^1, so c is held too
-        self.assertEqual(self.blocked().keys(), {'b', 'c'})
-        self.apply()
+        self.held_and_stable({'b': 'a 1.0.0 stays installed and needs b ^1; 2.0.0 not installed; 1.0.0 stays installed',
+                              'c': 'b 1.0.0 stays installed and needs c ^1; 2.0.0 not installed; 1.0.0 stays installed'})
         self.assertEqual(self.installed(), {'a': '1.0.0', 'b': '1.0.0', 'c': '1.0.0'})
-        self.assertEqual(self.blocked().keys(), {'b', 'c'})
+
+    def test_a_dependent_not_fetched_stays_and_holds_its_dependency(self):
+        self.pair()
+        self.release('clip', '3.0.0')
+        shutil.rmtree(self.fetched / 'kit')
+        self.name(('clip', '3.0.0'), ('kit', '1.11.0'))
+        self.assertEqual([(record.action, record.plugin, record.detail) for record in self.records()],
+                         [('blocked', 'clip', 'kit 1.10.1 stays installed and needs clip ^2; 3.0.0 not installed; '
+                                              '2.2.1 stays installed'),
+                          ('not fetched', 'kit', '1.11.0 is not among the fetched items; 1.10.1 stays installed')])
+        lock, receipt = self.lock(), self.receipt()
+        self.apply()
+        self.assertEqual((self.lock(), self.receipt()), (lock, receipt))
+        self.assertIn('version 2.2.1', self.skill('clip'))
 
     def test_a_hold_the_final_state_does_not_need_is_let_go(self):
         self.release('clip', '2.2.1')
@@ -330,9 +348,8 @@ class HoldBack(Folders):
         self.apply()
         self.assertEqual(self.installed(), {'clip': '3.0.0', 'e': '1.0.0', 'kit': '1.11.0'})
         self.assertIn('version 3.0.0', self.skill('clip'))
-        self.assertEqual([(record.action, record.plugin, record.detail) for record in self.records()],
-                         [('blocked', 'e', 'kit 1.11.0 stays installed and needs e ^1; 2.0.0 not installed; '
-                                       '1.0.0 stays installed')])
+        self.held_and_stable({'e': 'kit 1.11.0 stays installed and needs e ^1; 2.0.0 not installed; '
+                                   '1.0.0 stays installed'})
 
 
 class Reach(Folders):
