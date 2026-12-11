@@ -580,7 +580,7 @@ def reserved_paths(declared, home, person):
     for itself, and the person's folder when it sits under the home folder.
     """
     own = "the installer's own"
-    reserved = {STATE: own, core.SHARE: own, core.COMMAND: own, **dict.fromkeys(core.COMMANDS, own)}
+    reserved = {STATE: own, core.SHARE: own, core.COMMAND: own, core.DOOR_PYTHON: own, **dict.fromkeys(core.COMMANDS, own)}
     for app in declared.values():
         held = (app.mcp, app.hooks, app.extensions)
         for path in [where.path for where in app.reads] + [each.path for each in held if each]:

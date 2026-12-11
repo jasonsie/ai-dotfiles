@@ -24,8 +24,9 @@ class Record:
     """One change the run will make, or one finding. `action` is place (a file), lock (an entry of the lock),
     receipt, remove (a file config.json no longer names: deleted, or restored from `restore`), left (a path the
     receipt lists that is no longer a file the installer wrote, dropped from the receipt and not touched), blocked (a
-    plugin skipped, `detail` says why), not fetched (a plugin named and not among the fetched items), check (what
-    the security check shows, blocking nothing), step (a pipe step of the person's, or the check left out),
+    plugin skipped, or a file or path left as it is; `detail` says why), not
+    fetched (a plugin named and not among the fetched items), check (what the security check or the core shows,
+    blocking nothing), step (a pipe step of the person's, or the check left out),
     skipped (a kind an app cannot load), shadowed (a plugin's item another holds the name of), not carried (a part
     of a plugin the adapter leaves), settings (an app's settings file, its keys merged), mcp (an app's MCP servers,
     through its commands or its file), core (the core's folder), link (a link into it) or hooks (an app's hook

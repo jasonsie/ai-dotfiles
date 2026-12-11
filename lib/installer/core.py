@@ -24,6 +24,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sys
 
 import adapters
 import features as declared_features
@@ -38,6 +39,7 @@ SOURCE = Path(__file__).resolve().parents[2]  # the installer's own checkout or 
 SHARE = '.local/share/ai-dotfiles'
 COMMAND = hook_entries.DOOR.removeprefix('~/')
 BIN = COMMAND.rpartition('/')[0]
+DOOR_PYTHON = '.local/state/ai-dotfiles/python3'  # scripts/ai-dotfiles starts the door with it
 # Every command a feature can declare, by its path from the home folder: the installer's paths even while unnamed.
 COMMANDS = {f'{BIN}/{name}': target for feature in CORE['features'].values()
             for name, target in feature.get('commands', {}).items()}
@@ -96,6 +98,10 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
                for command, target in CORE['features'][name].get('commands', {}).items()}
     chosen = [feature for feature in declared_features.find(source) if feature.name in names]
     wanted |= extension_links(named, names, chosen, folder)
+    findings = []
+    if any(feature.wants for feature in chosen):
+        target, findings = door_python(home, before.get('links', {}))
+        wanted |= {DOOR_PYTHON: target} if target else {}
     links, link_records = link_changes(home, wanted, before.get('links', {}), set(skill_md))
     records += link_records
     settings = {app.id: keys for app in named for feature, keys in app.feature_settings.items() if feature in names}
@@ -103,8 +109,49 @@ def plan(home, config, apps, named, receipt, source=SOURCE):
     entry = {'features': sorted(names), 'folder': folder, 'checksum': checksum,
              'links': {path: target for path, target in wanted.items() if path not in left}} if names else None
     change = Change(source, folder, copies, left_out, links, retired) if records else None
-    return CorePlan(records, entry, change, settings, chosen, frozenset(skill_md),
+    return CorePlan(records + findings, entry, change, settings, chosen, frozenset(skill_md),
                     {path: file for path, (_, file) in skill_md.items() if path not in left})
+
+
+def door_python(home, before):
+    """(the target wanted for the door's Python link, or None; what to say when it cannot be made).
+
+    A hook runs on every tool call, and python3 in a session's folder may be a pyenv shim: slow, and picking a
+    project's own Python. So the link names the interpreter running this.
+    """
+    link = home / DOOR_PYTHON
+    if link.exists() and not link.is_symlink():
+        return None, [Record('blocked', DOOR_PYTHON, 'core', f'~/{DOOR_PYTHON}: not a link; the door\'s Python is '
+                             'not set')]
+    current = os.readlink(link) if link.is_symlink() else ''
+    python = door_python_target()
+    why = refusal(python)
+    if why:
+        kept = before.get(DOOR_PYTHON)
+        detail = f'~/{DOOR_PYTHON}: not {"changed" if current else "linked"}, since {why}'
+        return kept if kept and current == str(home / kept) else None, [Record('check', DOOR_PYTHON, 'core', detail)]
+    # Another name for the same interpreter stays as it is.
+    if os.path.isabs(current) and os.path.realpath(current) == os.path.realpath(python):
+        return current, []
+    return python, []
+
+
+def door_python_target():
+    """The path to link: the one Python reports, since resolving it can name a folder an upgrade deletes (Homebrew's
+    Cellar). A venv's goes with the venv, so there it is the base's."""
+    if not sys.executable or sys.prefix == sys.base_prefix:
+        return sys.executable
+    base = Path(sys.base_prefix, 'bin', 'python%d.%d' % sys.version_info[:2])
+    return str(base) if os.access(base, os.X_OK) else os.path.realpath(sys.executable)
+
+
+def refusal(python):
+    """Why `python` is not to be linked, or ''."""
+    if not python:
+        return 'Python does not name its own file'
+    if any('shims' in Path(each).parts for each in (python, os.path.realpath(python))):
+        return f'{python} is a shim'
+    return f'{python} is older than 3.11' if sys.version_info < (3, 11) else ''
 
 
 def extension_links(named, names, chosen, folder):
@@ -164,11 +211,12 @@ def link_changes(home, wanted, before, skills=frozenset()):
         if current.is_symlink() and os.readlink(current) == str(home / target):
             continue
         occupied = current.exists() or current.is_symlink()
-        if occupied and not (current.is_symlink() and path in before):
+        if occupied and not (current.is_symlink() and (path in before or path == DOOR_PYTHON)):
             records.append(Record('left', path, 'core', f"not the installer's; the core's link to ~/{target} not made"))
             continue
         links[path] = target
-        detail = f'-> ~/{target}' + (' (a core skill)' if path in skills else '')
+        shown = target if os.path.isabs(target) else f'~/{target}'
+        detail = f'-> {shown}' + (' (a core skill)' if path in skills else '')
         records.append(Record('link', path, 'core', detail))
     for path, target in before.items():
         current = home / path
