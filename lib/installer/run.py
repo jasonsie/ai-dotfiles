@@ -221,7 +221,7 @@ def existing(config, lock, receipt, plugin_reads, signature):
     """
     if sorted(config.features) != receipt.get('core', {}).get('features', []):
         return []
-    found = []
+    found, names = [], [plugin.name for plugin in config.plugins]
     for index, plugin in enumerate(config.plugins):
         was = receipt['plugins'].get(plugin.name, {})
         wanted = {'version': plugin.version, 'checksum': was.get('checksum'), 'adapter': ADAPTER_REVISION,
@@ -229,7 +229,8 @@ def existing(config, lock, receipt, plugin_reads, signature):
         as_installed = {key: was.get(key) for key in wanted}
         as_locked = {key: lock['plugins'].get(plugin.name, {}).get(key) for key in ('version', 'checksum', 'adapter')}
         if as_installed != wanted or as_locked != {key: wanted[key] for key in as_locked} \
-                or requires.unmet(was.get('requires', []), config.plugins):
+                or requires.unmet(was.get('requires', []), names, index,
+                                  {each.name: each.version for each in config.plugins[:index]}):
             break
         found.append(plugin.name)
     return found
@@ -338,7 +339,8 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         was = receipt['plugins'].get(plugin.name)
         version = was and (was.get('version') or lock['plugins'].get(plugin.name, {}).get('version'))
         return f'{version} stays installed' if version else 'nothing installed here'
-    for plugin in config.plugins:
+    names = [each.name for each in config.plugins]
+    for index, plugin in enumerate(config.plugins):
         locked = lock['plugins'].get(plugin.name)
         if plugin.name in existing_names:
             keep_installed(plugin)
@@ -377,7 +379,9 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 blocks = [str(error)]
         needs = []
         if not blocks:
-            needs, blocks = requires.check(copy, config.plugins)
+            installed = {name: new_lock['plugins'][name]['version']
+                         for name in names[:index] if name in new_lock['plugins']}
+            needs, blocks = requires.check(copy, names, index, installed)
         if blocks:
             checks.append(Record('blocked', plugin.name, plugin.name,
                                  '; '.join([*blocks, f'{plugin.version} not installed', still_installed(plugin)])))
@@ -394,7 +398,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
             checks += findings(plugin.name, copy, [app for app in named if app.id in config.plugin_apps(plugin)],
                                held)
         files, items = {}, []
-        after = [each.name for each in config.plugins[:config.plugins.index(plugin)]]
+        after = names[:index]
         # A folder several apps read (~/.agents/skills) is still read by all; the receipt names only the plugin's
         # own.
         mine = own_reads(config, plugin, plugin_reads)

@@ -87,22 +87,27 @@ def declared(item):
     return found, unreadable
 
 
-def check(item, plugins):
-    """(what the plugin in `item` requires, why it is blocked) against `plugins`, the entries config.json names."""
+def check(item, names, index, installed):
+    """(what the plugin in `item` requires, why it is blocked) for the plugin at `index` of `names`, config.json's
+    plugins in order, against `installed`, {name: version} of the plugins before it as they are after this run."""
     requires, unreadable = declared(item)
-    return requires, unreadable + unmet(requires, plugins)
+    return requires, unreadable + unmet(requires, names, index, installed)
 
 
-def unmet(requires, plugins):
-    """Why each of `requires` is not met by `plugins`, the entries config.json names."""
-    named = {plugin.name: plugin.version for plugin in plugins}
+def unmet(requires, names, index, installed):
+    """Why each of `requires` is not met by the plugins before `names[index]`, as `installed` has them. One
+    listed at or after the plugin is not met, which also rules out a cycle."""
     reasons = []
     for name, spec in requires:
         needs = f'needs {name}' + ('' if spec is None else f' {spec}')
         if spec is not None and not readable(spec):
             reasons.append(f'{needs}: a range the installer cannot read ({FORMS})')
-        elif name not in named:
+        elif name not in names:
             reasons.append(f'{needs}; config.json does not name it')
-        elif spec is not None and not satisfies(named[name], spec):
-            reasons.append(f'{needs}; config.json names {named[name]}')
+        elif name in names[index:]:
+            reasons.append(f'{needs}, which config.json lists after it; list {name} first')
+        elif name not in installed:
+            reasons.append(f'{needs}; {name} is not installed')
+        elif spec is not None and not satisfies(installed[name], spec):
+            reasons.append(f'{needs}; {installed[name]} is installed')
     return reasons
