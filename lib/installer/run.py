@@ -265,11 +265,11 @@ def needed(person):
     return [plugin for plugin in config.plugins if plugin.name not in skipped]
 
 
-def findings(plugin, item, named, held):
+def findings(plugin, item, named, parts):
     """The skipped record for each kind an app cannot load, and a not-carried record for each part left."""
     skipped = [Record('skipped', app.id, plugin, f'{app.name} loads no {adapt.KIND_NAMES[kind]}')
                for app in named if app.takes_plugins
-               for kind in adapt.FORMATS if held[kind] and kind not in {where.kind for where in app.reads}]
+               for kind in adapt.FORMATS if parts[kind] and kind not in {where.kind for where in app.reads}]
     return skipped + [Record('not carried', plugin, plugin, line) for line in adapt.not_carried(item)]
 
 
@@ -340,20 +340,23 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
 
     A change to a dependency that would take from a plugin installed after the run what it needs is held back: the
     plan is made again with it held, and again without each hold the result no longer needs, until it settles. A
-    name let go once and needed again stays held, so this stops within three passes per plugin."""
-    held, let_go, kept_held = frozenset(), set(), set()
+    name let go once and needed again stays held, with the reasons of the last pass that needed it: each name is
+    added at most twice and let go at most once, so this stops within 3n+1 passes, n the plugins in both the lock and
+    the receipt (only those can be held)."""
+    held, let_go, kept_held = {}, set(), set()
     while True:
         result, holds = one_pass(person, fetched, home, path, source, held)
-        more, needless = holds.keys() - held, held - holds.keys() - kept_held
+        more, needless = holds.keys() - held.keys(), held.keys() - holds.keys() - kept_held
         if not more and not needless:
             return result
         kept_held |= more & let_go
         let_go |= needless
-        held = frozenset((held | more) - needless)
+        held = {name: holds.get(name) or held[name] for name in (held.keys() | more) - needless}
 
 
 def one_pass(person, fetched, home, path, source, held):
-    """(the plan with the changes of `held` held back, strands() of its result)."""
+    """(the plan with the changes of `held` held back, strands() of its result). `held` is {name: [(who, what it
+    needs)] of the last pass that needed it}, said when this pass's result no longer needs it."""
     declared = apps.declared()
     local = cloud.local_only(source)
     config, cloud_features = cloud.narrowed(read_config(person, tuple(declared)), local, core.CORE['features'])
@@ -421,14 +424,17 @@ def one_pass(person, fetched, home, path, source, held):
     names = [each.name for each in config.plugins]
     placed_here = set()
     held_at = {}  # {held plugin: (its record's index in checks, the rest of its detail)}: why is known once all placed
-    for name in sorted(held - set(names)):  # config.json no longer names it, but a plugin installed needs it
+    for name in sorted(held.keys() - set(names)):  # config.json no longer names it, but a plugin installed needs it
         keep_named(name)
         held_at[name] = len(checks), None
         checks.append(Record('blocked', name, name))
     for index, plugin in enumerate(config.plugins):
         locked = lock['plugins'].get(plugin.name)
         if plugin.name in held and plugin.name not in existing_names:
-            held_at[plugin.name] = len(checks), [f'{plugin.version} not installed', still_installed(plugin)]
+            # Held at the version installed, it is only fewer apps that wait.
+            waits = 'the narrower apps not applied' if locked and locked['version'] == plugin.version \
+                else f'{plugin.version} not installed'
+            held_at[plugin.name] = len(checks), [waits, still_installed(plugin)]
             checks.append(Record('blocked', plugin.name, plugin.name))
             keep_installed(plugin)
             continue
@@ -470,7 +476,7 @@ def one_pass(person, fetched, home, path, source, held):
         needs = []
         if not blocks:
             # A held plugin config.json no longer names counts as listed first: it stays installed before the rest.
-            order = [*sorted(held - set(names)), *names]
+            order = [*sorted(held.keys() - set(names)), *names]
             before = order[:len(order) - len(names) + index]
             installed = {name: new_lock['plugins'][name]['version'] for name in before
                          if name in new_lock['plugins'] and name in new_receipt['plugins']}
@@ -530,7 +536,7 @@ def one_pass(person, fetched, home, path, source, held):
     holds = strands(config, lock, receipt, new_lock, new_receipt, plugin_reads, declared, held, placed_here)
     for name, (at, rest) in held_at.items():
         # Only a hold let go once and needed again can be left without a plugin needing it now.
-        reasons = holds.get(name, [('a plugin installed', 'it as it is')])
+        reasons = holds.get(name) or held[name]
         checks[at] = replace(checks[at], detail='not removed: ' + '; '.join(f'{who} and needs it' for who, _ in reasons)
                              if rest is None else '; '.join([*(f'{who} and needs {wants}' for who, wants in reasons),
                                                              *rest]))

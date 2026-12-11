@@ -279,7 +279,7 @@ class HoldBack(Folders):
         self.apply()
         self.name(('clip', '2.2.1', ['claude-code']), ('kit', '1.10.1'), apps=('claude-code', 'codex'))
         self.held_and_stable({'clip': 'kit 1.10.1 stays installed and needs clip on Codex; '
-                                      '2.2.1 not installed; 2.2.1 stays installed'})
+                                      'the narrower apps not applied; 2.2.1 stays installed'})
         self.assertTrue((self.home / '.agents/skills/clip/SKILL.md').is_file())
 
     def test_a_dependency_moved_after_its_dependent_with_a_new_version_is_held_back(self):
@@ -350,6 +350,26 @@ class HoldBack(Folders):
         self.assertIn('version 3.0.0', self.skill('clip'))
         self.held_and_stable({'e': 'kit 1.11.0 stays installed and needs e ^1; 2.0.0 not installed; '
                                    '1.0.0 stays installed'})
+
+    def test_a_hold_let_go_and_needed_again_keeps_its_last_reason_and_settles_over_two_runs(self):
+        self.release('x', '1.0.0')
+        self.release('z', '1.0.0')
+        self.release('r', '1.0.0', [{'name': 'x', 'version': '^1'}])
+        self.name(('x', '1.0.0'), ('z', '1.0.0'), ('r', '1.0.0'))
+        self.apply()
+        self.release('x', '2.0.0')
+        self.release('z', '2.0.0', [{'name': 'x', 'version': '^2'}])
+        self.release('r', '2.0.0', [{'name': 'z', 'version': '^1'}])
+        self.name(('x', '2.0.0'), ('z', '2.0.0'), ('r', '2.0.0'))
+        # x moving blocks r 2.0.0, so r 1.0.0 holds x; x held blocks z 2.0.0, which lets r 2.0.0 in, needing no x
+        self.assertEqual(self.blocked(), {
+            'x': 'r 1.0.0 stays installed and needs x ^1; 2.0.0 not installed; 1.0.0 stays installed',
+            'z': 'needs x ^2; 1.0.0 is installed; 2.0.0 not installed; 1.0.0 stays installed'})
+        self.apply()
+        self.assertEqual(self.installed(), {'x': '1.0.0', 'z': '1.0.0', 'r': '2.0.0'})
+        self.held_and_stable({'z': 'r 2.0.0 stays installed and needs z ^1; 2.0.0 not installed; '
+                                   '1.0.0 stays installed'})
+        self.assertEqual(self.installed(), {'x': '2.0.0', 'z': '1.0.0', 'r': '2.0.0'})
 
 
 class Reach(Folders):

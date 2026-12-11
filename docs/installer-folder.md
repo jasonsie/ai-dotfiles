@@ -149,8 +149,11 @@ zkfy 1.10.1 stays installed and needs it`. A hold the plan's own result no longe
 version that does not need it) is let go. A held removal is the one exception to "the machine follows the folder": its
 files stay, and the plugins after it are not fetched again for it. It stays held, and the plan shows it on every run,
 until `config.json` changes: the dependent moves to a version that accepts the change, or leaves. A dependency not
-installed before has nothing to hold. Planning again after a hold re-runs the pipe and the security check. A held new
-version is fetched on every run while it is held, with the plugins after it.
+installed before has nothing to hold. Planning again after a hold re-runs the pipe and the security check. A held
+change of a dependency `config.json` still names, a new version or the same version for fewer apps (`the narrower apps
+not applied`), is fetched on every run while it is held, with the plugins after it. A hold let go and needed again
+keeps the reason of the last pass that needed it; in that rare case the plan settles over two runs, the second
+holding what the first one's result needs.
 
 A plugin is also blocked when its manifest names it other than `name` does: the `name` of `.claude-plugin/plugin.json`,
 else of `package.json` without its `@scope/`. With neither, nothing is checked. This holds for every source.
