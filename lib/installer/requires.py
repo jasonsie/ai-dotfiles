@@ -111,3 +111,14 @@ def unmet(requires, names, index, installed):
         elif spec is not None and not satisfies(installed[name], spec):
             reasons.append(f'{needs}; {installed[name]} is installed')
     return reasons
+
+
+def unreached(requires, reach, apps):
+    """Why each of `requires` that is installed does not go to every app of `apps`, {id: name}; `reach` is {name: ids
+    of the apps its folders are read by}, as installed after this run."""
+    reasons = []
+    for name, _ in requires:
+        gone = [label for app, label in apps.items() if name in reach and app not in reach[name]]
+        if gone:
+            reasons.append(f'needs {name}, which does not go to {", ".join(gone)}')
+    return reasons

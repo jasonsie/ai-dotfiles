@@ -189,6 +189,13 @@ def own_reads(config, plugin, plugin_reads):
     return {where: owners for where, owners in narrowed.items() if owners}
 
 
+def reach(entry, plugin_reads):
+    """The ids of every app that reads a folder the plugin of this receipt entry was placed for: an app sharing the
+    folder reads it too, whether or not the plugin names it."""
+    placed = {tuple(read[:3]) for read in entry.get('reads', [])}
+    return {app for where, owners in plugin_reads.items() if tuple(where) in placed for app in owners}
+
+
 def placed_for(plugin_reads):
     """The folders a plugin was adapted for and the apps reading each, as the receipt keeps them."""
     return sorted([*where, sorted(owners)] for where, owners in plugin_reads.items())
@@ -382,6 +389,9 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
             installed = {name: new_lock['plugins'][name]['version']
                          for name in names[:index] if name in new_lock['plugins']}
             needs, blocks = requires.check(copy, names, index, installed)
+            going = {app: declared[app].name for app in config.plugin_apps(plugin) if declared[app].takes_plugins}
+            blocks += requires.unreached(needs, {name: reach(new_receipt['plugins'].get(name, {}), plugin_reads)
+                                                 for name in installed}, going)
         if blocks:
             checks.append(Record('blocked', plugin.name, plugin.name,
                                  '; '.join([*blocks, f'{plugin.version} not installed', still_installed(plugin)])))

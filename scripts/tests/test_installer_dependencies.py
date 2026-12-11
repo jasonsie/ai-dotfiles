@@ -170,5 +170,54 @@ class Dependencies(Folders):
         self.assertTrue(self.placed('clip'))
 
 
+class Reach(Folders):
+    """A dependent goes only where its dependency does; apps that take no plugin are not counted."""
+
+    def setUp(self):
+        super().setUp()
+        self.fetch('clip', '2.1.0', {'skills/clip/SKILL.md': SKILL_B.replace('beta', 'clip')})
+        self.fetch('kit', '1.3.1', {'.claude-plugin/plugin.json': json.dumps({'name': 'kit', 'dependencies': ['clip']}),
+                                    'skills/alpha/SKILL.md': SKILL_A})
+        self.on_path('claude', 'codex', 'pi', 'herdr')
+
+    def name(self, apps, clip_apps, kit_apps=None):
+        self.write_config(apps=apps, plugins=[
+            {'name': 'clip', 'source': 'github:someone/clip', 'version': '2.1.0', 'apps': clip_apps},
+            {'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1', **({'apps': kit_apps} if kit_apps else {})}])
+
+    def blocked(self):
+        return {record.plugin: record.detail for record in self.records() if record.action == 'blocked'}
+
+    def test_a_dependent_going_to_an_app_its_dependency_does_not_is_blocked(self):
+        self.name(['claude-code', 'codex'], ['claude-code'])
+        self.assertIn('needs clip, which does not go to Codex', self.blocked()['kit'])
+        self.apply()
+        self.assertFalse((self.home / '.agents/skills/alpha/SKILL.md').exists())
+        self.assertEqual(self.blocked().keys(), {'kit'})
+
+    def test_a_folder_codex_shares_with_pi_reaches_pi_too(self):
+        self.name(['claude-code', 'codex', 'pi'], ['codex'], ['pi'])
+        self.assertEqual(self.blocked(), {})
+        self.apply()
+        self.assertTrue((self.home / '.agents/skills/alpha/SKILL.md').is_file())
+        self.assertEqual(self.records(), [])
+
+    def test_an_app_that_takes_no_plugin_is_not_counted(self):
+        self.name(['claude-code', 'herdr'], ['claude-code'])
+        self.assertEqual(self.blocked(), {})
+        self.apply()
+        self.assertTrue((self.home / '.claude/skills/alpha/SKILL.md').is_file())
+        self.assertEqual(self.records(), [])
+
+    def test_a_dependency_kept_at_fewer_apps_counts_at_those(self):
+        self.name(['claude-code', 'codex'], ['claude-code'], ['claude-code'])
+        self.apply()
+        self.name(['claude-code', 'codex'], ['claude-code', 'codex'], ['codex'])
+        shutil.rmtree(self.fetched / 'clip')
+        self.assertIn('needs clip, which does not go to Codex', self.blocked()['kit'])
+        self.apply()
+        self.assertEqual(self.blocked().keys(), {'kit'})
+
+
 if __name__ == '__main__':
     unittest.main()
