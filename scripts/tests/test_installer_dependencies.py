@@ -253,6 +253,13 @@ class HoldBack(Folders):
         self.assertIn('version 2.2.1', self.skill('clip'))
         self.assertNotIn('remove', {record.action for record in self.records()})
 
+    def test_a_held_removal_fetches_nothing_on_the_next_run(self):
+        self.pair()
+        self.name(('kit', '1.10.1'))
+        self.apply()
+        self.assertEqual(run.needed(self.person), [])
+        self.assertEqual(self.blocked(), {'clip': 'not removed: kit 1.10.1 stays installed and needs it'})
+
     def test_dropping_the_dependent_too_removes_both(self):
         self.pair()
         self.name()

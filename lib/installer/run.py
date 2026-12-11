@@ -225,22 +225,29 @@ def existing(config, lock, receipt, plugin_reads, signature, declared):
     core's features are the same. Each before it must exist too, so a name an earlier plugin takes up or gives up
     (D28) always reaches the later ones; one blocked or not fetched makes every later one needed until it installs.
     One whose recorded dependencies no longer meet config.json (name, order, version) or no longer go to each of its
-    apps does not exist, so the plan blocks it.
+    apps does not exist, so the plan blocks it. A dependency installed that config.json no longer names counts as
+    listed first, at its lock's version and its receipt's apps: the plan holds it back while a plugin needs it, as
+    plan() orders a held one.
     """
     if sorted(config.features) != receipt.get('core', {}).get('features', []):
         return []
     found, names = [], [plugin.name for plugin in config.plugins]
+    unnamed = sorted(name for name in lock['plugins'] if name in receipt['plugins'] and name not in names)
+    order = [*unnamed, *names]
     for index, plugin in enumerate(config.plugins):
+        before = order[:len(unnamed) + index]
         was = receipt['plugins'].get(plugin.name, {})
         wanted = {'version': plugin.version, 'checksum': was.get('checksum'), 'adapter': ADAPTER_REVISION,
-                  'reads': placed_for(own_reads(config, plugin, plugin_reads)), 'after': [each.name for each in config.plugins[:index]], 'pipe': signature}
+                  'reads': placed_for(own_reads(config, plugin, plugin_reads)), 'after': names[:index],
+                  'pipe': signature}
         as_installed = {key: was.get(key) for key in wanted}
         as_locked = {key: lock['plugins'].get(plugin.name, {}).get(key) for key in ('version', 'checksum', 'adapter')}
         if as_installed != wanted or as_locked != {key: wanted[key] for key in as_locked} \
-                or requires.unmet(was.get('requires', []), names, index,
-                                  {each.name: each.version for each in config.plugins[:index]}) \
+                or requires.unmet(was.get('requires', []), order, len(before),
+                                  {**{name: lock['plugins'][name]['version'] for name in unnamed},
+                                   **{each.name: each.version for each in config.plugins[:index]}}) \
                 or requires.unreached(was.get('requires', []),
-                                      {name: reach(receipt['plugins'].get(name, {}), plugin_reads) for name in names[:index]},
+                                      {name: reach(receipt['plugins'].get(name, {}), plugin_reads) for name in before},
                                       {app: declared[app].name for app in config.plugin_apps(plugin) if declared[app].takes_plugins}):
             break
         found.append(plugin.name)
