@@ -219,5 +219,58 @@ class Reach(Folders):
         self.assertEqual(self.blocked().keys(), {'kit'})
 
 
+class ManifestName(Folders):
+    """The plugin's manifest names it as config.json does, whatever its source."""
+
+    def entry(self, **fields):
+        self.write_config(plugins=[{'name': 'zkfy', 'source': 'github:someone/zkfy', 'version': '1.8.1', **fields}])
+
+    def manifests(self, plugin_json=None, package_json=None):
+        folder = self.fetched / 'zkfy'
+        shutil.rmtree(folder, ignore_errors=True)
+        self.fetch('zkfy', '1.8.1', {'skills/alpha/SKILL.md': SKILL_A})
+        package_json = {'version': '1.8.1', **(package_json or {})}
+        (folder / 'package.json').unlink()
+        for path, data in (('.claude-plugin/plugin.json', plugin_json), ('package.json', package_json)):
+            if data is not None:
+                (folder / path).parent.mkdir(exist_ok=True)
+                (folder / path).write_text(json.dumps(data))
+
+    def blocked(self):
+        return {record.plugin: record.detail for record in self.records() if record.action == 'blocked'}
+
+    def test_a_different_name_blocks_for_every_kind_of_source(self):
+        for fields in ({'tag': 'zkfy-release-1'}, {'source': 'file:../zkfy'}, {'source': 'zkfy-plugin'}):
+            with self.subTest(fields=fields):
+                self.entry(**fields)
+                self.manifests({'name': 'zkfy2'})
+                self.assertEqual(self.blocked(), {'zkfy': 'its manifest names it zkfy2; config.json calls it zkfy; '
+                                                          '1.8.1 not installed; nothing installed here'})
+                self.apply()
+                self.assertFalse((self.home / '.claude/skills/alpha/SKILL.md').exists())
+
+    def test_package_json_names_it_when_the_plugin_manifest_does_not_without_its_scope(self):
+        self.entry()
+        self.manifests(None, {'name': '@someone/zkfy2'})
+        self.assertIn('its manifest names it zkfy2', self.blocked()['zkfy'])
+        self.manifests({'version': '1'}, {'name': '@someone/zkfy'})
+        self.assertEqual(self.blocked(), {})
+        self.apply()
+        self.assertEqual(self.records(), [])
+
+    def test_the_plugin_manifest_wins_over_package_json(self):
+        self.entry()
+        self.manifests({'name': 'zkfy'}, {'name': 'other'})
+        self.assertEqual(self.blocked(), {})
+
+    def test_no_name_in_either_manifest_is_no_check(self):
+        self.entry()
+        self.manifests(None, None)
+        self.assertEqual(self.blocked(), {})
+        self.apply()
+        self.assertTrue((self.home / '.claude/skills/alpha/SKILL.md').is_file())
+        self.assertEqual(self.records(), [])
+
+
 if __name__ == '__main__':
     unittest.main()

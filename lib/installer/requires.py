@@ -122,3 +122,15 @@ def unreached(requires, reach, apps):
         if gone:
             reasons.append(f'needs {name}, which does not go to {", ".join(gone)}')
     return reasons
+
+
+def misnamed(item, key):
+    """Why the plugin in `item` is blocked when its manifest names it other than `key`, config.json's name for it:
+    the name in `.claude-plugin/plugin.json`, else in `package.json` without its `@scope/`; none, no check."""
+    named = adapt.read_json(item / '.claude-plugin/plugin.json').get('name')
+    if not isinstance(named, str) or not named:
+        named = adapt.read_json(item / 'package.json').get('name')
+        named = re.sub(r'^@[^/]+/', '', named) if isinstance(named, str) else None
+    if named and named != key:
+        return [f'its manifest names it {named}; config.json calls it {key}']
+    return []

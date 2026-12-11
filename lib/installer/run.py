@@ -388,10 +388,10 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         if not blocks:
             installed = {name: new_lock['plugins'][name]['version']
                          for name in names[:index] if name in new_lock['plugins']}
-            needs, blocks = requires.check(copy, names, index, installed)
+            needs, more = requires.check(copy, names, index, installed)
             going = {app: declared[app].name for app in config.plugin_apps(plugin) if declared[app].takes_plugins}
-            blocks += requires.unreached(needs, {name: reach(new_receipt['plugins'].get(name, {}), plugin_reads)
-                                                 for name in installed}, going)
+            reached = {name: reach(new_receipt['plugins'].get(name, {}), plugin_reads) for name in installed}
+            blocks = [*requires.misnamed(copy, plugin.name), *more, *requires.unreached(needs, reached, going)]
         if blocks:
             checks.append(Record('blocked', plugin.name, plugin.name,
                                  '; '.join([*blocks, f'{plugin.version} not installed', still_installed(plugin)])))
