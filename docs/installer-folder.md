@@ -29,7 +29,7 @@ one an app's own command of the run also rewrote (Gemini CLI's settings file hol
 
 The name `ai-dotfiles` is not registered on npm, so never type the bare form. Type
 `npx github:jasonsie/ai-dotfiles#v<version>` wherever this page says `npx ai-dotfiles`, the version being a release
-tag, such as `v0.1.3`.
+tag, such as `v0.1.4`.
 
 `init` uses the installer it came with and fetches nothing. Its `config.json` names the apps it finds (the
 app's command on PATH, or one of its declared files there), every core feature, no plugin and the default
