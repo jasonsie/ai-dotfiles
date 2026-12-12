@@ -12,7 +12,7 @@ folder.
 from __future__ import annotations
 
 import contextlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from datetime import datetime, timezone
 import hashlib
@@ -225,22 +225,29 @@ def existing(config, lock, receipt, plugin_reads, signature, declared):
     core's features are the same. Each before it must exist too, so a name an earlier plugin takes up or gives up
     (D28) always reaches the later ones; one blocked or not fetched makes every later one needed until it installs.
     One whose recorded dependencies no longer meet config.json (name, order, version) or no longer go to each of its
-    apps does not exist, so the plan blocks it.
+    apps does not exist, so the plan blocks it. A dependency installed that config.json no longer names counts as
+    listed first, at its lock's version and its receipt's apps: the plan holds it back while a plugin needs it, as
+    plan() orders a held one.
     """
     if sorted(config.features) != receipt.get('core', {}).get('features', []):
         return []
     found, names = [], [plugin.name for plugin in config.plugins]
+    unnamed = sorted(name for name in lock['plugins'] if name in receipt['plugins'] and name not in names)
+    order = [*unnamed, *names]
     for index, plugin in enumerate(config.plugins):
+        before = order[:len(unnamed) + index]
         was = receipt['plugins'].get(plugin.name, {})
         wanted = {'version': plugin.version, 'checksum': was.get('checksum'), 'adapter': ADAPTER_REVISION,
-                  'reads': placed_for(own_reads(config, plugin, plugin_reads)), 'after': [each.name for each in config.plugins[:index]], 'pipe': signature}
+                  'reads': placed_for(own_reads(config, plugin, plugin_reads)), 'after': names[:index],
+                  'pipe': signature}
         as_installed = {key: was.get(key) for key in wanted}
         as_locked = {key: lock['plugins'].get(plugin.name, {}).get(key) for key in ('version', 'checksum', 'adapter')}
         if as_installed != wanted or as_locked != {key: wanted[key] for key in as_locked} \
-                or requires.unmet(was.get('requires', []), names, index,
-                                  {each.name: each.version for each in config.plugins[:index]}) \
+                or requires.unmet(was.get('requires', []), order, len(before),
+                                  {**{name: lock['plugins'][name]['version'] for name in unnamed},
+                                   **{each.name: each.version for each in config.plugins[:index]}}) \
                 or requires.unreached(was.get('requires', []),
-                                      {name: reach(receipt['plugins'].get(name, {}), plugin_reads) for name in names[:index]},
+                                      {name: reach(receipt['plugins'].get(name, {}), plugin_reads) for name in before},
                                       {app: declared[app].name for app in config.plugin_apps(plugin) if declared[app].takes_plugins}):
             break
         found.append(plugin.name)
@@ -258,11 +265,11 @@ def needed(person):
     return [plugin for plugin in config.plugins if plugin.name not in skipped]
 
 
-def findings(plugin, item, named, held):
+def findings(plugin, item, named, parts):
     """The skipped record for each kind an app cannot load, and a not-carried record for each part left."""
     skipped = [Record('skipped', app.id, plugin, f'{app.name} loads no {adapt.KIND_NAMES[kind]}')
                for app in named if app.takes_plugins
-               for kind in adapt.FORMATS if held[kind] and kind not in {where.kind for where in app.reads}]
+               for kind in adapt.FORMATS if parts[kind] and kind not in {where.kind for where in app.reads}]
     return skipped + [Record('not carried', plugin, plugin, line) for line in adapt.not_carried(item)]
 
 
@@ -286,9 +293,70 @@ def without(app, name, keys):
             f'{" and ".join(means[key] for key in keys)}')
 
 
+def strands(config, lock, receipt, new_lock, new_receipt, plugin_reads, declared, held, placed_here):
+    """{dependency: [(a plugin installed after this run, what it needs)]} for each dependency whose change takes from a
+    plugin installed after this run, placed or kept, what it had: a version in the range its receipt recorded, or an
+    app it is installed for. What was not met before counts for nothing, so a pair already broken holds no change
+    back. A held dependency counts at what config.json asks of it; any other at what this run leaves. Order is not
+    asked: it is for the plugins placed."""
+    named = {plugin.name: plugin for plugin in config.plugins}
+
+    def after_run(name):
+        """(version or None, reach) of `name` once this run is applied, or once its hold is let go."""
+        if name not in held:
+            return new_lock['plugins'].get(name, {}).get('version'), \
+                reach(new_receipt['plugins'].get(name, {}), plugin_reads)
+        if name not in named:
+            return None, set()
+        return named[name].version, reach({'reads': placed_for(own_reads(config, named[name], plugin_reads))},
+                                          plugin_reads)
+
+    def in_range(version, spec):
+        return version is not None and (spec is None or requires.satisfies(version, spec) is not False)
+
+    found = {}
+    for name, entry in new_receipt['plugins'].items():
+        version = new_lock['plugins'].get(name, {}).get('version') or entry.get('version')
+        moves = name in placed_here and lock['plugins'].get(name, {}).get('version') != version
+        who = f'{name} {version} ' + ('is placed' if moves else 'stays installed')
+        apps_of = {app for read in entry.get('reads', []) for app in read[3]
+                   if app in config.apps and declared[app].takes_plugins}
+        for need, spec in entry.get('requires', []):
+            if need not in lock['plugins'] or need not in receipt['plugins']:
+                continue  # never installed here: nothing to hold back
+            now, reaches = after_run(need)
+            out_of_range = in_range(lock['plugins'][need]['version'], spec) and not in_range(now, spec)
+            lost = sorted(declared[app].name
+                          for app in apps_of & reach(receipt['plugins'][need], plugin_reads) - reaches)
+            if out_of_range or lost:
+                wants = need + (f' {spec}' if spec else '') + (f' on {", ".join(lost)}' if lost and now else '')
+                found.setdefault(need, []).append((who, wants))
+    return found
+
+
 def plan(person, fetched, home, path=None, source=core.SOURCE):
     """The plan over the three folders; nothing is written. `path` is the PATH presence is asked of (default: this
-    process's)."""
+    process's).
+
+    A change to a dependency that would take from a plugin installed after the run what it needs is held back: the
+    plan is made again with it held, and again without each hold the result no longer needs, until it settles. A
+    name let go once and needed again stays held, its line naming the earlier pass that needed it: each name is
+    added at most twice and let go at most once, so this stops within 3n+1 passes, n the plugins in both the lock and
+    the receipt (only those can be held)."""
+    held, let_go, kept_held = {}, set(), set()
+    while True:
+        result, holds = one_pass(person, fetched, home, path, source, held)
+        more, needless = holds.keys() - held.keys(), held.keys() - holds.keys() - kept_held
+        if not more and not needless:
+            return result
+        kept_held |= more & let_go
+        let_go |= needless
+        held = {name: holds.get(name) or held[name] for name in (held.keys() | more) - needless}
+
+
+def one_pass(person, fetched, home, path, source, held):
+    """(the plan with the changes of `held` held back, strands() of its result). `held` is {name: [(who, what it
+    needs)] of the last pass that needed it}, said when this pass's result no longer needs it."""
     declared = apps.declared()
     local = cloud.local_only(source)
     config, cloud_features = cloud.narrowed(read_config(person, tuple(declared)), local, core.CORE['features'])
@@ -334,16 +402,19 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         elif state == BLOCKED and target in previous:
             files[target] = previous[target]  # apply refuses this run; nothing of it is removed
 
-    def keep_installed(plugin):
+    def keep_named(name):
         """The lock says what was installed: a plugin not installed now keeps its lock and receipt entries, its
         files and the names it holds (D28)."""
-        if plugin.name in lock['plugins']:
-            new_lock['plugins'][plugin.name] = lock['plugins'][plugin.name]
-        was = receipt['plugins'].get(plugin.name)
+        if name in lock['plugins']:
+            new_lock['plugins'][name] = lock['plugins'][name]
+        was = receipt['plugins'].get(name)
         if was is not None:
-            new_receipt['plugins'][plugin.name] = was
-            for folder, name in was.get('items', []):
-                owner_of_item.setdefault((folder, name), plugin.name)
+            new_receipt['plugins'][name] = was
+            for folder, item_name in was.get('items', []):
+                owner_of_item.setdefault((folder, item_name), name)
+
+    def keep_installed(plugin):
+        keep_named(plugin.name)
 
     def still_installed(plugin):
         """What this machine still has of `plugin`, by its receipt."""
@@ -351,8 +422,22 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         version = was and (was.get('version') or lock['plugins'].get(plugin.name, {}).get('version'))
         return f'{version} stays installed' if version else 'nothing installed here'
     names = [each.name for each in config.plugins]
+    placed_here = set()
+    held_at = {}  # {held plugin: (its record's index in checks, the rest of its detail)}: why is known once all placed
+    for name in sorted(held.keys() - set(names)):  # config.json no longer names it, but a plugin installed needs it
+        keep_named(name)
+        held_at[name] = len(checks), None
+        checks.append(Record('blocked', name, name))
     for index, plugin in enumerate(config.plugins):
         locked = lock['plugins'].get(plugin.name)
+        if plugin.name in held and plugin.name not in existing_names:
+            # Held at the version installed, it is only fewer apps that wait.
+            waits = 'the narrower apps not applied' if locked and locked['version'] == plugin.version \
+                else f'{plugin.version} not installed'
+            held_at[plugin.name] = len(checks), [waits, still_installed(plugin)]
+            checks.append(Record('blocked', plugin.name, plugin.name))
+            keep_installed(plugin)
+            continue
         if plugin.name in existing_names:
             keep_installed(plugin)
             existing_plugins.append((plugin.name, plugin.version))
@@ -382,17 +467,20 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         checks += [Record('check', plugin.name, plugin.name, note) for note in notes]
         for step in ran:
             ran_on.setdefault(step, []).append(plugin.name)
-        held = {}
+        parts = {}
         if not blocks:
             try:
-                held = {kind: adapt.held(copy, kind) for kind in adapt.FORMATS}
+                parts = {kind: adapt.held(copy, kind) for kind in adapt.FORMATS}
             except adapt.Unreadable as error:
                 blocks = [str(error)]
         needs = []
         if not blocks:
-            installed = {name: new_lock['plugins'][name]['version']
-                         for name in names[:index] if name in new_lock['plugins'] and name in new_receipt['plugins']}
-            needs, more = requires.check(copy, names, index, installed)
+            # A held plugin config.json no longer names counts as listed first: it stays installed before the rest.
+            order = [*sorted(held.keys() - set(names)), *names]
+            before = order[:len(order) - len(names) + index]
+            installed = {name: new_lock['plugins'][name]['version'] for name in before
+                         if name in new_lock['plugins'] and name in new_receipt['plugins']}
+            needs, more = requires.check(copy, order, len(order) - len(names) + index, installed)
             going = {app: declared[app].name for app in config.plugin_apps(plugin) if declared[app].takes_plugins}
             reached = {name: reach(new_receipt['plugins'].get(name, {}), plugin_reads) for name in installed}
             blocks = [*requires.misnamed(copy, plugin.name), *more, *requires.unreached(needs, reached, going)]
@@ -402,15 +490,16 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
             keep_installed(plugin)
             continue
         new_lock['plugins'][plugin.name] = entry
-        left = sorted(local & set(held['skills']))
-        held['skills'] = {name: files for name, files in held['skills'].items() if name not in local}
+        placed_here.add(plugin.name)
+        left = sorted(local & set(parts['skills']))
+        parts['skills'] = {name: files for name, files in parts['skills'].items() if name not in local}
         if receipt['plugins'].get(plugin.name, {}).get('checksum') != entry['checksum']:
             checks += [Record('not carried', plugin.name, plugin.name, f'its skill {name} stays out of a cloud session')
                        for name in left]
-        cards = {name: adapt.skill_card(dict(files)[f'{name}/SKILL.md']) for name, files in held['skills'].items()}
+        cards = {name: adapt.skill_card(dict(files)[f'{name}/SKILL.md']) for name, files in parts['skills'].items()}
         if locked != entry:  # shown when the plugin is adapted, so a plan over a matching machine stays empty
             checks += findings(plugin.name, copy, [app for app in named if app.id in config.plugin_apps(plugin)],
-                               held)
+                               parts)
         files, items = {}, []
         after = names[:index]
         # A folder several apps read (~/.agents/skills) is still read by all; the receipt names only the plugin's
@@ -422,7 +511,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                                                'pipe': signature, 'items': items, 'skills': cards,
                                                'files': files, **({'requires': needs} if needs else {})}
         for (kind, folder, form), owners in mine.items():
-            for name, sources in held[kind].items():
+            for name, sources in parts[kind].items():
                 # An item is the earlier plugin's, whole, when two hold one name (D28).
                 winner = owner_of_item.get((folder, name), plugin.name)
                 if winner != plugin.name:
@@ -444,6 +533,16 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 for inside, data, mode in adapt.adapted(form, name, sources):
                     place(f'{folder}/{inside}', data, mode, plugin.name, owners, files)
     scratch.cleanup()
+    holds = strands(config, lock, receipt, new_lock, new_receipt, plugin_reads, declared, held, placed_here)
+    for name, (at, rest) in held_at.items():
+        # Only a hold let go once and needed again can be left without a plugin needing it now: its earlier reason
+        # may name a plugin this plan moves, so it is said as the earlier pass's.
+        now = holds.get(name)
+        why = [f'{who} and needs {"it" if rest is None else wants}' for who, wants in now or held[name]]
+        if not now:
+            why = [f'held from an earlier pass of this plan, where {"; ".join(why)}; the next run checks it again']
+        checks[at] = replace(checks[at], detail='not removed: ' + '; '.join(why) if rest is None
+                             else '; '.join([*why, *rest]))
     checks = pipe_records(config.pipe, went_through, ran_on) + checks + [
         Record('shadowed', name, plugin, f'its {adapt.KIND_SINGULAR[kind]} {name} gives way to {winner_name(winner)}')
         for (plugin, kind, name), winner in shadowed.items()]
@@ -522,7 +621,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 no_rules_file=tuple(app.name for app in named if app.takes_plugins
                                     and 'rules' not in {where.kind for where in app.reads}),
                 cloud_features=cloud_features, seen=seen,
-                warnings=tuple(guards.warnings(home, named, rules, merges, keys, os.environ)))
+                warnings=tuple(guards.warnings(home, named, rules, merges, keys, os.environ))), holds
 
 
 def others_can_reach(path):

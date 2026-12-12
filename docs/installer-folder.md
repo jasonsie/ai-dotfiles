@@ -140,6 +140,22 @@ Gemini CLI and Copilot CLI share one skill folder, so a dependency that goes to 
 dependency is not named or is out of range, or when a range cannot be read. A pre-release version meets a range only
 when the range names a pre-release of the same major.minor.patch, as in npm (`^1.3.2-sieener.0`).
 
+A change to a dependency that would take from a plugin installed after the run what it has now is held back: a new
+version out of the range it was in, a removal from `config.json`, fewer apps, or a move after the dependent with such a
+change. Only the change itself counts: what was not met before (a version already out of range, an app the dependency
+never reached) holds nothing back. The dependency stays as installed, and the plan names the plugin and version that
+need it once the run is done: `zkfy 1.10.1 stays installed and needs web-clipper ^2; 3.0.0 not installed; 2.2.1 stays
+installed`, `zkfy 1.11.0 is placed and needs …` when that plugin moves in the same run, or, for a removal, `not removed:
+zkfy 1.10.1 stays installed and needs it`. A hold the plan's own result no longer needs (the dependent moved to a
+version that does not need it) is let go. A held removal is the one exception to "the machine follows the folder": its
+files stay, and the plugins after it are not fetched again for it. It stays held, and the plan shows it on every run,
+until `config.json` changes: the dependent moves to a version that accepts the change, or leaves. A dependency not
+installed before has nothing to hold. Planning again after a hold re-runs the pipe and the security check. A held
+change of a dependency `config.json` still names, a new version or the same version for fewer apps (`the narrower apps
+not applied`), is fetched on every run while it is held, with the plugins after it. A hold let go and needed again
+stays, and its line says it is held from an earlier pass of the plan; in that rare case the plan settles over two runs, the second
+holding what the first one's result needs.
+
 A plugin is also blocked when its manifest names it other than `name` does: the `name` of `.claude-plugin/plugin.json`,
 else of `package.json` without its `@scope/`. With neither, nothing is checked. This holds for every source.
 
@@ -184,7 +200,8 @@ asked for and the one still installed. A version typed back to an earlier one in
 
 A plugin exists when its version in `config.json`, its checksum in the lock and the adapter revision all match
 the receipt, it went to the same folders for the same apps, and the plugins before it that `config.json` names, at
-their versions and for its apps, still meet the dependencies the receipt holds for it. A run skips it: it is not fetched, checked or
+their versions and for its apps, still meet the dependencies the receipt holds for it (a plugin installed that
+`config.json` no longer names counts as listed first, as installed). A run skips it: it is not fetched, checked or
 adapted again, and the plan says `exists, skipped`. A plugin exists only when every plugin before it in
 `config.json` exists too and the core's `features` are the same, so a name an earlier plugin takes up or gives up
 reaches the later ones; changing the first plugin fetches all of them, and one blocked or not fetched makes the
