@@ -227,8 +227,12 @@ def write_bytes(path, data, mode=0o644):
     os.replace(temporary, path)
 
 
+def json_bytes(data):
+    return (json.dumps(data, indent=2, sort_keys=True) + '\n').encode()
+
+
 def write_json(path, data, mode=0o644):
-    write_bytes(path, (json.dumps(data, indent=2, sort_keys=True) + '\n').encode(), mode)
+    write_bytes(path, json_bytes(data), mode)
 
 
 def own_or_private_mode(path):

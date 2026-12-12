@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 
 from . import bundle, init, run, security
@@ -35,7 +36,20 @@ def main(argv=None):
         return COMMANDS[args.command](args)
     except (ConfigError, ValueError, OSError, RuntimeError) as error:
         print(f'ai-dotfiles: {error}', file=sys.stderr)
+        print_notes(error)
         return 1
+    except subprocess.CalledProcessError as error:
+        said = (error.stderr or b'').decode(errors='replace').strip().splitlines()
+        why = said[-1] if said else f'exit status {error.returncode}'
+        print(f'ai-dotfiles: {" ".join(error.cmd)} failed: {why}', file=sys.stderr)
+        print_notes(error)
+        return 1
+
+
+def print_notes(error):
+    """What apply added to the error: what it could not put back."""
+    for note in getattr(error, '__notes__', []):
+        print(f'ai-dotfiles: {note}', file=sys.stderr)
 
 
 def run_command(args):
@@ -45,8 +59,9 @@ def run_command(args):
         return 0
     try:
         run.apply(plan)
-    except KeyboardInterrupt:
-        print('\nstopped; nothing written', file=sys.stderr)
+    except KeyboardInterrupt as error:
+        print(f'\n{plan.interrupted}', file=sys.stderr)
+        print_notes(error)
         return 130
     return 0
 

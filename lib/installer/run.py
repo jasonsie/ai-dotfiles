@@ -11,6 +11,7 @@ folder.
 """
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass, field
 from functools import partial
 from datetime import datetime, timezone
@@ -24,8 +25,8 @@ import sys
 import tempfile
 
 from . import adapt, apps, bundle, cloud, core, guards, mcp, pipe, requires, security, settings
-from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, copy_mode, private_folder, read_config, read_lock,
-                     read_receipt, through_link, write_bytes, write_json)
+from .folder import (HOME, LOCK, RECEIPT, RULES, ConfigError, copy_mode, json_bytes, private_folder, read_config,
+                     read_lock, read_receipt, through_link, write_bytes, write_json)
 from .record import Record
 
 # Raised whenever the adapter writes something different for the same plugin, so every machine adapts it again.
@@ -69,9 +70,39 @@ def tree_checksum(folder):
     return 'sha256-tree:' + digest.hexdigest()
 
 
-def placement(home, path, data, ours):
+def on_disk(path):
+    """What is at `path` now, to compare with what the plan saw: a file's checksum, 'link:' and its target for a
+    link, 'folder' for anything else there, None when nothing is."""
+    if path.is_symlink():
+        return f'link:{os.readlink(path)}'
+    if path.is_file():
+        return file_checksum(path.read_bytes())
+    return 'folder' if path.exists() else None
+
+
+def config_paths(declared, named, receipt):
+    """The settings, hook and MCP paths of the named apps and of those the receipt still lists."""
+    settings_held = receipt.get('settings', {})
+    reached = {app.id for app in named} | {*settings_held, *receipt.get('mcp', {}),
+                                           *receipt.get('core', {}).get('hooks', [])}
+    paths = {entry['path'] for entry in settings_held.values()}
+    for app in (declared[id] for id in reached if id in declared):
+        paths |= {where.path for where in app.reads if where.kind == 'settings'}
+        paths |= {each.path for each in (app.hooks, app.mcp) if each}
+    return paths
+
+
+def written_by(records):
+    """(the records that write a file, those that remove or restore one); an app's own commands are not among them."""
+    return ([record for record in records
+             if record.action in ('place', 'settings', 'hooks', 'mcp') and not record.steps],
+            [record for record in records if record.action == 'remove'])
+
+
+def placement(home, path, data, ours, when_read):
     """How writing `data` to `path` under `home` stands: NEW, UPDATE, NOT_OURS, CHANGED_HERE, BLOCKED, or None when
-    it is there. A link is never written through or backed up, so it blocks."""
+    it is there. A link is never written through or backed up, so it blocks. `when_read` takes on_disk() of the
+    path from the bytes read here."""
     target = Path(home) / path
     if through_link(home, target.parent):
         return BLOCKED
@@ -81,10 +112,12 @@ def placement(home, path, data, ours):
     if not parent.is_dir():
         return BLOCKED
     if not target.exists() and not target.is_symlink():
+        when_read[path] = None
         return NEW
     if target.is_symlink() or not target.is_file():
         return BLOCKED
     current = target.read_bytes()
+    when_read[path] = file_checksum(current)
     if current == data:
         return None
     if path not in ours:
@@ -114,7 +147,9 @@ class Plan:
     rules_missing: bool = False  # no rules.md in the person's folder: rules files are neither written nor removed
     no_rules_file: tuple[str, ...] = ()  # the named apps that read no global rules file
     cloud_features: tuple[str, ...] = ()  # the features named that a cloud session leaves out
+    seen: dict = field(default_factory=dict)  # {path to write or remove: on_disk() of it when planned}
     warnings: tuple[str, ...] = ()  # what on this machine would undo a write (guards.py)
+    interrupted: str = 'stopped; nothing written'  # what is true if apply is stopped now; apply keeps it so
 
     @property
     def waits(self):
@@ -266,11 +301,12 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     existing_names, existing_plugins = existing(config, lock, receipt, plugin_reads, signature), []
     went_through, ran_on = [], {}  # the plugins the pipe took, and each script's, in order
     scratch = tempfile.TemporaryDirectory(prefix='ai-dotfiles-pipe-')  # each plugin's copy
+    when_read = {}  # on_disk() of a path before what the plan writes there was computed: the pipe takes time
 
     def place(target, data, mode, source, owners, files, claim_equal=False):
         """Plan writing `data` to `target` from `source` (a plugin's name, rules.md, which-skill or home/) for the
         apps `owners`, and claim it in `files`; with `claim_equal`, a file already holding `data` is claimed too."""
-        state = placement(home, target, data, ours)
+        state = placement(home, target, data, ours, when_read)
         # Claimed: still the bytes the person had, never written by a run. Any write ends it.
         claimed = state is None and (previous[target].get('claimed', False) if target in ours else claim_equal)
         if state == UPDATE and previous[target].get('claimed'):
@@ -421,11 +457,17 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     removals = []
     for name, entry in receipt_owners(receipt):
         for target, was in sorted(entry['files'].items()):
-            record = None if target in placed else removal(home, target, was, name, backups)
+            if target in placed:
+                continue
+            when_read[target] = on_disk(Path(home) / target)
+            record = removal(home, target, was, name, backups)
             if record:
                 removals.append(record)
     wanted = {app: {**the_core.settings.get(app, {}), **config.settings.get(app, {})}
               for app in {*the_core.settings, *config.settings}}
+    for target in config_paths(declared, named, receipt):
+        with contextlib.suppress(OSError):  # a file the plan never reads may be unreadable
+            when_read[target] = on_disk(Path(home) / target)
     merges, merged = settings.plan(home, named, wanted, config.defaults, receipt, backups)
     if merged:
         new_receipt['settings'] = merged
@@ -451,6 +493,9 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     loose = others_can_reach(Path(person) / RECEIPT)
     if not records and (receipt != new_receipt or loose):
         records.append(Record('receipt', RECEIPT, detail='group or others can reach it; made 0o600' if loose else ''))
+    places, removals = written_by(records)
+    seen = {record.path: when_read[record.path] if record.path in when_read else on_disk(Path(home) / record.path)
+            for record in places + removals}
     keys = {app.id: {*wanted.get(app.id, {}), *config.defaults.get(app.id, {})} for app in named}
     return Plan(records, absent, [app for app in named if app.left_alone], Path(person), Path(home), new_lock,
                 new_receipt, backups, frozenset(where.path for app in declared.values() for where in app.reads),
@@ -458,7 +503,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 rules_missing=bool(rule_reads) and not rules.is_file(),
                 no_rules_file=tuple(app.name for app in named if app.takes_plugins
                                     and 'rules' not in {where.kind for where in app.reads}),
-                cloud_features=cloud_features,
+                cloud_features=cloud_features, seen=seen,
                 warnings=tuple(guards.warnings(home, named, rules, merges, keys, os.environ)))
 
 
@@ -586,20 +631,31 @@ def key_at_terminal():
 def apply(plan, ask=key_at_terminal):
     """Write the plan: the backups, every placement and settings file, then the lock and the receipt; on a failure
     everything written goes back. When the plan waits, `ask` is called once first (None: no terminal, no wait); an
-    interrupt there writes nothing."""
+    interrupt there writes nothing. A path to write or remove that no longer holds what the plan saw stops the run:
+    all are checked before the first write, and each again just before its own."""
     blocked = [record.path for record in plan.records if record.detail == BLOCKED]
     if blocked:
         raise RuntimeError(f'{BLOCKED}; nothing written: {", ".join(blocked)}')
     if plan.waits and ask is not None:
         ask()
-    places = [record for record in plan.records
-              if record.action in ('place', 'settings', 'hooks', 'mcp') and record.data]
+    expected = dict(plan.seen)  # follows this run's own writes: two records can write one file
+
+    def unchanged(*paths):
+        changed = [f'~/{path}' for path in paths  # no planned path had a linked folder above it
+                   if through_link(plan.home, (plan.home / path).parent) or on_disk(plan.home / path) != expected[path]]
+        if changed:
+            raise RuntimeError(f'{", ".join(changed)} changed since the plan; run again')
+
+    unchanged(*expected)
+    places, removals = written_by(plan.records)
     commands = [record for record in plan.records if record.steps]
-    removals = [record for record in plan.records if record.action == 'remove']
     kept = [(plan.home / record.backup, *contents(plan.home / record.path))
             for record in places + removals if record.backup]
-    writes = [(plan.home / record.path, record.data, record.mode) for record in places]
     undo, taken_back, core_undo = [], [], []
+    running = None  # the app's command step under way
+    commanded = set()  # files an app's own command of this run rewrote: what it wrote there is not known
+    plan.interrupted = 'stopped while putting back; not everything is as it was' + (
+        f'; backups are in ~/{plan.backups}' if kept else '')  # stands only if the rollback is stopped too
     try:
         if plan.core:
             core.apply(plan.home, plan.core, core_undo)
@@ -608,38 +664,54 @@ def apply(plan, ask=key_at_terminal):
             private_folder(plan.home / plan.backups)
         for target, data, mode in kept:
             write_bytes(target, data, mode)
-        for target, data, mode in writes:
-            undo.append(before_writing(target))
-            write_bytes(target, data, mode)
+        for record in places:
+            target = plan.home / record.path
+            unchanged(record.path)
+            expected[record.path] = file_checksum(record.data)
+            undo.append((*before_writing(target), expected[record.path]))
+            write_bytes(target, record.data, record.mode)
         for record in removals:
             target = plan.home / record.path
-            undo.append(before_writing(target))
-            if record.restore:
-                write_bytes(target, *contents(plan.home / record.restore))
+            unchanged(record.path)
+            restored = contents(plan.home / record.restore) if record.restore else None
+            undo.append((*before_writing(target), file_checksum(restored[0]) if restored else None))
+            if restored:
+                write_bytes(target, *restored)
             else:
                 target.unlink(missing_ok=True)
                 remove_empty_folders(plan.home, target.parent, plan.app_paths)
         for record in commands:
+            commanded.add(plan.home / record.path)
             for step in record.steps:
+                running = step
                 run_command(plan, step.run)
                 taken_back.append(step.undo)
+                running = None
             if record.read_back:
                 mcp.read_back(plan.home, record.path, record.read_back)
         # The receipt holds values read from the person's settings files; the lock is committed and holds none.
         for target, data, mode in ((plan.person / LOCK, plan.lock, 0o644), (plan.person / RECEIPT, plan.receipt, 0o600)):
-            undo.append(before_writing(target))
+            undo.append((*before_writing(target), file_checksum(json_bytes(data))))
             write_json(target, data, mode)
     except BaseException as error:
         # Every path and command is tried: one that cannot be put back must not keep the others from it.
-        stuck = [' '.join(back) for back in reversed(taken_back) if not ran(plan, back)]
-        stuck += [str(target) for target, before in reversed(undo) if not put_back(target, before)]
+        stuck = []
+        # A command stopped by Ctrl-C may have written already; one that failed is taken to have written nothing.
+        if running and isinstance(error, KeyboardInterrupt) and not ran(plan, running.undo):
+            stuck.append(f'`{" ".join(running.run)}` (stopped while it ran)')
+        stuck += [' '.join(back) for back in reversed(taken_back) if not ran(plan, back)]
+        stuck += dict.fromkeys(why for target, before, wrote in reversed(undo)
+                               if (why := put_back(plan.home, target, before, wrote, target in commanded)))
         for step in reversed(core_undo):
             step()
-        if stuck:
-            error.add_note(f'not put back: {", ".join(stuck)}')
-        if kept:
+        if stuck:  # the backups may then hold the only copy of what was there
+            backups = f'; backups kept in ~/{plan.backups}' if kept else ''
+            error.add_note(f'not put back: {", ".join(stuck)}{backups}')
+        elif kept:
             shutil.rmtree(plan.home / plan.backups, ignore_errors=True)
+        plan.interrupted = f'stopped; {"not everything" if stuck else "what was written"} is put back'
         raise
+    plan.interrupted = 'stopped; everything was written'
     if plan.core:
         core.finish(plan.home, plan.core)
     return plan
@@ -672,16 +744,24 @@ def ran(plan, command):
     return True
 
 
-def put_back(target, before):
-    """Return `target` to `before` ((bytes, mode), or None when it did not exist); False when that fails."""
+def put_back(home, target, before, wrote, commanded=False):
+    """Return `target` to `before` ((bytes, mode), or None when it did not exist). A file that no longer holds what
+    this run wrote (`wrote`, as on_disk gives it) was saved by someone else and is left, unless an app's command of
+    this run rewrote it too (`commanded`: Gemini keeps its settings and MCP servers in one file, and its `mcp remove`
+    reformats it). '' when put back, else what to tell the person."""
+    shown = f'~/{target.relative_to(home).as_posix()}' if target.is_relative_to(home) else str(target)
     try:
+        if (target.is_file() and contents(target) == before) or (before is None and on_disk(target) is None):
+            return ''
+        if on_disk(target) != wrote and not commanded:
+            return f'{shown} (changed during the run)'
         if before is None:
             target.unlink(missing_ok=True)
-        elif not (target.is_file() and contents(target) == before):
+        else:
             write_bytes(target, *before)
     except OSError:
-        return False
-    return True
+        return shown
+    return ''
 
 
 def below_an_app_folder(folder, kept):

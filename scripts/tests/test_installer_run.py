@@ -383,6 +383,158 @@ class FirstRun(Folders):
         self.assertIn('nothing to do', run.render(self.plan()))
 
 
+class ChangedSincePlan(Folders):
+    """A file the app writes back to while the run waits is refused, never overwritten (#324)."""
+
+    def setUp(self):
+        super().setUp()
+        self.write_config(settings={'claude-code': {'effortLevel': 'high'}},
+                          plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        self.settings = self.home / '.claude/settings.json'
+        self.mine = self.mine_at_alpha()  # replaced, so the run waits
+
+    def everything(self):
+        return tree(self.home, index=True), tree(self.person, index=True)
+
+    def refused(self, plan, ask=None):
+        with self.assertRaisesRegex(RuntimeError, r'changed since the plan; run again') as raised:
+            run.apply(plan, ask=ask)
+        return str(raised.exception)
+
+    def test_a_settings_file_changed_while_the_run_waits_stops_it_with_nothing_written(self):
+        self.settings.write_text('{"theme": "dark"}')
+        left = []
+
+        def ask():
+            self.settings.write_text('{"theme": "light"}')
+            left.append(self.everything())
+
+        message = self.refused(self.plan(), ask)
+
+        self.assertIn('~/.claude/settings.json', message)
+        self.assertEqual(left, [self.everything()])
+
+    def test_a_file_that_appears_or_goes_after_the_plan_is_refused_and_each_path_named(self):
+        plan = self.plan()
+        self.settings.write_text('{}')
+        self.mine.unlink()
+
+        message = self.refused(plan)
+
+        self.assertIn('~/.claude/settings.json', message)
+        self.assertIn('~/.claude/skills/alpha/SKILL.md', message)
+        self.assertEqual({'.claude/settings.json': b'{}'}, tree(self.home, index=True))
+
+    def test_a_file_changed_while_the_rest_is_still_planned_is_refused(self):
+        merge = run.settings.plan
+
+        def merging(*args):  # runs after the skills are placed
+            self.mine.write_text('saved meanwhile')
+            return merge(*args)
+
+        with mock.patch.object(run.settings, 'plan', merging):
+            plan = self.plan()
+
+        self.assertIn('~/.claude/skills/alpha/SKILL.md', self.refused(plan))
+        self.assertEqual('saved meanwhile', self.mine.read_text())
+
+    def test_an_apps_save_between_two_writes_to_its_file_is_kept_and_named(self):
+        self.write_config(settings={'claude-code': {'effortLevel': 'high'}}, features=['small-commits'],
+                          installer={'source': 'github:jasonsie/ai-dotfiles', 'version': '1.4.0'},
+                          plugins=[{'name': 'kit', 'source': 'github:someone/kit', 'version': '1.3.1'}])
+        self.settings.write_text('{"theme": "dark"}')
+        write, saved = run.write_bytes, []
+
+        def writing(target, data, mode):
+            write(target, data, mode)
+            if target == self.settings and not saved:  # the settings keys; the door entries come next
+                saved.append('{"theme": "light"}')
+                self.settings.write_text(saved[0])
+
+        with mock.patch.object(run, 'write_bytes', writing), self.assertRaises(RuntimeError) as raised:
+            run.apply(self.plan(), ask=None)
+
+        self.assertEqual(saved[0], self.settings.read_text())
+        self.assertIn('~/.claude/settings.json (changed during the run)', ' '.join(raised.exception.__notes__))
+        self.assertEqual('my own alpha\n', self.mine.read_text())
+        [backup] = self.home.rglob('backups/*/.claude/settings.json')
+        self.assertEqual('{"theme": "dark"}', backup.read_text())
+
+    def test_a_save_after_a_settings_file_was_read_is_refused(self):
+        self.settings.write_text('{"theme": "dark"}')
+        hooks = run.core.hooks
+
+        def hooking(*args):  # runs after the settings keys are merged
+            self.settings.write_text('{"theme": "light"}')
+            return hooks(*args)
+
+        with mock.patch.object(run.core, 'hooks', hooking):
+            plan = self.plan()
+
+        self.assertIn('~/.claude/settings.json', self.refused(plan))
+        self.assertEqual('{"theme": "light"}', self.settings.read_text())
+
+    def test_a_save_after_a_removal_was_decided_is_refused(self):
+        self.mine.unlink()
+        self.apply()
+        self.write_config()
+        removal = run.removal
+
+        def removing(*args):
+            record = removal(*args)
+            if args[1] == '.claude/skills/alpha/SKILL.md':
+                self.mine.write_text('saved meanwhile')
+            return record
+
+        with mock.patch.object(run, 'removal', removing):
+            plan = self.plan()
+
+        self.assertIn('~/.claude/skills/alpha/SKILL.md', self.refused(plan))
+        self.assertEqual('saved meanwhile', self.mine.read_text())
+
+    def test_a_parent_folder_made_a_link_after_the_plan_is_refused(self):
+        self.mine.unlink()
+        shutil.rmtree(self.home / '.claude')
+        plan = self.plan()
+        outside = self.person.parent / 'outside'
+        outside.mkdir()
+        (self.home / '.claude').mkdir()
+        (self.home / '.claude/skills').symlink_to(outside)
+
+        self.assertIn('~/.claude/skills/alpha/SKILL.md', self.refused(plan))
+        self.assertEqual([], list(outside.iterdir()))
+
+    def test_empty_files_are_written_and_the_next_plan_is_empty(self):
+        self.mine.unlink()
+        (self.person / 'home').mkdir()
+        (self.person / 'home/.hushlogin').write_bytes(b'')
+        self.release('1.4.0', {'skills/alpha/__init__.py': ''})
+
+        self.apply()
+
+        for path in ('.hushlogin', '.claude/skills/alpha/__init__.py'):
+            self.assertEqual(b'', (self.home / path).read_bytes())
+        self.assertEqual([], self.records())
+
+    def test_a_file_changed_between_two_writes_puts_everything_back(self):
+        self.settings.write_text('{"theme": "dark"}')
+        write = run.write_bytes
+
+        def writing(target, data, mode):
+            write(target, data, mode)
+            if target == self.mine:  # a placement; the settings file is written after it
+                self.settings.write_text('{"theme": "light"}')
+
+        with mock.patch.object(run, 'write_bytes', writing):
+            message = self.refused(self.plan())
+
+        self.assertIn('~/.claude/settings.json', message)
+        self.assertEqual({'.claude/settings.json': b'{"theme": "light"}',
+                          '.claude/skills/alpha/SKILL.md': b'my own alpha\n'}, tree(self.home, index=True))
+        self.assertFalse((self.person / 'config.lock.json').exists())
+        self.assertFalse((self.person / '.local/installed.json').exists())
+
+
 class Apps(Folders):
     """Each app is a declaration; presence is asked once and feeds one note."""
 
