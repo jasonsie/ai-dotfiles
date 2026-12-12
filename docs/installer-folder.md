@@ -51,8 +51,10 @@ is written.
 
 `install.sh` is one file with two callers: the command, and a person who unpacked a bundle (below) and runs it
 from their folder (`<that folder>/install.sh [run|check]`). By hand it runs only from a bundle: with no
-`plugins/bundle.json` it refuses, since nothing there could be checked. The installer's package is
-`ai-dotfiles` on npm, its version in `package.json`; a release is the tag `v<version>`.
+`plugins/bundle.json` it refuses, since nothing there could be checked. Two flags exist for tests and rare
+cases, neither needed: `--person <folder>` (default: the folder it is run in) and `--home <folder>` (default: your
+home folder). `--fetched` is `install.sh`'s own, always `plugins/` beside it; one you pass is overridden. `npx` passes
+none of them. The installer's package is `ai-dotfiles` on npm, its version in `package.json`; a release is the tag `v<version>`.
 
 In a cloud session (`docs/how-it-works.md`, Cloud sessions) the setup runs it with `AI_DOTFILES_CLOUD=1`: the
 skills in `config/cloud.json`'s `local_only` are not placed, a plugin's of the same name too, nor is a core feature
