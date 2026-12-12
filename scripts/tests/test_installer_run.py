@@ -1781,6 +1781,30 @@ class Mcp(Folders):
                 self.assertEqual(self.records(), [])
         self.assertFalse((self.home / '.npx-ran').exists(), 'no server package is fetched or started')
 
+    def test_presence_is_asked_once_so_the_plan_and_the_applied_run_agree(self):
+        """#191 story 29: a command whose answer flips between probes is believed as first answered."""
+        for answers in ([True, False, False], [False, True, True]):
+            with self.subTest(first=answers[0]):
+                self.setUp()
+                self.install('claude-code')
+                self.want({'context7': self.SERVER}, 'claude-code')
+                asked = []
+                real = shutil.which
+
+                def flipping(command, path=None):
+                    if command != 'claude':
+                        return real(command, path=path)
+                    asked.append(command)
+                    return real(command, path=path) if answers[min(len(asked), 3) - 1] else None
+
+                with mock.patch.object(apps.shutil, 'which', flipping):
+                    plan = self.plan()
+                    run.apply(plan)
+                self.assertEqual(asked, ['claude'], 'the run asked once')
+                through_command = [call for call in self.calls() if call[:3] == ['claude', 'mcp', 'add']]
+                self.assertEqual(bool(through_command), answers[0], 'the applied run followed the plan')
+                self.assertEqual(plan.absent == [], answers[0])
+
     def test_claude_code_adds_and_removes_a_server_in_user_scope(self):
         self.install('claude-code')
         self.want({'context7': self.SERVER}, 'claude-code')

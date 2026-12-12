@@ -5,10 +5,11 @@ Run: python3 -m unittest discover -s scripts/tests -p 'test_installer_dependenci
 import json
 import shutil
 import unittest
+from unittest import mock
 
 from test_installer_run import SKILL_A, SKILL_B, Folders
 
-from installer import run
+from installer import apps, run
 from installer.requires import satisfies
 
 
@@ -257,6 +258,20 @@ class HoldBack(Folders):
         self.assertEqual(self.installed(), {'clip': '2.2.1', 'kit': '1.10.1'})
         self.assertIn('version 2.2.1', self.skill('clip'))
         self.assertNotIn('remove', {record.action for record in self.records()})
+
+    def test_presence_is_asked_once_however_many_passes_the_holds_take(self):
+        self.pair()
+        self.name(('kit', '1.10.1'))
+        asked = []
+        real = shutil.which
+
+        def counting(command, path=None):
+            asked.append(command)
+            return real(command, path=path)
+
+        with mock.patch.object(apps.shutil, 'which', counting):
+            self.assertEqual(self.blocked().keys(), {'clip'}, 'the removal is held, so the plan takes a second pass')
+        self.assertEqual(sorted(asked), ['claude'], 'one probe of the one app, whatever the passes')
 
     def test_a_held_removal_fetches_nothing_on_the_next_run(self):
         self.pair()
