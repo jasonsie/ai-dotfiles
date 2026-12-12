@@ -351,7 +351,7 @@ class HoldBack(Folders):
         self.held_and_stable({'e': 'kit 1.11.0 stays installed and needs e ^1; 2.0.0 not installed; '
                                    '1.0.0 stays installed'})
 
-    def test_a_hold_let_go_and_needed_again_keeps_its_last_reason_and_settles_over_two_runs(self):
+    def test_a_hold_let_go_and_needed_again_says_so_and_settles_over_two_runs(self):
         self.release('x', '1.0.0')
         self.release('z', '1.0.0')
         self.release('r', '1.0.0', [{'name': 'x', 'version': '^1'}])
@@ -363,7 +363,8 @@ class HoldBack(Folders):
         self.name(('x', '2.0.0'), ('z', '2.0.0'), ('r', '2.0.0'))
         # x moving blocks r 2.0.0, so r 1.0.0 holds x; x held blocks z 2.0.0, which lets r 2.0.0 in, needing no x
         self.assertEqual(self.blocked(), {
-            'x': 'r 1.0.0 stays installed and needs x ^1; 2.0.0 not installed; 1.0.0 stays installed',
+            'x': 'held from an earlier pass of this plan, where r 1.0.0 stays installed and needs x ^1; the next run '
+                 'checks it again; 2.0.0 not installed; 1.0.0 stays installed',
             'z': 'needs x ^2; 1.0.0 is installed; 2.0.0 not installed; 1.0.0 stays installed'})
         self.apply()
         self.assertEqual(self.installed(), {'x': '1.0.0', 'z': '1.0.0', 'r': '2.0.0'})

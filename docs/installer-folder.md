@@ -152,7 +152,7 @@ until `config.json` changes: the dependent moves to a version that accepts the c
 installed before has nothing to hold. Planning again after a hold re-runs the pipe and the security check. A held
 change of a dependency `config.json` still names, a new version or the same version for fewer apps (`the narrower apps
 not applied`), is fetched on every run while it is held, with the plugins after it. A hold let go and needed again
-keeps the reason of the last pass that needed it; in that rare case the plan settles over two runs, the second
+stays, and its line says it is held from an earlier pass of the plan; in that rare case the plan settles over two runs, the second
 holding what the first one's result needs.
 
 A plugin is also blocked when its manifest names it other than `name` does: the `name` of `.claude-plugin/plugin.json`,

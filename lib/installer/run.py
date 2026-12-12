@@ -340,7 +340,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
 
     A change to a dependency that would take from a plugin installed after the run what it needs is held back: the
     plan is made again with it held, and again without each hold the result no longer needs, until it settles. A
-    name let go once and needed again stays held, with the reasons of the last pass that needed it: each name is
+    name let go once and needed again stays held, its line naming the earlier pass that needed it: each name is
     added at most twice and let go at most once, so this stops within 3n+1 passes, n the plugins in both the lock and
     the receipt (only those can be held)."""
     held, let_go, kept_held = {}, set(), set()
@@ -535,11 +535,14 @@ def one_pass(person, fetched, home, path, source, held):
     scratch.cleanup()
     holds = strands(config, lock, receipt, new_lock, new_receipt, plugin_reads, declared, held, placed_here)
     for name, (at, rest) in held_at.items():
-        # Only a hold let go once and needed again can be left without a plugin needing it now.
-        reasons = holds.get(name) or held[name]
-        checks[at] = replace(checks[at], detail='not removed: ' + '; '.join(f'{who} and needs it' for who, _ in reasons)
-                             if rest is None else '; '.join([*(f'{who} and needs {wants}' for who, wants in reasons),
-                                                             *rest]))
+        # Only a hold let go once and needed again can be left without a plugin needing it now: its earlier reason
+        # may name a plugin this plan moves, so it is said as the earlier pass's.
+        now = holds.get(name)
+        why = [f'{who} and needs {"it" if rest is None else wants}' for who, wants in now or held[name]]
+        if not now:
+            why = [f'held from an earlier pass of this plan, where {"; ".join(why)}; the next run checks it again']
+        checks[at] = replace(checks[at], detail='not removed: ' + '; '.join(why) if rest is None
+                             else '; '.join([*why, *rest]))
     checks = pipe_records(config.pipe, went_through, ran_on) + checks + [
         Record('shadowed', name, plugin, f'its {adapt.KIND_SINGULAR[kind]} {name} gives way to {winner_name(winner)}')
         for (plugin, kind, name), winner in shadowed.items()]
