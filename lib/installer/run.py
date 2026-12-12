@@ -189,6 +189,13 @@ def own_reads(config, plugin, plugin_reads):
     return {where: owners for where, owners in narrowed.items() if owners}
 
 
+def reach(entry, plugin_reads):
+    """The ids of every app that reads a folder the plugin of this receipt entry was placed for: an app sharing the
+    folder reads it too, whether or not the plugin names it."""
+    placed = {tuple(read[:3]) for read in entry.get('reads', [])}
+    return {app for where, owners in plugin_reads.items() if tuple(where) in placed for app in owners}
+
+
 def placed_for(plugin_reads):
     """The folders a plugin was adapted for and the apps reading each, as the receipt keeps them."""
     return sorted([*where, sorted(owners)] for where, owners in plugin_reads.items())
@@ -210,18 +217,19 @@ def checked_here(was, checksum, signature):
     return was.get('checksum') == checksum and was.get('pipe', [])[:len(upto)] == upto
 
 
-def existing(config, lock, receipt, plugin_reads, signature):
+def existing(config, lock, receipt, plugin_reads, signature, declared):
     """The names of the plugins that exist (D25, D36): skipped, neither fetched, checked nor adapted again.
 
     One exists when config.json's version, the lock's checksum and the adapter revision match the receipt, it went
     to the same folders for the same apps after the same plugins through the same pipe (its `signature`), and the
     core's features are the same. Each before it must exist too, so a name an earlier plugin takes up or gives up
     (D28) always reaches the later ones; one blocked or not fetched makes every later one needed until it installs.
-    One whose recorded dependencies config.json no longer meets does not exist, so the plan blocks it.
+    One whose recorded dependencies no longer meet config.json (name, order, version) or no longer go to each of its
+    apps does not exist, so the plan blocks it.
     """
     if sorted(config.features) != receipt.get('core', {}).get('features', []):
         return []
-    found = []
+    found, names = [], [plugin.name for plugin in config.plugins]
     for index, plugin in enumerate(config.plugins):
         was = receipt['plugins'].get(plugin.name, {})
         wanted = {'version': plugin.version, 'checksum': was.get('checksum'), 'adapter': ADAPTER_REVISION,
@@ -229,7 +237,11 @@ def existing(config, lock, receipt, plugin_reads, signature):
         as_installed = {key: was.get(key) for key in wanted}
         as_locked = {key: lock['plugins'].get(plugin.name, {}).get(key) for key in ('version', 'checksum', 'adapter')}
         if as_installed != wanted or as_locked != {key: wanted[key] for key in as_locked} \
-                or requires.unmet(was.get('requires', []), config.plugins):
+                or requires.unmet(was.get('requires', []), names, index,
+                                  {each.name: each.version for each in config.plugins[:index]}) \
+                or requires.unreached(was.get('requires', []),
+                                      {name: reach(receipt['plugins'].get(name, {}), plugin_reads) for name in names[:index]},
+                                      {app: declared[app].name for app in config.plugin_apps(plugin) if declared[app].takes_plugins}):
             break
         found.append(plugin.name)
     return found
@@ -242,7 +254,7 @@ def needed(person):
                                core.CORE['features'])
     plugin_reads = plugin_folders([declared[app] for app in config.apps])
     skipped = existing(config, read_lock(person), read_receipt(person), plugin_reads,
-                       pipe_signature(person, config.pipe))
+                       pipe_signature(person, config.pipe), declared)
     return [plugin for plugin in config.plugins if plugin.name not in skipped]
 
 
@@ -298,7 +310,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     owner_of_item |= {(where.path, WHICH): WHICH for where in skill_folders}
     shadowed = {}  # {(plugin, kind, name): the winner}
     signature = pipe_signature(person, config.pipe)
-    existing_names, existing_plugins = existing(config, lock, receipt, plugin_reads, signature), []
+    existing_names, existing_plugins = existing(config, lock, receipt, plugin_reads, signature, declared), []
     went_through, ran_on = [], {}  # the plugins the pipe took, and each script's, in order
     scratch = tempfile.TemporaryDirectory(prefix='ai-dotfiles-pipe-')  # each plugin's copy
     when_read = {}  # on_disk() of a path before what the plan writes there was computed: the pipe takes time
@@ -338,7 +350,8 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         was = receipt['plugins'].get(plugin.name)
         version = was and (was.get('version') or lock['plugins'].get(plugin.name, {}).get('version'))
         return f'{version} stays installed' if version else 'nothing installed here'
-    for plugin in config.plugins:
+    names = [each.name for each in config.plugins]
+    for index, plugin in enumerate(config.plugins):
         locked = lock['plugins'].get(plugin.name)
         if plugin.name in existing_names:
             keep_installed(plugin)
@@ -377,7 +390,12 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
                 blocks = [str(error)]
         needs = []
         if not blocks:
-            needs, blocks = requires.check(copy, config.plugins)
+            installed = {name: new_lock['plugins'][name]['version']
+                         for name in names[:index] if name in new_lock['plugins'] and name in new_receipt['plugins']}
+            needs, more = requires.check(copy, names, index, installed)
+            going = {app: declared[app].name for app in config.plugin_apps(plugin) if declared[app].takes_plugins}
+            reached = {name: reach(new_receipt['plugins'].get(name, {}), plugin_reads) for name in installed}
+            blocks = [*requires.misnamed(copy, plugin.name), *more, *requires.unreached(needs, reached, going)]
         if blocks:
             checks.append(Record('blocked', plugin.name, plugin.name,
                                  '; '.join([*blocks, f'{plugin.version} not installed', still_installed(plugin)])))
@@ -394,7 +412,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
             checks += findings(plugin.name, copy, [app for app in named if app.id in config.plugin_apps(plugin)],
                                held)
         files, items = {}, []
-        after = [each.name for each in config.plugins[:config.plugins.index(plugin)]]
+        after = names[:index]
         # A folder several apps read (~/.agents/skills) is still read by all; the receipt names only the plugin's
         # own.
         mine = own_reads(config, plugin, plugin_reads)
