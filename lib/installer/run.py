@@ -653,8 +653,7 @@ def apply(plan, ask=key_at_terminal):
             for record in places + removals if record.backup]
     undo, taken_back, core_undo = [], [], []
     running = None  # the app's command step under way
-    before_running = None  # what its file held before it ran
-    running_path = None
+    running_path = before_running = None  # its file, and what that held before it ran
     commanded = set()  # files an app's own command of this run rewrote: what it wrote there is not known
     plan.interrupted = 'stopped while putting back; not everything is as it was' + (
         f'; backups are in ~/{plan.backups}' if kept else '')  # stands only if the rollback is stopped too
@@ -685,8 +684,9 @@ def apply(plan, ask=key_at_terminal):
         for record in commands:
             commanded.add(plan.home / record.path)
             for step in record.steps:
-                running, before_running = step, on_disk(plan.home / record.path)
                 running_path = plan.home / record.path
+                before_running = on_disk(running_path)
+                running = step  # last: a Ctrl-C before it finds the path and snapshot already set
                 run_command(plan, step.run)
                 taken_back.append(step.undo)
                 running = None

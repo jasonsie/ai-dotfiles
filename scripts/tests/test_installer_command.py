@@ -166,7 +166,8 @@ class Command(Folders):
         fake = FAKE_APP.format(python=sys.executable, file='.pi/agent/mcp.json', form='json')
         status, err = self.run_with_pi(fake, running)
         calls = [json.loads(line)[2] for line in (self.home / '.calls').read_text().splitlines()]
-        return status, err, calls, self.home.joinpath('.pi/agent/mcp.json').read_text() if self.home.joinpath('.pi/agent/mcp.json').exists() else ''
+        held = self.home / '.pi/agent/mcp.json'
+        return status, err, calls, held.read_text() if held.exists() else ''
 
     def test_ctrl_c_inside_an_apps_command_runs_its_undo(self):
         status, err, calls, held = self.interrupted_in_the_command()
