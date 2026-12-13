@@ -163,10 +163,9 @@ has the reasoning and each CLI's commands.
 - **`small-commits`**: commit the way the hook accepts: under 300 changed lines, one
   concern, `type(scope): outcome` and the Why:, Scope:, Verified: trailers; the plan to
   show first, how to split, and what a block means.
-- **`approve`**: once the user has reviewed a branch and said "approve": commit, PR body,
-  then `ai-dotfiles approve` runs the git steps below in order, resumable. "approve <n>":
-  `ai-dotfiles approve <n>` lands PR n from any session, nothing local. Either form, run in
-  the work's own worktree, deletes that worktree last: only the archive tag is left.
+- **`approve`**: once the user has reviewed PR n and said "approve <n>": `ai-dotfiles
+  approve <n>` runs the git steps below in order, resumable, from any session. Run in the
+  work's own worktree, it deletes that worktree last: only the archive tag is left.
 - **`ship-pr`**: the agent's finish in a worktree `worktree new` made: `ai-dotfiles ship-pr` runs the
   repo's checks, pushes the work as `<type>/<slug>`, opens the PR, deletes the worktree.
 - The git steps, each alone as `ai-dotfiles git <step>`: **`push-branch`** (to origin),
