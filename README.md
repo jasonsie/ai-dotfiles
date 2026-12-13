@@ -72,7 +72,7 @@ The core features this repo ships:
 | `worktree-guard` | In a repo switched on, keeps each task in its own git worktree and each worktree to one session; `ai-dotfiles worktree` commands. Codex runs its hook only after approval in `/hooks` |
 | `small-commits` | Gates `git commit` on size, subject and trailers; `ai-dotfiles commit check` |
 | `herdr-title` | Inside a [Herdr](https://herdr.dev) pane, labels the agent's row with what your prompt is for, whose move it is and what the move is (`execute › wait › ask`). The words are in `features/herdr-title/labels.json`. Antigravity has no hook for a submitted prompt. The sidebar rows that draw the label are set by hand in Herdr's own config |
-| `git` | `approve` lands a branch you reviewed (push, PR, approval by the repo's reviewer account, archive tag, merge, branch deleted), each step a skill of its own; the reviewer is cached per repo |
+| `git` | `approve <n>` lands a PR you reviewed (approval by the repo's reviewer account, archive tag, merge, branch deleted), each step a skill of its own; the reviewer is cached per repo |
 | `statusline` | The status line in Claude Code and Antigravity (folder, branch and worktree, model, context left, rate limits, cost); Codex lists the same items; Pi's footer draws them |
 | `upstream-docs` | Agents read the mirrored docs of each CLI and of Google's and Meta's style guides |
 | one per skill of `skills/` | `collect-docs`, `herdr`, `house-style`, `learn`, `onboard`, `portable-plugin`, `tutor`, `web-teardown` |
