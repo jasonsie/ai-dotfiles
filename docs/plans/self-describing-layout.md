@@ -84,7 +84,7 @@ feature's code (`worktree-flow` is new); `worktree_guard.py` has 1,372 lines and
 `worktree` commands (`on` and `off` left for the skill); `config/cloud.json` names 15 skills,
 the map in `config/herdr-title.json` 35, and 35 have an `agents/openai.yaml`; 20
 `sys.path.insert` sites; worktree-guard is named in 36 files; `docs/plans/` holds a second
-plan, `flow-switch-skill.md`. The table below keeps the counts of 2026-11-20.
+plan, `flow-switch-skill.md` (deleted with #70). The table below keeps the counts of 2026-11-20.
 
 ## Config units, 2026-11-20
 
@@ -237,7 +237,7 @@ Each names who chose. A reason marked (agent) came with the agent's recommendati
     at it (two in `AGENTS.md`, one in how-it-works). PR #84, which refreshed it, was closed on
     2026-11-23. `/onboard` stays a skill for other repos.
   - `docs/plans/worktree-convention.md`, and `docs/plans/flow-switch-skill.md`, which PR #91
-    added: with issue #70, one of whose criteria is that the plan file is deleted. (The list
+    added: with issue #70 (done; both deleted), one of whose criteria is that the plan file is deleted. (The list
     the user accepted named only the first, deleted "when #91 lands", its content in "git
     history; it is built". #91 has landed; #70 is still open, and the agent tied the deletion
     to it, which the user accepted on 2026-11-23. The second file is the agent's addition.)
