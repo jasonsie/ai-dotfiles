@@ -199,6 +199,11 @@ def hooks_of(path, hooks, key='hooks'):
     return Hooks(hooks['path'].removeprefix('~/'), hooks['cli'])
 
 
-def present(listed, path):
-    """The ids of the listed apps whose command is on `path` (a PATH string); each asked once, another never."""
-    return {app.id for app in listed if app.command and shutil.which(app.command, path=path)}
+def present(listed, path, asked=None):
+    """The ids of the listed apps whose command is on `path` (a PATH string); each asked once, another never.
+    `asked` carries the answers across the passes of one plan: {command: found}."""
+    asked = {} if asked is None else asked
+    for app in listed:
+        if app.command and app.command not in asked:
+            asked[app.command] = bool(shutil.which(app.command, path=path))
+    return {app.id for app in listed if app.command and asked[app.command]}

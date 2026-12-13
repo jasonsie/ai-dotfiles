@@ -343,9 +343,9 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
     name let go once and needed again stays held, its line naming the earlier pass that needed it: each name is
     added at most twice and let go at most once, so this stops within 3n+1 passes, n the plugins in both the lock and
     the receipt (only those can be held)."""
-    held, let_go, kept_held = {}, set(), set()
+    held, let_go, kept_held, asked = {}, set(), set(), {}
     while True:
-        result, holds = one_pass(person, fetched, home, path, source, held)
+        result, holds = one_pass(person, fetched, home, path, source, held, asked)
         more, needless = holds.keys() - held.keys(), held.keys() - holds.keys() - kept_held
         if not more and not needless:
             return result
@@ -354,7 +354,7 @@ def plan(person, fetched, home, path=None, source=core.SOURCE):
         held = {name: holds.get(name) or held[name] for name in (held.keys() | more) - needless}
 
 
-def one_pass(person, fetched, home, path, source, held):
+def one_pass(person, fetched, home, path, source, held, asked):
     """(the plan with the changes of `held` held back, strands() of its result). `held` is {name: [(who, what it
     needs)] of the last pass that needed it}, said when this pass's result no longer needs it."""
     declared = apps.declared()
@@ -595,7 +595,7 @@ def one_pass(person, fetched, home, path, source, held):
         new_receipt['core'] = {**(the_core.entry or {}), 'hooks': holding}
     search_path = os.environ.get('PATH', os.defpath) if path is None else path
     gone = [declared[app] for app in receipt.get('mcp', {}) if app in declared and declared[app] not in named]
-    present = apps.present(named + gone, search_path)  # an app left out of apps still takes its servers back
+    present = apps.present(named + gone, search_path, asked)  # an app left out of apps still takes its servers back
     absent = [app.id for app in named if app.command and app.id not in present]
     wanted_servers = {app.id: config.servers_for(app.id) for app in named}
     servers, kept = mcp.plan(home, declared, named, wanted_servers, receipt, present, pending, backups)
