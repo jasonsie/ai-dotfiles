@@ -15,7 +15,7 @@ When authentication is required, Copilot CLI supports several methods. The metho
 
 * **OAuth**: The default and recommended method for interactive use. There are two OAuth flows. The browser (web) flow opens your browser to authorize the sign-in and completes it on a local loopback callback. The device code flow displays a one-time code that you enter in your browser. The browser flow is the default on a local desktop, and known remote or headless environments (including SSH, GitHub Codespaces, dev containers, and CI) default to the device code flow. See [Authenticating with OAuth](#authenticating-with-oauth).
 * **Environment variables**: Recommended for CI/CD pipelines, containers, and non-interactive environments. You set a supported token as an environment variable (`COPILOT_GITHUB_TOKEN`, `GH_TOKEN`, or `GITHUB_TOKEN`), and the CLI uses it automatically without prompting. See [Authenticating with environment variables](#authenticating-with-environment-variables).
-* **GitHub CLI fallback**: If you have GitHub CLI (`gh`) (note: the `gh` CLI, not `copilot`) installed and authenticated, Copilot CLI can use its token automatically. This is the lowest priority method and activates only when no other credentials are found. See [Authenticating with GitHub CLI](#authenticating-with-github-cli).
+* **GitHub CLI fallback**: If you have GitHub CLI (`gh`) (note: the `gh` CLI, not `copilot`) installed and authenticated, Copilot CLI can use its token automatically. This is the lowest priority method and activates only when no other credentials can authenticate you. See [Authenticating with GitHub CLI](#authenticating-with-github-cli).
 
 Once authenticated, Copilot CLI remembers your login and automatically uses the token for all Copilot API requests. You can log in with multiple accounts, and the CLI will remember the last-used account. Token lifetime and expiration depend on how the token was created on your account or organization settings.
 
@@ -70,7 +70,7 @@ When you run a command, Copilot CLI checks for credentials in the following orde
 1. `COPILOT_GITHUB_TOKEN` environment variable
 2. `GH_TOKEN` environment variable
 3. `GITHUB_TOKEN` environment variable
-4. OAuth token from the system keychain
+4. Saved OAuth token from the system keychain or, if stored as plaintext, from `config.json`
 5. GitHub CLI (`gh auth token`) fallback
 
 > [!NOTE]
@@ -90,7 +90,7 @@ OAuth is the default authentication method for interactive use. You can authenti
    /login
    ```
 
-2. Select the account you want to authenticate with. For GitHub Enterprise Cloud with data residency, enter the hostname of your instance when prompted. If you select **Your organization (Microsoft Entra)**, follow the prompts to sign in, then skip the remaining steps.
+2. Select the account you want to authenticate with. If **Your organization (Microsoft Entra)** is available and you select it, follow the prompts to sign in, then skip the remaining steps.
 
    ```text
    What account do you want to log into?
@@ -107,7 +107,9 @@ OAuth is the default authentication method for interactive use. You can authenti
     2. Sign in with a device code
    ```
 
-4. Complete the flow you selected.
+4. If you selected GitHub Enterprise Cloud with data residency, enter the hostname of your instance when prompted.
+
+5. Complete the flow you selected.
 
    * **Browser**: Copilot CLI opens your browser so that you can authorize the sign-in. If your browser does not open automatically, the terminal displays a URL that you can visit instead.
 
@@ -121,11 +123,11 @@ OAuth is the default authentication method for interactive use. You can authenti
 
      Navigate to the verification URL displayed in the CLI if your browser did not open automatically, then paste the one-time code in the field on the page.
 
-5. If your organization uses SAML SSO, click **Authorize** next to each organization you want to grant access to.
+6. If your organization uses SAML SSO, click **Authorize** next to each organization you want to grant access to.
 
-6. Review the requested permissions and click **Authorize GitHub Copilot CLI**.
+7. Review the requested permissions and click **Authorize GitHub Copilot CLI**.
 
-7. Return to your terminal. The CLI displays a success message when authentication is complete.
+8. Return to your terminal. The CLI displays a success message when authentication is complete.
 
    ```text
    Signed in successfully as Octocat. You can now use Copilot.
@@ -222,7 +224,7 @@ For non-interactive environments, you can authenticate by setting an environment
 
 ## Authenticating with GitHub CLI
 
-If you have GitHub CLI installed and authenticated, Copilot CLI can use its token as a fallback. This method has the lowest priority and activates only when no environment variables are set and no stored token is found.
+If you have GitHub CLI installed and authenticated, Copilot CLI can use its token as a fallback. The CLI tries this method last, if the other credential sources don't authenticate you.
 
 1. Verify that GitHub CLI is authenticated.
 
@@ -236,9 +238,11 @@ If you have GitHub CLI installed and authenticated, Copilot CLI can use its toke
    gh auth status --hostname HOSTNAME
    ```
 
-2. Run `copilot`. The Copilot CLI uses the GitHub CLI token automatically.
+2. If you use GitHub Enterprise Cloud with data residency, set `GH_HOST` to your instance's hostname before starting Copilot CLI. If `COPILOT_GH_HOST` is set, it takes precedence over `GH_HOST`.
 
-3. Run `/user` to verify your authenticated account in the CLI.
+3. Run `copilot`. Copilot CLI uses the GitHub CLI token automatically.
+
+4. Run `/user` to verify your authenticated account in the CLI.
 
 ## Switching between accounts
 

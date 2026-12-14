@@ -1,6 +1,14 @@
 > Source: https://code.claude.com/docs/en/desktop-scheduled-tasks
 > Mirror maintained by .github/workflows/sync-cli-docs.yml — do not edit by hand.
 
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://code.claude.com/docs/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://code.claude.com/docs/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -56,9 +64,9 @@ In the [**Code** tab](https://code.claude.com/docs/en/desktop.md), click **Sched
 
 **2. Start a new task**
 
-Click **New task** to open the **New scheduled task** dialog. Check for these screens before you continue:
+Click **New task** or **New** to open the **New scheduled task** dialog. Check for these screens before you continue:
 
-* If a menu opens with **Create with Claude** and **Set up manually**, select **Set up manually** to open the dialog.
+* If a menu with **Set up manually** opens, select **Set up manually** to open the dialog.
 * If **Only on this computer** is at the top of the dialog, go to [Dialog with Only on this computer at the top](#dialog-with-only-on-this-computer-at-the-top) before you enter anything.
 * If a menu with **Local** and **Cloud** opens, or a full page opens in place of the dialog, go to [Full-page form](#full-page-form).
 

@@ -37,7 +37,7 @@ Pages: 82
 | writing Objective-C | [styleguide/objcguide.md](styleguide/objcguide.md) | 74 |
 | writing Python | [styleguide/pyguide.md](styleguide/pyguide.md) | 116 |
 | configuring pylint for the Python guide | [styleguide/pylintrc](styleguide/pylintrc) | 13 |
-| writing Rust | [styleguide/rustguide.md](styleguide/rustguide.md) | 58 |
+| writing Rust | [styleguide/rustguide.md](styleguide/rustguide.md) | 59 |
 | writing shell scripts (bash) | [styleguide/shellguide.md](styleguide/shellguide.md) | 41 |
 | writing TypeScript | [styleguide/tsguide.md](styleguide/tsguide.md) | 134 |
 | writing Verilog | [styleguide/verilogguide.md](styleguide/verilogguide.md) | 172 |

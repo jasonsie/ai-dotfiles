@@ -6,8 +6,8 @@ Consult through the `upstream-docs` skill (`find`, `outline`, `show`); add a sou
 
 | Source | Kind | Pages | What |
 |---|---|---|---|
-| [claude](claude/MIRROR-INDEX.md) | llms | 219 | Official Claude Code docs: setup, settings, permissions, hooks, MCP, skills, subagents, plugins, the Agent SDK and the changelog. |
-| [codex](codex/MIRROR-INDEX.md) | llms | 205 | Official Codex docs (CLI, IDE extension, cloud): configuration, sandboxing, MCP, skills, automation and the condensed Codex manual. |
+| [claude](claude/MIRROR-INDEX.md) | llms | 227 | Official Claude Code docs: setup, settings, permissions, hooks, MCP, skills, subagents, plugins, the Agent SDK and the changelog. |
+| [codex](codex/MIRROR-INDEX.md) | llms | 208 | Official Codex docs (CLI, IDE extension, cloud): configuration, sandboxing, MCP, skills, automation and the condensed Codex manual. |
 | [pi](pi/MIRROR-INDEX.md) | docs-json | 43 | Pi coding agent docs from the earendil-works/pi repository: usage, configuration, prompt templates, skills, extensions, slash commands, sessions. |
 | [antigravity](antigravity/MIRROR-INDEX.md) | llms | 136 | Antigravity CLI and IDE docs: agent settings, rules, skills, MCP, artifacts, browser use and the changelog. |
 | [gemini](gemini/MIRROR-INDEX.md) | llms | 96 | Official Gemini CLI docs: configuration and settings, GEMINI.md context files, custom commands, skills, extensions, MCP servers, hooks, tools and the changelog. |

@@ -387,6 +387,60 @@ Sol handles everyday coding, writing, and work that takes several steps. Compare
 
 Explore the benchmarks and safety evaluations in the [release announcement](https://openai.com/index/introducing-gpt-6-2-astra-sol/).
 
+### GPT-6.3 Astra
+
+Source: [GPT-6.3 Astra](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra.md)
+
+import "@styles/gpt-62-release.css";
+
+#### GPT-6.3 Astra in ChatGPT, Codex, and the API
+
+GPT-6.3 Astra is our most capable model yet for coding, visual design, and analysis. It’s rolling out today in ChatGPT, Codex, and the API.
+
+Astra can take an idea from an early design to working software. It follows the conventions of your project and tests the changes it makes. Now that it can understand audio and video directly, it can also watch and listen to what it builds and refine the result.
+
+In the ChatGPT desktop app, [choose GPT-6.3 Astra](https://learn.chatgpt.com/docs/models?surface=app#app-gpt-63-astra) below the message box. If you see the Power slider, open **Advanced**. In Codex, use the app’s model picker or [`/model`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#set-the-active-model-with-model) in the CLI. In the Responses API, set the model to [`gpt-6.3-astra`](https://developers.openai.com/api/docs/models/gpt-6.3-astra).
+
+#### Audio & video understanding
+
+GPT-6.3 Astra can analyze speech, music, and background sounds directly from a recording. It can pick up details a transcript misses, like a change in tone or two people speaking at once. In video, Astra follows movement across frames and matches what it hears to what happens on screen.
+
+With the Responses API, you can [analyze a call](https://developers.openai.com/api/docs/guides/audio-perception) to find when a voice agent interrupts a caller or [review a product demo](https://developers.openai.com/api/docs/guides/tools-video-perception) to check that the narration matches each step. Astra can replay a short exchange or inspect a few seconds of video at a higher frame rate to catch a brief movement.
+
+#### Persistent mode
+
+GPT-6.3 Astra can work on a single request for hours, checking its progress and trying different approaches without waiting for another prompt. For example, if you’re building a game, Astra can play through the levels and smooth out sudden jumps in difficulty. Or if you’re making an animation, it can render a scene several times, refining the lighting with each pass. It’s a great way to let Astra handle the trial and error when you have a clear goal in mind.
+
+To [turn on Persistent mode in Codex](https://learn.chatgpt.com/docs/long-running-work?surface=app#app-use-persistent-mode), choose **GPT-6.3 Astra** in the ChatGPT desktop app, then select the infinity button (∞) next to the reasoning slider. Persistent mode can use substantially more tokens.
+
+In the Responses API, [persistent reasoning](https://developers.openai.com/api/docs/guides/persistent-reasoning) is available in beta and gives Astra up to 24 hours to work on a request.
+
+#### Where GPT-6.3 Astra shines
+
+#### Web design
+
+Astra designs websites with a more distinctive visual style. Its layouts adapt more naturally to different screen sizes, from phones to desktop displays.
+
+#### Software engineering
+
+Astra follows the patterns your team uses to write and test code. It’s better at working through problems on its own and recognizing when it needs your input.
+
+#### Video and animation
+
+Movement looks more natural, and scenes follow your storyboard more closely. You have finer control over the pacing of a scene and the details of each shot.
+
+#### 3D design and engineering
+
+Astra has a better grasp of how parts fit together in complex assemblies. It can use simulation results to refine a design and improve its performance.
+
+#### Financial analysis
+
+Astra handles complex financial modeling more reliably. It’s better at identifying what drives a company’s performance and explaining what that means for investors.
+
+#### Research and reporting
+
+Astra can draw on evidence from documents, images, and recordings. Given more time to investigate an open question, it can weigh competing explanations and revisit its assumptions.
+
 ### November 2–6, 2026
 
 Source: [November 2–6, 2026](https://learn.chatgpt.com/docs/whats-new/november-2-6-2026.md)
@@ -863,19 +917,19 @@ a]:min-w-0 [&>a]:no-underline">
 
       Start using ChatGPT with a guided first task.
 
-](https://learn.chatgpt.com/docs/quickstart)
+](/codex/quickstart)
 
 [
 
     Write useful prompts for questions, finished work, and coding tasks.
 
-](https://learn.chatgpt.com/docs/prompting)
+](/codex/prompting)
 
 [
 
       Set preferences and carry useful context across chats.
 
-](https://learn.chatgpt.com/docs/personalize)
+](/codex/personalize)
 
 ### What's new
 
@@ -884,6 +938,14 @@ Source: [What's new](https://learn.chatgpt.com/docs/whats-new.md)
 import "@styles/gpt-62-release.css";
 
 For every versioned update, bug fix, and minor improvement, see the [ChatGPT and Codex changelog](https://learn.chatgpt.com/docs/changelog) and [API changelog](https://developers.openai.com/api/docs/changelog).
+
+#### [December 11, 2026](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra)
+
+#### [GPT-6.3 Astra](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra)
+
+Astra is better at writing code and designing interfaces. It can now analyze audio and video directly, including details you’d miss in a transcript or a still image.
+
+[Read the full update →](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra)
 
 #### [November 17, 2026](https://learn.chatgpt.com/docs/whats-new/gpt-62-astra-sol)
 
@@ -2137,7 +2199,8 @@ Power a few focused coding sessions each week.
 - Codex on the web, in the CLI, in the IDE extension, and on iOS
 - Cloud-based integrations like automatic code review and Slack
   integration
-- GPT-6.1 Sol and GPT-6 Luna
+- [Model options](#feature-availability) include GPT-6.3 Astra,
+  GPT-6.2 Sol, and GPT-6 Luna
 - Flexibly extend usage with [ChatGPT credits](#credits-overview)
 - Other [ChatGPT features](https://chatgpt.com/pricing) as part of the
   Plus plan
@@ -2218,8 +2281,8 @@ Tasks that look similar can consume different amounts of your allowance. Model
 choice, context, reasoning, tool use, retrieval, and caching all affect usage,
 so prompt length alone isn't a reliable estimate.
 
-For model guidance, see [GPT-6.1 Sol](https://learn.chatgpt.com/docs/models#gpt-61-sol),
-[GPT-6.2 Sol](https://learn.chatgpt.com/docs/models#app-gpt-62-sol), and [Models](https://learn.chatgpt.com/docs/models).
+Compare [GPT-6.3 Astra](https://learn.chatgpt.com/docs/models?surface=app#app-gpt-63-astra) and
+[GPT-6.2 Sol](https://learn.chatgpt.com/docs/models#app-gpt-62-sol), or see [all models](https://learn.chatgpt.com/docs/models).
 
 The estimates below show local messages per five-hour period for Plus and
 Standard Business. Pro plans currently have no five-hour limit. Cloud tasks
@@ -2233,6 +2296,10 @@ and reset times.
         Plus
 
         Standard Business
+
+      GPT-6.3 Astra
+      18-150
+      18-150
 
       GPT-6.2 Astra
       6-50
@@ -2269,7 +2336,8 @@ and reset times.
         Usage scales with [credits](#credits-overview).
 
         Enterprise and Edu plans without flexible pricing have the same per-seat
-        usage limits as Plus for most features.
+        usage limits as Plus for most features. GPT-6.3 Astra usage limits
+        differ on these plans.
 
 Usage limits are shared with other agentic features once pricing for those
 features is effective. This currently includes [ChatGPT for
@@ -2286,8 +2354,11 @@ usage.
 
     Fast
 
+On ChatGPT Business, Fast uses the Standard rate through December 31, 2026.
+
 | Model         | Included usage | Credits / PAYG |
 | ------------- | -------------- | -------------- |
+| GPT-6.3 Astra | 2x             | 2x             |
 | GPT-6.2 Astra |
 | GPT-6.2 Sol   | 2x             | 2x             |
 | GPT-6.1 Sol   |
@@ -2329,6 +2400,10 @@ The rates below are for Standard speed, quoted in credits per million input
 tokens, cached input tokens, and output tokens. [Learn more about
 tokens](https://help.openai.com/en/articles/4936856-what-are-tokens-and-how-to-count-them).
 
+With GPT-6.3 Astra, audio and video use input tokens. For video, sampled frames
+count as image input. Any audio processed counts as 20 input tokens per second.
+There’s no separate video fee.
+
 Codex credit billing has no separate cache-write charge. API-key usage follows
 [API pricing](https://developers.openai.com/api/docs/pricing).
 
@@ -2347,6 +2422,11 @@ sales](https://chatgpt.com/contact-sales?utm_internal_source=openai_developers_c
           Cached input tokens
 
           Output Tokens
+
+        GPT-6.3 Astra
+        200 credits
+        10 credits
+        1,000 credits
 
         GPT-6.2 Astra
         200 credits
@@ -2435,10 +2515,11 @@ sales](https://chatgpt.com/contact-sales?utm_internal_source=openai_developers_c
 
           A typical Codex task with GPT-6.2 Sol may use 2–15 credits.
 
-          For USD usage-based billing, GPT-6.2 Astra at Standard speed costs $8
-          per million input tokens, $0.40 per million cached input tokens, and
-          $40 per million output tokens. GPT-6.2 Sol costs $2, $0.10, and $10
-          per million input, cached input, and output tokens, respectively. See
+          For USD usage-based billing at Standard speed, GPT-6.3 Astra and
+          GPT-6.2 Astra each cost $8 per million input tokens, $0.40 per million
+          cached input tokens, and $40 per million output tokens. GPT-6.2 Sol
+          costs $2, $0.10, and $10 per million input, cached input, and output
+          tokens, respectively. See
           [Speed](https://learn.chatgpt.com/docs/agent-configuration/speed) for availability
           and billing details.
 
@@ -2570,15 +2651,13 @@ efficiently](https://learn.chatgpt.com/docs/prompting#use-work-efficiently).
 
 #### Feature availability
 
-GPT-6.2 Astra and GPT-6.2 Sol are available on Plus, Pro, Business, Enterprise,
-and Edu in ChatGPT Work on web, mobile, and desktop, and in the Codex app and CLI.
-Both models are off by default in Enterprise and Edu workspaces. An administrator
-must enable them in the [workspace model settings](https://learn.chatgpt.com/docs/enterprise/workspace-model-availability#gpt-62-astra-and-gpt-62-sol-in-enterprise-and-edu).
+GPT-6.3 Astra and GPT-6.2 Sol are available on Plus, Pro, Business, Enterprise,
+and Edu in ChatGPT Work on the web, mobile, and desktop, and in the Codex app
+and CLI. As GPT-6.3 Astra rolls out, check the model picker or use `/model` in
+the Codex CLI to see which models you can use.
 
-In ChatGPT, GPT-6.1 Sol is available in Work and Codex, not Chat. For Enterprise
-and Edu, the model is off by default until an administrator enables it. Using
-it in ChatGPT Work or Codex also requires access to the respective surface.
-API-key access follows API model availability.
+In managed workspaces, access depends on [workspace model settings](https://learn.chatgpt.com/docs/enterprise/workspace-model-availability).
+API-key access follows [API model availability](https://developers.openai.com/api/docs/models).
 
 [GPT-6.1 Terra](https://learn.chatgpt.com/docs/models?surface=app#app-gpt-61-terra) is available in Work and Codex on
 Plus, Pro, Business, Enterprise, and Edu plans. It does not support
@@ -2687,12 +2766,12 @@ Go to [ChatGPT](https://chatgpt.com) and sign in with your ChatGPT account.
 
     Use the ChatGPT desktop app to work with your local projects.
 
-](https://learn.chatgpt.com/docs/app)
+](/codex/app)
 [
 
     Bring supported setup, projects, and recent work into ChatGPT.
 
-](https://learn.chatgpt.com/docs/import)
+](/codex/import)
 
 ## Execution Model and Workflows
 
@@ -2726,7 +2805,7 @@ A good default is to include four things in your prompt:
 This helps Codex stay scoped, make fewer assumptions, and produce work that's easier to review.
 
 If GPT-6.2 Sol is available to you, start there for most tasks. For a change
-that spans packages, choose GPT-6.2 Astra from the model picker.
+that spans packages, choose GPT-6.3 Astra from the model picker.
 With either model, start with the reasoning effort your client selects. For GPT-6 Luna,
 start with **High**. For GPT-6 Astra, start with **Light** (`low` in
 configuration). See [Models](https://learn.chatgpt.com/docs/models) for available reasoning levels.
@@ -2941,8 +3020,8 @@ A few common mistakes to avoid when first using Codex:
 Source: [Fast and Ultrafast modes](https://learn.chatgpt.com/docs/agent-configuration/speed.md)
 
 In ChatGPT Work and Codex, **Fast** and **Ultrafast** generate tokens faster
-than **Standard** on the same model. Both use more of your plan's allowance
-or credits.
+than **Standard** on the same model. Both can use more of your plan's
+allowance or credits.
 
 #### Choose a speed in the composer
 
@@ -2961,14 +3040,11 @@ Try switching speeds in the desktop picker below.
 
 ## Fast mode
 
-Fast mode supports GPT-6.2 Astra and GPT-6.2 Sol. You can also use it with
-GPT-6.1 Sol, GPT-6.1 Terra, GPT-6 Astra, GPT-6 Sol, and GPT-6 Luna. On
-GPT-6.2 Astra and GPT-5.6, Fast generates tokens at about 1.5 times the
-speed of Standard.
+You can use Fast mode with GPT-6.3 Astra and GPT-6.2 Sol. For the full list
+of supported models and their usage rates, see
+[Fast pricing](https://learn.chatgpt.com/docs/pricing?codex-pricing-speed=fast#speed-multipliers).
 
 With ChatGPT sign-in, you can also use Fast in the Codex CLI and IDE extension.
-See [Fast pricing](https://learn.chatgpt.com/docs/pricing?codex-pricing-speed=fast#speed-multipliers)
-for the usage rate for your model.
 
 #### Ultrafast mode
 
@@ -3209,15 +3285,16 @@ model from your model picker. Use `gpt-6-luna` for lighter, lower-cost work.
 
 #### Model choice
 
+- **`gpt-6.3-astra`**: Use Astra for complex investigations that span several services.
 - **`gpt-6.2-sol`**: Use Sol for everyday agents that plan, use tools, and check their work.
 - **`gpt-6-luna`**: Use for fast, narrowly scoped agents handling clear, repeatable, or high-volume work.
 
 #### Reasoning effort (`model_reasoning_effort`)
 
-When the parent agent uses GPT-6.2 Astra or GPT-6.2 Sol, start with the same
+When the parent agent uses GPT-6.3 Astra or GPT-6.2 Sol, start with the same
 model and reasoning effort for its subagents. Raise the effort for a subtask
 that needs deeper investigation, or lower it for a quick scan. If you select
-GPT-6 Luna explicitly, start with `high`. For GPT-6 Astra, start with `low`.
+GPT-6 Luna explicitly, start with `high`.
 
 - **`ultra`**: Use for the deepest reasoning when the selected model supports
   it.
@@ -3400,7 +3477,7 @@ drifting into adjacent work.
 
 The reviewer and browser debugger examples use Sol in the app or CLI. For a
 custom agent you also run in the IDE extension, choose a `model` available in
-each client, such as `gpt-6.1-sol`.
+each client.
 
 #### Example 1: PR review
 
@@ -4135,6 +4212,8 @@ Choose where development work runs and how it is isolated.
 
 - [Git worktrees](https://learn.chatgpt.com/docs/environments/git-worktrees): Isolate parallel changes in separate working trees.
 
+- [Dev box](https://learn.chatgpt.com/docs/environments/dev-box): Connect Codex to a private development host over SSH.
+
 #### Codex Cloud
 
 Run coding tasks in the cloud with your project tools and service access.
@@ -4315,7 +4394,7 @@ Learn more about [plugins](https://learn.chatgpt.com/docs/plugins). To make a wo
 #### Use ChatGPT Work efficiently
 
 For demanding work that needs careful reasoning, visual judgment, or a polished
-final file, choose [GPT-6.2 Astra](https://learn.chatgpt.com/docs/models?surface=app#app-gpt-62-astra)
+final file, choose [GPT-6.3 Astra](https://learn.chatgpt.com/docs/models?surface=app#app-gpt-63-astra)
 from the model picker. Choose [GPT-6.2 Sol](https://learn.chatgpt.com/docs/models?surface=app#app-gpt-62-sol)
 for everyday coding and writing, or Luna for simpler tasks.
 Check [plan usage](https://learn.chatgpt.com/docs/pricing) before starting a large task.
@@ -4405,13 +4484,58 @@ Where a connected source supports it, you can also ask your dot to act when a sp
 
 Source: [Long-running work](https://learn.chatgpt.com/docs/long-running-work.md)
 
+#### Use Persistent mode
+
+**Persistent mode** lets Codex keep working toward your goal over time. When Codex sees an opportunity to improve its work, it can continue iterating without waiting for another prompt.
+
+**Persistent mode can use substantially more tokens on some tasks.** You may reach your [usage limits](https://learn.chatgpt.com/docs/pricing?surface=app) sooner.
+
+#### Get started
+
+Persistent mode is off by default. In the ChatGPT desktop app, go to **Settings > General** and turn on **Persistent mode**. This adds the infinity button (∞) to the model picker.
+
+1. Return to your chat, open the model picker below the prompt, and select **GPT-6.3 Astra**.
+2. Select the infinity button next to the reasoning slider. The picker shows **Persistent**. Reasoning effort is fixed while Persistent mode is active.
+3. Describe what you want Codex to accomplish and then send your prompt.
+
+#### Long-running tasks
+
+Use Persistent mode when you want Codex to work through several stages of a task without waiting for you to start each one.
+
+You can ask Codex to rebuild a React Native app as two native apps, one in Kotlin for Android and one in Swift for iOS. Codex can use the existing app as a reference and work through the migration feature by feature.
+
+#### `/persistent` vs `/goal`
+
+The original `/goal` workflow relied on reminders between turns to resume unfinished work. In Persistent mode, Codex can act on feedback about one feature and continue with the rest of the migration in the same turn.
+
+On supported models, `/persistent` and `/goal` both turn on Persistent mode. You can keep typing `/goal` followed by your request. There’s no separate goal to manage.
+
+Your usual [permissions and approvals](https://learn.chatgpt.com/docs/sandboxing?surface=app) still apply.
+
+#### Wait for new input
+
+Persistent mode can keep a task open while Codex waits for new input. Tell Codex what to check, what to do when something changes, and when to stop.
+
+When the app shows **Resting**, Codex is waiting between checks and uses no model tokens. It resumes on its own and uses tokens to check for changes and act on them.
+
+For example, while you review a [page in ChatGPT Space](https://learn.chatgpt.com/docs/space/pages#comment-and-collaborate), Codex can check for new comments, make the edits you request, and reply in each thread. Between comments, it waits for your next revision without a new prompt in chat.
+
+#### Iterate on visual work
+
+For a 3D scene, you can specify what the viewer should see and leave creative decisions to Codex. Changing the camera angle might reveal an area that needs more detail. Codex can inspect the render, adjust the geometry or lighting, and render the scene again to see how the changes work together.
+
+These clips show two results from the same request to animate a proof about the Navier–Stokes equations. Codex spent about 25 minutes in Persistent mode (left) and 7 minutes in Ultra mode (right).
+
+#### Steer Codex while it works
+
+Persistent mode helps Codex stay focused on your original goal through extended conversations. As you [steer Codex](https://learn.chatgpt.com/docs/prompting#steering-and-queuing), it can incorporate your feedback and return to unfinished work within the same turn.
+
+If you ask Codex what caused a bug while it’s fixing it, Codex can explain what it found and continue working on the fix without waiting for another prompt.
+
 For work that may take many steps, give ChatGPT a clear outcome, constraints,
 and definition of done. Keep related work in the same chat so
 ChatGPT can use the same context to choose the next step and decide when the
 work is complete.
-
-In the ChatGPT desktop app, enter `/goal` to start Goal mode. The progress row
-lets you pause, resume, edit, or clear the goal while ChatGPT works.
 
 For hosted long-running work in ChatGPT web, use ChatGPT Work and put the
 outcome, constraints, and review criteria directly in your prompt.
@@ -4427,6 +4551,11 @@ the same session to steer the work or ask for a status update.
 
 In the IDE extension chat, enter `/goal` to start Goal mode for the open
 workspace. Continue the same chat to steer the task while it runs.
+
+#### Use Goal mode on other models
+
+If Persistent mode isn't available, enter `/goal` to start Goal mode. The
+progress row lets you pause, resume, edit, or clear the goal while ChatGPT works.
 
 #### Start a goal
 
@@ -4458,9 +4587,9 @@ compile in strict mode without explicit `any` types, and make the full test suit
 
 #### Steer a running goal
 
-In the ChatGPT desktop app, the goal progress row appears above the composer. Use it to
-pause or resume work, edit the goal, or clear it. You can also send follow-up
-messages while the goal runs to add context or adjust constraints.
+In Goal mode, use the progress row above the composer to pause or resume work,
+edit the goal, or clear it. You can also send follow-up messages while the goal
+runs to add context or adjust constraints.
 
 Use a side chat when you want a status recap or an explanation without
 interrupting the main chat. Pause the goal before you expect to lose
@@ -4694,6 +4823,16 @@ Create, message, or call your dot in the ChatGPT mobile app, desktop app, or a d
 
 To call your dot, open its conversation and select the phone button. In the desktop app, you can also select **Call** in its profile. Talk through a request, clarify a decision, or ask for a progress update. You can type messages while you’re talking, and your dot can also message you with progress or a question. Ending a call ends the voice conversation; work you've assigned can continue. Calls initiated by your dot are planned for after launch.
 
+#### Email your dot
+
+If email is available, forward a thread to your dot and ask, “Can you get rolling on a draft proposal based on what we agreed to here?” You don’t need to connect Gmail or Outlook. Giving your dot an address doesn’t give it access to the rest of your inbox.
+
+1. In a desktop browser or the ChatGPT desktop app, open your dot’s profile and select **Email**. If you don’t see it, check **Customize** > **Contact info**.
+2. Choose a handle or review the address your workspace assigns. Check the full address (`@dotmail.com` or a workspace subdomain such as `@acme.dotmail.com`) before you select **Connect email**. You can’t change it later.
+3. From the address you use for ChatGPT, send your dot a request or reply to its welcome email. Only you can give your dot tasks by email.
+
+For a private reply, forward the thread to your dot alone. If you include a teammate in **To** or **Cc**, your dot may reply to both of you without asking first. Workspace settings can limit who your dot can email.
+
 #### Slack
 
 Connect Slack in your dot’s profile. You can then send your dot a direct message or add it to a channel and mention it in a thread.
@@ -4789,14 +4928,18 @@ model version. Check the [models available in ChatGPT](https://learn.chatgpt.com
 #### How to think about models and reasoning effort
 
 - For most API workflows, start with **GPT-6.2 Sol** at medium reasoning effort.
-- Choose **GPT-6.2 Astra** for demanding engineering or analysis.
+- Choose **GPT-6.3 Astra** to trace a bug across services, build an interface from a mockup, or test a research hypothesis with code.
 - Use **GPT-6 Luna** for small, repeatable tasks.
 - Choose **GPT-6.1 Terra** to interpret visual information, such as charts and screenshots.
 
+For tasks that need many rounds of testing, use [persistent reasoning](https://developers.openai.com/api/docs/guides/persistent-reasoning) in the Responses API instead of setting a fixed reasoning effort. This gives GPT-6.3 Astra up to 24 hours to work.
+
 - For most tasks in ChatGPT Work or Codex, start with **GPT-6.2 Sol**.
-- Choose **GPT-6.2 Astra** for complex projects.
+- If **GPT-6.3 Astra** appears in your model picker, try it for complex projects. For example, ask it to build a screen from a mockup and test how it works in your app.
 - Use **GPT-6 Luna** for small, repeatable tasks, especially simple automations that run frequently.
 - Choose **GPT-6.1 Terra** when the task requires visual reasoning, such as navigating browser or desktop apps.
+
+If your picker shows **Light**, use it for the **Low** effort suggestions below.
 
 You can find more details on recommended tasks per model and reasoning effort below.
 
@@ -4907,7 +5050,7 @@ in the composer to choose a specific plugin.
 
     Find, install, and use plugins in ChatGPT and Codex.
 
-](https://learn.chatgpt.com/docs/plugins)
+](/codex/plugins)
 
 #### Personalize ChatGPT
 
@@ -4919,7 +5062,7 @@ prompt.
 
     Set a default personality, custom instructions, and other app preferences.
 
-](https://learn.chatgpt.com/docs/reference/settings#personalization)
+](/codex/app/settings#personalization)
 
 #### Set boundaries that prevent real problems
 
@@ -5115,8 +5258,9 @@ A useful Codex prompt names the behavior you want, points to the relevant code o
 reproduction steps, preserves important constraints, and says how to verify the
 change.
 
-For GPT-6.2 guidance on reasoning effort, subagents, and visual work, see
-[Prompting GPT-6.2 in Codex](https://learn.chatgpt.com/guides/prompting-gpt-6-2-astra).
+Start with [GPT-6.2 Sol](https://learn.chatgpt.com/docs/models?surface=app#app-gpt-62-sol) for everyday coding.
+For a bug that spans several services, try [GPT-6.3 Astra](https://learn.chatgpt.com/docs/models?surface=app#app-gpt-63-astra)
+and ask it to trace the failure, fix it, and verify the result.
 
 For a multi-step task, enter `/plan` in the app composer when you want Codex to
 investigate and propose an approach before editing. When [Goal mode](https://learn.chatgpt.com/docs/long-running-work)
@@ -8608,6 +8752,36 @@ The directory also contains `scan-manifest.json`, `findings.json`, and
 `coverage.json` for tools and automation. Keep it together when sharing or
 archiving results so the report's links continue to work.
 
+#### Try a smaller container image
+
+If your Codex Security plugin includes **Optimize Container Image**, select
+it in a trusted application checkout. This experimental skill requires Node.js
+22 or later, a Codex Security CLI with the `optimize-container` command, and
+a disposable Linux Docker environment with resource limits. Confirm the Docker
+socket before approving any builds.
+
+```text
+Use $codex-security:optimize-container to shrink this Dockerfile.
+Keep tracing and monthly PDF exports working. Verify both after replacing
+the production and dev containers. Keep a shell in dev.
+```
+
+To try the workflow without application code, ask the skill to run the bundled
+orders demo. It uses synthetic data and includes a build that loses an order
+after replacement. The demo checks the dev shell. For a migration, verify
+the full workload on both images in the selected pair.
+
+For each required operation, check a successful result on the original and
+both targets. For example, check the text in an exported PDF. If you need
+to upgrade existing data, also test the new image on a disposable volume
+populated by the original. Verify an existing record, then write and read
+a new one. Replacing a container with the same image can't verify that upgrade.
+
+Review the Dockerfile diff, image sizes, runtime users, failed checks, and
+untested features. Keep dependencies for required features you couldn't test.
+The skill doesn't scan for vulnerabilities, publish images, or deploy to
+production.
+
 #### Choose your next workflow
 
 - [Configure scope and security context](https://learn.chatgpt.com/docs/security/plugin/scans) for the
@@ -9882,6 +10056,8 @@ Inspect the preview before removing `--dry-run` and confirming. A `privateImport
 For AWS Continuum, [collect code issues or an individual finding](https://learn.chatgpt.com/docs/security/cli/reference#codex-security-import-continuum), then preview the saved report with the CLI. Codex Security can use validation evidence from the tested target to assess whether an attacker can reach the affected code.
 
 For CrowdStrike Falcon Cloud Security infrastructure-as-code scans, [import the saved JSON report into your local workbench](https://learn.chatgpt.com/docs/security/cli/reference#preview-and-save-a-local-report).
+
+For SonarQube Cloud, sign in with the Sonar CLI, then use `codex-security import sonar` with `--sonar-branch` or `--sonar-pull-request`. Follow the [SonarQube Cloud import guide](https://github.com/openai/codex-security/blob/main/docs/scanner-imports/sonar.md) to preview and save security issues from that branch or pull request.
 
 #### Reopen an import
 
@@ -14292,7 +14468,7 @@ Set `model` to one available to your signed-in account or workspace. See
 | `memories.min_rollout_idle_hours`                             | `number`                                                                                                                                                      |         | Minimum idle time before a thread is considered for memory generation. Defaults to `6` and is clamped to `1`-`48`.                                                                                                                                                                                                                                                                                                                                                                          |
 | `memories.use_memories`                                       | `boolean`                                                                                                                                                     |         | When `false`, Codex skips injecting existing memories into future sessions. Defaults to `true`.                                                                                                                                                                                                                                                                                                                                                                                             |
 | `memories.version`                                            | `v1 \| v2`                                                                                                                                                    |         | Select the local memory store. With memories enabled, Codex defaults to `v2` for a fresh home and `v1` if `$CODEX_HOME/memories/` exists. Explicitly setting `dual_write = false` keeps the default at `v1`.                                                                                                                                                                                                                                                                                |
-| `model`                                                       | `string`                                                                                                                                                      |         | Model to use (e.g., `gpt-6.1-sol`).                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `model`                                                       | `string`                                                                                                                                                      |         | Model to use (for example, `gpt-6.2-sol`).                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `model_auto_compact_token_limit`                              | `number`                                                                                                                                                      |         | Token threshold that triggers automatic history compaction (unset uses model defaults).                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `model_auto_compact_token_limit_scope`                        | `total \| body_after_prefix`                                                                                                                                  |         | Controls whether the auto-compaction threshold counts the full active context (`total`, the default) or only growth after the carried compaction-window prefix (`body_after_prefix`).                                                                                                                                                                                                                                                                                                       |
 | `model_catalog_json`                                          | `string (path)`                                                                                                                                               |         | Optional path to a JSON model catalog loaded on startup. A selected `$CODEX_HOME/profile-name.config.toml` profile file can override this per profile.                                                                                                                                                                                                                                                                                                                                      |
@@ -14442,6 +14618,7 @@ Set `model` to one available to your signed-in account or workspace. See
 | `tui.disable_paste_burst`                                     | `boolean`                                                                                                                                                     |         | Disable burst-paste detection in the TUI (default: false). Takes precedence over the legacy top-level `disable_paste_burst` setting.                                                                                                                                                                                                                                                                                                                                                        |
 | `tui.keymap..`                                                | `string \| array`                                                                                                                                             |         | Keyboard shortcut binding for a TUI action. Supported contexts include `global`, `chat`, `composer`, `editor`, `vim_normal`, `vim_operator`, `vim_text_object`, `pager`, `list`, and `approval`. Selected composer actions fall back to matching `tui.keymap.global` bindings; context-specific bindings take precedence when supported.                                                                                                                                                    |
 | `tui.keymap.. = []`                                           | `empty array`                                                                                                                                                 |         | Unbind the action in that keymap context. Key names use normalized strings such as `ctrl-a`, `shift-enter`, `page-down`, or `minus`.                                                                                                                                                                                                                                                                                                                                                        |
+| `tui.max_conversation_width`                                  | `integer (20–65535)`                                                                                                                                          |         | Maximum width of the conversation and prompt box in terminal columns. If unset, Codex will use the full terminal width. With raw scrollback enabled, inline output still wraps at the terminal width.                                                                                                                                                                                                                                                                                       |
 | `tui.model_availability_nux.`                                 | `integer`                                                                                                                                                     |         | Internal startup-tooltip state keyed by model slug.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `tui.notification_condition`                                  | `unfocused \| always`                                                                                                                                         |         | Control whether TUI notifications fire only when the terminal is unfocused or regardless of focus. Defaults to `unfocused`.                                                                                                                                                                                                                                                                                                                                                                 |
 | `tui.notification_method`                                     | `auto \| osc9 \| bel`                                                                                                                                         |         | Notification method for terminal notifications (default: auto).                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -14515,6 +14692,7 @@ from either one wins.
 | `additional_developer_instructions`                          | `string`                                    |         | Managed developer instructions added as a separate developer message. Codex rejects instructions that exceed a limit of 10,000 estimated tokens, including context markers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `allow_appshots`                                             | `boolean`                                   |         | Set to `false` to disable Appshots for managed users. If omitted, Appshots remain unconstrained by requirements and follow normal product availability.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `allow_browser_and_computer_use`                             | `boolean`                                   |         | Set to `false` to block both agent-driven Browser Use and native-app Computer Use. Setting it to `true` or omitting it does not enable either feature; the remaining feature, policy, and approval checks still apply.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `allow_local`                                                | `boolean`                                   |         | Set to `false` to prevent Codex from starting sessions on the device that loads these requirements. This also applies when the session would run commands remotely. If omitted, this requirement doesn't restrict local sessions.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `allow_login_shell`                                          | `boolean`                                   |         | Enforce whether shell tools can start a login shell.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `allow_managed_hooks_only`                                   | `boolean`                                   |         | When `true`, Codex skips user, project, session, and plugin hooks while still allowing managed hooks from `requirements.toml` and other managed config layers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `allow_remote_control`                                       | `boolean`                                   |         | Set to `false` to disable device remote control for managed users. If omitted, device remote control remains unconstrained by requirements and follows normal product availability.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -14617,6 +14795,8 @@ from either one wins.
 | `features.in_app_voice`                                      | `boolean`                                   |         | Set to `false` to disable real-time Codex voice in the desktop app. Use `features.in_app_dictation` to manage dictation separately.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `features.memories`                                          | `boolean`                                   |         | Pin Memories availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `features.multi_agent`                                       | `boolean`                                   |         | Pin multi-agent availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `features.pets`                                              | `boolean`                                   |         | Set to `false` to disable pets in the desktop app, including pet creation.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `features.pets_creation`                                     | `boolean`                                   |         | Set to `false` to disable custom pet creation in the desktop app. If you allow pets, users can still choose existing pets or install shared pets.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `features.plugin_sharing`                                    | `boolean`                                   |         | Set to `false` in cloud-managed `requirements.toml` to disable workspace sharing for locally built plugins.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `features.plugins`                                           | `boolean`                                   |         | Pin plugin availability on or off for managed users.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `features.realtime_conversation`                             | `boolean`                                   |         | Set to `false` to disable the experimental `/voice` command in the Codex CLI. Do not rely on this setting to block [ChatGPT Voice](https://learn.chatgpt.com/docs/features/voice) in the desktop app or app-server voice sessions. Setting it to `true` does not bypass client or rollout checks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -15981,6 +16161,7 @@ Running `codex` with no subcommand launches the interactive terminal UI (TUI). C
   notifications fire
 - `tui.animations`: enable/disable ASCII animations and shimmer effects
 - `tui.alternate_screen`: control alternate screen usage (set to `never` to keep terminal scrollback)
+- `tui.max_conversation_width`: limit the [conversation width](https://learn.chatgpt.com/docs/cli-customization#conversation-width) in wide terminals
 - `tui.show_tooltips`: show or hide onboarding tooltips on the welcome screen
 
 `tui.notification_method` defaults to `auto`. In `auto` mode, Codex prefers OSC 9 notifications (a terminal escape sequence some terminals interpret as a desktop notification) when the terminal appears to support them, and falls back to BEL (`\x07`) otherwise.
@@ -16552,7 +16733,7 @@ Terra](#gpt-56-sol-and-terra-retirement) and [GPT-5.5](#gpt-55-retirement).
 In Work or Codex in the ChatGPT desktop app, use the model and reasoning control
 beneath the composer to choose an available model and adjust its reasoning effort.
 If you see the Power slider, open **Advanced** to choose a specific model,
-such as GPT-6.2 Astra.
+such as GPT-6.3 Astra.
 
 **Reasoning effort** guides how much work the model puts into thinking through
 your request. Higher effort can improve results for complex tasks, but it takes
@@ -16563,6 +16744,9 @@ Ultra mode goes
 beyond a single-agent run. It uses
 [subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents) to accelerate complex work,
 making it useful for larger tasks that can be split across subagents.
+
+With GPT-6.3 Astra, use [Persistent mode](https://learn.chatgpt.com/docs/long-running-work?surface=app#app-use-persistent-mode)
+when you want Codex to work through several stages of a task on its own.
 
 #### Choose a model
 
@@ -16586,7 +16770,8 @@ GPT-6.1 Terra requires Codex CLI 0.159.0 or later. To use it, run
 `codex -m gpt-6.1-terra`.
 
 In an interactive CLI session, use `/model` to switch models or adjust
-reasoning effort. To start Codex with Sol, use `--model` or its `-m` alias:
+reasoning effort. If GPT-6.3 Astra appears in the list, you can start a session
+with `codex -m gpt-6.3-astra`. To start Codex with Sol, use `--model` or its `-m` alias:
 
 ```bash
 codex --model gpt-6.2-sol
@@ -16624,36 +16809,32 @@ beyond a single-agent run. It uses
 making it useful for larger tasks that can be split across subagents.
 
 This example shows the Power slider for a ChatGPT Work account with access to
-both GPT-6.2 models. New Work chats start with GPT-6.2 Sol at **Light** on
-supported consumer plans or **Medium** in Enterprise workspaces with the model
-enabled. Move the Power slider toward **Smarter** for deeper reasoning or
-**Faster** for faster, lower-cost work. Open **Advanced** to choose a specific
-model or reasoning effort from the options available to your account.
+GPT-6.3 Astra and GPT-6.2 Sol. The starting model and effort can vary by plan
+and workspace. Move the Power slider toward **Smarter** for deeper reasoning
+or **Faster** for faster, lower-cost work. Open **Advanced** to choose a
+specific model or reasoning effort from the options available to your account.
 
 #### Recommended models
 
-GPT-6.2 Astra and GPT-6.2 Sol are now available in ChatGPT Work and Codex on
-[supported plans and clients](https://learn.chatgpt.com/docs/pricing#feature-availability). For demanding
-work across code, apps, or research, choose GPT-6.2 Astra. In Codex, try Astra to
-trace a bug across services, fix it, and test the change. See
-[Prompting GPT-6.2 in Codex](https://learn.chatgpt.com/guides/prompting-gpt-6-2-astra).
+If [GPT-6.3 Astra](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra) appears in your model picker,
+choose it for demanding work across code, apps, or research. In Codex, try
+Astra to trace a bug across services, fix it, and test the change.
 
-Choose GPT-6.2 Sol for
-everyday coding, writing, and work across several sources. It costs fewer credits
-per token than GPT-6.2 Astra at [Standard speed](https://learn.chatgpt.com/docs/pricing#token-rates).
+Choose GPT-6.2 Sol for everyday coding, writing, and work across several sources.
 GPT-6.1 Terra is a fast, efficient choice for writing, visual understanding, and
 computer use. Luna suits focused, repeatable tasks.
 
 These recommendations apply to ChatGPT Work and Codex. For Chat availability, see [models in ChatGPT](https://help.openai.com/en/articles/20001354-gpt-6-and-other-models-in-chatgpt) in the Help Center.
 
-To use a longer context window in Codex, set `model_context_window` in
+#### Additional models
+
+To increase the context window for GPT-6.3 Astra or GPT-6.2 Sol in Codex,
+set `model_context_window` in
 [`config.toml`](https://learn.chatgpt.com/docs/config-file/config-advanced#model-reasoning-verbosity-and-limits).
-GPT-6.2 Astra and GPT-6.2 Sol each support a context window of up to 1 million tokens.
+The setting supports up to 872,000 tokens for either model.
 
-GPT-6.1 Sol uses a default context window of 500,000 tokens in Codex and
-ChatGPT Work. See [pricing](https://learn.chatgpt.com/docs/pricing) for subscription usage and credit rates.
-
-For model availability, pricing, and usage limits, see [ChatGPT Work and Codex](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex) in the Help Center.
+See [supported plans and clients](https://learn.chatgpt.com/docs/pricing#feature-availability),
+[credit rates](https://learn.chatgpt.com/docs/pricing#token-rates), and [ChatGPT Work and Codex](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex) in the Help Center.
 
 #### Choosing a model
 
@@ -16664,8 +16845,8 @@ work changes.
 
 #### Where each model shines
 
-- **GPT-6.2 Astra or GPT-6 Astra, for the hardest end-to-end work.** Choose an
-  available Astra model for tasks that need sustained reasoning across code,
+- **GPT-6.3 Astra, for the hardest end-to-end work.** Choose Astra
+  for tasks that need sustained reasoning across code,
   apps, or research. Give it the sources, constraints, and checks that define a
   useful result.
 - **GPT-6.2 Sol, for everyday work.** Choose Sol to edit code, draft documents,
@@ -16683,12 +16864,12 @@ work changes.
 Use your own materials with these prompts, and tell ChatGPT what a useful
 result should include.
 
-| Model                        | Task                                           | Example prompt                                                                                                                                                                        |
-| ---------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GPT-6.2 Astra or GPT-6 Astra | Work through a complex decision.               | "Compare these three vendor proposals against our requirements. Explain the tradeoffs, recommend an option, and list the questions we should resolve before deciding."                |
-| GPT-6.2 Sol                  | Bring several sources into a working document. | "Use this project brief, meeting notes, and timeline to draft an implementation plan. Identify dependencies, flag conflicting details, and list the decisions we still need to make." |
-| GPT-6.1 Terra                | Make sense of visual information.              | "Review these dashboard screenshots and summarize the main changes. Refer to the chart labels and values, and flag anything you can't read confidently."                              |
-| Luna                         | Organize information into a consistent format. | "Turn these meeting notes into a table of action items, owners, and due dates. Mark any missing owner or date as unspecified."                                                        |
+| Model         | Task                                           | Example prompt                                                                                                                                                                        |
+| ------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GPT-6.3 Astra | Work through a complex decision.               | "Compare these three vendor proposals against our requirements. Recommend an option, cite the evidence, and explain which assumptions could change your recommendation."              |
+| GPT-6.2 Sol   | Bring several sources into a working document. | "Use this project brief, meeting notes, and timeline to draft an implementation plan. Identify dependencies, flag conflicting details, and list the decisions we still need to make." |
+| GPT-6.1 Terra | Make sense of visual information.              | "Review these dashboard screenshots and summarize the main changes. Refer to the chart labels and values, and flag anything you can't read confidently."                              |
+| Luna          | Organize information into a consistent format. | "Turn these meeting notes into a table of action items, owners, and due dates. Mark any missing owner or date as unspecified."                                                        |
 
 Review the result against your source materials, especially names, numbers,
 and details taken from images. For tasks on websites or in desktop apps, check
@@ -16700,8 +16881,12 @@ requirements first.
 For example, you might use a lower effort to rewrite a short email and a higher
 effort to compare several proposals with competing requirements.
 
-For GPT-6.2 Astra or GPT-6.2 Sol, start with the effort your client selects
-and adjust it based on the task. For Luna, start with **High**. For GPT-6
+For GPT-6.3 Astra, try **Light** (`low` in configuration) for a quick first pass.
+To generate tokens faster at the same effort, switch from Standard to
+[Fast mode](https://learn.chatgpt.com/docs/agent-configuration/speed#fast-mode).
+
+For GPT-6.2 Sol, start with the effort your client selects and adjust it based
+on the task. For Luna, start with **High**. For GPT-6
 Astra, start with **Light** (`low` in configuration). Increase the effort for
 tasks that need more planning, analysis, or checking.
 
@@ -16745,14 +16930,14 @@ The [Model Release Notes](https://help.openai.com/en/articles/9624314-model-rele
 
 #### GPT-5.5 retirement
 
-Effective October 14, 2026, at noon PDT (19:00 UTC), GPT-5.5 retires from
+On October 14, 2026, at noon PDT (19:00 UTC), GPT-5.5 retired from
 Codex for users signed in with ChatGPT. The OpenAI API and Codex sessions
 authenticated with an API key aren't affected.
 
 For Codex with ChatGPT sign-in, choose an available replacement:
 
-- On Plus, Pro, Business, Enterprise, and Edu plans, choose **GPT-6.1 Sol**
-  (`gpt-6.1-sol`) when available.
+- On Plus, Pro, Business, Enterprise, and Edu plans, choose **GPT-6.2 Sol**
+  (`gpt-6.2-sol`) when available.
 - On Free and Go plans, choose **GPT-6 Luna** (`gpt-6-luna`) in the desktop app
   when available.
 
@@ -16782,7 +16967,7 @@ configurations, custom agents, and scripts that select `gpt-5.3-codex-spark`
 to use an [available model](https://learn.chatgpt.com/docs/models#recommended-models). See the
 [Spark retirement notice](https://learn.chatgpt.com/docs/changelog#codex-2026-09-14-codex-spark-deprecation).
 
-GPT-5.5 retires from Codex with ChatGPT sign-in on October 14, 2026, at noon
+GPT-5.5 retired from Codex with ChatGPT sign-in on October 14, 2026, at noon
 PDT (19:00 UTC). Replace `gpt-5.5` with a model available to your account and
 client. API-key sessions aren't affected. See
 [GPT-5.5 retirement](https://learn.chatgpt.com/docs/models#gpt-55-retirement) for plan-specific
@@ -16809,9 +16994,8 @@ The ChatGPT desktop app, Codex CLI, and IDE extension use the same `config.toml`
 [configuration file](https://learn.chatgpt.com/docs/config-file/config-basic). To specify a model, add a
 `model` entry to your configuration file. If you don't specify a model, the
 ChatGPT desktop app, Codex CLI, or IDE extension uses a recommended model.
-This example selects Sol in the app or CLI. When sharing a configuration with
-the IDE extension, pick a model available in every client you use,
-such as `gpt-6.1-sol`.
+This example selects GPT-6.2 Sol in the app or CLI. If you share the file with
+the IDE extension, choose a model available in every client you use.
 
 ```toml
 model = "gpt-6.2-sol"
@@ -18526,9 +18710,7 @@ how to interpret these labels.
 | [`codex agents`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-agents)                                                     | `stable`       |         | Open the agent command center on a shared local or remote server.                                                                         |
 | [`codex app`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-app)                                                           | `stable`       |         | Launch the ChatGPT desktop app on macOS or Windows. On macOS, Codex can open a workspace path; on Windows, Codex prints the path to open. |
 | [`codex app-server`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-app-server)                                             | `experimental` |         | Launch the Codex app server for local development or debugging over stdio, WebSocket, or a Unix socket.                                   |
-| [`codex apply`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-apply)                                                       | `stable`       |         | Apply the latest diff generated by a Codex cloud chat to your local working tree. Alias: `codex a`.                                       |
 | [`codex archive`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-archive-and-codex-unarchive)                               | `stable`       |         | Archive a saved interactive session by session ID or session name.                                                                        |
-| [`codex cloud`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-cloud)                                                       | `experimental` |         | Browse or execute Codex cloud chats from the terminal without opening the TUI. Alias: `codex cloud-tasks`.                                |
 | [`codex completion`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-completion)                                             | `stable`       |         | Generate shell completion scripts for Bash, Zsh, Fish, or PowerShell.                                                                     |
 | [`codex debug app-server send-message-v2`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-debug-app-server-send-message-v2) | `experimental` |         | Debug app-server by sending a single V2 message through the built-in test client.                                                         |
 | [`codex debug models`](https://learn.chatgpt.com/docs/developer-commands?surface=cli#cli-codex-debug-models)                                         | `experimental` |         | Print the raw model catalog Codex sees, including an option to inspect only the bundled catalog.                                          |
@@ -18671,16 +18853,6 @@ debugging instruction discovery, session context, or prompt construction.
 | `--image, -i` | `path[,path...]` |         | Attach one or more images to the user prompt. Separate multiple paths with commas or repeat the flag. |
 | `PROMPT`      | `string`         |         | Optional user prompt appended after the session context.                                              |
 
-#### `codex apply`
-
-Apply the most recent diff from a Codex cloud chat to your local repository. You must authenticate and have access to the chat.
-
-| Key       | Type / Values | Default | Details                                                          |
-| --------- | ------------- | ------- | ---------------------------------------------------------------- |
-| `TASK_ID` | `string`      |         | Identifier of the Codex cloud chat whose diff should be applied. |
-
-Codex prints the patched files and exits non-zero if `git apply` fails (for example, due to conflicts).
-
 #### `codex review`
 
 Run a code review non-interactively. Choose exactly one review target, or pass
@@ -18739,31 +18911,6 @@ codex delete <SESSION_UUID> --force
 
 Use `--force` only with a session UUID. Named sessions still require
 confirmation so Codex doesn't delete a repeated or ambiguous name without a prompt.
-
-#### `codex cloud`
-
-Interact with Codex cloud chats from the terminal. The default command opens an interactive picker; `codex cloud exec` submits a task directly, and `codex cloud list` returns recent chats for scripting or quick inspection.
-
-| Key          | Type / Values | Default | Details                                                                                  |
-| ------------ | ------------- | ------- | ---------------------------------------------------------------------------------------- |
-| `--attempts` | `1-4`         | `1`     | Number of assistant attempts (best-of-N) Codex cloud should run.                         |
-| `--env`      | `ENV_ID`      |         | Target Codex cloud environment identifier (required). Use `codex cloud` to list options. |
-| `QUERY`      | `string`      |         | Task prompt. If omitted, Codex prompts interactively for details.                        |
-
-Authentication follows the same credentials as the main CLI. Codex exits non-zero if the task submission fails.
-
-#### `codex cloud list`
-
-List recent cloud chats with optional filtering and pagination.
-
-| Key        | Type / Values | Default | Details                                           |
-| ---------- | ------------- | ------- | ------------------------------------------------- |
-| `--cursor` | `string`      |         | Pagination cursor returned by a previous request. |
-| `--env`    | `ENV_ID`      |         | Filter tasks by environment identifier.           |
-| `--json`   | `boolean`     | `false` | Emit machine-readable JSON instead of plain text. |
-| `--limit`  | `1-20`        | `20`    | Maximum number of tasks to return.                |
-
-Plain-text output prints a task URL followed by status details. Use `--json` for automation. The JSON payload contains a `tasks` array plus an optional `cursor` value. Each task includes `id`, `url`, `title`, `status`, `updated_at`, `environment_id`, `environment_label`, `summary`, `is_review`, and `attempt_total`.
 
 #### `codex completion`
 
@@ -19086,7 +19233,7 @@ on a website, or review a page you're building.
 
 Browser is available in ChatGPT on the web and in the ChatGPT desktop app.
 
-For tasks that need visual judgment, choose [GPT-6.2 Astra](https://learn.chatgpt.com/docs/models#recommended-models)
+For tasks that need visual judgment, choose [GPT-6.3 Astra](https://learn.chatgpt.com/docs/models#recommended-models)
 from the model picker.
 For example, ask ChatGPT to check a page against a screenshot and list any
 differences.
@@ -20017,6 +20164,21 @@ selection to `tui.theme` in `$CODEX_HOME/config.toml`.
 To add a custom theme, place a `.tmTheme` file in `$CODEX_HOME/themes`, then
 select it from the theme picker.
 
+#### Conversation width
+
+`tui.max_conversation_width` sets the maximum width of the conversation and
+prompt box in terminal columns. Supported widths range from 20 to 65535 columns.
+If unset, Codex will use the full terminal width.
+
+To limit the width to 80 columns, add this to `~/.codex/config.toml`:
+
+```toml
+[tui]
+max_conversation_width = 80
+```
+
+If you already have a `[tui]` section, add only the second line to that section.
+
 #### Shell completions
 
 Generate a completion script for Bash, the Z shell, Fish, or PowerShell:
@@ -20106,6 +20268,9 @@ app, you can configure the task without leaving the chat.
 
 Choose the named environment when you start another task. Reopen the original
 chat to continue working with that task's files.
+
+To check which plugin tools a running task can use, see
+[Check a plugin in an existing Codex Cloud chat](https://learn.chatgpt.com/docs/plugins#check-a-plugin-in-an-existing-codex-cloud-chat).
 
 #### Create and publish an environment
 
@@ -20292,10 +20457,9 @@ For registered root domains, Codex also allows the corresponding `www` hostname.
 Other subdomains require their own allowed-domain entries. Add any other hosts
 your dependencies require under **Additional allowed domains**.
 
-For services reached over the public internet that filter connections by source IP, use the [agent egress IP feed](https://openai.com/chatgpt-agents.json).
-Allow every published range, check the feed daily, and update the service's
-allowlist when ranges change. These ranges are shared across customers; keep
-the service's authentication and authorization controls in place.
+For help with IP allowlists on services you access over the public internet,
+contact your OpenAI account team. If you don't have an account team, contact [OpenAI Support](https://help.openai.com/en/articles/6614161-how-can-i-contact-support).
+Keep the service's authentication and authorization controls in place.
 
 #### Private networking (VPN)
 
@@ -20602,6 +20766,24 @@ sidebar from your installed plugins.
 3. Select a pull request from the sidebar, or enter its link in the search field.
 4. Read **Summary** for the description, activity, comments, and checks. Open
    **Changes** to inspect changed files and comments alongside the diff.
+
+#### Show a visual change with Capture
+
+Install [Capture](https://chatgpt.com/plugins/plugin_connector_1p_278dbe8efe8881918f033811c3d6c37f?open_in_app) from **Plugins**.
+In a Codex chat, describe what changed in your project and ask for a short video
+or screenshots that show it.
+
+You can also start from a GitHub pull request you created. Open **Summary** and
+select **Record a demo** if it appears. Codex installs Capture and starts a new
+chat to record a draft video.
+
+```text
+@Capture Record a short demo of the new filters on the issue board.
+Switch from Open to Closed. Let me review the video before posting.
+```
+
+Check the video or screenshots for anything private before sharing. If you're
+working on a pull request, you can ask Codex to add them there.
 
 #### Find reviews that need attention
 
@@ -21607,7 +21789,7 @@ On macOS, grant:
 #### When to use Computer Use
 
 For difficult tasks that depend on screenshots or visual judgment, choose
-[GPT-6.2 Astra](https://learn.chatgpt.com/docs/models#recommended-models) from the model picker. For example, ask ChatGPT to reproduce a bug in the app
+[GPT-6.3 Astra](https://learn.chatgpt.com/docs/models#recommended-models) from the model picker. For example, ask ChatGPT to reproduce a bug in the app
 and identify the first screen where the result differs from what you expected.
 The same operating-system permissions and app access controls apply.
 
@@ -22205,6 +22387,9 @@ In the ChatGPT desktop app, add remote projects from an SSH host and run chats
 against the remote filesystem and shell. Remote project chats run commands,
 read files, and write changes on the remote host.
 
+For an AWS setup with no public IP address or inbound SSH rule, follow
+[Set up a dev box](https://learn.chatgpt.com/docs/environments/dev-box).
+
 Keep the remote host configured with the same security expectations you use for
 normal SSH access: trusted keys, least-privilege accounts, and no
 unauthenticated public listeners.
@@ -22494,7 +22679,7 @@ The picker shows the models available to your account and workspace. See
 
 1. Start Codex and open the composer.
 2. Type `/model` and press Enter.
-3. Choose a model from the list. For a complex debugging task, select GPT-6.2 Astra. For everyday coding, select GPT-6.2 Sol.
+3. Choose a model from the list. For a complex debugging task, select GPT-6.3 Astra. For everyday coding, select GPT-6.2 Sol.
 
 Expected: Codex confirms the new model in the transcript. Run `/status` to verify the change.
 
@@ -24153,6 +24338,280 @@ Visitors can continue without granting app access, but features that need it
 won't work. If an app is unavailable, check that it's connected in the right
 workspace and allowed by workspace settings.
 
+### Dev box
+
+Source: [Set up a dev box](https://learn.chatgpt.com/docs/environments/dev-box.md)
+
+Run Codex on a remote Linux development host while you use the desktop app on
+your computer. A dev box provides a persistent environment for your repository,
+dependencies, and tests. Codex's remote app server and tools run on the host;
+your configured model service handles inference.
+
+Use a dev box when your project needs dedicated compute, a Linux environment,
+or access to resources in your private network. Choose host resources for your
+builds and tests. With remotely hosted inference, the host doesn't need a GPU
+to run the model.
+
+For OpenAI-hosted execution, see
+[Codex Cloud environments](https://learn.chatgpt.com/docs/environments/cloud-environments).
+
+#### Example: Amazon EC2
+
+This example sets up a private Amazon EC2 instance with outbound internet access
+through a NAT gateway and SSH over AWS Systems Manager Session Manager. You
+manage the instance and its operating costs. The provisioning and network
+settings in this example are specific to AWS.
+
+#### Before you start
+
+Prepare the following:
+
+- An AWS account and Region approved for the dev box.
+- A private subnet with DNS resolution and an approved outbound HTTPS path.
+  For this guide, the subnet routes outbound IPv4 traffic through a public NAT
+  gateway in a separate egress subnet. If you need a new network, follow the [AWS NAT gateway setup guidance](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-scenarios.html) first.
+- Codex access through an approved authentication method, such as ChatGPT
+  sign-in, an OpenAI API key, or a supported model provider.
+- The AWS CLI and Session Manager plugin on the computer running the desktop
+  app, with an AWS identity authorized to connect to the instance.
+- A current desktop app and the tools your project needs on Linux.
+
+Configure both the developer's AWS identity and the instance role:
+
+| Identity                   | Required access                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Developer on your computer | Start and manage Session Manager connections to the intended instance, including the `AWS-StartSSHSession` document.     |
+| EC2 instance role          | Systems Manager connectivity. Add other AWS permissions only when the selected workload or model provider requires them. |
+
+Use an instance role with `AmazonSSMManagedInstanceCore`. Add permissions only for
+AWS resources your workload needs. This instance role is separate from Codex
+authentication. If you choose Amazon Bedrock for inference, follow its
+[setup guide](https://learn.chatgpt.com/docs/amazon-bedrock) for the AWS permissions it needs.
+
+#### Architecture
+
+The desktop app provides the interface. Codex's remote app server and tools run
+on EC2. Repository files remain on the instance, and Codex sends task context to
+the configured model service for inference.
+
+The dev box has no public IP address. The NAT gateway's Elastic IP provides the
+outbound IPv4 path; it isn't assigned to EC2. Session Manager carries SSH traffic
+over outbound connections, so the dev box doesn't need an inbound SSH rule.
+"Private" describes the host's network exposure: this design still accesses
+public service endpoints through NAT. Data handling and inference location
+follow the selected model service and account configuration.
+
+#### Launch the instance
+
+In the EC2 console, launch an instance in the approved private subnet. These
+settings provide a starting point; size the instance and storage for your project.
+
+| Setting           | Configuration                                                                                                                                       |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Operating system  | Amazon Linux 2023, `x86_64`.                                                                                                                        |
+| Instance type     | On-Demand `t3.xlarge`; review CPU credit settings for sustained builds.                                                                             |
+| Root volume       | 50 GiB gp3 with encryption enabled.                                                                                                                 |
+| Public addresses  | Disable public IPv4 assignment. Don't assign public IPv6 or an Elastic IP.                                                                          |
+| Security group    | No inbound rules; permit the outbound HTTPS required by Systems Manager, Codex authentication, the configured model service, and development tools. |
+| Instance profile  | The reviewed Systems Manager role, with more workload permissions only when needed.                                                                 |
+| Instance metadata | Require IMDSv2.                                                                                                                                     |
+| Shutdown behavior | Stop.                                                                                                                                               |
+
+Select an SSH key pair and keep its private key on your computer. Choose
+termination protection and the root volume's delete-on-termination behavior
+according to your retention requirements. Keep credentials out of instance user
+data.
+
+The default Amazon Linux `ec2-user` account can use `sudo`. Processes on the host
+may also get instance-role credentials through metadata, even with IMDSv2. Use a
+restricted execution account and narrower permissions when your workload
+requires stronger isolation, and verify the connection with that account.
+
+#### Verify the saved configuration
+
+Open the launched instance's details and inspect the saved resources:
+
+1. Confirm the intended VPC and private subnet. Inspect the subnet's effective
+   route table, including a main-table association when no explicit association
+   exists. Its default IPv4 route must point to the approved NAT gateway.
+2. Confirm that the instance has no public IPv4, public IPv6, or Elastic IP.
+3. Inspect every attached security group. Rules from another attached group can
+   permit inbound access even if your dev box group has no inbound rules. Recheck
+   after organizational provisioning completes and before connecting; automation
+   can attach groups after the initial launch checks.
+4. Confirm the instance profile, IMDSv2 setting, and encrypted root volume.
+5. Confirm that Systems Manager reports the instance as online and that the SSH
+   service, `sshd`, is active.
+
+If organizational automation attaches a managed security group with inbound
+rules, review its sources and protocols with the network owner before using the
+host. Don't change a shared group or route table to resolve a setup mismatch
+without its owner's authorization.
+
+For connection requirements, see [Session Manager prerequisites](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-prerequisites.html).
+
+#### Configure SSH over Session Manager
+
+On your computer, verify the tools and the AWS profile you will use for Session
+Manager:
+
+```bash snippet=setup reason="Check local tools and the AWS identity used by the SSH proxy"
+aws --version
+session-manager-plugin --version
+aws sts get-caller-identity --profile devbox-admin --region us-east-1
+```
+
+Confirm that the returned account is the approved AWS account. Signing in to the
+AWS console in a browser does not authenticate a separate CLI environment. Use
+the same configured profile in the SSH configuration; it can differ from the
+identity used for inference on EC2.
+
+Add a concrete alias to `~/.ssh/config`. In this example, `devbox-admin` is the
+local AWS profile and the private key is at `~/.ssh/codex-devbox.pem`. Get the
+instance ID and Region from the verified EC2 instance details.
+
+```ssh-config snippet=configuration reason="OpenSSH host configuration for SSH over Session Manager"
+Host codex-devbox
+    HostName i-0123456789abcdef0
+    User ec2-user
+    IdentityFile ~/.ssh/codex-devbox.pem
+    IdentitiesOnly yes
+    ProxyCommand aws ssm start-session --profile devbox-admin --region us-east-1 --target %h --document-name AWS-StartSSHSession --parameters portNumber=%p
+```
+
+Restrict the private key to its owner with
+`chmod 400 ~/.ssh/codex-devbox.pem` and the configuration with
+`chmod 600 ~/.ssh/config`. Inspect the resolved settings with
+`ssh -G codex-devbox`.
+
+If the desktop app can't find the AWS CLI or Session Manager plugin, use the
+absolute AWS CLI path in `ProxyCommand` and provide a `PATH` containing the plugin
+directory. Keep credentials out of the SSH configuration.
+
+Before accepting the first SSH host key, open a trusted Session Manager shell
+and run `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Compare the SHA256
+fingerprint with the prompt from `ssh codex-devbox` on your computer. Stop if
+they differ.
+
+After connecting, run `whoami`. Expect `ec2-user` for this configuration. A
+browser Session Manager shell may use `ssm-user`, which is a separate account.
+Follow the [AWS SSH over Session Manager guide](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-getting-started-enable-ssh-connections.html) for transport and IAM details.
+
+#### Install and configure Codex on EC2
+
+On EC2, install Git and the Codex CLI:
+
+```bash snippet=setup reason="Install Git and the official Codex CLI on the EC2 host"
+sudo dnf install -y git
+curl -fsSL https://chatgpt.com/codex/install.sh | sh
+```
+
+Run the Codex installer as `ec2-user`, without `sudo`. Install your project's
+language runtimes and build tools as needed. In a fresh login shell, verify the
+installation:
+
+```bash snippet=setup reason="Verify that a fresh remote login shell can find the installed tools"
+command -v codex
+codex --version
+git --version
+```
+
+The desktop app uses the remote user's login shell to start the app server.
+
+Authenticate Codex on EC2 using your approved method. For ChatGPT sign-in on a
+headless host, run:
+
+```bash snippet=setup reason="Start user-operated device-code authentication on the remote host"
+codex login --device-auth
+```
+
+Your account or workspace must allow device-code authentication. If its policy
+blocks device codes, use regular browser sign-in with an SSH-forwarded localhost
+callback. On the computer with your browser, open a new SSH session:
+
+```bash snippet=setup reason="Forward the remote browser sign-in callback over a loopback-only SSH tunnel"
+ssh -L 127.0.0.1:1455:localhost:1455 codex-devbox
+```
+
+In that SSH session, run `codex login` and open the printed sign-in address in
+your local browser. The callback travels through SSH, so EC2 needs no public listener or
+inbound rule. See the [authentication guide](https://learn.chatgpt.com/docs/auth) for
+API key sign-in and other supported methods.
+
+Keep credentials in the intended remote user's credential store or approved
+environment, and don't copy another host's Codex authentication cache. If you
+choose Amazon Bedrock, follow the [Bedrock setup guide](https://learn.chatgpt.com/docs/amazon-bedrock)
+for AWS credentials, model access, and Region settings. Bedrock isn't required
+to use an EC2 dev box.
+
+Start a new CLI session, open `/status`, and confirm the intended authentication
+method, model provider, and model. Send a short test prompt. A successful reply
+alone doesn't establish which account or provider handled it; check the client
+status as well.
+
+#### Connect the desktop app and verify execution
+
+In the desktop app, open **Settings > Connections > SSH**, add or enable
+`codex-devbox`, and select a project folder on the remote host. For the first
+check, create an empty folder such as `/home/ec2-user/codex-smoke`.
+
+Start a new chat for that folder:
+
+```text snippet=reference reason="A prompt for a scoped read-only remote connection check"
+Run a read-only connection check using only:
+pwd
+id -un
+codex --version
+git --version
+
+Report the outputs. Do not change files, make network requests,
+or inspect credentials or instance metadata.
+```
+
+Expect the selected remote directory, `ec2-user`, and the installed Codex and Git
+versions. Confirm the remote session's provider and model. Then select or clone
+your real repository using its approved authentication method, complete a scoped
+change, run the relevant tests, and review the diff.
+
+For general remote-project behavior, see
+[Connect to an SSH host](https://learn.chatgpt.com/docs/remote-connections#connect-to-an-ssh-host).
+
+#### Troubleshooting
+
+| Symptom                                                | Check                                                                                                                                                                                                            |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Session Manager can't connect.                         | Verify the instance role, SSM Agent status, DNS, NAT route, outbound HTTPS, and the developer's session permissions.                                                                                             |
+| Terminal SSH works, but the desktop app can't connect. | Check the concrete host alias, AWS profile, absolute executable paths, plugin `PATH`, and whether `codex` is available in the remote login shell.                                                                |
+| The session reports `ssm-user`.                        | Confirm that you're in the SSH session and that the alias resolves to the intended Linux user.                                                                                                                   |
+| Codex authentication or model requests fail.           | Check the selected authentication method, account access, model provider, model, credential availability on the remote host, and outbound connectivity. Follow the authentication guide for your sign-in method. |
+| Builds or dependency downloads fail.                   | Check installed tools, storage, DNS, registry access, and approved egress controls before broadening permissions.                                                                                                |
+
+#### Stop or remove the dev box
+
+Stop the instance when you don't need its compute. Stopping retains EBS volumes;
+it doesn't remove the NAT gateway or its public IPv4 address. Budget for retained
+storage, NAT availability and data processing, public IPv4, data transfer, and
+any usage charges from your selected model service. See [NAT gateway pricing](https://docs.aws.amazon.com/vpc/latest/userguide/nat-gateway-pricing.html).
+
+Before terminating the instance, preserve required repository changes and data,
+and review which volumes termination will delete. Remove dedicated networking
+only after confirming that no other workload uses it. Coordinate cleanup of
+shared resources with their owner.
+
+#### Optional follow-up: Computer Use and the EC2 setup skill
+
+After the manual connection works, [Computer Use](https://learn.chatgpt.com/docs/computer-use) can help
+inspect the AWS console during a future setup if your desktop client supports
+it. Complete sign-in and MFA yourself, and keep private keys on your computer.
+
+Download the [EC2 setup skill bundle](https://cdn.openai.com/devhub/docs/codex/ec2-private-codex-devbox.zip)
+and extract it under `~/.agents/skills/`. Keep the `references` folder beside
+`private-ec2-development-host/SKILL.md`. Start a new Codex chat and invoke
+`$private-ec2-development-host` to guide the setup of a later instance. See
+[Build skills](https://learn.chatgpt.com/docs/build-skills) for discovery and customization.
+
+You can use SSH and a Codex desktop project without Computer Use or the skill.
+
 ### Get started with ChatGPT Space
 
 Source: [Get started with ChatGPT Space](https://learn.chatgpt.com/docs/space/getting-started.md)
@@ -24704,6 +25163,8 @@ appearance, not how ChatGPT completes tasks.
 In the ChatGPT desktop app on macOS and Windows, a pet can float above other
 app windows. Use the controls below it to start a chat by typing or speaking,
 and follow activity while you work in other apps.
+
+Your organization can [disable desktop pets or just custom pet creation](https://learn.chatgpt.com/docs/enterprise/managed-configuration#disable-codex-feature-surfaces).
 
 #### Choose and wake a pet
 
@@ -28449,6 +28910,10 @@ That single header lets ChatGPT discover the metadata URL even if it has not see
 
 #### Publish OAuth metadata from your authorization server
 
+If you submit a new public plugin with a fixed MCP URL, also list your
+[OAuth endpoints and client mode](https://developers.openai.com/plugins/deploy/submission#configure-authentication-for-submission)
+in the ZIP. Publishing discovery metadata doesn't replace this step.
+
 - Your identity provider must expose one of the well-known discovery documents so ChatGPT can read its configuration:
   - OAuth 2.0 metadata at `https://auth.yourcompany.com/.well-known/oauth-authorization-server`
   - OpenID Connect metadata at `https://auth.yourcompany.com/.well-known/openid-configuration`
@@ -31530,7 +31995,7 @@ success criteria.
 
 #### Review instruction following
 
-When writing or importing skills for GPT-6 Astra, review the [instruction-following guidance](https://developers.openai.com/api/docs/guides/latest-model#gpt-6-astra-instruction-following).
+When writing or importing skills for GPT-6 Astra, review the [instruction-following guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6-astra#gpt-6-astra-instruction-following).
 Audit skills and supporting files for unclear or conflicting instructions, and
 make the priority of explicit user instructions over skill guidelines clear.
 
@@ -37971,7 +38436,7 @@ Plugins containing lifecycle hooks aren't eligible for the
 Configure portable MCP servers in root `mcp.json`. Include the Agent Plugins
 MCP schema and a named entry under `mcpServers`.
 
-Remote HTTP server:
+This remote server doesn't require sign-in, so its `auth.type` is `"none"`.
 
 ```json
 {
@@ -37979,43 +38444,44 @@ Remote HTTP server:
   "mcpServers": {
     "docs": {
       "type": "streamable-http",
-      "url": "https://example.com/mcp"
+      "url": "https://example.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": { "type": "none" }
+        }
+      }
     }
   }
 }
 ```
 
-For public submission, submit the remote HTTPS endpoint through **With MCP**.
-For local MCP servers, follow
-[Submit desktop-only plugins](https://developers.openai.com/plugins/deploy/desktop-only).
-
 #### Configure MCP authentication
 
-Declare authentication under each server's
-`extensions["com.openai"].auth` object in `mcp.json`. These settings belong to
-the MCP server, not the OpenAI extension in `plugin.json`.
+For a new public submission, set `extensions["com.openai"].auth.type` on the
+remote server entry in `mcp.json`.
 
-Choose an authentication method for your server:
+| Server access                   | `auth.type` |
+| ------------------------------- | ----------- |
+| No sign-in required             | `"none"`    |
+| OAuth required                  | `"oauth"`   |
+| Both anonymous and OAuth access | `"mixed"`   |
 
-| Method                            | Configuration                                                    |
-| --------------------------------- | ---------------------------------------------------------------- |
-| No authentication                 | `auth.type: "none"`                                              |
-| OAuth                             | `auth.type: "oauth"`, with optional client registration settings |
-| Public and OAuth-protected access | `auth.type: "mixed"`                                             |
-| API key                           | `auth.type: "api_key"`, with a header scheme                     |
+For `oauth` and `mixed`, include `authorizationUrl`, `tokenUrl`, and `client.mode`
+in `auth`. For dynamic client registration, also include `registrationUrl`.
+Use HTTPS for all endpoints. Include these URLs even if your server publishes
+them in its [OAuth metadata](https://developers.openai.com/plugins/build/auth#publish-oauth-metadata-from-your-authorization-server).
 
-The manifest declares connection settings, not secret credentials. For portal
-setup, client secret entry, and supported submission methods, see
-[Configure authentication for submission](https://developers.openai.com/plugins/deploy/submission#configure-authentication-for-submission).
+These [upload requirements](https://developers.openai.com/plugins/deploy/submission#configure-authentication-for-submission)
+don't apply to local development or [desktop-only MCP servers](https://developers.openai.com/plugins/deploy/desktop-only).
+For [plugin templates](#package-plugin-templates), OpenAI can discover endpoints
+from each customer's server.
 
 #### Use a registered OAuth client
 
-Use `client.mode: "provided"` when you have registered an OAuth application
-with your provider. Set `clientId` to that application's client ID. This
-configures the plugin's OAuth client.
-
-For example, configure a remote server with a registered client and explicit
-OAuth endpoints:
+If you registered an OAuth client with your provider, set `client.mode` to
+`"provided"` and put its ID in `client.clientId`. If the client needs a secret,
+enter it in the dashboard when you connect the server. Never include a client
+secret in the ZIP.
 
 ```json
 {
@@ -38028,13 +38494,13 @@ OAuth endpoints:
         "com.openai": {
           "auth": {
             "type": "oauth",
+            "authorizationUrl": "https://example.com/oauth/authorize",
+            "tokenUrl": "https://example.com/oauth/token",
             "client": {
               "mode": "provided",
               "clientId": "docs-client",
               "tokenEndpointAuthMethod": "client_secret_basic"
             },
-            "authorizationUrl": "https://example.com/oauth/authorize",
-            "tokenUrl": "https://example.com/oauth/token",
             "baseScopes": ["docs:read"]
           }
         }
@@ -38044,88 +38510,80 @@ OAuth endpoints:
 }
 ```
 
-Replace the URL, client ID, endpoints, and scopes with your provider's values.
-Omit endpoint overrides when OAuth discovery supplies them. Register the
-callback URL used by the connection flow with your OAuth provider.
+Register the callback URL from the dashboard with your OAuth provider.
+If you set `client.tokenEndpointAuthMethod`, choose a method your provider supports.
 
-Keep the client secret out of the package. The manifest doesn't accept a
-`clientSecret` field; supply it through the connection setup flow.
-
-Choose the token endpoint authentication method your provider supports:
-
-- `client_secret_basic`: Send client credentials using HTTP Basic authentication.
-- `client_secret_post`: Send client credentials in the token request body.
-- `none`: Use a public client without a client secret.
-
-The schema also accepts `private_key_jwt`. Declaring that method doesn't
-configure signing keys. Check the [submission requirements](https://developers.openai.com/plugins/deploy/submission#configure-authentication-for-submission)
-before choosing it for a public plugin.
+- Use `client_secret_basic` to send credentials with HTTP Basic authentication.
+- Use `client_secret_post` to send credentials in the token request body.
+- Use `none` for a public client that has no secret.
+- Use `private_key_jwt` to sign a client assertion. Keep the private key out of the ZIP.
 
 #### Use automatic OAuth client registration
 
-For Dynamic Client Registration (DCR), use this `auth` object at the same
-location as the previous example.
-Omit `registrationUrl` if discovery supplies it.
+For Dynamic Client Registration (DCR), include your provider's registration
+endpoint in the server's `auth` object.
 
 ```json
 {
   "type": "oauth",
+  "authorizationUrl": "https://example.com/oauth/authorize",
+  "tokenUrl": "https://example.com/oauth/token",
+  "registrationUrl": "https://example.com/oauth/register",
   "client": {
     "mode": "dcr"
-  },
-  "registrationUrl": "https://example.com/oauth/register"
+  }
 }
 ```
 
-To prefer Client Identifier Metadata Document (CIMD), use:
+To use a Client ID Metadata Document (CIMD), set `client.mode` to `"cimd"`.
 
 ```json
 {
   "type": "oauth",
+  "authorizationUrl": "https://example.com/oauth/authorize",
+  "tokenUrl": "https://example.com/oauth/token",
   "client": {
     "mode": "cimd"
   }
 }
 ```
 
-Don't include `clientId` or client credentials in a `dcr` or `cimd` client
-object. CIMD preference doesn't disable the DCR fallback.
+For `dcr` and `cimd`, include only `mode` in the `client` object.
 
 #### OAuth configuration reference
 
-These fields belong inside `extensions["com.openai"].auth`. Use
-`type: "oauth"`, or `type: "mixed"` for both unauthenticated and OAuth access.
-Mixed authentication doesn't combine OAuth with a fixed API key. Omitted
-optional values remain available for discovery.
+For a new public submission with a fixed MCP URL, put these OAuth fields
+in the server's `extensions["com.openai"].auth` object. For customer-specific
+URLs, see [plugin templates](#package-plugin-templates).
 
-| Field                            | Type             | Description                                                                                                         |
-| -------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `client`                         | Object           | Optional client registration configuration.                                                                         |
-| `client.mode`                    | String           | `provided`, `dcr`, or `cimd`. Required when `client` is present.                                                    |
-| `client.clientId`                | String           | Required for a `provided` client.                                                                                   |
-| `client.tokenEndpointAuthMethod` | String           | Optional method for a provided client: `none`, `client_secret_basic`, `client_secret_post`, or `private_key_jwt`.   |
-| `authorizationUrl`               | String           | Authorization endpoint override.                                                                                    |
-| `tokenUrl`                       | String           | Token endpoint override.                                                                                            |
-| `registrationUrl`                | String           | Dynamic registration endpoint override.                                                                             |
-| `authorizationServerBase`        | String           | Authorization server base override.                                                                                 |
-| `resource`                       | String           | OAuth resource identifier override.                                                                                 |
-| `baseScopes`                     | Array of strings | Scopes included on every OAuth request.                                                                             |
-| `defaultScopes`                  | Array of strings | Default scope override. An empty array requests no default scopes; omit the field to use client or server defaults. |
-| `oidcEnabled`                    | boolean          | OpenID Connect (OIDC) override.                                                                                     |
-| `oidcConfigurationUrl`           | String           | OIDC discovery endpoint override.                                                                                   |
-| `oidcUserinfoEndpoint`           | String           | OIDC user information endpoint override.                                                                            |
-| `oidcScopesSupported`            | Array of strings | Supported OIDC scope override.                                                                                      |
+| Field                            | Type             | Description                                                                                             |
+| -------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `type`                           | String           | Required. Use `oauth` for OAuth access or `mixed` for both anonymous and OAuth access.                  |
+| `authorizationUrl`               | String           | Required. Your provider's authorization endpoint (`authorization_endpoint`).                            |
+| `tokenUrl`                       | String           | Required. Your provider's token endpoint (`token_endpoint`).                                            |
+| `registrationUrl`                | String           | Required for `dcr`. Your provider's registration endpoint (`registration_endpoint`).                    |
+| `client`                         | Object           | Required. Specifies how the client identifies itself.                                                   |
+| `client.mode`                    | String           | Required. Use `provided`, `dcr`, or `cimd`.                                                             |
+| `client.clientId`                | String           | Required for `provided`. Use the ID from your OAuth provider.                                           |
+| `client.tokenEndpointAuthMethod` | String           | Optional for `provided`. Use `none`, `client_secret_basic`, `client_secret_post`, or `private_key_jwt`. |
+| `authorizationServerBase`        | String           | Optional. Base URL of the authorization server.                                                         |
+| `resource`                       | String           | Optional. OAuth resource identifier.                                                                    |
+| `baseScopes`                     | Array of strings | Optional. Scopes to include on every OAuth request.                                                     |
+| `defaultScopes`                  | Array of strings | Optional. Omit to use the client or server defaults. Use `[]` to request no default scopes.             |
+| `oidcEnabled`                    | boolean          | Optional. Whether to use OpenID Connect (OIDC).                                                         |
+| `oidcConfigurationUrl`           | String           | Optional. OIDC discovery endpoint.                                                                      |
+| `oidcUserinfoEndpoint`           | String           | Optional. OIDC UserInfo endpoint.                                                                       |
+| `oidcScopesSupported`            | Array of strings | Optional. OIDC scopes the provider supports.                                                            |
 
-Use scope strings containing at least one non-whitespace character and absolute
-HTTP or HTTPS URLs without embedded
-credentials or fragments for endpoint overrides. Public submission still
-requires a remote HTTPS MCP endpoint. Field names are case-sensitive: use
-`clientId` inside `client`, not a top-level `oauth.client_id`.
+Use absolute HTTPS URLs without credentials or fragments for the MCP server
+and all OAuth and OIDC endpoints, including optional ones. Field names are
+case-sensitive. Each scope must contain at least one non-whitespace character.
 
 #### Fixed bearer tokens and API keys
 
-A server that accepts a fixed bearer token without an OAuth authorization
-flow uses API-key authentication. Its manifest `auth` declaration is:
+Public remote MCP submissions don't support API keys or fixed bearer tokens.
+For other uses, the manifest supports the following `auth` declaration for a
+fixed bearer token.
 
 ```json
 {
@@ -38139,12 +38597,9 @@ it doesn't contain the token. The schema also accepts `headerScheme: "basic"`
 and `headerScheme: "custom_header"`. A custom header requires `headerName`,
 which is only allowed with `custom_header`; `Host` isn't allowed.
 
-API-key declarations aren't supported by the submission portal's connection
-form. See [Authentication limitations](https://developers.openai.com/plugins/deploy/submission#authentication-limitations)
-before submitting a plugin that requires an API key.
-
 An OAuth access token may also use the bearer scheme. A fixed token doesn't
-replace OAuth client registration or user authorization.
+replace OAuth client registration or user authorization. See
+[Authentication limitations](https://developers.openai.com/plugins/deploy/submission#authentication-limitations).
 
 #### Configure installed server policy
 
@@ -38254,6 +38709,10 @@ Use this complete `mcp.json` example as a starting point:
             "https://{tenant}.acme.example/mcp",
             "https://mcp.acme.example/{workspace}/mcp"
           ],
+          "templateHelpUrls": {
+            "serverUrlGuide": "https://docs.acme.example/find-your-mcp-url",
+            "oauthSetupGuide": "https://docs.acme.example/register-oauth-client"
+          },
           "auth": {
             "type": "oauth",
             "client": {
@@ -38284,9 +38743,18 @@ Provide a nonempty array of distinct HTTPS patterns, each describing an alternat
 - Use each placeholder name only once within a pattern. Different patterns can use different names.
 - Keep fixed host and path segments literal. Patterns aren’t regular expressions or wildcard expressions; use named placeholders instead of `*`.
 
+#### Setup guides
+
+Customers see links to your guides as they set up a plugin from your template.
+
+- `serverUrlGuide` appears when customers enter their MCP server URL. Link to instructions for finding that URL.
+- `oauthSetupGuide` appears when customers enter credentials for a custom OAuth client. Link to instructions for registering the client and getting the required credentials, such as a client ID and secret.
+
+Both links are optional. Add `templateHelpUrls` alongside `urlTemplates` in the server’s `extensions["com.openai"]` and use an absolute HTTPS URL for each guide you include.
+
 #### Authentication defaults
 
-Set `auth.type` to `oauth`; see the [OAuth configuration reference](#oauth-configuration-reference) for optional settings. For editable instance settings, the first available value wins in this order:
+Set `auth.type` to `oauth`. In a plugin template, you can omit endpoints that vary by customer. OpenAI checks these sources in order and uses the first value it finds for each editable [OAuth setting](#oauth-configuration-reference).
 
 1. Explicit settings for the instance
 2. Template defaults
@@ -39053,8 +39521,8 @@ confirmation.
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `plugin_name_mismatch`       | The package name in an update must match the existing plugin name.                                                                                                                                                                                                                          |
 | `plugin_version_unchanged`   | A new release must use a different manifest `version`; reusing the published version requires confirmation.                                                                                                                                                                                 |
-| `mcp_configuration_excluded` | MCP configuration is excluded unless your organization is approved for [local MCP submissions](https://developers.openai.com/plugins/deploy/desktop-only). For a local MCP plugin, ask your OpenAI representative to confirm the submitting organization is allowlisted. Submit remote MCP servers through **With MCP**. |
-| `app_configuration_excluded` | ZIP uploads must not include `apps` or `.app.json`. Submit remote MCP servers through **With MCP**; for local MCP servers, follow the [desktop-only submission instructions](https://developers.openai.com/plugins/deploy/desktop-only).                                                                                 |
+| `mcp_configuration_excluded` | **Skills only** skips MCP settings unless your organization has approval for [local MCP submissions](https://developers.openai.com/plugins/deploy/desktop-only). For a remote MCP server, include its URL and [authentication settings](https://developers.openai.com/plugins/deploy/submission#configure-authentication-for-submission) in your ZIP. |
+| `app_configuration_excluded` | Remove `apps` and `.app.json` from the ZIP. Declare remote servers in the MCP manifest. For local servers, follow the [desktop-only submission instructions](https://developers.openai.com/plugins/deploy/desktop-only).                                                                                                 |
 | `claude_format_normalized`   | `.claude-plugin/plugin.json` is converted to `.codex-plugin/plugin.json`, with missing interface defaults and normalized text fields added by the portal.                                                                                                                                   |
 | `manifest_normalized`        | The portal saves the normalized manifest as `.codex-plugin/plugin.json`; changed fields require confirmation.                                                                                                                                                                               |
 | `developer_name_defaulted`   | The listing’s developer name is set automatically from your selected verified developer identity, regardless of the name in your ZIP.                                                                                                                                                       |
@@ -39266,6 +39734,27 @@ these generated files. Fix the source portable configuration; don't rename
 | `mcp_server_name_empty`       | Every MCP server name must contain at least one non-whitespace character.             |
 | `mcp_server_wrong_type`       | Each `mcpServers.` value must be an object containing that server's declaration.      |
 
+#### Incomplete MCP authentication
+
+If you see `mcp_auth_incomplete`, the ZIP is missing required authentication
+settings or uses an unsupported method, such as an API key. Edit the remote server's
+`extensions["com.openai"].auth` object in `mcp.json` (Agent Plugins) or
+`.mcp.json` (Codex).
+
+If the server doesn't use authentication, set `type` to `"none"`.
+
+If `type` is `"oauth"` or `"mixed"`, include `authorizationUrl` and `tokenUrl` even if
+your provider publishes them in discovery metadata. Use HTTPS for all OAuth
+endpoints. Set `client.mode` to match your provider.
+
+- For `"dcr"`, add `registrationUrl` to `auth`.
+- For `"provided"`, add `client.clientId`.
+- For `"cimd"`, include only `mode` in `client`.
+
+Check the [MCP authentication examples](https://developers.openai.com/plugins/build/plugins#configure-mcp-authentication),
+rebuild the ZIP, and upload it again. Enter any client secret in the dashboard.
+Never include it in the ZIP.
+
 #### Skill errors
 
 | Name                                      | Requirement                                                                                   |
@@ -39381,8 +39870,10 @@ dimension limits below. These rules apply to packaged branding assets.
 
 The shared package checks validate `.app.json` when a plugin references
 registered MCP servers. The submission portal doesn't publish references to
-existing integrations. A **Skills only** upload removes `.app.json`. Use
-**With MCP** to submit the MCP server directly.
+existing integrations. A **Skills only** upload removes `.app.json`. For a public
+submission, include the remote server's URL and
+[authentication settings](https://developers.openai.com/plugins/deploy/submission#configure-authentication-for-submission)
+in the MCP manifest.
 
 For local or workspace packages, the top-level `apps` object maps each MCP
 server alias to a registered server entry. These configuration names and error
@@ -39401,7 +39892,7 @@ codes retain their literal `app` spelling.
 | `app_id_format`                 | Each server entry's `id` must begin with `asdk_app_`, `connector_`, or `templated_apps_`, followed by a letter or digit and then only letters, digits, `_`, or `-`. |
 | `app_entry_optional_wrong_type` | Each server entry's `optional` value must be `true` or `false` when provided.                                                                                       |
 | `app_entry_required_wrong_type` | Each server entry's `required` value must be `true` or `false` when provided.                                                                                       |
-| `app_not_eligible`              | A local or workspace package must reference an eligible, available MCP server. Directory submissions must use **With MCP** and submit the MCP server directly.      |
+| `app_not_eligible`              | A local or workspace package must reference an eligible, available MCP server. For directory submissions, declare the server in the MCP manifest.                   |
 
 #### Package warnings
 
@@ -41954,9 +42445,11 @@ for review from the [plugin submission portal](https://platform.openai.com/plugi
 
 #### Start the review process
 
-In the plugin submission portal:
+Before you upload the ZIP, include the server URL and
+[authentication settings](https://developers.openai.com/plugins/deploy/submission#configure-authentication-for-submission)
+in the MCP manifest.
 
-1. Add your MCP server details (as well as OAuth credentials if OAuth is selected), and then select **Scan Tools**.
+1. In the dashboard, check the server settings, enter the OAuth client secret if required, and select **Scan Tools**.
 2. Complete the required fields in the submission form and check all confirmation boxes. You will need to provide the plugin name, logo, description, company and privacy policy URLs, MCP and tool information, test prompts and responses, and localization information.
 3. Select **Submit for review**.
 
@@ -43189,9 +43682,10 @@ Before submitting, follow the [plugin package guide](https://developers.openai.c
 
 **_Plugins overview._** _Start a submission and track publication, review progress, and MCP setup from the Plugins page._
 
-Submit remote MCP servers through **With MCP** using a stable, public HTTPS
-endpoint. If your plugin runs a local MCP server or requires desktop execution,
-see [Submit desktop-only plugins](https://developers.openai.com/plugins/deploy/desktop-only).
+For a remote MCP server, include its stable, public HTTPS URL and
+[authentication settings](#configure-authentication-for-submission) in the ZIP
+before you upload it. If your plugin runs a local MCP server or requires
+desktop execution, see [Submit desktop-only plugins](https://developers.openai.com/plugins/deploy/desktop-only).
 
 #### 1. Upload your plugin ZIP
 
@@ -43210,7 +43704,9 @@ If your plugin uses an MCP server, include it in the initial ZIP. Adding an MCP 
 3. Select **Upload plugin** and choose your ZIP file.
 4. After validation, the plugin detail page opens with your new draft.
 
-If validation fails, correct the reported package errors and upload again. Keep private credentials and secrets out of the ZIP.
+If validation fails, correct the reported package errors and upload again.
+For [`mcp_auth_incomplete`](https://developers.openai.com/plugins/deploy/submission-errors#incomplete-mcp-authentication),
+check the server's authentication settings. Keep private credentials and secrets out of the ZIP.
 
 #### 2. Review checks and resolve issues
 
@@ -43239,7 +43735,7 @@ Your package can declare multiple MCP servers, but **only one MCP server can be 
 
 1. Open **MCPs** and select the server you want to connect.
 2. Select **Connect** to open **Connect MCP server**.
-3. Check **MCP Server URL**, **Authentication**, and the applicable settings.
+3. Check **MCP Server URL** and **Authentication**. If the dashboard asks for settings you included in the ZIP, enter the same values.
 4. Complete the domain-verification challenge shown in the portal, then connect the server and complete authentication if required.
 5. Wait for the automated tool scan to finish, then inspect the discovered tools. Open **Issues** to read any findings.
 6. Correct connection problems or server-side findings, then use **Reconnect** or **Rescan**, as applicable, and check the new results.
@@ -43255,59 +43751,40 @@ If connecting or scanning fails, check endpoint availability and authentication,
 
 #### Configure authentication for submission
 
-The portal reads advanced authentication settings from your package's
-`mcp.json`. Configure the authentication method, OAuth client registration,
-endpoints, and scopes using the [MCP authentication reference](https://developers.openai.com/plugins/build/plugins#configure-mcp-authentication).
-The connection panel displays those settings; it doesn't provide an advanced
-OAuth settings editor.
+For a new public submission, set `extensions["com.openai"].auth.type` on the
+remote server entry in `mcp.json` (Agent Plugins) or `.mcp.json` (Codex).
 
-To change the configuration, update `mcp.json`, select **Upload new version**,
-and inspect the saved settings under **MCPs** before connecting. Existing client
-registration can lock credential changes; check the saved connection rather
-than assuming an upload replaces an existing client.
+- Use `"none"` if the server doesn't use authentication.
+- Use `"oauth"` if the server requires OAuth.
+- Use `"mixed"` if the server supports both anonymous and OAuth access.
 
-For OAuth, choose a registration method supported by your provider:
+For `oauth` and `mixed`, include `authorizationUrl`, `tokenUrl`, and `client.mode`
+in `auth`, even if your provider publishes discovery metadata. All OAuth
+endpoints must use HTTPS. Choose a [client mode](https://developers.openai.com/plugins/build/plugins#oauth-configuration-reference)
+that your provider supports.
 
-| Registration method                          | What to provide                                                                                                                     |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Registered client (`provided`)               | Declare the client ID and token endpoint authentication method in `mcp.json`. Enter the client secret in the portal when required.  |
-| Dynamic Client Registration (`dcr`)          | Provide a registration endpoint through discovery or a `registrationUrl` override. Don't include client credentials in the package. |
-| Client Identifier Metadata Document (`cimd`) | Configure CIMD preference. The runtime can fall back to DCR according to its registration policy.                                   |
+| `client.mode`                        | What to include in `auth`                                                                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `provided` (registered client)       | Set `client.clientId` to your registered client ID. You can also set `client.tokenEndpointAuthMethod`. |
+| `dcr` (Dynamic Client Registration)  | Include `registrationUrl` alongside `authorizationUrl` and `tokenUrl`.                                 |
+| `cimd` (Client ID Metadata Document) | Include only `mode` in the `client` object.                                                            |
 
-For a registered client:
+For `provided`, add the callback URL from the dashboard to your OAuth provider's
+list of allowed redirects. When you connect the server, enter the client secret
+in the dashboard if your client requires one. For `private_key_jwt`, enter the
+signing key when prompted. Never include client secrets or private keys in the ZIP.
 
-1. Register the callback URL used by the connection flow with your OAuth provider.
-2. Open **MCPs**, select your server, and select **Connect**.
-3. Enter **OAuth Client Secret** if your client requires a secret. The field appears for a provided OAuth client unless `tokenEndpointAuthMethod` is `"none"`.
-4. Complete domain verification if needed, select **Connect**, and authorize the account used to connect and scan the server.
-5. Wait for the scan to finish and resolve any connection or tool findings.
+To correct the settings, edit the MCP file and upload the ZIP again. Check
+the saved settings under **MCPs**. A new upload may keep the existing OAuth client.
 
-Don't put the client secret in `mcp.json`; the manifest rejects
-`clientSecret`. The client secret authenticates your OAuth application. It
-isn't the account password, an access token, or reviewer sign-in credentials.
-
-If OAuth discovery doesn't provide the required endpoints, add
-`authorizationUrl` and `tokenUrl` overrides to `mcp.json`. Ensure the client
-ID, token endpoint authentication method, scopes, and callback URL match the
-provider's configuration.
+If each customer supplies their own server URL, follow the
+[plugin template instructions](https://developers.openai.com/plugins/build/plugins#authentication-defaults).
 
 #### Authentication limitations
 
-The portal connection form supports no authentication, OAuth, and mixed
-unauthenticated/OAuth access. Although the manifest schema accepts API-key
-authentication, the portal doesn't provide an API-key connection flow or a
-bearer-token input. This limitation also applies to Basic and custom-header
-API-key declarations. Uploading an API-key declaration alone won't complete
-MCP setup. Contact OpenAI if your submission requires this authentication method.
-
-Don't embed a token in server `headers` to work around this limitation:
-public submission rejects nonempty server headers. Don't configure a protected
-server as `type: "none"`.
-
-The schema accepts `private_key_jwt` for a provided OAuth client, but that
-value alone doesn't configure signing keys. This portal guide doesn't provide
-a signing-key setup procedure; confirm the required setup with OpenAI before
-using that method for submission.
+Public remote MCP submissions don't support API keys, fixed bearer tokens,
+or nonempty server `headers`. Don't set `auth.type` to `"none"` for a protected
+server. Contact OpenAI if your server requires an API key.
 
 #### Domain verification details
 
@@ -43432,7 +43909,11 @@ Include the files referenced by the manifest:
 
 Use your own accessible demo and review attachment URLs. The example.com links show the expected shape and aren’t working submission materials. If your plugin contains only skills, omit review and the MCP configuration, and omit `mcpServers` from the Codex manifest.
 
-Use this companion `mcp.json` for the Agent Plugins example:
+Both examples use OAuth with Dynamic Client Registration. If your server uses
+a different method, change the [authentication settings](#configure-authentication-for-submission)
+before uploading.
+
+For Agent Plugins, save this file as `mcp.json` at the plugin root.
 
 ```json
 {
@@ -43440,19 +43921,41 @@ Use this companion `mcp.json` for the Agent Plugins example:
   "mcpServers": {
     "notes": {
       "type": "streamable-http",
-      "url": "https://example.com/mcp"
+      "url": "https://example.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://example.com/oauth/authorize",
+            "tokenUrl": "https://example.com/oauth/token",
+            "registrationUrl": "https://example.com/oauth/register",
+            "client": { "mode": "dcr" }
+          }
+        }
+      }
     }
   }
 }
 ```
 
-For the Codex example, save this as `.mcp.json` at the plugin root. This format omits the Agent Plugins schema:
+For Codex, save this file as `.mcp.json` at the plugin root. This format omits the Agent Plugins schema.
 
 ```json
 {
   "mcpServers": {
     "notes": {
-      "url": "https://example.com/mcp"
+      "url": "https://example.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://example.com/oauth/authorize",
+            "tokenUrl": "https://example.com/oauth/token",
+            "registrationUrl": "https://example.com/oauth/register",
+            "client": { "mode": "dcr" }
+          }
+        }
+      }
     }
   }
 }
@@ -44441,6 +44944,7 @@ Extend what ChatGPT and Codex can do, for example:
 - Install the Google Drive plugin to work across Drive, Docs, Sheets, and
   Slides.
 - Install the Slack plugin to summarize channels or draft replies.
+- Use Capture in the desktop app to [get a visual demo of your code](https://learn.chatgpt.com/docs/code-review?surface=app#app-show-a-visual-change-with-capture).
 - Use the SVG & 3D Design plugin to [create editable SVG graphics and 3D scenes](https://learn.chatgpt.com/guides/svg-3d-design).
 
 A plugin can contain one or more of these parts:
@@ -44472,6 +44976,39 @@ If you are building an integration, start with
 [Build an MCP server](https://developers.openai.com/plugins/build/mcp-server).
 If the plugin needs custom UI, use the
 [optional UI guide](https://developers.openai.com/plugins/build/chatgpt-ui).
+
+#### Check a plugin in an existing Codex Cloud chat
+
+Ask Codex in the current chat, “Which plugin tools are available here?”
+You can also ask about a specific task, such as “Can you search Google Drive
+in this chat? Don't run a search.”
+
+Local and Cloud chats share the public plugin catalog. Codex Cloud can use
+supported plugins installed and enabled for your account in the current workspace.
+
+If Codex doesn't list a tool you need, look for the plugin that provides it.
+
+1. On the web or in the ChatGPT desktop app, open the **Plugins** tab in the
+   same workspace, even if the chat doesn't show **Sources**. Check
+   **Installed** or browse the tab labeled with your workspace's name.
+2. If you need to install the plugin, open its details and select the plus
+   button. Connect the service when prompted.
+3. Repeat your question in the same chat. If the new tools or skills are still missing,
+   try a new Cloud chat. Return to the original chat to continue working
+   with its files.
+
+**Desktop only** means you need the ChatGPT desktop app. Opening a Cloud chat
+there doesn't give the cloud environment access to plugins installed only on
+your computer or to your local files, credentials, or desktop tools.
+
+If a plugin is missing or a tool can't complete the task, review these settings.
+
+- If the plugin appears under **Installed**, check that it's enabled.
+- If your workspace blocks the plugin
+  or action, ask your admin to review [plugin controls](https://learn.chatgpt.com/docs/enterprise/apps-and-connectors).
+- Even if Codex lists the tool, check that the connected account has permission
+  to perform the task.
+- For tools that run in the cloud, check the [cloud environment's permissions](https://learn.chatgpt.com/docs/enterprise/apps-and-connectors#review-permissions-for-the-computer-or-cloud-environment).
 
 #### Use and install plugins
 
@@ -44736,7 +45273,7 @@ For more details on building skills, see our dedicated guide below.
 
     Create, test, and share reusable skills with ChatGPT and Codex.
 
-](https://learn.chatgpt.com/docs/build-skills)
+](/codex/build-skills)
 
 #### Use plugins for tools and shared workflows
 
@@ -48917,9 +49454,9 @@ scheduled tasks with [skills](https://learn.chatgpt.com/docs/build-skills) for m
 
 **For workspace admins:** See [Set up and manage teams and Team Tasks](https://learn.chatgpt.com/docs/enterprise/teams) for recurring or event-triggered work shared by a team, including permissions and connection setup. Team Tasks run in the cloud through the team's service account and configured app connections.
 
-GPT-5.5 retires from Codex with ChatGPT sign-in on October 14, 2026, at noon
+GPT-5.5 retired from Codex with ChatGPT sign-in on October 14, 2026, at noon
 PDT (19:00 UTC). Review scheduled tasks that use GPT-5.5 in Codex and choose
-`gpt-6.1-sol` (GPT-6.1 Sol) if your plan and workspace provide access.
+`gpt-6.2-sol` (GPT-6.2 Sol) if your plan and workspace provide access.
 The OpenAI API and Codex sessions authenticated with an API key aren't
 affected. See [GPT-5.5 retirement](https://learn.chatgpt.com/docs/models#gpt-55-retirement) for
 plan-specific replacements.
@@ -49636,6 +50173,36 @@ Tell affected users that disabling **Allow local computer access** interrupts
 running turns. Members who retain Work access can send a new message in an
 existing cloud conversation to continue without local files.
 
+### Advanced deployments
+
+Source: [Advanced deployments](https://learn.chatgpt.com/docs/enterprise/self-managed-overview.md)
+
+Codex runs on each developer's workstation. As an administrator, you choose the model endpoint, the models developers can use, and how they authenticate. Connect Codex through your organization's gateway or directly to a model provider.
+
+#### Connect through a gateway
+
+Configure the gateway address on each client. Developers can [authenticate to the gateway](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway#choose-an-authentication-method) with native gateway OAuth, a scoped API key, or a credential helper. The gateway routes model requests to the provider you configure.
+
+Developers can [sign in with ChatGPT](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway#sign-in-with-chatgpt-through-a-gateway) and use Codex under their workspace's policies, including [Agent Security](https://learn.chatgpt.com/docs/enterprise/agent-security#where-settings-apply) and applicable [usage limits](https://learn.chatgpt.com/docs/enterprise/usage-limits#know-when-these-controls-apply). ChatGPT sign-in through a gateway is supported only for [first-party OpenAI inference](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway#handle-credentials-at-the-gateway). Your gateway must send model requests to `https://chatgpt.com/backend-api/codex` with the developer's ChatGPT credential.
+
+For third-party providers such as Amazon Bedrock, Azure OpenAI, or Google Cloud, configure your gateway to use the provider's API credentials.
+
+#### Connect directly to a model provider
+
+Use direct access when developers authenticate to the provider from their workstation. The client sends model requests to the provider endpoint you configure.
+
+| Provider       | Setup guide                                                                                                                                         |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| OpenAI         | [Sign in with ChatGPT](https://learn.chatgpt.com/docs/auth#sign-in-with-chatgpt) for subscription access or [use an OpenAI API key](https://learn.chatgpt.com/docs/auth#sign-in-with-an-api-key).   |
+| Amazon Bedrock | [Configure Bedrock access](https://learn.chatgpt.com/docs/amazon-bedrock). For AWS GovCloud, use the [GovCloud deployment guide](https://learn.chatgpt.com/docs/enterprise/govcloud-configuration). |
+| Azure OpenAI   | [Configure the Azure endpoint and API key](https://learn.chatgpt.com/docs/config-file/config-advanced#azure-provider-and-per-provider-tuning).                              |
+
+#### Test and roll out
+
+1. **Configure one pilot client.** Use the setup guide for your route. If the client already has the expected provider and model, go straight to verification.
+2. **Verify a model request.** Confirm the active provider and model, then send a short prompt from the pilot workstation. For Bedrock, [verify the endpoint, AWS Region, and model access](https://learn.chatgpt.com/docs/amazon-bedrock#verify-your-connection). For a gateway, [check the request record](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway#verify-the-connection) for the expected user and model route. Test each client you plan to support.
+3. **Distribute the settings.** Apply [managed configuration](https://learn.chatgpt.com/docs/enterprise/managed-configuration) to the intended developers. For a gateway deployment, follow the [rollout guide](https://learn.chatgpt.com/docs/enterprise/roll-out-a-gateway) to distribute provider settings and verify credential handling.
+
 ### Agent Security
 
 Source: [Agent Security](https://learn.chatgpt.com/docs/enterprise/agent-security.md)
@@ -50074,21 +50641,21 @@ Open **Policy & security → Models**. Configure **Workspace default**, then use
 | Allow fast mode                     | Off  | Off  | Review   | Review | Review |
 | Allow Ultra Fast mode               | Off  | Off  | Off      | Review | Review |
 
-**Model recommendations:** Keep 5.6 Sol available for ordinary Chat and 6 Luna for routine Work and Codex. Keep 5.6 Luna as a fallback where needed. Enable 6.1 Sol and 6 Sol for Power workflows, and review them for Advanced users. Approve Astra/Pro access and faster modes based on the expected work and budget. Keep Daybreak Blue outside general campus roles; consider a separately approved security role only where eligible.
+**Model recommendations:** Keep 5.6 Sol available for ordinary Chat and 6 Luna for routine Work and Codex. Keep 5.6 Luna as a fallback where needed. For Work and Codex, consider GPT-6.2 Sol for Power users and review access for Advanced users. For complex projects, consider GPT-6.3 Astra where available. Approve faster modes based on the expected work and budget. Keep Daybreak Blue outside general campus roles. Consider a separate security role only where eligible.
 
-A model being listed or enabled in the demo does not establish access for every Edu workspace or every product. In particular, 6.1 Sol and 6 Luna are Work and Codex options, not regular Chat defaults. Use **Models → Test** to check model access for the intended member. See [current model availability](https://help.openai.com/en/articles/11165333-chatgpt-enterprise-and-edu-models-and-limits).
+A model being listed or enabled in the demo does not establish access for every Edu workspace or every product. Use **Models → Test** to check model access for the intended member. See [current model availability](https://help.openai.com/en/articles/11165333-chatgpt-enterprise-and-edu-models-and-limits).
 
 #### Defaults by product
 
-| Console control          | Core and Plus                               | Advanced                                                 | Power                                                        | TEST                        |
-| ------------------------ | ------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------ | --------------------------- |
-| Chat → Model             | 5.6 Sol, or the current approved Chat model | Approved Chat model                                      | Approved Chat model                                          | Match the role being tested |
-| Chat → Effort            | Instant                                     | Medium for reasoning-heavy work                          | Medium                                                       | Match the role being tested |
-| Chat → New chats         | Admin default                               | Admin default                                            | Admin default                                                | Match the role being tested |
-| Work & Codex → Model     | 6 Luna; 5.6 Luna if needed                  | 6 Luna, with an approved Sol override for demanding work | 6.1 Sol when enabled; otherwise, an available approved model | Match the role being tested |
-| Work & Codex → Effort    | Medium                                      | Medium                                                   | Medium                                                       | Match the role being tested |
-| Work & Codex → Speed     | Standard                                    | Standard                                                 | Standard                                                     | Match the role being tested |
-| Work & Codex → New chats | Admin default                               | Admin default                                            | Admin default                                                | Match the role being tested |
+| Console control          | Core and Plus                               | Advanced                                                 | Power                                             | TEST                        |
+| ------------------------ | ------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------- | --------------------------- |
+| Chat → Model             | 5.6 Sol, or the current approved Chat model | Approved Chat model                                      | Approved Chat model                               | Match the role being tested |
+| Chat → Effort            | Instant                                     | Medium for reasoning-heavy work                          | Medium                                            | Match the role being tested |
+| Chat → New chats         | Admin default                               | Admin default                                            | Admin default                                     | Match the role being tested |
+| Work & Codex → Model     | 6 Luna; 5.6 Luna if needed                  | 6 Luna, with an approved Sol override for demanding work | GPT-6.2 Sol if enabled, or another approved model | Match the role being tested |
+| Work & Codex → Effort    | Medium                                      | Medium                                                   | Medium                                            | Match the role being tested |
+| Work & Codex → Speed     | Standard                                    | Standard                                                 | Standard                                          | Match the role being tested |
+| Work & Codex → New chats | Admin default                               | Admin default                                            | Admin default                                     | Match the role being tested |
 
 A starting default does not grant model access. **Allow medium/high/extra high effort** and **Allow Pro models** apply to Chat; **Allow fast mode** and **Allow Ultra Fast mode** apply to Work & Codex. Members can select other permitted options. Review role overrides for each product separately.
 
@@ -53055,7 +53622,7 @@ If authentication succeeds but the model request fails, check that your project 
 
 Source: [Connect to a gateway](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway.md)
 
-Connect Codex to your organization's model gateway using the provider settings and authentication method your gateway team supplies. The gateway routes model requests to your backend, such as Amazon Bedrock.
+Connect Codex to your organization's model gateway using the provider settings and authentication method your gateway team supplies. Your gateway can use provider credentials to send requests to services such as Amazon Bedrock. If it sends model requests to `https://chatgpt.com/backend-api/codex` for first-party OpenAI inference, [use ChatGPT sign-in through your gateway](#sign-in-with-chatgpt-through-a-gateway) to apply your workspace's policies.
 
 For an organization-wide rollout, see [Roll out a
 gateway](https://learn.chatgpt.com/docs/enterprise/roll-out-a-gateway). For the required API behavior,
@@ -53078,7 +53645,7 @@ If the expected gateway provider and model are already active, complete any sign
 
 #### Get your gateway connection details
 
-For manual setup, confirm whether you need ChatGPT workspace sign-in, gateway authentication, or both.
+For manual setup, confirm your gateway authentication method and which service handles inference.
 
 To configure Codex yourself, get these values from your gateway team:
 
@@ -53231,8 +53798,8 @@ delivery = { kind = "cookie", name = "auth-openid" }
 delivery = { kind = "header", name = "X-Gateway-Token", scheme = "Bearer" }
 ```
 
-If your deployment also requires ChatGPT sign-in, use the cookie or a separate
-gateway header shown above. See [Enable ChatGPT sign-in](#enable-chatgpt-sign-in-recommended).
+For the [ChatGPT sign-in deployment](#sign-in-with-chatgpt-through-a-gateway),
+use the cookie or a separate gateway header shown above.
 
 A gateway that accepts only a static API key must add support for the OAuth token
 and its delivery method before you can use this flow. The gateway continues to
@@ -53295,7 +53862,7 @@ the named environment variable; keep the credential out of the configuration fil
 See the [configuration reference](https://learn.chatgpt.com/docs/config-file/config-reference) for
 `model_providers..env_http_headers`.
 
-With ChatGPT sign-in, use the custom header for the gateway key so Codex can send the user's OpenAI credential in `Authorization`.
+With ChatGPT sign-in, use the custom header for the gateway key so Codex can send the user's ChatGPT credential in `Authorization`.
 
 If the custom header is your only authentication mechanism, use
 `model_catalog_json`; remote catalog discovery won't run.
@@ -53345,14 +53912,22 @@ Renew the token and restart Codex when it expires.
 
 Use resolved absolute paths for helper executables and catalog files.
 
-#### Enable ChatGPT sign-in (recommended)
+#### Sign in with ChatGPT through a gateway
 
-If your organization uses a ChatGPT workspace, signing in gives users access to eligible features such as first-party plugins. Your workspace controls apply, and your gateway still handles model requests. [Compare feature availability](https://learn.chatgpt.com/docs/pricing#feature-availability).
+With ChatGPT sign-in, workspace controls apply and developers can use features available to their workspace, such as first-party plugins. [Compare feature availability](https://learn.chatgpt.com/docs/pricing#feature-availability).
+
+**ChatGPT sign-in is supported only for first-party OpenAI inference.** Your gateway
+must send model requests to `https://chatgpt.com/backend-api/codex` and
+[forward the developer's ChatGPT credential](#handle-credentials-at-the-gateway).
+
+ChatGPT sign-in isn't supported with third-party providers or OpenAI project
+API keys. For these setups, configure your gateway to use the provider's API
+credentials.
 
 For manual setup, update the existing `[model_providers.enterprise-gateway]` table before signing in:
 
-1. Set `requires_openai_auth = true` and keep `base_url` pointing to your gateway. Remove any `env_key`, `experimental_bearer_token`, and provider `auth` settings so Codex uses your OpenAI credential for primary authentication.
-2. Send the gateway credential separately. For [native gateway OAuth](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway?gateway-auth=oauth#use-native-gateway-oauth) or a [gateway credential export command](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway?gateway-auth=helper#use-an-organization-credential-helper), configure `gateway_oauth.delivery` to use the cookie or custom header your gateway accepts. For a static API key, use a [custom authentication header](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway?gateway-auth=api-key#use-a-custom-authentication-header). Reserve `Authorization` for the OpenAI credential.
+1. Set `requires_openai_auth = true` and keep `base_url` pointing to your gateway. Remove any `env_key`, `experimental_bearer_token`, and provider `auth` settings so Codex uses your ChatGPT credential for primary authentication.
+2. Send the gateway credential separately. For [native gateway OAuth](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway?gateway-auth=oauth#use-native-gateway-oauth) or a [gateway credential export command](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway?gateway-auth=helper#use-an-organization-credential-helper), configure `gateway_oauth.delivery` to use the cookie or custom header your gateway accepts. For a static gateway API key, use a [custom authentication header](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway?gateway-auth=api-key#use-a-custom-authentication-header). Reserve `Authorization` for the ChatGPT credential.
 
 Sign in to the ChatGPT workspace your administrator named. Complete the gateway sign-in if prompted, then [verify your connection](#verify-the-connection).
 
@@ -53369,12 +53944,11 @@ ChatGPT-Account-ID: <workspace ID, when available>
 Cookie: auth-openid=<gateway token>
 ```
 
-Validate the gateway credential and strip its cookie or custom header. Redact credentials and sensitive request data from logs. Choose which credential to use upstream:
+Validate the gateway credential and strip its cookie or custom header. Redact credentials and sensitive request data from logs.
 
-- **Forward the user's credential for direct OpenAI inference (recommended).** This lets OpenAI attribute usage and apply inference settings for that user. For this route, the gateway must proxy `/models` and `/responses` to `https://chatgpt.com/backend-api/codex` and forward `Authorization` and any `ChatGPT-Account-ID` header unchanged.
-- **Let the gateway authenticate to the inference provider.** Use the credentials configured on the gateway for that provider. Leave the user's OpenAI token and any `ChatGPT-Account-ID` header out of the upstream request.
+Proxy `/models` and `/responses` to `https://chatgpt.com/backend-api/codex`. Forward the user's ChatGPT credential in `Authorization` and any `ChatGPT-Account-ID` header unchanged. This lets OpenAI attribute usage and apply inference settings for that user.
 
-These diagrams show the recommended route for OpenAI inference.
+These diagrams show how the gateway handles the two credentials.
 
 #### How a gateway key works with ChatGPT sign-in
 
@@ -53428,7 +54002,7 @@ authorize access to your tools or connected systems.
 
 #### Verify the connection
 
-Use the provider ID and model alias in your administrator's handoff. The provider identifies the configured connection; the model alias identifies a model routed through that connection. ChatGPT sign-in and gateway authentication control access and may both be required.
+Use the provider ID and model alias in your administrator's handoff. The provider identifies the configured connection; the model alias identifies a model routed through that connection. For a ChatGPT sign-in deployment, verify both workspace sign-in and gateway authentication.
 
 In the CLI, use `/status` to inspect the active model and provider. In the desktop app,
 check the selected model and configuration.
@@ -54478,8 +55052,8 @@ For `manager`, the catalog recognizes the top-level field and the nested extensi
 Source: [Gateway compatibility requirements](https://learn.chatgpt.com/docs/enterprise/gateway-compatibility.md)
 
 These requirements cover the API/provider credential path through a gateway.
-For gateways that forward ChatGPT workspace requests, see [Sign in with
-ChatGPT through a gateway](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway#enable-chatgpt-sign-in-recommended).
+For first-party OpenAI inference, see [Sign in with
+ChatGPT through a gateway](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway#sign-in-with-chatgpt-through-a-gateway).
 
 For this path, the gateway must preserve the Responses API behavior described here:
 endpoints, streaming, continuation, tool calls, authentication, routing, and
@@ -56022,6 +56596,9 @@ resumable processes and the `write_stdin` tool. User configuration can't disable
 this feature.
 
 - `in_app_browser = false` disables the built-in browser pane.
+- `pets = false` disables [desktop pets](https://learn.chatgpt.com/docs/pets?surface=app).
+- `pets_creation = false` disables custom pet creation. If you allow pets,
+  users can still choose existing pets or install shared pets.
 - `in_app_updates = false` disables the ChatGPT desktop app's own updater on
   restart, where supported. It doesn't affect external package deployment or
   extend support for older app versions. For setup and rollout guidance, see
@@ -56049,6 +56626,15 @@ for the controls that apply to each path.
 
 If you omit these keys, policy allows the features, subject to normal client,
 platform, and rollout availability.
+
+#### Disable local Codex sessions
+
+Set `allow_local = false` at the top level of `requirements.toml` to prevent
+Codex from starting sessions on the device that loads the policy. The
+restriction also applies if a session on that device would run commands on
+another computer. In the desktop app, **This computer** is no longer available
+as a location for new tasks. Omitting this key leaves local sessions subject to
+your other policies.
 
 #### Restrict locked computer use
 
@@ -57035,10 +57621,10 @@ startup, they override the user's local `config.toml` and any CLI `--config`
 overrides. Users can still change those settings during the current run, and the
 defaults apply again the next time the client starts.
 
-GPT-5.5 retires from Codex with ChatGPT sign-in on October 14, 2026, at noon
+GPT-5.5 retired from Codex with ChatGPT sign-in on October 14, 2026, at noon
 PDT (19:00 UTC). If a managed default, macOS MDM profile, or saved
 configuration pins `gpt-5.5` for those users, replace it with an available
-model. Choose `gpt-6.1-sol` once an administrator has enabled it for the
+model. Choose `gpt-6.2-sol` once an administrator has enabled it for the
 affected users. The OpenAI API and Codex sessions authenticated with an API
 key aren't affected. See [workspace model availability](https://learn.chatgpt.com/docs/enterprise/workspace-model-availability#prepare-for-the-gpt-55-retirement).
 
@@ -57207,7 +57793,7 @@ Depending on your workspace, the controls include:
 | Upload plugins with custom MCP servers | Upload or update plugins that include custom connections to tools. Members still need permission to create or edit the plugin. |
 | Share plugins                          | Share plugins they own with people or groups, or anyone in the workspace with a link.                                          |
 | Publish plugins to workspace           | Add plugins they own to the workspace's plugin directory.                                                                      |
-| Create plugins with MCPs               | Use developer mode to create custom app connections.                                                                           |
+| Create plugins with MCPs               | Create plugins that connect to custom MCP servers.                                                                             |
 
 Where role-based access control (RBAC) is supported, a role holds a set of
 permissions. Workspace owners can assign a role to a group so its members receive
@@ -57802,8 +58388,8 @@ for requirements, delivery, and precedence.
 Source: [Roll out a gateway](https://learn.chatgpt.com/docs/enterprise/roll-out-a-gateway.md)
 
 As the gateway administrator, configure the model routes and authorize a pilot user. Test the connection on each client you support before distributing settings to developers. Use native gateway OAuth, API keys, or credential helpers for gateway
-authentication. To combine gateway authentication with ChatGPT workspace sign-in, see
-[Sign in with ChatGPT through a gateway](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway#enable-chatgpt-sign-in-recommended).
+authentication. For first-party OpenAI inference, see
+[Sign in with ChatGPT through a gateway](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway#sign-in-with-chatgpt-through-a-gateway).
 
 To configure Codex on your own machine with values you were given, see
 [Configure the
@@ -57816,7 +58402,7 @@ requirements](https://learn.chatgpt.com/docs/enterprise/gateway-compatibility).
 Before deploying Codex to developers, confirm that you have:
 
 - A gateway serving HTTPS at the exact base URL you will distribute.
-- An upstream provider credential held by the gateway.
+- For provider-authenticated routes, credentials the gateway can use to authenticate to the upstream service.
 - Approved Codex-facing model aliases mapped to intended upstream models.
 - A tested authentication method: native gateway OAuth, scoped gateway API keys,
   or a credential helper.
@@ -57971,9 +58557,9 @@ on the gateway.
 
 Before distributing anything, follow [Configure the provider](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway#configure-the-provider) to configure one isolated test user with the provider block and authentication method you plan to distribute.
 
-If the gateway serves the model catalog, confirm it returns a Codex-compatible `models` array. For OpenAI inference using the user's credential, confirm the gateway forwards the required ChatGPT headers to the Codex backend.
+If the gateway serves the model catalog, confirm it returns a Codex-compatible `models` array. If developers sign in with ChatGPT, verify that the gateway sends model requests to `https://chatgpt.com/backend-api/codex` and [forwards the required headers](https://learn.chatgpt.com/docs/enterprise/connect-to-a-gateway#handle-credentials-at-the-gateway).
 
-Record the client version, operating system, provider ID, model alias, and authentication method for your pilot. Run the checks below from each CLI or desktop surface you plan to support. If you offer both gateway-only authentication and gateway authentication alongside ChatGPT sign-in, test each combination separately.
+Record the client version, operating system, provider ID, model alias, and authentication method for your pilot. Run the checks below from each CLI or desktop surface you plan to support. If you offer both provider-credential and ChatGPT sign-in deployments, test each separately.
 
 | Check                   | Action                                                                                                       | Passing evidence                                                                                                                                                       |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -58411,14 +58997,14 @@ We’re developing additional rules in Agent Security so admins can choose which
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Data and inference residency**                                                                                                                                      | Personal dots support data storage residency in Australia, Canada, Europe (EEA and Switzerland), India, Japan, Singapore, South Korea, the United Arab Emirates (UAE), the UK, and the US. Dots created during beta in workspaces with data residency will be migrated to the workspace’s designated region within 30 days of the GA date (November 4, 2026). |
 | Dots inference residency is supported for the US and Europe but not UAE. Inference calls made by dots adhere to your workspace’s inference residency setting, if any. |
-| **Enterprise Key Management (EKM)**                                                                                                                                   | Enterprise Key Management (EKM) is supported for eligible workspaces.                                                                                                                                                                                                                                                                                         |
+| **Enterprise Key Management (EKM)**                                                                                                                                   | Dots support EKM in eligible workspaces. Workspaces that use EKM can’t enable [**Use dot’s email**](#email-your-dot) during the preview.                                                                                                                                                                                                                      |
 | **HIPAA**                                                                                                                                                             | HIPAA supported for eligible workspaces. Confirm that your business associate agreement (BAA) and configuration cover the intended workflow.                                                                                                                                                                                                                  |
 | **Zero data retention**                                                                                                                                               | Neither dots nor Work with local computer access provides strict zero data retention.                                                                                                                                                                                                                                                                         |
 | **FedRAMP**                                                                                                                                                           | Dots are unavailable in FedRAMP workspaces.                                                                                                                                                                                                                                                                                                                   |
 
 #### Data residency and EKM
 
-Customer data at rest is stored in accordance with the workspace’s [data residency](https://help.openai.com/en/articles/9903489-data-residency-and-inference-residency-for-chatgpt) and [Enterprise Key Management (EKM)](https://help.openai.com/en/articles/20000943-openai-enterprise-key-management-ekm-overview) settings.
+Customer data at rest is stored in accordance with the workspace’s [data residency](https://help.openai.com/en/articles/9903489-data-residency-and-inference-residency-for-chatgpt) and [Enterprise Key Management (EKM)](https://help.openai.com/en/articles/20000943-openai-enterprise-key-management-ekm-overview) settings. If your workspace uses EKM, you can’t enable [**Use dot’s email**](#email-your-dot) during the preview.
 
 The same access controls that protect other OpenAI services handling customer data also apply to the running cloud computer.
 
@@ -58497,6 +59083,8 @@ When authorizing a recurring task, name the action, recipients, trigger, and sch
 - **Wallet payments.** Even when an admin enables Wallet and a member gives their dot an ongoing instruction, the member must review and approve each Wallet payment using biometrics.
 
 #### Example: Sending the same external email through three routes
+
+These routes use the owner’s email account. From [its own address](#email-your-dot), a dot can reply to people the owner included, but it can’t start a new email to them.
 
 - Suppose the owner authorizes a dot to email the approved project update to Lee at the customer every Friday, with no attachments. Compare that send with adding a new recipient. A new recipient needs fresh authorization. If company policy prohibits the recipient, even the owner’s approval cannot authorize delivery.
 
@@ -58597,11 +59185,36 @@ The cloud browser keeps its own cookies, separate from the browser on your devic
 
 #### Review messaging and audience boundaries
 
+#### Slack
+
 - **Slack identities:** During offboarding, check both the dot’s Slack identity and the owner’s Slack plugin connection. ChatGPT and enabled messaging channels reach the same dot. Their conversations are separate, but [saved notes and context](https://learn.chatgpt.com/docs/dots/tasks-and-memory#context-and-memory) can inform work across channels.
 
 - **Slack setup:** Check the workspace communication permission and any required Slack app approval. The member must then complete the setup. See [Manage dots permissions and capabilities](https://learn.chatgpt.com/docs/enterprise/dots-admin-guide) for Slack setup.
 
 - **Audience visibility:** Anyone with access to the conversation can read the dot’s posts. Use internal Slack channels for dot-assisted work. We recommend using your dot only in channels where everyone is part of your organization. That excludes Slack Connect channels shared with customers or partners. **Sharing restrictions:** As an example, if a dot can read a private HR document, posting its salary figures in a project channel would expose them to everyone who can read that channel. Before approving a post, specify what the dot may share and confirm that everyone in the channel is authorized to see it.
+
+#### Email your dot
+
+Workspaces that use Enterprise Key Management (EKM) can’t enable **Use dot’s email** during the preview. This restriction doesn’t apply to connected Gmail or Outlook accounts.
+
+In eligible workspaces, members can email a task to their dot’s own address, forward a thread or attachment, or Cc the dot on a conversation. This works without a Gmail or Outlook connection and doesn’t give the dot access to the rest of the member’s inbox.
+
+**Currently, only the owner can give a dot a task by email.** The service enforces this rule in code. Before passing a request to the model, it checks that the sender matches the owner’s ChatGPT email address and that the message passes email authentication checks. If either check fails, the message can’t start a task.
+
+When an owner replies to or forwards an email, the dot can use earlier messages in the thread and any attachments as context. To make the task clear, owners can write their request above the quoted messages.
+
+For example, an owner asks their dot to summarize a project update. Who gets the reply depends on the **To** and **Cc** fields on the owner’s message.
+
+- **Forward to the dot alone.** Only the owner gets the summary. Addresses in the forwarded thread don’t count as recipients.
+- **Cc a colleague.** The colleague sees the owner’s message and any attachments. The dot can reply to both the owner and the colleague.
+
+The service limits replies to the owner and the recipients the owner included, even if they’re outside the workspace. A reply from anyone else can’t direct the dot or expand its recipient list.
+
+The dot can email its owner first, for example to share a task update. It can’t start a new email to anyone else from its own address.
+
+For replies to anyone besides the owner, Auto-review checks the proposed message and recipients. If the message passes review and the recipients match those the owner included, the reply can go out without another prompt. Auto-review can also ask the owner to confirm or block the send.
+
+Admins can turn off email for dots in the Admin Console. Turning off Gmail or Outlook alone doesn’t disable a dot’s own email address. The [Compliance API](https://learn.chatgpt.com/docs/enterprise/compliance-api) shows email tool calls, such as reads, sends, and deletions. A send record alone doesn’t confirm delivery.
 
 #### Collect audit evidence and protect exports
 
@@ -60633,16 +61246,38 @@ which model, reasoning, and speed options are available. If the result differs
 from the intended configuration, confirm the member's assigned roles and the
 client's support for these controls before making further changes.
 
+#### Admin preview for ChatGPT Enterprise models
+
+During admin preview, you can let selected roles try a model before launch.
+**Preview** controls who can use it during the preview. **Launch** controls
+who gets access when the preview ends.
+
+Starting with GPT-6.3 Astra, the preview period and default launch access
+depend on the model family.
+
+| Release                           | Standard preview | Who gets access at launch if you make no changes             |
+| --------------------------------- | ---------------- | ------------------------------------------------------------ |
+| New version of an existing family | One week         | Only roles with access to any earlier version in that family |
+| First model in a new family       | Two weeks        | All roles                                                    |
+
+For example, a role with access to GPT-6.2 Astra automatically gets GPT-6.3
+Astra when the preview ends. A role with access only to Sol doesn't.
+
 #### Save Preview and Launch access
 
-Where separate Preview and Launch access settings are visible and editable,
-select **Save changes** to save your choices.
+To keep a model off for a role in ChatGPT Enterprise, turn off **Launch**
+for that role before the preview ends, even if you skipped the preview.
 
-If **Sync preview and launch access** is available and editable, turn it on to
-copy your Preview choices to Launch when you save. Sync runs when you save;
-it doesn't continuously update Launch access. Turning optional Sync off and
-saving keeps the latest saved Launch choices unless you also edit them. You
-can edit and save Launch choices separately with Sync off.
+1. Open **Admin Console** > **Workspace settings** > **Models**.
+2. Select the workspace default or the role you want to configure.
+3. Where you can edit both settings, choose **Preview** and **Launch** access
+   for the model. If you want different settings, turn off **Sync preview and
+   launch access** before editing **Launch**.
+4. Select **Save changes**.
+
+When available, **Sync preview and launch access** copies your Preview
+choices to Launch each time you save with sync on. Turning sync off and
+saving keeps your last saved Launch choices unless you edit them.
 
 After a successful save, reopen the access settings to verify the saved choices.
 If the page reports that it couldn't save all changes, some changes may
@@ -60667,10 +61302,10 @@ doesn't override workspace controls.
 
 #### GPT-6.1 Sol in Enterprise
 
-GPT-6.1 Sol has its own planned rollout. The plan keeps it off by default in
-Enterprise and Edu until an administrator enables it.
+GPT-6.1 Sol is off by default in Enterprise and Edu until an administrator
+enables it.
 Check your [workspace model settings](https://help.openai.com/en/articles/8411955)
-and the [Codex model rollout](https://learn.chatgpt.com/docs/models#gpt-61-sol) before changing a
+and [model availability](https://learn.chatgpt.com/docs/pricing#feature-availability) before changing a
 workspace default. Choosing a model in local configuration doesn't grant access.
 
 #### GPT-6 Astra in Enterprise
@@ -60698,13 +61333,12 @@ model or changing local configuration doesn't grant access by itself.
 
 #### Prepare for the GPT-5.5 retirement
 
-GPT-5.5 retires from Codex with ChatGPT sign-in on October 14, 2026, at noon
+GPT-5.5 retired from Codex with ChatGPT sign-in on October 14, 2026, at noon
 PDT (19:00 UTC). The OpenAI API and Codex sessions authenticated with an API
 key aren't affected.
 
-Review Codex workspace defaults and choose an available replacement. Choose
-`gpt-6.1-sol` (GPT-6.1 Sol) once an administrator has enabled it for the
-affected users. Replace `gpt-5.5` in workspace defaults,
+For Codex workspace defaults, choose GPT-6.2 Sol (`gpt-6.2-sol`) if an
+administrator has enabled it for the affected users. Replace `gpt-5.5` in workspace defaults,
 saved model settings, managed configurations, custom agents, and scheduled
 tasks. Check scripts and commands that explicitly select `gpt-5.5` too.
 
@@ -60845,6 +61479,8 @@ Manage app installation, updates, runtime settings, remote connections, and work
 #### Advanced deployment
 
 Configure a direct cloud connection or an organization gateway, then choose which models your users can access.
+
+- [Advanced deployments](https://learn.chatgpt.com/docs/enterprise/self-managed-overview): Choose how local Codex clients authenticate and where model requests go.
 
 - [Amazon Bedrock](https://learn.chatgpt.com/docs/amazon-bedrock): Configure supported local clients to use models available through Bedrock.
 

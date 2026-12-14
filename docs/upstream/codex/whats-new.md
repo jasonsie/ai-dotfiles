@@ -9,6 +9,23 @@ For every versioned update, bug fix, and minor improvement, see the [ChatGPT and
 
 
 
+## [December 11, 2026](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra)
+
+
+
+
+
+
+
+### [GPT-6.3 Astra](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra)
+
+Astra is better at writing code and designing interfaces. It can now analyze audio and video directly, including details you’d miss in a transcript or a still image.
+
+
+
+
+[Read the full update →](https://learn.chatgpt.com/docs/whats-new/gpt-63-astra)
+
 ## [November 17, 2026](https://learn.chatgpt.com/docs/whats-new/gpt-62-astra-sol)
 
 
