@@ -25,14 +25,14 @@ did not find.
 
 ## Install
 
-The package is not on npm yet, so name a release tag. `v0.1.5` is an example; use the newest `v` tag of this
+The package is not on npm yet, so name a release tag. `v0.1.6` is an example; use the newest `v` tag of this
 repo.
 
 ```bash
 mkdir my-config && cd my-config
-npx github:jasonsie/ai-dotfiles#v0.1.5 init    # writes config.json, rules.md and home/ from what this machine has
-npx github:jasonsie/ai-dotfiles#v0.1.5         # shows the plan, then writes
-npx github:jasonsie/ai-dotfiles#v0.1.5 check   # shows the plan and writes nothing
+npx github:jasonsie/ai-dotfiles#v0.1.6 init    # writes config.json, rules.md and home/ from what this machine has
+npx github:jasonsie/ai-dotfiles#v0.1.6         # shows the plan, then writes
+npx github:jasonsie/ai-dotfiles#v0.1.6 check   # shows the plan and writes nothing
 ```
 
 `init` names the apps it finds, turns every core feature on and adds no plugin. Its `rules.md` is the first global
@@ -44,7 +44,7 @@ Without a network, run `pack` in the folder on a machine that has one, and carry
 beside the folder:
 
 ```bash
-npx github:jasonsie/ai-dotfiles#v0.1.5 pack
+npx github:jasonsie/ai-dotfiles#v0.1.6 pack
 # on the other machine
 tar -xzf bundle.tgz -C <any folder>
 cd ~/my-config && <any folder>/ai-dotfiles-<version>/install.sh        # or: install.sh check
