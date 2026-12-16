@@ -17,6 +17,8 @@ PLUGIN_USER_ONLY = {'ask-matt', 'grill-me', 'grill-with-docs', 'handoff', 'imple
 PLUGIN_SKILLS = PLUGIN_USER_ONLY | {'codebase-design', 'diagnosing-bugs', 'domain-modeling', 'grilling',
                                     'migrate-to-shoehorn', 'pr', 'prototype', 'research', 'setup-pre-commit',
                                     'spec-review', 'tdd', 'wizard', 'writing-for-agents'}
+# The diagram plugins' skills (sieener/diagram-design, sieener/archify), routed by bare name the same way.
+PLUGIN_SKILLS |= {'diagram-design', 'archify', 'archify-pr'}
 
 
 def router_text(file):
