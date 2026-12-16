@@ -8,6 +8,11 @@ features. Nothing is emulated: a feature one tool lacks is documented, not faked
 
 It is an opinionated personal setup, published so others can use or fork it.
 
+**The default config and these plugins have moved to [agent-setup](https://github.com/jasonsie/agent-setup)**
+(`npx github:jasonsie/agent-setup`): one repo, one default config, the same on every device. This repo stays
+as reference and keeps running the features agent-setup does not carry yet. In agent-setup, Matt Pocock's
+skills are named `matt-…`; here they keep their old names.
+
 - How the pieces fit: [docs/how-it-works.md](docs/how-it-works.md)
 - Every field of your folder: [docs/installer-folder.md](docs/installer-folder.md)
 - Notes for AI agents editing this repo: [AGENTS.md](AGENTS.md)
