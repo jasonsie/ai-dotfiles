@@ -13,41 +13,44 @@ A skill marked *(you type)* is one you cannot load: only the person starts it. W
 fits, ask them to start it (`/<name>`) and say why in one line; don't do its job
 yourself instead.
 
+Matt Pocock's skills carry a `matt-` prefix here. In an install without agent-setup, and in a
+cloud session, they keep their old names: drop the prefix.
+
 ## Find it by situation
 
 | Situation | Skill |
 |---|---|
-| An idea or plan to sharpen, a repository under you | `grill-with-docs` *(you type)* |
-| The same, no repository, or the user says "grill me" | `grilling` |
-| A question needs a runnable answer (state model, logic, a UI to see) | `prototype` |
-| The work moves to another CLI, folder or person | `handoff` *(you type)* |
-| A sharpened idea to turn into a spec on the tracker | `to-spec` *(you type)* |
-| A spec to split into tickets | `to-tickets` *(you type)* |
-| One ticket or a small build, in this session | `implement` *(you type)* |
-| A whole spec on one integration branch | `implement-spec` *(you type)* |
-| Build or fix test-first | `tdd` |
-| Review a branch against standards and the spec | `spec-review` |
-| Write or update a PR body | `pr` |
-| Look back over a session, improve the environment | `retro` *(you type)* |
+| An idea or plan to sharpen, a repository under you | `matt-grill-with-docs` *(you type)* |
+| The same, no repository, or the user says "grill me" | `matt-grilling` |
+| A question needs a runnable answer (state model, logic, a UI to see) | `matt-prototype` |
+| The work moves to another CLI, folder or person | `matt-handoff` *(you type)* |
+| A sharpened idea to turn into a spec on the tracker | `matt-to-spec` *(you type)* |
+| A spec to split into tickets | `matt-to-tickets` *(you type)* |
+| One ticket or a small build, in this session | `matt-implement` *(you type)* |
+| A whole spec on one integration branch | `matt-implement-spec` *(you type)* |
+| Build or fix test-first | `matt-tdd` |
+| Review a branch against standards and the spec | `matt-spec-review` |
+| Write or update a PR body | `matt-pr` |
+| Look back over a session, improve the environment | `matt-retro` *(you type)* |
 | A correction or a setup from this session to keep as a rule or skill | `learn` *(you type)* |
 | A repository you haven't worked in | `onboard` |
 | A website you can only visit: how it is built | `web-teardown` |
 | A diagram or chart from a description, for docs or decks | `diagram-design` |
 | A diagram traced from a repository's code, or a map of its coupling | `archify` |
 | A pull request or branch change explained with diagrams | `archify-pr` |
-| Incoming issues to turn into briefs | `triage` *(you type)* |
-| Something broken, throwing, failing or slow | `diagnosing-bugs` |
-| Too big for one session; open decisions to map | `wayfinder` *(you type)* |
-| Survey the code for deeper modules | `improve-codebase-architecture` *(you type)* |
-| A topic to research from primary sources | `research` |
-| The answer is in someone else's head | `to-questionnaire` *(you type)* |
-| Steps only a human can take | `wizard` |
-| The person didn't follow the last message | `wait-what` *(you type)* |
-| Learn a concept over several sessions; one question about one source | `teach` *(you type)*, `tutor` *(you type)* |
+| Incoming issues to turn into briefs | `matt-triage` *(you type)* |
+| Something broken, throwing, failing or slow | `matt-diagnosing-bugs` |
+| Too big for one session; open decisions to map | `matt-wayfinder` *(you type)* |
+| Survey the code for deeper modules | `matt-improve-codebase-architecture` *(you type)* |
+| A topic to research from primary sources | `matt-research` |
+| The answer is in someone else's head | `matt-to-questionnaire` *(you type)* |
+| Steps only a human can take | `matt-wizard` |
+| The person didn't follow the last message | `matt-wait-what` *(you type)* |
+| Learn a concept over several sessions; one question about one source | `matt-teach` *(you type)*, `tutor` *(you type)* |
 | A document for people (spec, update, plan, memo, release notes) | `house-style` |
 | A style rule, or how a CLI is configured | `upstream-docs` |
 | Add a source to the docs mirror | `collect-docs` *(you type)* |
-| First run of the engineering skills in a repository | `setup-agent-skills` *(you type)* |
+| First run of the engineering skills in a repository | `matt-setup-agent-skills` *(you type)* |
 | Turn a repo's worktree flow on or off | `worktree-flow` *(you type)* |
 | A guard message, or naming work in a flow-on repo | `worktree-guard` |
 | Ready to commit, or a commit was blocked | `small-commits` |
@@ -62,28 +65,28 @@ vocabulary layer that runs underneath.
 
 ## Main flow: idea → ship
 
-1. **`grill-with-docs`** sharpens the idea by interview, one question at a time, and
+1. **`matt-grill-with-docs`** sharpens the idea by interview, one question at a time, and
    records terms in `GLOSSARY.md` and decisions as ADRs. Use it whenever a repository is
-   under you. Without one, use **`grilling`**: the same interview, leaving no docs.
+   under you. Without one, use **`matt-grilling`**: the same interview, leaving no docs.
 2. **Can every question be settled in conversation?** If one needs a runnable answer (a
-   state model, business logic, a UI you have to see), detour: **`handoff`** out,
-   **`prototype`** the answer in its own directory, **`handoff`** back what you learned.
+   state model, business logic, a UI you have to see), detour: **`matt-handoff`** out,
+   **`matt-prototype`** the answer in its own directory, **`matt-handoff`** back what you learned.
 3. **A multi-session build?**
-   - **Yes:** **`to-spec`** turns the thread into a spec on the issue tracker, and
-     **`to-tickets`** splits it into tracer-bullet tickets with blocking edges. Work them
-     with **`implement`**, one ticket per fresh session, or **`implement-spec`** for the
+   - **Yes:** **`matt-to-spec`** turns the thread into a spec on the issue tracker, and
+     **`matt-to-tickets`** splits it into tracer-bullet tickets with blocking edges. Work them
+     with **`matt-implement`**, one ticket per fresh session, or **`matt-implement-spec`** for the
      whole spec on one integration branch, with sub-agents across the ready frontier.
-   - **No:** **`implement`** here, in this session.
+   - **No:** **`matt-implement`** here, in this session.
 
-   Either way the code is built with **`tdd`** (red, then green, one slice at a time) and
-   reviewed with **`spec-review`** on two separate axes, Standards and Spec. Each also
-   works on its own. When the work goes up as a pull request, **`pr`** writes the body.
-4. **`retro`** closes the loop: it looks back over the session and suggests changes to
+   Either way the code is built with **`matt-tdd`** (red, then green, one slice at a time) and
+   reviewed with **`matt-spec-review`** on two separate axes, Standards and Spec. Each also
+   works on its own. When the work goes up as a pull request, **`matt-pr`** writes the body.
+4. **`matt-retro`** closes the loop: it looks back over the session and suggests changes to
    the environment (checks, coding standards, navigation pointers, steering files), not
    to the code.
 
-Keep steps 1 to 3 in one context window until `to-tickets` is done, so the spec and the
-tickets build on the same thinking; each `implement` then starts fresh from its ticket.
+Keep steps 1 to 3 in one context window until `matt-to-tickets` is done, so the spec and the
+tickets build on the same thinking; each `matt-implement` then starts fresh from its ticket.
 
 ## On-ramps
 
@@ -94,47 +97,47 @@ tickets build on the same thinking; each `implement` then starts fresh from its 
 - **A website you can only visit** → **`web-teardown`** records what a browser sees and
   writes a report on how the site is built: stack, flows, authentication, rendering, API,
   routing, caching and the rest, each claim tied to numbered evidence.
-- **Bugs and requests piling up** → **`triage`** turns incoming issues into agent-ready
-  briefs for `implement`. Only for issues you didn't write: `to-tickets` output is ready.
-- **Something's broken** → **`diagnosing-bugs`** builds a tight feedback loop first, then
-  fixes with a regression test. Afterwards, `retro` asks what would have prevented the
-  bug; a missing seam is a job for `improve-codebase-architecture`.
-- **Too big for one session** (a greenfield project, a huge feature) → **`wayfinder`**
+- **Bugs and requests piling up** → **`matt-triage`** turns incoming issues into agent-ready
+  briefs for `matt-implement`. Only for issues you didn't write: `matt-to-tickets` output is ready.
+- **Something's broken** → **`matt-diagnosing-bugs`** builds a tight feedback loop first, then
+  fixes with a regression test. Afterwards, `matt-retro` asks what would have prevented the
+  bug; a missing seam is a job for `matt-improve-codebase-architecture`.
+- **Too big for one session** (a greenfield project, a huge feature) → **`matt-wayfinder`**
   maps the open decisions as tickets on the tracker and resolves them one at a time. It
-  decides, it doesn't build: once the way is clear, join the main flow at `to-spec`.
+  decides, it doesn't build: once the way is clear, join the main flow at `matt-to-spec`.
 
 ## Codebase health
 
-- **`improve-codebase-architecture`** surveys the code for deepening opportunities and
-  writes an HTML report; the candidate you pick is an idea for `grill-with-docs`.
+- **`matt-improve-codebase-architecture`** surveys the code for deepening opportunities and
+  writes an HTML report; the candidate you pick is an idea for `matt-grill-with-docs`.
 
 ## Vocabulary underneath
 
 Model-invoked references the skills above pull in. Reach for one directly when the words,
 not the process, are the problem.
 
-- **`domain-modeling`**: the project's domain language (`GLOSSARY.md`) and its ADRs.
-- **`codebase-design`**: the deep-module vocabulary (module, interface, depth, seam,
+- **`matt-domain-modeling`**: the project's domain language (`GLOSSARY.md`) and its ADRs.
+- **`matt-codebase-design`**: the deep-module vocabulary (module, interface, depth, seam,
   adapter) for designing a module's shape.
-- **`writing-for-agents`**: writing anything an agent reads: skills, `AGENTS.md`, docs
+- **`matt-writing-for-agents`**: writing anything an agent reads: skills, `AGENTS.md`, docs
   reached by a pointer.
 
 ## Phase boundaries
 
 Between two phases of work (grilling, building, review), choose in this order: continue;
-clear the context; **`handoff`** when the work moves to another CLI, folder or person; a
+clear the context; **`matt-handoff`** when the work moves to another CLI, folder or person; a
 sub-agent for a tightly scoped task; compact. [PHASE-BOUNDARIES.md](PHASE-BOUNDARIES.md)
 has the reasoning and each CLI's commands.
 
 ## Standalone
 
-- **`grilling`**: the interview by itself. `grill-with-docs`, `triage`, `wayfinder` and
-  `improve-codebase-architecture` run it inside.
-- **`research`**: a background agent reads primary sources and leaves one cited
-  Markdown file, to take into `grill-with-docs`.
-- **`to-questionnaire`**: the answer is in someone else's head; it writes them a
+- **`matt-grilling`**: the interview by itself. `matt-grill-with-docs`, `matt-triage`, `matt-wayfinder` and
+  `matt-improve-codebase-architecture` run it inside.
+- **`matt-research`**: a background agent reads primary sources and leaves one cited
+  Markdown file, to take into `matt-grill-with-docs`.
+- **`matt-to-questionnaire`**: the answer is in someone else's head; it writes them a
   questionnaire to fill in.
-- **`wizard`**: steps only a human can take (credentials, a third-party dashboard, a
+- **`matt-wizard`**: steps only a human can take (credentials, a third-party dashboard, a
   one-off migration) as an interactive bash script.
 - **`herdr`**: inside a Herdr pane, drive Herdr (split panes, run commands, start, prompt
   and wait on other agents) by loading the skill the installed `herdr` prints; in a
@@ -142,10 +145,10 @@ has the reasoning and each CLI's commands.
 - **`herdr-title`**: the label on each agent's row in Herdr's sidebar, type › status ›
   result (`execute › run`, `execute › wait › ask`), set by a hook at each prompt, turn end and
   dialog; the skill explains a label that is wrong or missing and where the words are listed.
-- **`wait-what`**: the last message didn't land; the agent re-pitches it plainly.
-- **`teach`**: learn a concept over several sessions in a workspace folder.
+- **`matt-wait-what`**: the last message didn't land; the agent re-pitches it plainly.
+- **`matt-teach`**: learn a concept over several sessions in a workspace folder.
 - **`tutor`**: one question about one source, taught in four moves (locate, gap, build,
-  check) in plain words; reads a `teach` workspace and today's day block when in reach,
+  check) in plain words; reads a `matt-teach` workspace and today's day block when in reach,
   writes nothing.
 - **`house-style`**: learn the company's document style from a sample: one template per
   document type, global, with per-project deltas; every CLI then writes documents in it.
@@ -182,15 +185,15 @@ has the reasoning and each CLI's commands.
 Another skill or command may sit beside one of these; which to take. When the other one
 isn't there, the line still names the one to use.
 
-- `spec-review` checks the branch against the repo's standards and its spec; a CLI's own
+- `matt-spec-review` checks the branch against the repo's standards and its spec; a CLI's own
   `code-review` hunts correctness bugs, and its `simplify` applies quality cleanups. A
-  review for the person runs `spec-review`.
+  review for the person runs `matt-spec-review`.
 - `learn` saves one lesson from the session as a rule or skill, written after the person's
-  yes; `retro` lists environment fixes by severity and writes nothing. Antigravity's built-in
+  yes; `matt-retro` lists environment fixes by severity and writes nothing. Antigravity's built-in
   `/learn` shares the name.
-- `grilling` (and `grill-with-docs`) over a host's `anthropic-skills:grill-me`: one
+- `matt-grilling` (and `matt-grill-with-docs`) over a host's `anthropic-skills:grill-me`: one
   question per message, each with a recommended answer, decisions recorded.
-- `research` over a host's `anthropic-skills:deep-research` when the findings should land
+- `matt-research` over a host's `anthropic-skills:deep-research` when the findings should land
   as one cited Markdown file in the repo.
 - `onboard` over a CLI's `init`: a full onboarding report and, only when missing, an
   `AGENTS.md`; this setup keeps instructions in `AGENTS.md`.
@@ -209,11 +212,11 @@ isn't there, the line still names the one to use.
 
 ## Repository setup
 
-- **`setup-agent-skills`**: run once per repository before the main flow: issue tracker,
+- **`matt-setup-agent-skills`**: run once per repository before the main flow: issue tracker,
   triage labels, domain-doc layout.
-- **`setup-pre-commit`**: Husky and lint-staged with formatting, type checks and tests
+- **`matt-setup-pre-commit`**: Husky and lint-staged with formatting, type checks and tests
   on every commit.
-- **`migrate-to-shoehorn`**: replace type assertions in tests with
+- **`matt-migrate-to-shoehorn`**: replace type assertions in tests with
   @total-typescript/shoehorn.
 
 Adapted from `ask-matt` in mattpocock/skills (MIT License; see LICENSE here).

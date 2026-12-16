@@ -9,15 +9,18 @@ NAME = re.compile(r'`([a-z][a-z0-9]*(?:-[a-z0-9]+)*)`')
 USER_TYPED = re.compile(r'`([a-z][a-z0-9]*(?:-[a-z0-9]+)*)` \*\(you type\)\*')
 # Bare names the look-alikes section may name although no repo skill has them: CLI built-ins.
 LOOK_ALIKES = {'code-review', 'simplify', 'init', 'ship'}
-# The skills the mattpocock-skills plugin ships, which which-skill routes by bare name, split by who starts
+# The skills the mattpocock-skills plugin ships, which which-skill routes by name, split by who starts
 # them. The plugin list is a person's config.json, so nothing here pins it: read these again at a new release.
-PLUGIN_USER_ONLY = {'ask-matt', 'grill-me', 'grill-with-docs', 'handoff', 'implement', 'implement-spec',
-                    'improve-codebase-architecture', 'retro', 'setup-agent-skills', 'teach',
-                    'to-questionnaire', 'to-spec', 'to-tickets', 'triage', 'wait-what', 'wayfinder'}
-PLUGIN_SKILLS = PLUGIN_USER_ONLY | {'codebase-design', 'diagnosing-bugs', 'domain-modeling', 'grilling',
-                                    'migrate-to-shoehorn', 'pr', 'prototype', 'research', 'setup-pre-commit',
-                                    'spec-review', 'tdd', 'wizard', 'writing-for-agents'}
-# The diagram plugins' skills (sieener/diagram-design, sieener/archify), routed by bare name the same way.
+# agent-setup names them matt-…; an install without it, and a cloud session, keep the old names (`which-skill`
+# says so in a line that names none).
+PLUGIN_USER_ONLY = {f'matt-{name}' for name in (
+    'ask-matt', 'grill-me', 'grill-with-docs', 'handoff', 'implement', 'implement-spec',
+    'improve-codebase-architecture', 'retro', 'setup-agent-skills', 'teach', 'to-questionnaire', 'to-spec',
+    'to-tickets', 'triage', 'wait-what', 'wayfinder')}
+PLUGIN_SKILLS = PLUGIN_USER_ONLY | {f'matt-{name}' for name in (
+    'codebase-design', 'diagnosing-bugs', 'domain-modeling', 'grilling', 'migrate-to-shoehorn', 'pr',
+    'prototype', 'research', 'setup-pre-commit', 'spec-review', 'tdd', 'wizard', 'writing-for-agents')}
+# The diagram plugins' skills (sieener/diagram-design, sieener/archify), whose names agent-setup keeps.
 PLUGIN_SKILLS |= {'diagram-design', 'archify', 'archify-pr'}
 
 
