@@ -32,6 +32,9 @@ yourself instead.
 | A correction or a setup from this session to keep as a rule or skill | `learn` *(you type)* |
 | A repository you haven't worked in | `onboard` |
 | A website you can only visit: how it is built | `web-teardown` |
+| A diagram or chart from a description, for docs or decks | `diagram-design` |
+| A diagram traced from a repository's code, or a map of its coupling | `archify` |
+| A pull request or branch change explained with diagrams | `archify-pr` |
 | Incoming issues to turn into briefs | `triage` *(you type)* |
 | Something broken, throwing, failing or slow | `diagnosing-bugs` |
 | Too big for one session; open decisions to map | `wayfinder` *(you type)* |
@@ -193,6 +196,9 @@ isn't there, the line still names the one to use.
   `AGENTS.md`; this setup keeps instructions in `AGENTS.md`.
 - `onboard` maps a repository you have; `web-teardown` takes apart a site you can only
   visit, from its traffic and pages.
+- `diagram-design` draws from a description, in the person's brand; `archify` traces a
+  repository's code, and `archify-pr` a branch's diff. zkfy's diagram agent draws inside
+  vault notes.
 - A CLI's own `ship` is the person's to type. Your finish in a worktree is `ship-pr`; the
   person's "ship it" means `approve`.
 - Plugins this setup installs: `zkfy:query` consults the person's CS knowledge vault before
