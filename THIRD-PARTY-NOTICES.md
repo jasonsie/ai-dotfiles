@@ -8,7 +8,7 @@ authors and keeps its own license. Full license texts are in [LICENSES/](LICENSE
 Each folder keeps the author's LICENSE file. `skills/skills.lock` records the source path, the
 pinned commit and the local edits for every one of them. The other skills adapted from
 mattpocock/skills, with their obra/superpowers sections, are no longer copied here: they ship in
-the owner's fork [sieener/skill](https://github.com/sieener/skill), installed as the
+the owner's fork [sieener/mattpocock-skills](https://github.com/sieener/mattpocock-skills), installed as the
 `mattpocock-skills` plugin, which carries their licenses and credits.
 
 | Skills | Source | License | Copyright |
