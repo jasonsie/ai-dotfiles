@@ -20,8 +20,10 @@ PLUGIN_USER_ONLY = {f'matt-{name}' for name in (
 PLUGIN_SKILLS = PLUGIN_USER_ONLY | {f'matt-{name}' for name in (
     'codebase-design', 'diagnosing-bugs', 'domain-modeling', 'grilling', 'migrate-to-shoehorn', 'pr',
     'prototype', 'research', 'setup-pre-commit', 'spec-review', 'tdd', 'wizard', 'writing-for-agents')}
-# The diagram plugins' skills (sieener/diagram-design, sieener/archify), whose names agent-setup keeps.
+# The diagram plugins' skills (sieener/cathrynlavery-diagram-design, sieener/tt-a1i-archify), whose names agent-setup keeps.
 PLUGIN_SKILLS |= {'diagram-design', 'archify', 'archify-pr'}
+# agent-setup's name for this repo's onboard, which the router's note on agent-setup names.
+PLUGIN_SKILLS |= {'affaan-m-onboard'}
 
 
 def router_text(file):
