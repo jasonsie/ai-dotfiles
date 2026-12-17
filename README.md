@@ -111,7 +111,7 @@ Everything personal is in your folder, never in this repo.
 Each skill of this repo is part of a core feature and installs only when `config.json` names it. Plugins add
 more: the owner's folder pins `mattpocock-skills`, [mattpocock/skills](https://github.com/mattpocock/skills)
 (MIT), lightly adapted so the same file works in all four CLIs, from the owner's fork
-[sieener/skill](https://github.com/sieener/skill). `onboard` comes from
+[sieener/mattpocock-skills](https://github.com/sieener/mattpocock-skills). `onboard` comes from
 [affaan-m/ECC](https://github.com/affaan-m/ECC) (MIT); `skills/skills.lock` records the adaptations kept here.
 After a run the installer writes a `which-skill` that lists what is installed. Skills written for this repo
 include `worktree-guard`, `small-commits`, `herdr-title`, the git skills (`approve` and its steps),

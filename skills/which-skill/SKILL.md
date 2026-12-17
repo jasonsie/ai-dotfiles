@@ -14,7 +14,8 @@ fits, ask them to start it (`/<name>`) and say why in one line; don't do its job
 yourself instead.
 
 Matt Pocock's skills carry a `matt-` prefix here. In an install without agent-setup, and in a
-cloud session, they keep their old names: drop the prefix.
+cloud session, they keep their old names: drop the prefix. agent-setup installs `onboard` as
+`affaan-m-onboard`.
 
 ## Find it by situation
 
