@@ -1,6 +1,14 @@
 > Source: https://code.claude.com/docs/en/gitlab-ci-cd
 > Mirror maintained by .github/workflows/sync-cli-docs.yml — do not edit by hand.
 
+---
+agent:
+  instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+  endpoint: https://code.claude.com/docs/.well-known/search?q={query}
+  method: GET
+  documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
+
 > ## Documentation Index
 > Fetch the complete documentation index at: https://code.claude.com/docs/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -92,7 +100,7 @@ claude:
     - echo "$AI_FLOW_INPUT for $AI_FLOW_CONTEXT on $AI_FLOW_EVENT"
     - >
       claude
-      -p "${AI_FLOW_INPUT:-'Review this MR and implement the requested changes'}"
+      -p "Task: ${AI_FLOW_INPUT:-'Review this MR and implement the requested changes'}"
       --permission-mode acceptEdits
       --allowedTools "Bash Read Edit Write mcp__gitlab"
       --debug
@@ -265,7 +273,7 @@ claude-bedrock:
     - /bin/gitlab-mcp-server || true
     - >
       claude
-      -p "${AI_FLOW_INPUT:-'Implement the requested changes and open an MR'}"
+      -p "Task: ${AI_FLOW_INPUT:-'Implement the requested changes and open an MR'}"
       --permission-mode acceptEdits
       --allowedTools "Bash Read Edit Write mcp__gitlab"
       --debug
@@ -338,7 +346,7 @@ claude-vertex:
     - >
       CLOUD_ML_REGION="${CLOUD_ML_REGION:-us-east5}"
       claude
-      -p "${AI_FLOW_INPUT:-'Review and update code as requested'}"
+      -p "Task: ${AI_FLOW_INPUT:-'Review and update code as requested'}"
       --permission-mode acceptEdits
       --allowedTools "Bash Read Edit Write mcp__gitlab"
       --debug

@@ -5,7 +5,7 @@ Official Claude Code docs: setup, settings, permissions, hooks, MCP, skills, sub
 
 Consult through the `upstream-docs` skill (`find`, `outline`, `show`): read a section, not a file.
 
-Pages: 219
+Pages: 227
 
 - [accessibility.md](accessibility.md): Set up Claude Code for screen readers such as VoiceOver and NVDA, plus settings for screen magnifiers, reduced motion, and colorblind-friendly themes.
 - [admin-setup.md](admin-setup.md): A decision map for administrators deploying Claude Code, covering API providers, managed settings, policy enforcement, usage monitoring, and data handling.
@@ -56,7 +56,7 @@ Pages: 219
 - [approvals.md](approvals.md): Set how many people a path in your GitHub repository needs, and where Claude may approve, with a policy file and a pull request check
 - [artifacts.md](artifacts.md): Artifacts turn Claude Code's work into live, interactive pages on claude.ai that you can keep private, share with your organization, or publish to a public link.
 - [authentication.md](authentication.md): Log in to Claude Code and configure authentication for individuals, teams, and organizations.
-- [auto-mode-classifier-billing.md](auto-mode-classifier-billing.md): Resolve the Claude Code notice saying this session isn't eligible for auto mode's no-charge classifier requests: what it means, why it appears, and what to do.
+- [auto-mode-classifier-billing.md](auto-mode-classifier-billing.md): Resolve Claude Code's auto mode notice saying this session isn't eligible: what it means, why it appears, and what to do.
 - [auto-mode-config.md](auto-mode-config.md): Tell the auto mode classifier which repos, buckets, and domains your organization trusts, set your own block and allow rules, and inspect your config.
 - [best-practices.md](best-practices.md): Get more out of Claude Code: tell Claude what it can't see, give it a check to run, and enforce the rules that can't have exceptions.
 - [champion-kit.md](champion-kit.md): A playbook for engineers advocating Claude Code internally: what to share, how to answer questions, and how to grow adoption on your team.
@@ -104,10 +104,11 @@ Pages: 219
 - [desktop-quickstart.md](desktop-quickstart.md): Install the Claude desktop app, open the Code tab, and start your first Claude Code session on a project folder on your computer.
 - [desktop-scheduled-tasks.md](desktop-scheduled-tasks.md): Set up scheduled tasks in Claude Code Desktop to run Claude automatically on a recurring basis for daily code reviews, dependency audits, or morning briefings.
 - [desktop-wsl.md](desktop-wsl.md): Run Code sessions inside a WSL 2 distribution on Windows
-- [desktop.md](desktop.md): Get more out of Claude Code Desktop: parallel sessions with Git isolation, drag-and-drop pane layout, integrated terminal and file editor, side chats, computer use, Dispatch sessions from your phone, visual diff review, app previews, PR monitoring, connectors, and enterprise configuration.
+- [desktop.md](desktop.md): Reference for the Code tab in Claude Desktop: parallel sessions, diff review, app previews, computer use, connectors, and enterprise configuration.
 - [devcontainer.md](devcontainer.md): Run Claude Code inside a dev container for consistent, isolated environments across your team.
 - [env-vars.md](env-vars.md): Reference for environment variables that control Claude Code behavior.
 - [errors.md](errors.md): Look up Claude Code runtime error messages with what each one means and how to fix it.
+- [eval-builder.md](eval-builder.md): Find out which of your past bugs `/code-review` catches, tune `REVIEW.md` from the results, and test Claude Approvals classifiers.
 - [fast-mode.md](fast-mode.md): Get faster Opus and Fable responses in Claude Code by toggling fast mode with `/fast`.
 - [feature-availability.md](feature-availability.md): Compare which Claude Code features work on each Anthropic subscription plan, the Anthropic Console, and cloud providers such as Amazon Bedrock and Google Cloud.
 - [features-overview.md](features-overview.md): Understand when to use CLAUDE.md, Skills, subagents, hooks, MCP, and plugins.
@@ -190,8 +191,12 @@ Pages: 219
 - [quickstart.md](quickstart.md): Install Claude Code in your terminal, sign in, and use the CLI to explore your codebase and make your first code change.
 - [remote-control.md](remote-control.md): Continue a local Claude Code session from your phone, tablet, or any browser using Remote Control. Works with claude.ai/code and the Claude mobile app.
 - [routines.md](routines.md): Put Claude Code on autopilot. Create scheduled tasks, formerly routines, that run in the cloud on a schedule, on API calls, or on GitHub events.
+- [sandbox-admin-config.md](sandbox-admin-config.md): Require Bash sandboxing with managed settings, limit which settings developers can change, and test your policy.
 - [sandbox-environments.md](sandbox-environments.md): Compare Claude Code sandbox options: the built-in sandboxed Bash tool, sandbox runtime, dev containers, Docker, and VMs. Choose the right isolation for your threat model.
-- [sandboxing.md](sandboxing.md): Restrict the files and network hosts Claude Code's shell commands can reach with the built-in sandbox. Turn it on, set the boundary, and fix what it breaks.
+- [sandbox-reference.md](sandbox-reference.md): Reference for Bash sandboxing: default access, what runs outside the sandbox, new hosts by permission mode, and sandbox settings files.
+- [sandbox-setup.md](sandbox-setup.md): Choose a sandbox mode, turn on Bash sandboxing, check that it works, and change which folders, hosts, and credentials sandboxed commands can reach.
+- [sandbox-troubleshooting.md](sandbox-troubleshooting.md): Fix sandboxed commands that fail in Claude Code, including blocked hosts, git errors, and Bash sandboxing startup errors.
+- [sandboxing.md](sandboxing.md): Understand what Bash sandboxing is, which commands it limits, how it works with permissions, and whether it fits your work.
 - [scheduled-tasks.md](scheduled-tasks.md): Use /loop and the cron scheduling tools to run prompts repeatedly, poll for status, or set one-time reminders within a Claude Code session.
 - [security-guidance.md](security-guidance.md): Install the security-guidance plugin to have Claude review its own code changes for vulnerabilities and fix them in the same session.
 - [security.md](security.md): Learn about Claude Code's security safeguards and best practices for safe usage.
@@ -221,7 +226,10 @@ Pages: 219
 - [troubleshooting.md](troubleshooting.md): Fix high CPU or memory usage, hangs, auto-compact thrashing, and search problems in Claude Code, and find the right page for other issues.
 - [ultrareview.md](ultrareview.md): Run a deep, multi-agent code review in the cloud with /code-review ultra to find and verify bugs before you merge.
 - [voice-dictation.md](voice-dictation.md): Speak your prompts in the Claude Code CLI with hold-to-record or tap-to-record voice dictation.
-- [vs-code.md](vs-code.md): Install and configure the Claude Code extension for VS Code. Get AI coding assistance with inline diffs, @-mentions, plan review, and keyboard shortcuts.
+- [vs-code-guide.md](vs-code-guide.md): Chat with Claude in VS Code: add files, switch models, review and undo edits, manage sessions, and connect MCP servers, plugins, and Chrome.
+- [vs-code-settings.md](vs-code-settings.md): Reference for Claude Code VS Code extension settings, commands, and shortcuts, plus using the CLI with VS Code and uninstalling.
+- [vs-code-troubleshooting.md](vs-code-troubleshooting.md): Fix the Claude Code VS Code extension when you can't install it, start it, or sign in, or when a button, shortcut, or conversation is missing.
+- [vs-code.md](vs-code.md): Install the Claude Code extension for VS Code or Cursor, sign in, and have your first conversation with Claude in a chat panel beside your files.
 - [web-quickstart.md](web-quickstart.md): Run Claude Code in the cloud from your browser or phone. Connect a GitHub repository, submit a task, and review the PR without local setup.
 - [workflows.md](workflows.md): Dynamic workflows orchestrate many subagents from a script Claude writes and you can rerun. Use them for codebase audits, large migrations, and cross-checked research.
 - [worktrees.md](worktrees.md): Isolate parallel Claude Code sessions in separate git worktrees so changes don't collide. Covers the `--worktree` flag, subagent isolation, `.worktreeinclude`, cleanup, and non-git VCS hooks.

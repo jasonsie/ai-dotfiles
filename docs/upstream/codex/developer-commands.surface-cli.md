@@ -134,14 +134,6 @@ debugging instruction discovery, session context, or prompt construction.
 
 <ConfigTable client:load options={debugPromptInputOptions} />
 
-### `codex apply`
-
-Apply the most recent diff from a Codex cloud chat to your local repository. You must authenticate and have access to the chat.
-
-<ConfigTable client:load options={applyOptions} />
-
-Codex prints the patched files and exits non-zero if `git apply` fails (for example, due to conflicts).
-
 ### `codex review`
 
 Run a code review non-interactively. Choose exactly one review target, or pass
@@ -183,22 +175,6 @@ codex delete <SESSION_UUID> --force
 
 Use `--force` only with a session UUID. Named sessions still require
 confirmation so Codex doesn't delete a repeated or ambiguous name without a prompt.
-
-### `codex cloud`
-
-Interact with Codex cloud chats from the terminal. The default command opens an interactive picker; `codex cloud exec` submits a task directly, and `codex cloud list` returns recent chats for scripting or quick inspection.
-
-<ConfigTable client:load options={cloudExecOptions} />
-
-Authentication follows the same credentials as the main CLI. Codex exits non-zero if the task submission fails.
-
-#### `codex cloud list`
-
-List recent cloud chats with optional filtering and pagination.
-
-<ConfigTable client:load options={cloudListOptions} />
-
-Plain-text output prints a task URL followed by status details. Use `--json` for automation. The JSON payload contains a `tasks` array plus an optional `cursor` value. Each task includes `id`, `url`, `title`, `status`, `updated_at`, `environment_id`, `environment_label`, `summary`, `is_review`, and `attempt_total`.
 
 ### `codex completion`
 
@@ -572,7 +548,7 @@ The picker shows the models available to your account and workspace. See
 
 1. Start Codex and open the composer.
 2. Type `/model` and press Enter.
-3. Choose a model from the list. For a complex debugging task, select GPT-6.2 Astra. For everyday coding, select GPT-6.2 Sol.
+3. Choose a model from the list. For a complex debugging task, select GPT-6.3 Astra. For everyday coding, select GPT-6.2 Sol.
 
 Expected: Codex confirms the new model in the transcript. Run `/status` to verify the change.
 

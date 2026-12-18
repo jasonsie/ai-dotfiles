@@ -14,8 +14,8 @@ Pages: 34
 | writing C++ in a folly-style library: coding and documentation style | [folly/folly/CODING_GUIDELINES.md](folly/folly/CODING_GUIDELINES.md) | 2 |
 | loading folly's writing rule package | [folly/folly/agents/write.loader.md](folly/folly/agents/write.loader.md) | 1 |
 | writing prose, contributor notes and commit summaries (folly's writing rule package) | [folly/folly/agents/write.md](folly/folly/agents/write.md) | 22 |
-| folly writing rules: author and review checklists for prose and commit summaries | [folly/folly/agents/write/commit-summary/author.md](folly/folly/agents/write/commit-summary/author.md) | 2 |
-| folly writing rules: author and review checklists for prose and commit summaries | [folly/folly/agents/write/commit-summary/c-i-author.md](folly/folly/agents/write/commit-summary/c-i-author.md) | 1 |
+| folly writing rules: author and review checklists for prose and commit summaries | [folly/folly/agents/write/commit-summary/author.md](folly/folly/agents/write/commit-summary/author.md) | 3 |
+| folly writing rules: author and review checklists for prose and commit summaries | [folly/folly/agents/write/commit-summary/c-i-author.md](folly/folly/agents/write/commit-summary/c-i-author.md) | 2 |
 | folly writing rules: author and review checklists for prose and commit summaries | [folly/folly/agents/write/commit-summary/c-i-fresh-review.md](folly/folly/agents/write/commit-summary/c-i-fresh-review.md) | 1 |
 | folly writing rules: author and review checklists for prose and commit summaries | [folly/folly/agents/write/contributor-notes.md](folly/folly/agents/write/contributor-notes.md) | 3 |
 | folly writing rules: author and review checklists for prose and commit summaries | [folly/folly/agents/write/prose/c-i-author.md](folly/folly/agents/write/prose/c-i-author.md) | 2 |
@@ -64,8 +64,8 @@ Pages: 34
 
 | When | Page | KB |
 |---|---|---|
-| structuring code as a tree so humans can review it (Docusaurus agent skill) | [docusaurus/.agents/skills/code-style/SKILL.md](docusaurus/.agents/skills/code-style/SKILL.md) | 5 |
-| writing documentation, linting and formatting in Docusaurus (agent instructions) | [docusaurus/AGENTS.md](docusaurus/AGENTS.md) | 13 |
+| structuring code as a tree so humans can review it (Docusaurus agent skill) | [docusaurus/.agents/skills/code-style/SKILL.md](docusaurus/.agents/skills/code-style/SKILL.md) | 6 |
+| writing documentation, linting and formatting in Docusaurus (agent instructions) | [docusaurus/AGENTS.md](docusaurus/AGENTS.md) | 14 |
 | contributing to Docusaurus: code conventions | [docusaurus/CONTRIBUTING.md](docusaurus/CONTRIBUTING.md) | 18 |
 
 ## fboss (`main`, BSD)

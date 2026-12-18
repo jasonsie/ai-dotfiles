@@ -5,7 +5,7 @@ Official Codex docs (CLI, IDE extension, cloud): configuration, sandboxing, MCP,
 
 Consult through the `upstream-docs` skill (`find`, `outline`, `show`): read a section, not a file.
 
-Pages: 205
+Pages: 208
 
 - [administration.md](administration.md): Set access and policy boundaries for ChatGPT, Codex developer tools, APIs, plugins, and connected systems
 - [agent-approvals-security.md](agent-approvals-security.md): How to securely operate Codex with sandboxing, approvals, and network controls
@@ -91,6 +91,7 @@ Pages: 205
 - [enterprise/roles-and-workspace-permissions.md](enterprise/roles-and-workspace-permissions.md): Separate ChatGPT workspace access from local runtime, API, plugin, and source-system controls
 - [enterprise/roll-out-a-gateway.md](enterprise/roll-out-a-gateway.md): Distribute and verify a Codex gateway connection for your organization
 - [enterprise/security-cookbook.md](enterprise/security-cookbook.md): Configure, verify, and combine enterprise controls for Codex access, files, services, and actions
+- [enterprise/self-managed-overview.md](enterprise/self-managed-overview.md): Choose how local Codex clients authenticate, where model requests go, and how to roll out the configuration to your team.
 - [enterprise/service-accounts.md](enterprise/service-accounts.md): Set up and manage service accounts for Codex automation in your ChatGPT workspace
 - [enterprise/shared-connections.md](enterprise/shared-connections.md): Connect company-managed accounts for team tasks and ChatGPT in Slack and Microsoft Teams
 - [enterprise/sites.md](enterprise/sites.md): Plan site access, review publishing decisions, and maintain sites in your workspace
@@ -105,6 +106,7 @@ Pages: 205
 - [enterprise/workspace-model-availability.md](enterprise/workspace-model-availability.md): Separate model access across ChatGPT, Codex in the ChatGPT desktop app, Codex CLI, the IDE extension, Codex cloud, and the OpenAI API Platform
 - [environments/cloud-environment.md](environments/cloud-environment.md): Configure legacy environments for Code Review and the Linear and GitHub integrations
 - [environments/cloud-environments.md](environments/cloud-environments.md): Create, configure, and share reusable environments for tasks in Codex Cloud
+- [environments/dev-box.md](environments/dev-box.md): Connect Codex to a persistent remote development host over SSH, using a private Amazon EC2 instance as an example.
 - [environments/git-worktrees.md](environments/git-worktrees.md): Use Git worktrees in Codex to run chats in parallel
 - [environments/local-environment.md](environments/local-environment.md): Configure common actions and setup scripts for worktrees
 - [environments/modes.md](environments/modes.md): Choose where a Codex chat runs and how its files stay isolated
@@ -204,6 +206,7 @@ Pages: 205
 - [whats-new/dots-october-28-2026.md](whats-new/dots-october-28-2026.md): Reach your dot through iMessage or RCS on Android.
 - [whats-new/dots-october-9-2026.md](whats-new/dots-october-9-2026.md): This week in dots: mobile setup, more context from ChatGPT and Codex, and improvements to browsing, notifications, and everyday use.
 - [whats-new/gpt-62-astra-sol.md](whats-new/gpt-62-astra-sol.md): See what GPT-6.2 brings to the Responses API, Codex, and ChatGPT Work, including conversation settings, speed options, and model availability.
+- [whats-new/gpt-63-astra.md](whats-new/gpt-63-astra.md): GPT-6.3 Astra brings stronger coding and design skills to ChatGPT, Codex, and the API. It can now analyze audio and video directly.
 - [whats-new/november-2-6-2026.md](whats-new/november-2-6-2026.md): Reply and share on iOS, give feedback in conversation, and continue tasks more reliably on Windows.
 - [whats-new/october-26-30-2026.md](whats-new/october-26-30-2026.md)
 - [whats-new/october-5-9-2026.md](whats-new/october-5-9-2026.md)
